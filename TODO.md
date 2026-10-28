@@ -40,7 +40,7 @@
 
 ### 4. Tasks tag 筛选
 
-- tag 模板与任务 tag 已完成（schema 12）：项目绑定模板、任务多 tag、新建/详情选择、行内 chip、删除条目时清理引用
+- tag 模板、任务 tag 与 SINGLE/MULTIPLE 模式已完成（schema 13）
 - 剩余：按 tag 筛选任务（可多选 / 任意或全部命中）
 - tag 颜色 / 图标 / 标题的修改已经实时生效，不存快照
 

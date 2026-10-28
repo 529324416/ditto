@@ -377,8 +377,8 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
                 <div class="todo-copy">
                   <div class="todo-line">
-                    <span class="todo-title">{{ row.node.title }}</span>
                     <TodoTagStrip v-if="row.tags.length" :tags="row.tags" />
+                    <span class="todo-title">{{ row.node.title }}</span>
                     <span class="todo-priority" :class="`is-${taskPriority(row)}`">
                       {{ todoPriorityLabel(taskPriority(row)) }}
                     </span>

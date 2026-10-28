@@ -33,6 +33,9 @@ const readonly = computed(
     store.activeProjectArchived.value ||
     Boolean(task.value && (task.value.type !== 'task' || task.value.status === 'done'))
 )
+const single = computed(() =>
+  Boolean(task.value ? store.projectById.value.get(task.value.projectId)?.tagSingle : false)
+)
 
 function update(ids: string[]): void {
   if (task.value) store.setTaskTags(task.value.id, ids)
@@ -43,12 +46,16 @@ function update(ids: string[]): void {
   <div class="tag-editor">
     <div class="tag-editor__head">
       <span>TAGS</span>
-      <em>{{ template ? template.name : 'NO TEMPLATE' }}</em>
+      <em>
+        {{ template ? template.name : 'NO TEMPLATE' }}
+        <template v-if="single"> · SINGLE</template>
+      </em>
     </div>
     <TodoTagPicker
       :model-value="taskTagIds"
       :options="options"
       :readonly="readonly"
+      :single="single"
       :variant="variant"
       @update:model-value="update"
     />

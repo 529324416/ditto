@@ -20,6 +20,7 @@ const emit = defineEmits<{
 const store = useTodoStore()
 const tagOptions = computed(() => store.activeProjectTagTemplate.value?.items ?? [])
 const templateName = computed(() => store.activeProjectTagTemplate.value?.name ?? '')
+const tagSingle = computed(() => Boolean(store.activeProject.value?.tagSingle))
 
 const title = ref('')
 const notes = ref('')
@@ -198,10 +199,15 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-if="nodeType === 'task'" class="todo-modal__field todo-modal__field--full">
-            <span>TAGS <em>{{ tagOptions.length ? templateName : 'NO TEMPLATE' }}</em></span>
+            <span>
+              TAGS
+              <em>{{ tagOptions.length ? templateName : 'NO TEMPLATE' }}</em>
+              <em v-if="tagSingle">SINGLE</em>
+            </span>
             <TodoTagPicker
               v-model="selectedTagIds"
               :options="tagOptions"
+              :single="tagSingle"
               :variant="variant"
             />
             <p v-if="!tagOptions.length" class="todo-modal__tag-hint">

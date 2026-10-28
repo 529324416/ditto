@@ -7,9 +7,10 @@ const props = withDefaults(
     modelValue: readonly string[]
     options: readonly TodoTag[]
     readonly?: boolean
+    single?: boolean
     variant?: 'business' | 'scifi'
   }>(),
-  { readonly: false, variant: 'business' }
+  { readonly: false, single: false, variant: 'business' }
 )
 
 const emit = defineEmits<{
@@ -19,6 +20,11 @@ const emit = defineEmits<{
 function toggle(tag: TodoTag): void {
   if (props.readonly) return
   const selected = props.modelValue.includes(tag.id)
+  if (props.single) {
+    // Single-tag projects replace the current tag; clicking the active one clears it.
+    emit('update:modelValue', selected ? [] : [tag.id])
+    return
+  }
   emit(
     'update:modelValue',
     selected

@@ -44,6 +44,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: BUILTIN_TAG_TEMPLATE_ID,
     name: '程序开发',
     builtin: true,
+    singleTag: true,
     items: [
       { id: 'builtin-dev-add', title: '新增', iconId: 'plus', color: palette[0] },
       { id: 'builtin-dev-fix', title: '修复', iconId: 'bug', color: palette[1] },
@@ -56,6 +57,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: 'builtin-writing',
     name: '写作',
     builtin: true,
+    singleTag: false,
     items: [
       { id: 'builtin-writing-draft', title: '草稿', iconId: 'pen-line', color: palette[3] },
       { id: 'builtin-writing-edit', title: '编辑', iconId: 'pencil-line', color: palette[4] },
@@ -68,6 +70,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: 'builtin-design',
     name: '设计',
     builtin: true,
+    singleTag: false,
     items: [
       { id: 'builtin-design-concept', title: '概念', iconId: 'lightbulb', color: palette[4] },
       { id: 'builtin-design-wireframe', title: '线框', iconId: 'layout-template', color: palette[3] },
@@ -80,6 +83,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: 'builtin-meeting',
     name: '会议协作',
     builtin: true,
+    singleTag: false,
     items: [
       { id: 'builtin-meeting-session', title: '会议', iconId: 'users', color: palette[3] },
       { id: 'builtin-meeting-negotiate', title: '协商', iconId: 'handshake', color: palette[0] },
@@ -92,6 +96,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: 'builtin-personal',
     name: '个人事务',
     builtin: true,
+    singleTag: false,
     items: [
       { id: 'builtin-personal-todo', title: '待办', iconId: 'circle-check', color: palette[0] },
       { id: 'builtin-personal-shopping', title: '购物', iconId: 'shopping-cart', color: palette[4] },
@@ -105,6 +110,7 @@ export const BUILTIN_TAG_TEMPLATES: readonly TodoTagTemplate[] = [
     id: 'builtin-qa',
     name: '质量保障',
     builtin: true,
+    singleTag: false,
     items: [
       { id: 'builtin-qa-bug', title: '缺陷', iconId: 'bug', color: palette[1] },
       { id: 'builtin-qa-regression', title: '回归', iconId: 'rotate-ccw', color: palette[4] },

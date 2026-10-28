@@ -255,6 +255,29 @@ function requestDelete(): void {
               <span class="tag-template-modal__usage">{{ usage }} PROJECT{{ usage === 1 ? '' : 'S' }}</span>
             </div>
 
+            <div class="tag-template-modal__limit">
+              <span>TAG MODE <em>REFERENCE FOR NEW PROJECTS</em></span>
+              <div v-if="!isBuiltin && draft" class="tag-template-modal__segmented">
+                <button
+                  type="button"
+                  :class="{ 'is-active': !draft.singleTag }"
+                  :aria-pressed="!draft.singleTag"
+                  @click="draft.singleTag = false"
+                >
+                  MULTIPLE
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': draft.singleTag }"
+                  :aria-pressed="draft.singleTag"
+                  @click="draft.singleTag = true"
+                >
+                  SINGLE
+                </button>
+              </div>
+              <strong v-else>{{ activeTemplate.singleTag ? 'SINGLE' : 'MULTIPLE' }}</strong>
+            </div>
+
             <div class="tag-template-modal__tags">
               <div
                 v-for="(tag, index) in isBuiltin ? activeTemplate.items : (draft?.items ?? [])"
@@ -625,6 +648,58 @@ function requestDelete(): void {
   font-size: 8px;
   letter-spacing: 0.06em;
   white-space: nowrap;
+}
+
+.tag-template-modal__limit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.tag-template-modal__limit > span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.tag-template-modal__limit em {
+  font-size: 7px;
+  font-style: normal;
+  opacity: 0.7;
+}
+
+.tag-template-modal__limit strong {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+.tag-template-modal__segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+}
+
+.tag-template-modal__segmented button {
+  min-height: 28px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.tag-template-modal__segmented button:hover {
+  color: var(--text);
+}
+
+.tag-template-modal__segmented button.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .tag-template-modal__tags {

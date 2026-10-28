@@ -25,6 +25,7 @@ const store = useTodoStore()
 const title = ref('')
 const description = ref('')
 const tagTemplateId = ref('')
+const tagSingle = ref(false)
 const error = ref<string | null>(null)
 const confirmingDelete = ref(false)
 const tagManagerOpen = ref(false)
@@ -36,6 +37,12 @@ const tagTemplateOptions = computed(() => [
   { value: '', label: 'NO TEMPLATE' },
   ...store.tagTemplates.value.map((template) => ({ value: template.id, label: template.name }))
 ])
+const selectedTemplate = computed(() =>
+  tagTemplateId.value ? (store.tagTemplateById.value.get(tagTemplateId.value) ?? null) : null
+)
+const templateDefaultLabel = computed(() =>
+  selectedTemplate.value ? (selectedTemplate.value.singleTag ? 'SINGLE' : 'MULTIPLE') : '—'
+)
 
 function reset(): void {
   title.value = props.project?.title ?? ''
@@ -43,10 +50,18 @@ function reset(): void {
   tagTemplateId.value = props.project
     ? (props.project.tagTemplateId ?? '')
     : store.state.lastTagTemplateId
+  tagSingle.value = props.project
+    ? props.project.tagSingle
+    : Boolean(selectedTemplate.value?.singleTag)
   error.value = null
   confirmingDelete.value = false
   tagManagerOpen.value = false
 }
+
+watch(tagTemplateId, (id) => {
+  if (isEditing.value) return
+  tagSingle.value = Boolean(store.tagTemplateById.value.get(id)?.singleTag)
+})
 
 function requestClose(): void {
   emit('close')
@@ -62,7 +77,8 @@ function submit(): void {
   emit('save', {
     title: trimmedTitle,
     description: description.value.trim(),
-    tagTemplateId: tagTemplateId.value || null
+    tagTemplateId: tagTemplateId.value || null,
+    tagSingle: tagSingle.value
   })
 }
 
@@ -199,6 +215,32 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </label>
+
+          <div class="todo-project-modal__field">
+            <span>TAG MODE <em>TEMPLATE DEFAULT: {{ templateDefaultLabel }}</em></span>
+            <div class="todo-project-modal__segmented" role="group" aria-label="Tag mode">
+              <button
+                type="button"
+                :class="{ 'is-active': !tagSingle }"
+                :aria-pressed="!tagSingle"
+                @click="tagSingle = false"
+              >
+                MULTIPLE
+              </button>
+              <button
+                type="button"
+                :class="{ 'is-active': tagSingle }"
+                :aria-pressed="tagSingle"
+                @click="tagSingle = true"
+              >
+                SINGLE
+              </button>
+            </div>
+            <p v-if="tagSingle" class="todo-project-modal__field-hint">
+              Only one tag per task; choosing another replaces it. Saving trims existing tasks in
+              this project to their first tag.
+            </p>
+          </div>
 
           <label class="todo-project-modal__field">
             <span>DESCRIPTION <em>OPTIONAL</em></span>
@@ -475,6 +517,37 @@ onBeforeUnmount(() => {
 .todo-project-modal__template-manage:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.todo-project-modal__segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  border: 1px solid var(--line);
+}
+
+.todo-project-modal__segmented button {
+  min-height: 32px;
+  padding: 0 14px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.todo-project-modal__segmented button:hover {
+  color: var(--text);
+}
+
+.todo-project-modal__segmented button.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.todo-project-modal__field-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .todo-project-modal__error {

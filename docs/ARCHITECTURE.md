@@ -309,10 +309,10 @@ Files:
 
 Data model:
 
-- outer unit: `TodoProject` with `id`, `title`, `description`, `tagTemplateId`, `archivedAt`, `lastActivityAt`, timestamps
+- outer unit: `TodoProject` with `id`, `title`, `description`, `tagTemplateId`, `tagSingle`, `archivedAt`, `lastActivityAt`, timestamps
 - projects are user-owned: there is no built-in or protected project, and the stored array order is the rail order
 - a workspace may legitimately have zero projects; nodes always require an existing project and are dropped otherwise
-- `TodoTagTemplate` groups `TodoTag` items (`id`, `title`, `iconId`, `color`); built-in templates live in code, custom templates persist in the document
+- `TodoTagTemplate` groups `TodoTag` items (`id`, `title`, `iconId`, `color`) and carries `singleTag`; built-in templates live in code, custom templates persist in the document
 - the document carries `tagTemplates` (custom templates only) and `lastTagTemplateId`, the default for the next new project
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`; implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
@@ -343,7 +343,7 @@ Project lifecycle:
 - with no active project the rail keeps the archived toggle and the main panel asks for a project; creating one activates it
 - dashboard/ticker metrics count only non-archived projects
 
-Tag system (schema 11–12):
+Tag system (schema 11–13):
 
 - built-in templates live in `features/todo/tag-templates.ts` with stable ids: `builtin-dev`
   ("程序开发": 新增/修复/移除/优化/调整), `builtin-writing`, `builtin-design`, `builtin-meeting`,
@@ -356,6 +356,14 @@ Tag system (schema 11–12):
   and duplicate ids, and refuses to store a built-in id as a custom template
 - deleting a custom template falls back every bound project to the built-in template and clears the
   "last used" pointer when it referenced the deleted one; switching templates keeps existing task tags
+- tag mode: `singleTag` on a template is only a reference default for new projects; the project's
+  `tagSingle` is the final rule. Creating a project inherits the template value, and the project
+  modal can override it (`SINGLE` / `MULTIPLE`)
+- `SINGLE` projects render the same pickers, but choosing another tag replaces the current one and
+  clicking the active tag clears it; saving a project as `SINGLE` trims existing tasks to their first
+  tag, so the invariant holds for old data
+- row chips render before the task title (larger than the old title-line tags) and cap at three with
+  a `+n` overflow marker; the detail panel and completed card show the full set
 - the project modal owns the `TAG TEMPLATE` selector; `TodoTagTemplateModal` is a separate modal
   (template list + editor) opened from `MANAGE`, with duplicate-to-custom, add/remove tags, the
   `IconPicker` and the fixed palette
@@ -585,9 +593,9 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 12 Tasks with `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
-  `filter` at document root; Project `lastActivityAt` and `tagTemplateId`; custom `tagTemplates`
-  and `lastTagTemplateId`
+- persisted data: schema 13 Tasks with `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
+  `filter` at document root; Project `lastActivityAt`, `tagTemplateId` and `tagSingle`; custom
+  `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
 - ephemeral UI: browse mode in localStorage; Gantt range/scope/length in a session composable;
   Calendar month/selected day in a session composable
 - archived Projects: editable views are read-only; stats totals include them but ranking omits them;
@@ -608,10 +616,12 @@ Collection (removed in schema 9):
 Persistence:
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace
-- schema version `12`: `{ projects, items, filter, tagTemplates, lastTagTemplateId }`; items carry
+- schema version `13`: `{ projects, items, filter, tagTemplates, lastTagTemplateId }`; items carry
   `projectId`, Tasks carry `tagIds`, `dueStartDate`, `createdDate` and `completedDate`, Projects
-  carry `lastActivityAt` and `tagTemplateId`
-- v11 data receives `tagIds: []` on every Task; v10 data receives an empty `tagTemplates` list,
+  carry `lastActivityAt`, `tagTemplateId` and `tagSingle`
+- v12 data keeps every existing task tag (projects and custom templates default to `MULTIPLE`) and
+  gains `tagSingle: false` / `singleTag: false`; v11 data receives `tagIds: []` on every Task; v10
+  data receives an empty `tagTemplates` list,
   `lastTagTemplateId: builtin-dev` and binds every existing Project to the built-in development
   template; v9 data retires the legacy
   `project-default`: an empty one is dropped, and one that still holds tasks is renamed to a fresh
@@ -624,7 +634,8 @@ Persistence:
   v4 → v5 adds Task date fields, v5 → v6 adds the document filter, v6 → v7 adds Project activity
   timestamps, v7 → v8 adds the optional Task expected start date, v8 → v9 drops collection,
   v9 → v10 removes the automatic default project, v10 → v11 adds tag templates,
-  v11 → v12 adds Task tag ids
+  v11 → v12 adds Task tag ids, v12 → v13 adds the template reference default and per-project
+  tag mode
 - writes serialize the whole document to plain JSON before crossing IPC: nested Vue reactive
   proxies (such as `tagIds`) are not structured-cloneable, and an unnormalized payload makes the
   debounced save fail silently in the status bar
@@ -634,7 +645,8 @@ Persistence:
 - sanitize keeps the stored project order, creates no project, and drops nodes whose project is missing
 - custom tag templates are sanitized (80-character names, 60-character tag titles, hex colours,
   icon ids) and project bindings to unknown templates are cleared; task `tagIds` are deduplicated
-  and filtered against the workspace's known tag ids (max 12 per task)
+  and filtered against the workspace's known tag ids (max 12 per task); template `singleTag` and
+  project `tagSingle` are booleans that default to `false` when absent
 - invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
 - mutations trigger a short debounced write; UI stays optimistic
 - switching Workspace flushes pending writes before the main process changes scope
@@ -794,7 +806,7 @@ Unit tests:
   `@shared/*` and `@renderer/*`, because `tsc` keeps those specifiers verbatim
 - covered today: `model` sanitizers and date helpers, tag template/tag sanitization, task tag
   sanitization, completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping,
-  calendar month grids and counts, the v1→v12 migration chain, the SVG icon sanitizer (scripts,
+  calendar month grids and counts, the v1→v13 migration chain, the SVG icon sanitizer (scripts,
   event handlers, external refs, malformed markup, size limits) and TODO module merge
 - `--test-isolation=none` keeps the run in one process: the default per-file
   child process needs piped stdio, which restricted Windows sandboxes reject
@@ -805,7 +817,7 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 12 `todos.json` with three user projects
+  `workspace.json` manifest, and a schema 13 `todos.json` with three user projects
   (two active, one archived), groups, every due-date bucket and a year of
   completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness
@@ -843,11 +855,12 @@ Behavioural flows:
     survives a reload, renders the built-in catalog and keeps real icons after
     expanding it, then deletes the user icon again
   - tag templates: duplicate the built-in one, edit tags, bind it to a project,
-    persist the binding, default a new project to the last template and fall back
-    to the built-in template when the custom one is deleted
+    persist the binding, default a new project to the last template, inherit its
+    tag mode and fall back to the built-in template when the custom one is deleted
   - task tags: create a task with tags, toggle them in the detail panel, keep them
-    across a reload, and strip a tag from tasks after removing it from a template
-    (with the usage confirmation)
+    across a reload, verify that switching a project to `SINGLE` trims to one tag
+    and that choosing another tag replaces it, and strip a tag from tasks after
+    removing it from a template (with the usage confirmation)
 - each section runs independently; a failure prints the label plus a page/error
   snapshot, saves `devlog/screenshots/qa-flows-failure.png` and exits non-zero
 - the launcher disables Chromium's occlusion throttling

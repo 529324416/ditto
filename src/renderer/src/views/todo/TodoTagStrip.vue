@@ -36,30 +36,31 @@ const overflow = computed(() => Math.max(0, props.tags.length - props.max))
 <style scoped>
 .tag-strip {
   display: inline-flex;
-  flex: 0 1 auto;
-  gap: 4px;
+  flex: 0 0 auto;
+  gap: 5px;
   align-items: center;
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
 }
 
 .tag-strip__item {
   display: inline-flex;
   flex: 0 0 auto;
-  gap: 3px;
+  gap: 4px;
   align-items: center;
-  height: 16px;
-  padding: 0 4px;
-  border: 1px solid color-mix(in srgb, var(--tag-color) 38%, transparent);
+  height: 19px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 10%, transparent);
   color: var(--tag-color);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 9px;
   line-height: 1;
   white-space: nowrap;
 }
 
 .tag-strip__title {
-  max-width: 64px;
+  max-width: 86px;
   overflow: hidden;
   text-overflow: ellipsis;
 }

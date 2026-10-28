@@ -240,6 +240,29 @@ function migrateV11ToV12(data: unknown): unknown {
   }
 }
 
+// Schema 13 adds the tag limit. Templates carry a reference default and each
+// project stores the final rule; existing projects stay on "multiple" so the
+// migration never trims tags a user already attached.
+function migrateV12ToV13(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects)
+    ? source.projects.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), tagSingle: false }
+          : raw
+      )
+    : []
+  const tagTemplates = Array.isArray(source.tagTemplates)
+    ? source.tagTemplates.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), singleTag: false }
+          : raw
+      )
+    : []
+  return { ...source, projects, tagTemplates }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -254,7 +277,8 @@ registerModuleMigration({
     { from: 8, to: 9, migrate: migrateV8ToV9 },
     { from: 9, to: 10, migrate: migrateV9ToV10 },
     { from: 10, to: 11, migrate: migrateV10ToV11 },
-    { from: 11, to: 12, migrate: migrateV11ToV12 }
+    { from: 11, to: 12, migrate: migrateV11ToV12 },
+    { from: 12, to: 13, migrate: migrateV12ToV13 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

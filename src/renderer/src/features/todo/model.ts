@@ -9,7 +9,7 @@ import {
 } from './tag-templates'
 
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 12
+export const TODO_SCHEMA_VERSION = 13
 
 /**
  * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
@@ -34,6 +34,8 @@ export interface TodoProject {
   title: string
   description: string
   tagTemplateId: string | null
+  /** Final rule for the project; the template only provides a reference default. */
+  tagSingle: boolean
   archivedAt: string | null
   lastActivityAt: string | null
   createdAt: string
@@ -51,6 +53,8 @@ export interface TodoTagTemplate {
   id: string
   name: string
   builtin: boolean
+  /** Reference default for new projects; a project's own tagSingle wins. */
+  singleTag: boolean
   items: TodoTag[]
 }
 
@@ -97,12 +101,14 @@ export interface NewProjectInput {
   title: string
   description?: string
   tagTemplateId?: string | null
+  tagSingle?: boolean
 }
 
 export interface TodoProjectPatch {
   title?: string
   description?: string
   tagTemplateId?: string | null
+  tagSingle?: boolean
 }
 
 export interface NewTodoInput {
@@ -143,6 +149,7 @@ export function createLegacyDefaultProject(now = new Date().toISOString()): Todo
     title: 'Default Project',
     description: 'Permanent project for this workspace.',
     tagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
+    tagSingle: false,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -270,6 +277,7 @@ export function sanitizeTodoProject(
     title: title.slice(0, 120),
     description: typeof value.description === 'string' ? value.description.slice(0, 2000) : '',
     tagTemplateId,
+    tagSingle: value.tagSingle === true,
     archivedAt,
     lastActivityAt: validTimestamp(value.lastActivityAt),
     createdAt: validTimestamp(value.createdAt) ?? now,
@@ -316,7 +324,13 @@ export function sanitizeTodoTagTemplate(raw: unknown): TodoTagTemplate | null {
     items.push(item)
   }
 
-  return { id, name: name.slice(0, 80), builtin: false, items }
+  return {
+    id,
+    name: name.slice(0, 80),
+    builtin: false,
+    singleTag: value.singleTag === true,
+    items
+  }
 }
 
 export function sanitizeTodoTagTemplates(raw: unknown): TodoTagTemplate[] {

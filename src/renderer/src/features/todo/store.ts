@@ -403,6 +403,21 @@ function resolveTagTemplateId(value: string | null | undefined): string | null {
   return tagTemplateById.value.has(value) ? value : defaultTagTemplateId()
 }
 
+function projectTagSingle(projectId: string | null): boolean {
+  const project = projectId ? projectById.value.get(projectId) : activeProject.value
+  return Boolean(project?.tagSingle)
+}
+
+function trimProjectTaskTags(projectId: string): void {
+  const now = new Date().toISOString()
+  for (const node of state.items) {
+    if (!isTodoTask(node) || node.projectId !== projectId) continue
+    if (node.tagIds.length <= 1) continue
+    node.tagIds = node.tagIds.slice(0, 1)
+    node.updatedAt = now
+  }
+}
+
 export function createProject(input: NewProjectInput): TodoProject | null {
   if (!state.loaded) return null
   const title = input.title.trim()
@@ -410,11 +425,15 @@ export function createProject(input: NewProjectInput): TodoProject | null {
 
   const now = new Date().toISOString()
   const tagTemplateId = resolveTagTemplateId(input.tagTemplateId)
+  const template = tagTemplateId ? tagTemplateById.value.get(tagTemplateId) : null
+  const tagSingle =
+    input.tagSingle === undefined ? Boolean(template?.singleTag) : input.tagSingle
   const project: TodoProject = {
     id: createTodoId(),
     title: title.slice(0, 120),
     description: input.description?.trim().slice(0, 2000) ?? '',
     tagTemplateId,
+    tagSingle,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -469,6 +488,11 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
     project.tagTemplateId = tagTemplateId
     if (tagTemplateId) state.lastTagTemplateId = tagTemplateId
   }
+  if (patch.tagSingle !== undefined) {
+    project.tagSingle = patch.tagSingle
+    // The project rule is final: turning it on trims existing tasks to one tag.
+    if (project.tagSingle) trimProjectTaskTags(project.id)
+  }
   project.updatedAt = new Date().toISOString()
   scheduleSave()
   return true
@@ -482,6 +506,7 @@ export function createTagTemplate(name = 'New template'): TodoTagTemplate | null
     id: createTagTemplateId(),
     name: name.trim().slice(0, 80) || 'New template',
     builtin: false,
+    singleTag: false,
     items: []
   }
   state.tagTemplates.push(template)
@@ -515,6 +540,7 @@ export function duplicateTagTemplate(id: string): TodoTagTemplate | null {
     id: createTagTemplateId(),
     name: `${source.name} copy`.slice(0, 80),
     builtin: false,
+    singleTag: source.singleTag,
     items: source.items.map((item) => ({ ...item, id: createTagItemId() }))
   }
   state.tagTemplates.push(copy)
@@ -644,12 +670,13 @@ export function createNode(input: NewTodoInput): TodoNode | null {
   if (type === 'group') {
     node = { ...base, type: 'group' }
   } else {
+    const tagIds = sanitizeTagIds(input.tagIds, projectTemplateTagIds(project.id))
     node = {
       ...base,
       type: 'task',
       status: 'open',
       priority: isTodoPriority(input.priority) ? input.priority : 'normal',
-      tagIds: sanitizeTagIds(input.tagIds, projectTemplateTagIds(project.id)),
+      tagIds: project.tagSingle ? tagIds.slice(0, 1) : tagIds,
       dueStartDate: isValidDueDate(input.dueStartDate) ? input.dueStartDate : null,
       dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
       createdDate: localDateISO(nowDate),
@@ -680,7 +707,8 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   if (isTodoTask(node)) {
     if (patch.priority !== undefined) node.priority = patch.priority
     if (patch.tagIds !== undefined) {
-      node.tagIds = sanitizeTagIds(patch.tagIds, knownTagIds.value)
+      const next = sanitizeTagIds(patch.tagIds, knownTagIds.value)
+      node.tagIds = projectTagSingle(node.projectId) ? next.slice(0, 1) : next
     }
     if (patch.dueStartDate !== undefined) {
       node.dueStartDate = isValidDueDate(patch.dueStartDate)
@@ -705,7 +733,8 @@ export function setTaskTags(id: string, tagIds: readonly string[]): boolean {
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
   if (node.status === 'done') return false
-  node.tagIds = sanitizeTagIds(tagIds, knownTagIds.value)
+  const next = sanitizeTagIds(tagIds, knownTagIds.value)
+  node.tagIds = projectTagSingle(node.projectId) ? next.slice(-1) : next
   node.updatedAt = new Date().toISOString()
   scheduleSave()
   return true
