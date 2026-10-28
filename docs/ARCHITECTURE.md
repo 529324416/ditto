@@ -1,0 +1,657 @@
+# Architecture / Stages 1–3
+
+Stage 1 established the theme/page contract, module data split and minimal tool
+layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
+the Workspace data layer, module migration/backups and full workspace
+export/import.
+
+## Active surface
+
+Only two theme experiences are exposed:
+
+- Business — default; shared Library / Settings / Module Shell, plus its TODO page.
+- Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
+
+The five checkpoint themes remain in the repository, but their CSS, fonts and
+Dashboard components are no longer imported by the active renderer entry. They
+are not part of the active bundle and cannot be selected at runtime.
+
+## Desktop shell lifecycle
+
+- The main process owns one `BrowserWindow` and one `Tray` icon.
+- Closing the window hides it to the tray instead of quitting; `window-all-closed`
+  is intentionally a no-op so the process keeps running in the background.
+- Left-clicking the tray icon restores and focuses the window.
+- Right-clicking the tray icon opens the native menu: `Show Ditto` restores the
+  window and `Quit Ditto` is the only UI path that sets `isQuitting` and exits.
+- macOS `activate` and the `second-instance` handler both restore a hidden window.
+- The tray icon is `build/tray.png`, imported with electron-vite's `?asset` and
+  emitted into `out/main/chunks/` so it is packaged with the main-process bundle.
+- `before-quit` and the window's Windows `session-end` event both set
+  `isQuitting`, so system quit/shutdown is not blocked by the hide-to-tray handler.
+
+## Layers
+
+```text
+Renderer shell + Theme Experience
+        ↓
+Feature layer
+  Tasks / TODO (implemented)
+  reminders / notes / focus (next)
+        ↓ uses narrow contracts
+Tool layer
+  WorkspaceManager (implemented)
+  JsonDocumentStore (implemented)
+  File / AI / Notifier / Timer (later)
+        ↓ implemented by
+Main process adapters + typed preload IPC
+```
+
+Rules:
+
+- Themes own composition and tokens, never domain state.
+- Features own schemas, commands, validation and feature state.
+- Features use tools through interfaces; they do not call `fs` or Electron APIs
+  directly.
+- Main-process tools own filesystem access, path validation and atomic writes.
+- Modules are always workspace-scoped; app settings and appearance stay application-global.
+- UI never receives arbitrary filesystem paths from a feature.
+- Shared theme stores are single instances; Business/Sci-Fi render the same data.
+
+## Workspace data layer
+
+Files:
+
+- contracts: `src/shared/workspace.ts`, `src/shared/app.ts`
+- local repository: `src/main/tools/workspace-manager.ts`
+- renderer state: `src/renderer/src/stores/workspace.ts`
+- module data client: `src/renderer/src/stores/moduleData.ts`
+- module migration registry: `src/renderer/src/features/data/module-migrations.ts`
+- titlebar switcher: `src/renderer/src/components/WorkspaceSwitcher.vue`
+- Settings data panel: `src/renderer/src/components/WorkspaceDataPanel.vue`
+
+Workspace is a user-owned folder plus a logical data boundary; it is not a
+specific database engine. A future cloud adapter can implement the same
+repository shape without changing feature modules.
+
+Local layout:
+
+```text
+<userData>/
+  workspaces/
+    registry.json
+    Local Workspace/       # automatic default only
+  documents/               # legacy pre-workspace documents, imported once
+
+<any user-selected folder>/
+  workspace.json
+  modules/
+    todos.json             # module-owned layout; TODO currently uses one file
+  backups/
+    todos-3-<timestamp>.json
+```
+
+Lifecycle:
+
+- the registry stores id, absolute rootPath and lastOpenedAt; workspace names are
+  derived from the folder basename, never stored separately
+- on first launch, create `Local Workspace` if the registry has no workspace
+- import legacy `<userData>/documents/*.json` into that default workspace once
+- expose the current workspace through `window.ditto.workspace`
+- `window.ditto.documents` operates on the current workspace's `modules/`
+- switching flushes pending module writes first, then reloads module stores
+- `OPEN / NEW FOLDER` validates the selected folder:
+  - empty folder → initialize `workspace.json`, `modules/`, `backups/`
+  - folder with a valid `workspace.json` → open and register it
+  - non-empty folder without a valid manifest → reject with a reason
+- importing a `.ditto` bundle also asks for an empty destination folder; the
+  folder name becomes the imported workspace name
+- moving or renaming a workspace folder is the user's responsibility; selecting
+  the moved folder again relocates its registry entry by workspace id
+- a workspace whose folder is missing stays in the registry with
+  `available: false`; selecting its row opens a folder picker and only accepts a
+  `workspace.json` whose id matches the missing entry
+- a non-current workspace can be removed from the registry without deleting its
+  folder or data; the active workspace must be switched first
+- Workspace data is never copied into userData; userData only owns the registry,
+  the sync config and the automatic fallback workspace
+- an existing registered path that no longer resolves is not silently recreated
+
+Persistence and migration:
+
+- registry and workspace manifest each carry a schema version
+- module documents keep their own schema version
+- module migrations run before hydration and on import
+- a module write that increases schemaVersion first copies the previous module
+  document into the workspace `backups/` directory
+- migration failure does not overwrite the original document
+- invalid JSON or invalid workspace manifests are treated as errors; manual
+  editing is not a supported data path
+- TODO still normalizes internal references during migration, but this is not a
+  promise to repair hand-edited files
+
+Workspace bundle:
+
+```json
+{
+  "format": "ditto.workspace",
+  "formatVersion": 1,
+  "appId": "dev.ditto.desktop",
+  "appVersion": "0.1.0",
+  "exportedAt": "...",
+  "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
+  "modules": [
+    { "id": "todos", "schemaVersion": 3, "updatedAt": "...", "data": {} }
+  ]
+}
+```
+
+- exports contain every module in the current workspace and record the folder
+  name as the workspace name
+- imports create a workspace in the selected empty folder; the current workspace
+  is never overwritten
+- known older module schemas migrate before the main process writes anything
+- unknown modules, future schema versions, malformed envelopes and non-empty
+  destination folders fail the import and leave no partial workspace
+- workspace IDs are UUIDs and exports contain no machine-specific paths, keeping
+  the format suitable for a future cloud backend
+- module storage layout inside `modules/` is module-owned; the shared JSON
+  document adapter currently uses flat `<module>.json` files, and a future
+  module may introduce its own layout behind a module adapter
+
+Module data bundle:
+
+```json
+{
+  "format": "ditto.module",
+  "formatVersion": 1,
+  "appId": "dev.ditto.desktop",
+  "appVersion": "0.1.0",
+  "exportedAt": "...",
+  "workspaceName": "Client Work",
+  "module": { "id": "todos", "schemaVersion": 3, "updatedAt": "...", "data": {} }
+}
+```
+
+- exported from Settings → `MODULE DATA`; file extension `.ditto-module`
+- import validates the file and migrates the module to the current schema
+- import asks `Merge` or `Replace`:
+  - merge keeps current data and appends the incoming task tree, assigning new
+    ids and remapping incoming parentId references
+  - replace overwrites that module in the current workspace
+- both modes create a versioned backup of the previous module first
+- after import, the registered renderer module reload hook runs (`todos` reloads
+  the TODO store)
+- `BACKUPS` in Settings lists current-workspace backup documents; restore
+  validates the envelope, backs up the current module again, then writes the
+  selected backup
+- restore and module import use native confirmation dialogs
+- module IPC is exposed as `window.ditto.moduleData`
+
+Cloud sync:
+
+- `CloudSyncAdapter` is implemented by the current workspace manager
+- the implemented adapter is a **folder adapter**, so a OneDrive/Dropbox synced
+  folder works without a vendor SDK
+- sync config lives in `<userData>/workspaces/sync.json`; remote snapshots are
+  `ditto-workspace-<workspace-id>.ditto` in the linked folder
+- modes are manual Push / Pull; no background daemon
+- status is derived from local manifest timestamp, remote snapshot timestamp and
+  the last common sync baseline:
+  - `local-only`, `clean`, `local-ahead`, `remote-ahead`, `conflict`, `error`
+- Push overwrites the cloud snapshot after native confirmation
+- Pull replaces current modules after native confirmation and copies the entire
+  previous `modules/` directory to `backups/cloud-<timestamp>/`
+- Pull returns module ids and reloads registered modules
+- a hosted provider (WebDAV/S3/custom API) can implement `CloudSyncAdapter`
+  without changing the UI or module contracts
+
+Windows identity:
+
+- `appId`: `dev.ditto.desktop`
+- `productName` / app name: `Ditto`
+- package `build` config mirrors the same identity
+- packaged userData stays under the Ditto application data directory
+
+## Theme contract
+
+`src/renderer/src/themes/experiences.ts` exports:
+
+```ts
+interface ThemeExperience {
+  dashboard: Component
+  homeLabel: string
+  library?: Component
+  settings?: Component
+  moduleShell?: Component
+}
+```
+
+Hosts use `themePage(themeId, page)`. There are no host-level `if (themeId ===
+'scifi')` branches. A page with no override falls back to the shared Business
+implementation.
+
+Adding a theme now means:
+
+1. Register `available` metadata and modes in `src/shared/theme.ts`.
+2. Add token CSS and import it in `main.ts`.
+3. Add a `ThemeExperience`; provide a dashboard and optionally page overrides.
+4. Add visual preview styles if the theme switcher needs a custom thumbnail.
+
+## Module registry
+
+`src/shared/modules.ts` is the domain registry. It contains only IDs, names,
+descriptions, tags and route helpers. It has no Vue, icons or demo numbers.
+
+`src/renderer/src/data/modules.ts` merges domain definitions with presentation
+metadata:
+
+- icon
+- display index
+- demo metric / unit / metric label
+
+Those demo metrics are still presentation fixtures. A real feature must source
+its metrics from a feature store; they are not domain state.
+
+A future module registration will be:
+
+1. Add a `ModuleDefinition` to the shared domain registry.
+2. Add presentation metadata for Library / Dashboards.
+3. Add a feature store and route/view.
+4. Register its theme-specific feature views in `features/index.ts`.
+
+## Module feature views
+
+`src/renderer/src/features/index.ts` maps a module + theme to a full page:
+
+```ts
+moduleFeaturePage(moduleId, themeId): Component | undefined
+```
+
+If a view exists, `ModuleView` renders it directly. Otherwise it falls back to
+the theme's Module Shell or the shared placeholder. Tasks currently provides:
+
+- business → `views/todo/TodoBusinessView.vue`
+- scifi → `views/todo/TodoSciFiView.vue`
+
+Both consume `useTodoView()`, which exposes the same shared store and actions.
+
+## Feature: Tasks / TODO
+
+Files:
+
+- model and sanitizers: `renderer/src/features/todo/model.ts`
+- repository: `renderer/src/features/todo/repository.ts`
+- headless store: `renderer/src/features/todo/store.ts`
+- view state: `renderer/src/features/todo/useTodoView.ts`
+- active metrics: `renderer/src/features/todo/metrics.ts`
+- browse mode: `renderer/src/features/todo/browse-mode.ts`
+- stats builder / adapter: `stats.ts`, `useTodoStats.ts`
+- Gantt builder / adapter: `gantt.ts`, `useTodoGantt.ts`
+- Calendar builder / adapter: `calendar.ts`, `useTodoCalendar.ts`
+- Focus / Kanban builders: `focus.ts`, `kanban.ts`; adapters: `useTodoFocus.ts`, `useTodoKanban.ts`
+- pages: `renderer/src/views/todo/`
+- shared project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`
+- shared filter menu: `TodoFilterSelect.vue`
+- shared browse switch: `TodoModeSwitch.vue`
+- shared themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`
+- completed-task read-only card: `TodoCompletedTaskCard.vue`
+- stats presentation: `TodoStatsView.vue`, `TodoProjectActivityChart.vue`,
+  `TodoProjectRanking.vue`
+- Gantt presentation: `TodoGanttView.vue`
+- Calendar presentation: `TodoCalendarView.vue`
+- Kanban presentation: `TodoKanbanView.vue`
+- Dashboard widget host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
+- shared heatmap: `components/CompletionHeatmap.vue`
+
+Data model:
+
+- outer unit: `TodoProject` with `id`, `title`, `description`, `archivedAt`, `lastActivityAt`, timestamps
+- every Workspace has one permanent `project-default`; it cannot be deleted or archived
+- conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`; implemented as a discriminated union, not serialized classes
+- every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `collection`, `createdAt`, `updatedAt`
+- `Task` adds `status`, `priority`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`
+- `dueStartDate`, `dueDate`, `createdDate` and `completedDate` are calendar dates in `YYYY-MM-DD`; `completedAt` remains an ISO timestamp for activity metrics
+- `createdDate` is assigned when the Task is created; completing writes `completedDate`, reopening clears both `completedDate` and `completedAt`
+- `dueStartDate` is optional and edited manually; Gantt falls back to `createdDate` when absent
+- `dueDate` is optional; Gantt falls back to `completedDate` when absent and excludes open tasks with neither end date
+- `TaskGroup` adds no task fields; it is a container and derives progress from leaf tasks
+- nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root)
+- the renderer builds `childrenByParent`, effective collection and group progress maps from that list
+- the current project scopes the visible roots, stats and task mutations
+
+Project lifecycle:
+
+- the vertical project rail selects, creates, edits, deletes, archives and restores projects
+- project name and description are edited through `TodoProjectModal`; deletion asks for confirmation
+- archive moves a project out of the active list into the archived view; its tasks become read-only
+- restore clears `archivedAt`, selects the project again and re-enables task mutations
+- deleting a project cascades to its nodes; the permanent default project is protected in the store
+- dashboard/ticker metrics count only non-archived projects
+
+TaskGroup behavior:
+
+- any TaskGroup can contain Tasks and other TaskGroups; nesting is unbounded
+- clicking a group row selects it and toggles expansion; the chevron toggles without changing selection
+- a group property panel exposes `ADD SUBTASK`, which opens the shared modal with `parentId`
+- group rows use a folder mark, `GROUP` badge and a different surface tint
+- groups are structure only: they have no independent completion state or completion checkbox
+- groups have no priority or due date; editing is limited to title, notes and root collection
+- deleting a group cascades to all descendants
+
+Moving and ordering:
+
+- rows are HTML5 draggable
+- dropping on the upper/lower edge of a row orders before/after it within that row's parent
+- dropping on the middle band of a Group moves the node inside that Group
+- the root drop zone detaches a node back to root
+- `moveNode` changes only `parentId` plus the flat sibling position; the subtree follows automatically
+- `canMoveNode` rejects self/descendant targets, so a Group can never be moved into its own subtree
+- only Groups can be parents; moving into a Group clears the node's stored collection
+- dropping into a collapsed Group expands that Group
+- dragging a Task or TaskGroup onto another active Project in the rail calls `moveNodeToProject`
+- the moved node becomes a root of the target Project and its whole subtree receives the target `projectId`
+- source/target Project `updatedAt` values are refreshed; archived Projects reject the move
+
+Task editing:
+
+- the property panel has no explicit Save button
+- title saves on Enter or blur; an empty title is rejected, the stored title is kept and the draft reverts
+- notes save on Ctrl/Cmd+Enter or blur; whitespace-only notes are stored as an empty string
+- priority, expected start, due date and collection save on their change/commit events
+- task expected start / due date use the themed `TodoDatePicker.vue`; both are clearable, and the
+  due field opens its popover right-aligned inside the detail column
+- `EXPECTED START` is editable per Task; empty means "use created date" in the Gantt
+- a completed Task renders a read-only detail card instead of the edit form; the card shows title,
+  notes, priority, Project, effective collection and all four dates
+- editing a completed Task requires `REOPEN TO EDIT`; `updateNode` also rejects patches while the
+  Task is done so the rule cannot be bypassed by the UI
+- completed TaskGroups are not covered by this rule; they remain editable and continue to derive
+  completion from descendants
+- archived Projects keep the panel read-only and expose only the restore action
+
+Completion heatmap:
+
+- data builder: `features/todo/heatmap.ts` (pure, no Vue/store imports)
+- store adapter: `features/todo/useTodoHeatmap.ts`
+- presentational component: `components/CompletionHeatmap.vue`
+- window: trailing 12 calendar months ending today; the oldest month drops after a month rollover
+- scope: all Tasks in the Workspace, regardless of Project or archive state
+- counts use `completedDate`; reopened tasks have no completion count
+- `maxDaily` is the largest single-day count in the window; `count > 0` maps to levels 1-4 with
+  `ceil(sqrt(count / maxDaily) * 4)`, while `count = 0` stays level 0
+- each month is a 7-row grid filled sequentially from day 1: each column is one consecutive
+  7-day block, with no weekday alignment and no leading blanks; only the final column can have
+  transparent tail cells
+- square day cells: 8x8 px at wide widths, 6x6 px below 1280 px, with a 1.5 px radius; the stats
+  page opts into a 14x14 px large mode (10x10 below 1280 px, 8x8 below 1000 px)
+- the Task pages render the bare heatmap inside the header's middle column; the Dashboard or
+  future surfaces can use the framed default mode
+- Business uses the theme accent for levels; Sci-Fi uses the red accent with a restrained
+  `box-shadow` bloom on level 2-4 cells
+- month labels use short month + two-digit year (`NOV '25`) so twelve blocks fit in the header
+  without wrapping at the default window width
+- the composable refreshes the window once a minute so midnight / month rollover is picked up
+  without a reload
+- the component only consumes data; Dashboard or future surfaces can reuse the builder + component
+
+Browse modes:
+
+- `features/todo/browse-mode.ts` owns the shared mode ref and localStorage key
+  `ditto:tasks:browse-mode`
+- modes are currently `edit`, `kanban`, `stats`, `gantt` and `calendar`
+- the mode switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
+- each theme view keeps the top bar and branches its body: `edit` renders the existing editor,
+  `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders
+  `TodoCalendarView`, and `kanban` renders `TodoKanbanView` with the active theme variant
+- switching modes resets the Task page scroll container to the top
+- mode is a UI preference and never enters the Workspace document
+
+Global stats:
+
+- data builder: `features/todo/stats.ts` (pure, no Vue/store imports)
+- store adapter: `features/todo/useTodoStats.ts`; refreshes the date window once a minute
+- page: `views/todo/TodoStatsView.vue`; section components:
+  `TodoProjectActivityChart.vue`, `TodoProjectRanking.vue`
+- scope: all Tasks in the current Workspace; the heatmap and totals include archived Projects
+- totals: DONE / TOTAL, completion %, OPEN, DUE TODAY / OVERDUE, active and archived Project counts
+- peaks: maximum single-day completions, maximum consecutive-7-day completions, the active-day
+  count and current / longest completion streak, all inside the trailing 12-month window
+- momentum: `recent7` = completions in the last seven days; `max7` = maximum completion count in
+  any seven consecutive days in the window; `activityRate = round(recent7 / max7 * 100)`
+- other momentum values: previous seven days, delta, and 30-day average completions per day
+- 7-day windows are true sliding windows, not calendar-week buckets
+- project activity: each Project carries `lastActivityAt`; it is touched by Task completion /
+  reopen, Task or group creation, Task or group deletion and clear-completed
+- `lastActivityAt` intentionally ignores title, notes, priority, due-date, collection and project
+  metadata edits; task moves are not counted as activity in this version
+- legacy / imported Projects without the field fall back to the latest task `createdAt` or
+  `completedAt`; otherwise editing metadata cannot reorder the activity chart
+- the activity bar chart shows the 10 most recently active Projects with at least one Task, sorted by
+  `lastActivityAt`; bars show total Tasks with DONE / OPEN segments and mark archived Projects
+- completion ranking covers active Projects with at least one Task, sorted by completion percentage;
+  the list shows the first 10 and expands to all active Projects
+- Project completion is `round(done / total * 100)`; archived Projects are excluded from ranking
+
+Gantt:
+
+- data builder: `features/todo/gantt.ts` (pure, no Vue/store imports)
+- session adapter: `features/todo/useTodoGantt.ts`; range, scope and length mode are kept for the
+  current app session and are not written to `todos.json`
+- page: `views/todo/TodoGanttView.vue`
+- themed toolbar controls: `TodoSelect.vue` for Project scope and `TodoDatePicker.vue` for
+  FROM / TO; the Gantt does not use native `<select>` or date-picker popups
+- scope: `ALL PROJECTS` grouped by Project, or one Project selected from the Gantt toolbar;
+  archived Projects are included and tagged `ARCHIVED`
+- length modes:
+  - `PLANNED`: `dueStartDate ?? createdDate → dueDate ?? completedDate`; includes open Tasks when
+    they have an expected end, and completed Tasks; Tasks with neither expected nor actual end are
+    excluded
+  - `ACTUAL`: `createdDate → completedDate`; only completed Tasks are included
+  - if the computed end is before the start, the bar is clamped to one day
+- time range:
+  - inclusive `FROM` / `TO` themed date pickers with month/year navigation
+  - presets: `THIS MONTH`, `LAST 3M`, `THIS YEAR`, `ALL`
+  - default range is the current calendar month
+  - `ALL` uses the builder's pre-range bounds for the active scope and length mode
+  - bars crossing the range are clipped to the range edges; tasks outside are omitted
+- rows: leaf Tasks only, grouped by Project in global mode; sorted by effective start date
+- timeline: day-accurate, month headers, horizontal scrolling, sticky left label column and sticky
+  header; day width is bucketed from the range length
+- read-only: no drag, resize, dependency editing or date mutation
+- theme variants share the page; Business uses the accent fill, Sci-Fi uses the red fill with a
+  restrained bloom
+- range/scope/length state survives switching EDIT / STATS / GANTT but resets when the app restarts
+
+Calendar:
+
+- data builder: `features/todo/calendar.ts` (pure, no Vue/store imports)
+- session adapter: `features/todo/useTodoCalendar.ts`; current month and selected day are kept for
+  the current app session and are not written to `todos.json`
+- page: `views/todo/TodoCalendarView.vue`
+- layout: Header, then a two-column body — roughly 80% month calendar and the remaining column for
+  the selected-day status and cards
+- calendar: Monday-first week, 7 columns, dynamic 4/5/6 week rows; adjacent-month days are displayed
+  muted and disabled and never contribute counts
+- month controls: previous month, next month and `TODAY`; default month/day is the current month and
+  today
+- scope: all Projects in the current Workspace, including archived Projects
+- three daily metrics:
+  - `START`: `dueStartDate ?? createdDate`
+  - `END`: `dueDate` only
+  - `DONE`: `completedDate`
+  - a Task can match several metrics on the same day; it still produces one card with multiple tags,
+    while each metric count is incremented independently
+- day cell: date number plus START / END / DONE counts; today and selected day have distinct states
+- right column: fixed selected-day header and three-metric status, followed by an internally scrolling
+  card list. The page itself must not scroll because of card volume.
+- cards: title, notes, Project title, archived marker and metric tags
+- ephemeral state: month and selected day survive browse-mode switches but reset when the app restarts
+
+Kanban / Focus:
+
+- data builder: `features/todo/focus.ts` (pure) and `features/todo/kanban.ts`
+- store adapters: `useTodoFocus.ts`, `useTodoKanban.ts`
+- scope: leaf Tasks from non-archived Projects; completed Tasks are excluded from the board and only
+  counted in `DONE TODAY`
+- due buckets: `OVERDUE`, `TODAY`, `NEXT 3 DAYS`, `NEXT 7 DAYS`, `LATER`, `NO DATE`
+- `focusScore = priorityWeight * 2 + urgencyWeight`:
+  - priority: high 3, normal 2, low 1
+  - urgency: overdue 10, today 7, next3 4, next7 2, later 1, none 0
+- columns are ordered by due bucket; cards within a column are sorted by score, due date, priority,
+  created date and title
+- `TodoKanbanView.vue` is read-only: clicking a card opens the Task in EDIT, switches to its Project
+  and clears the EDIT filter so the selected Task is visible
+- Dashboard `TASK FOCUS` uses the same focus builder but only shows coarse counts and up to
+  three items; the whole block is a single link to Tasks → KANBAN, with no nested action
+- the board and Dashboard Focus intentionally exclude archived Projects
+
+Dashboard summary widgets:
+
+- contract / registry: `features/dashboard/summary.ts`
+- host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
+- a module owns its widget component and receives only `variant`; Dashboard owns placement
+- current widget: `DashboardTaskFocusWidget.vue` (`tasks-focus`)
+- Hot is intentionally not registered yet; adding it later should only add a registry entry and a
+  Dashboard slot, not import Hot internals into the Dashboard
+- Dashboard remains a coarse overview; detailed task work stays in Tasks
+
+TODO module contract:
+
+- theme pages (`TodoBusinessView.vue`, `TodoSciFiView.vue`) own the top bar and mount one browse
+  surface at a time; shared mode state is the only switch between them
+- EDIT reads/writes through `useTodoView` + the store; STATS, GANTT, CALENDAR and KANBAN are
+  read-only consumers (KANBAN can navigate into EDIT but does not mutate Task data)
+- Dashboard Focus is a dashboard summary consumer; it never becomes a second task editor
+- completed Tasks are read-only at both the view and store layer; `toggleTask` is the only way back
+  to an editable state
+- new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
+  presentational Vue files should not mutate the document
+- persisted data: schema 8 Tasks with `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
+  `filter` at document root; Project `lastActivityAt`
+- ephemeral UI: browse mode in localStorage; Gantt range/scope/length in a session composable;
+  Calendar month/selected day in a session composable
+- archived Projects: editable views are read-only; stats totals include them but ranking omits them;
+  Gantt and Calendar include them with an `ARCHIVED` marker
+- adding a new browse mode requires: extend `TODO_BROWSE_MODES`, add the switch option, add a branch
+  in both theme pages, and add the new surface; do not duplicate the top bar
+- further detail for any surface should be documented here first; the large theme views remain a
+  layout shell rather than the source of truth for data behavior
+
+Collections:
+
+- collection is a root-only attribute
+- a root Task can define its collection directly
+- a root TaskGroup's collection overrides the effective collection for its entire branch
+- nested Tasks and TaskGroups inherit the root group's collection; their stored collection is `null`
+- collection options are derived from root nodes, sorted by name
+- empty collections are not persisted separately; empty TaskGroups are persisted as nodes
+
+Persistence:
+
+- document key `todos` via `window.ditto.documents`, scoped to the current Workspace
+- schema version `8`: `{ projects, items, filter }`; items carry `projectId`, Tasks carry
+  `dueStartDate`, `createdDate` and `completedDate`, Projects carry `lastActivityAt`
+- v7 data receives `dueStartDate: null`; v6 data receives `lastActivityAt` seeded from each Project's
+  latest task `createdAt` / `completedAt`; v5 data receives the default document filter; v4 data
+  receives derived calendar dates; v3 data (flat items without projects) migrates into the permanent
+  default project; v2/v1 data follow the earlier chain first
+- migration chain: v1 → v2 adds collection, v2 → v3 adds node type/parentId, v3 → v4 adds Projects,
+  v4 → v5 adds Task date fields, v5 → v6 adds the document filter, v6 → v7 adds Project activity
+  timestamps, v7 → v8 adds the optional Task expected start date
+- filter mutations use the same debounced persist path as task changes, so closing the app preserves the current TODO view
+- migration writes create a versioned backup in the Workspace `backups/` directory
+- sanitize on load; 120 character project title, 2000 character description, 200 character node title, 80 character collection, 4000 character notes
+- a default project is created on first load when the document or project list is missing
+- invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
+- mutations trigger a short debounced write; UI stays optimistic
+- switching Workspace flushes pending writes before the main process changes scope
+
+Filtering:
+
+- all filters operate inside the active Project
+- string search across title, notes and effective collection
+- status: ALL / OPEN / DONE
+- priority: ALL / HIGH / NORMAL / LOW
+- collection: ALL / UNGROUPED / named collection
+- groups appear when their own text/collection matches or when a descendant matches
+- active filters auto-expand groups so matching descendants remain visible
+- filter state lives at the document root as `filter: { status, priority, collection, query }`
+- the store is the single source of truth for filters; `useTodoView` exposes computed bindings and writes changes back through `updateFilter`
+- the document filter is restored on app start and when switching Workspace
+- the right-side `FILTER STATE` panel displays the current filters and a `REFRESH` button resets them
+- selecting a Task or TaskGroup hides `FILTER STATE` and `LOCAL PROGRESS` so the right column stays focused on the editor
+- priority and collection filters use `TodoFilterSelect`, a theme-aware custom menu (no native white popup)
+- selection clears when the selected node leaves the visible set or the active Project changes
+
+Creation:
+
+- `NEW TASK` / `NEW NODE` opens a root modal for the active Project
+- the modal can switch between `TASK` and `TASK GROUP`
+- `ADD SUBTASK` opens the same modal with the selected group as parent
+- when a parent is present, the collection field is replaced by a read-only inherited collection
+- Enter submits; Esc closes; title is required
+- archived Projects hide the creation actions and reject node mutations in the store
+
+## Tool layer
+
+### JsonDocumentStore
+
+- Root: `<current-workspace-folder>/modules`
+- Contract: `src/shared/documents.ts`
+- Main adapter: `src/main/tools/json-document-store.ts`
+- Workspace facade: `src/main/tools/workspace-manager.ts`
+- Renderer client: `src/renderer/src/tools/documents.ts`
+- IPC bridge: `window.ditto.documents`
+- Scope: the active workspace only; switching reloads module stores
+
+API:
+
+```ts
+read<T>(key): Promise<JsonDocument<T> | null>
+write<T>(key, data, options?): Promise<JsonDocument<T>>
+delete(key): Promise<void>
+list(): Promise<string[]>
+```
+
+Constraints and guarantees:
+
+- flat key pattern `^[a-z0-9][a-z0-9._-]{0,63}$`
+- no absolute or traversal paths
+- 2 MB serialized limit
+- schema version and ISO `updatedAt`
+- previous document copied to `.bak` on overwrite
+- schema upgrades also create a versioned workspace backup before writing
+- temp-file write followed by rename; copy fallback on Windows
+- storage stays inside the active workspace folder
+
+This is intentionally not a general file editor. It is a small persistence tool
+for feature state. File-editing and AI tools will be added only when a feature
+needs them.
+
+## Not in this stage
+
+- hosted cloud provider APIs (WebDAV/S3/custom) and background automatic sync
+- automatic conflict merge
+- automatic missing-path repair (manual locate is implemented)
+- AI provider or prompt pipeline
+- notification / alarm scheduler
+- arbitrary filesystem browsing or editing
+- functional Reminders / Notes / Focus / Files / System modules
+- deletion of checkpoint themes
+
+## Next stage
+
+Data stage 2:
+
+1. hosted cloud provider adapter and background sync
+2. automatic conflict merge policy
+3. optional workspace clone/delete flows
+
+Then continue the feature layer one module at a time:
+
+1. Reminders — scheduler/notification tool contract first
+2. Notes — document tool / editor surface
+3. Focus — timer state and session history
+4. Files — scoped file tool, not generic filesystem access
+5. System — real runtime metrics

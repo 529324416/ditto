@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c7d0c9" />
+      <stop offset="0.42" stop-color="#d8d8cc" />
+      <stop offset="0.7" stop-color="#b6c0ba" />
+      <stop offset="1" stop-color="#7e948f" />
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff4d9" stop-opacity="0.92" />
+      <stop offset="0.35" stop-color="#f4e3c5" stop-opacity="0.36" />
+      <stop offset="1" stop-color="#f4e3c5" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7d9491" />
+      <stop offset="0.45" stop-color="#637e7d" />
+      <stop offset="1" stop-color="#405b5b" />
+    </linearGradient>
+    <linearGradient id="cliff" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#303a35" />
+      <stop offset="0.58" stop-color="#202925" />
+      <stop offset="1" stop-color="#111816" />
+    </linearGradient>
+    <linearGradient id="concrete" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c8c2b4" />
+      <stop offset="0.5" stop-color="#958f84" />
+      <stop offset="1" stop-color="#5a5b55" />
+    </linearGradient>
+    <linearGradient id="window" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#435653" />
+      <stop offset="1" stop-color="#1c2726" />
+    </linearGradient>
+    <radialGradient id="mist" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#dbe1d8" stop-opacity="0.3" />
+      <stop offset="1" stop-color="#dbe1d8" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="46%" r="72%">
+      <stop offset="0.42" stop-color="#080b0b" stop-opacity="0" />
+      <stop offset="1" stop-color="#080b0b" stop-opacity="0.58" />
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="13" />
+    </filter>
+    <filter id="softLight" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="3" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.11" />
+      </feComponentTransfer>
+    </filter>
+    <filter id="treeSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.4" />
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)" />
+  <circle cx="1510" cy="190" r="390" fill="url(#sun)" />
+  <ellipse cx="760" cy="560" rx="540" ry="190" fill="url(#mist)" />
+
+  <g filter="url(#soft)" opacity="0.78">
+    <path d="M0 604 L210 542 L330 578 L485 526 L650 594 L770 568 L900 612 L1050 566 L1200 620 L1390 574 L1560 632 L1730 590 L1920 626 L1920 760 L0 760 Z" fill="#6f8380" />
+    <path d="M920 632 L1080 592 L1190 638 L1350 600 L1500 648 L1660 610 L1810 642 L1920 616 L1920 748 L920 748 Z" fill="#4f6664" opacity="0.7" />
+  </g>
+
+  <rect x="0" y="620" width="1920" height="460" fill="url(#sea)" />
+  <g filter="url(#softLight)" opacity="0.72">
+    <path d="M0 650 Q380 638 720 656 T1420 650 T1920 658 V676 Q1500 686 1080 676 T440 686 T0 674 Z" fill="#a7b5ad" opacity="0.28" />
+    <path d="M0 742 Q340 726 720 746 T1390 738 T1920 754 V788 Q1540 800 1120 784 T420 798 T0 782 Z" fill="#c9d2c5" opacity="0.16" />
+    <path d="M0 894 Q420 866 900 892 T1920 878 V934 Q1420 952 940 934 T0 952 Z" fill="#263d3e" opacity="0.42" />
+  </g>
+
+  <g filter="url(#soft)" opacity="0.52">
+    <ellipse cx="1080" cy="820" rx="470" ry="34" fill="#b7c6bd" />
+    <ellipse cx="1540" cy="884" rx="380" ry="24" fill="#d0d8cc" />
+    <ellipse cx="360" cy="832" rx="320" ry="28" fill="#788f89" />
+  </g>
+
+  <g filter="url(#treeSoft)">
+    <path d="M92 256 C66 380 74 520 40 688 L88 694 C112 548 112 402 146 264 Z" fill="#2a3832" opacity="0.82" />
+    <path d="M182 212 C154 352 174 514 128 688 L172 690 C214 522 202 360 236 218 Z" fill="#2c3a33" opacity="0.74" />
+    <path d="M24 304 C14 430 26 548 2 702 L32 704 C58 556 46 432 62 308 Z" fill="#26332d" opacity="0.8" />
+    <path d="M0 520 C86 478 146 462 216 490 L256 566 L0 642 Z" fill="#1f2a25" opacity="0.8" />
+  </g>
+
+  <g filter="url(#soft)">
+    <path d="M0 638 L300 598 L560 636 L700 682 L780 814 L640 1080 L0 1080 Z" fill="url(#cliff)" />
+    <path d="M0 760 L240 724 L420 758 L540 852 L460 1080 L0 1080 Z" fill="#17201c" opacity="0.86" />
+  </g>
+
+  <g filter="url(#softLight)">
+    <path d="M0 612 L510 588 L528 648 L0 688 Z" fill="url(#concrete)" opacity="0.86" />
+    <path d="M54 504 L432 478 L462 534 L84 572 Z" fill="#b9b2a4" opacity="0.7" />
+    <rect x="118" y="566" width="272" height="182" fill="url(#window)" opacity="0.9" />
+    <rect x="118" y="566" width="272" height="4" fill="#cfcabc" opacity="0.6" />
+    <rect x="126" y="572" width="4" height="174" fill="#9fa69d" opacity="0.30" />
+    <rect x="388" y="570" width="6" height="178" fill="#c4beb0" opacity="0.28" />
+    <path d="M0 682 L530 656 L548 704 L0 742 Z" fill="#8a887e" opacity="0.44" />
+    <rect x="238" y="662" width="420" height="64" fill="#8f8a7e" opacity="0.26" />
+  </g>
+
+  <g filter="url(#soft)" opacity="0.56">
+    <path d="M0 946 Q220 900 470 946 T960 940 T1480 954 T1920 930 L1920 1080 L0 1080 Z" fill="#18231f" />
+    <path d="M360 962 C390 922 440 912 480 948 C520 986 512 1032 500 1080 L330 1080 C322 1032 328 992 360 962 Z" fill="#2f3b33" />
+    <path d="M1260 960 C1310 934 1370 940 1396 984 C1420 1026 1402 1054 1378 1080 L1220 1080 C1208 1048 1218 990 1260 960 Z" fill="#24302b" opacity="0.7" />
+  </g>
+
+  <g opacity="0.22" filter="url(#softLight)">
+    <circle cx="1720" cy="360" r="4" fill="#fff6da" />
+    <circle cx="1610" cy="440" r="2.6" fill="#fff6da" />
+    <circle cx="1810" cy="290" r="2" fill="#fff6da" />
+    <circle cx="1160" cy="330" r="2.3" fill="#fff6da" />
+    <circle cx="890" cy="250" r="1.8" fill="#fff6da" />
+  </g>
+
+  <rect width="1920" height="1080" fill="url(#vignette)" />
+  <rect width="1920" height="1080" filter="url(#grain)" opacity="0.55" />
+</svg>

@@ -1,0 +1,107 @@
+/*
+ * Blackline — black blueprint / vector network skin.
+ * Dark only. White structure, cyan data, red exception.
+ */
+
+:root[data-theme='blackline'] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --font-display: 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: none;
+}
+
+:root[data-theme='blackline'][data-mode='dark'] {
+  --bg: #030505;
+  --bg-glow: #071214;
+  --grid-line: rgb(236 248 247 / 3.6%);
+
+  --surface: #060909;
+  --surface-hover: #0a1010;
+  --surface-raised: #080c0c;
+  --surface-sunken: #020303;
+  --surface-inverse: #e8f2ef;
+
+  --line: #1b2829;
+  --line-soft: #101a1b;
+  --line-strong: #42595a;
+
+  --text: #f1f5f3;
+  --text-soft: #b6c5c2;
+  --text-muted: #718683;
+  --text-faint: #425857;
+
+  --accent: #83f5e5;
+  --accent-fill: #081416;
+  --accent-fill-hover: #0b1a1c;
+  --accent-soft: #0c1b1c;
+  --accent-focus: #c4fff8;
+  --on-accent: #eefbf8;
+  --selection: #ff7a3f;
+
+  --warm: #dbe7e3;
+  --warm-hover: #eaf3ef;
+  --warm-ink: #040707;
+  --warm-muted: #536865;
+
+  --success: #78e1b7;
+  --danger: #ff5246;
+
+  --overlay: rgb(0 0 0 / 82%);
+  --shadow-popover: 0 0 0 1px rgb(131 245 229 / 14%), 0 30px 100px rgb(0 0 0 / 75%);
+
+  --grid-opacity: 0.5;
+}
+
+:root[data-theme='blackline'] body {
+  background:
+    radial-gradient(ellipse at 50% -20%, #0b2022 0, transparent 55%),
+    #030505;
+}
+
+:root[data-theme='blackline'] .titlebar,
+:root[data-theme='blackline'] .statusbar {
+  background: #020404;
+}
+
+:root[data-theme='blackline'] .titlebar {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='blackline'] .brand-word {
+  letter-spacing: 0.24em;
+}
+
+:root[data-theme='blackline'] .theme-atmosphere {
+  display: block;
+}
+
+:root[data-theme='blackline'] .theme-atmosphere__grid {
+  background-image:
+    linear-gradient(rgb(232 248 246 / 4.5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(232 248 246 / 4.5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, #000 0 60%, transparent 100%);
+  opacity: 0.8;
+}
+
+:root[data-theme='blackline'] .theme-atmosphere__scanlines {
+  display: none;
+}
+
+:root[data-theme='blackline'] .theme-atmosphere__vignette {
+  background: radial-gradient(ellipse at 50% 10%, transparent 44%, rgb(0 0 0 / 68%) 100%);
+}
+
+:root[data-theme='blackline'] .theme-atmosphere__frame {
+  border: 1px solid rgb(131 245 229 / 13%);
+  color: var(--accent);
+  opacity: 0.7;
+}
+
+:root[data-theme='blackline'] .theme-atmosphere__corner {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}

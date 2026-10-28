@@ -1,0 +1,743 @@
+import { readFileSync } from 'node:fs'
+import { readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, extname, join, sep } from 'node:path'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  protocol,
+  session,
+  shell,
+  Tray
+} from 'electron'
+import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
+import trayIconPath from '../../build/tray.png?asset'
+import { APP_ID, APP_NAME } from '../shared/app'
+import { IPC_CHANNELS } from '../shared/ipc'
+import type { AppMeta, AppSettings } from '../shared/settings'
+import {
+  MODULE_EXPORT_FORMAT,
+  MODULE_EXPORT_FORMAT_VERSION,
+  MODULE_FILE_EXTENSION,
+  WORKSPACE_EXPORT_FORMAT_VERSION,
+  WORKSPACE_MAX_IMPORT_BYTES,
+  isModuleBundle,
+  isWorkspaceBundle,
+  moduleExportFileName,
+  workspaceExportFileName,
+  type WorkspaceImportPickResult
+} from '../shared/workspace'
+import { getSettings, initSettings, updateSettings } from './settings'
+import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
+import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
+
+app.setName(APP_NAME)
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'ditto',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  }
+])
+
+if (!app.isPackaged) {
+  // Keep Chromium's writable profile inside the workspace during development.
+  app.setPath('userData', join(process.cwd(), '.ditto-data'))
+}
+
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let isQuitting = false
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  if (!mainWindow.isVisible()) mainWindow.show()
+  mainWindow.focus()
+}
+
+function quitApp(): void {
+  isQuitting = true
+  app.quit()
+}
+
+function createTray(): void {
+  if (tray) return
+
+  const icon = nativeImage.createFromPath(trayIconPath)
+  if (icon.isEmpty()) {
+    console.warn(`[ditto] tray icon could not be loaded: ${trayIconPath}`)
+  }
+
+  tray = new Tray(icon)
+  tray.setToolTip(`${APP_NAME} — running in background`)
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `Show ${APP_NAME}`, click: () => showMainWindow() },
+      { type: 'separator' },
+      { label: `Quit ${APP_NAME}`, click: () => quitApp() }
+    ])
+  )
+
+  if (process.platform !== 'darwin') {
+    tray.on('click', () => showMainWindow())
+  }
+}
+
+const THEME_BACKGROUNDS: Record<string, string> = {
+  'business.dark': '#0c0d0f',
+  'business.light': '#f0eee8',
+  'industrial.dark': '#060f16',
+  'terminal.dark': '#080604',
+  'blackline.dark': '#030505',
+  'thermal.dark': '#050505',
+  'glass.dark': '#101617',
+  'scifi.dark': '#050505',
+  'scifi.light': '#f4f3ef'
+}
+
+function windowBackground(settings: AppSettings): string {
+  return THEME_BACKGROUNDS[`${settings.themeId}.${settings.mode}`] ?? '#0c0d0f'
+}
+
+function applyWindowBackground(settings: AppSettings): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.setBackgroundColor(windowBackground(settings))
+}
+
+function sendMaximizedState(window: BrowserWindow): void {
+  if (window.isDestroyed()) return
+  window.webContents.send(IPC_CHANNELS.windowMaximizedChanged, window.isMaximized())
+}
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.ico': 'image/x-icon'
+}
+
+function registerRendererProtocol(): void {
+  const rendererRoot = join(__dirname, '../renderer')
+
+  protocol.handle('ditto', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const decodedPath = decodeURIComponent(url.pathname)
+      const relativePath =
+        decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '')
+      const filePath = join(rendererRoot, relativePath)
+
+      if (filePath !== rendererRoot && !filePath.startsWith(rendererRoot + sep)) {
+        return new Response('Forbidden', { status: 403 })
+      }
+
+      const body = readFileSync(filePath)
+      const contentType = MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream'
+      return new Response(body, {
+        status: 200,
+        headers: { 'Content-Type': contentType }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+function registerIpc(workspace: WorkspaceRepository & CloudSyncAdapter): void {
+  ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
+
+  ipcMain.on(IPC_CHANNELS.settingsGetSync, (event) => {
+    event.returnValue = getSettings()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.settingsUpdate, (_event, patch: Partial<AppSettings>) => {
+    const settings = updateSettings(patch)
+    applyWindowBackground(settings)
+    return settings
+  })
+
+  ipcMain.on(IPC_CHANNELS.appMeta, (event) => {
+    const meta: AppMeta = {
+      version: app.getVersion(),
+      platform: process.platform,
+      electron: process.versions.electron
+    }
+    event.returnValue = meta
+  })
+
+  ipcMain.handle(IPC_CHANNELS.documentsRead, (_event, key: string) => workspace.readModule(key))
+  ipcMain.handle(
+    IPC_CHANNELS.documentsWrite,
+    (_event, key: string, data: unknown, options?: { schemaVersion?: number }) =>
+      workspace.writeModule(key, data, options)
+  )
+  ipcMain.handle(IPC_CHANNELS.documentsDelete, (_event, key: string) => workspace.deleteModule(key))
+  ipcMain.handle(IPC_CHANNELS.documentsList, () => workspace.listModules())
+
+  ipcMain.handle(IPC_CHANNELS.workspaceBootstrap, () => workspace.getState())
+  ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async (event) => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Open or Create Workspace Folder',
+        properties: ['openDirectory', 'createDirectory']
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const folderPath = result.filePaths[0]
+      if (result.canceled || !folderPath) return { canceled: true }
+      const state = await workspace.openFolder(folderPath)
+      return { canceled: false, state }
+    } catch (error) {
+      return {
+        canceled: false,
+        error:
+          error instanceof Error ? error.message : 'Could not open the selected workspace folder'
+      }
+    }
+  })
+  ipcMain.handle(IPC_CHANNELS.workspaceSwitch, (_event, id: string) => workspace.switch(id))
+  ipcMain.handle(IPC_CHANNELS.workspaceLocate, async (event, id: string) => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Locate Workspace Folder',
+        properties: ['openDirectory']
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const folderPath = result.filePaths[0]
+      if (result.canceled || !folderPath) return { canceled: true }
+      const state = await workspace.locate(id, folderPath)
+      return { canceled: false, state }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Could not locate the workspace folder'
+      }
+    }
+  })
+  ipcMain.handle(IPC_CHANNELS.workspaceForget, async (_event, id: string) => {
+    try {
+      const state = workspace.getState()
+      if (state.current.id === id) {
+        return {
+          canceled: false,
+          error: 'Switch to another workspace before removing this one from the registry'
+        }
+      }
+      const target = state.workspaces.find((item) => item.id === id)
+      if (!target) return { canceled: false, error: 'Workspace is not registered' }
+
+      const response = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['Keep', 'Remove'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Remove Workspace from Registry',
+        message: `Remove "${target.name}" from Ditto?`,
+        detail: `The folder and all data in\n${target.rootPath}\nwill not be deleted.`
+      })
+      if (response.response !== 1) return { canceled: true }
+      return { canceled: false, state: await workspace.forget(id) }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Could not remove the workspace'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.workspaceExport, async (event) => {
+    try {
+      const bundle = await workspace.exportCurrent()
+      if (bundle.formatVersion !== WORKSPACE_EXPORT_FORMAT_VERSION) {
+        return { canceled: false, error: 'Unsupported workspace format' }
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: SaveDialogOptions = {
+        title: 'Export Workspace',
+        defaultPath: join(app.getPath('documents'), workspaceExportFileName(bundle.workspace.name)),
+        filters: [{ name: 'Ditto Workspace', extensions: ['ditto'] }]
+      }
+      const result = owner
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { canceled: true }
+      const target = result.filePath.endsWith('.ditto')
+        ? result.filePath
+        : `${result.filePath}.ditto`
+      await writeFile(target, JSON.stringify(bundle, null, 2), 'utf8')
+      return { canceled: false, path: target }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Export failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.workspaceImportPick, async (event): Promise<WorkspaceImportPickResult> => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Import Workspace',
+        properties: ['openFile'],
+        filters: [{ name: 'Ditto Workspace', extensions: ['ditto', 'json'] }]
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const filePath = result.filePaths[0]
+      if (result.canceled || !filePath) return { canceled: true }
+
+      const info = await stat(filePath)
+      if (info.size > WORKSPACE_MAX_IMPORT_BYTES) {
+        return { canceled: false, error: 'Workspace file is too large' }
+      }
+      const raw = await readFile(filePath, 'utf8')
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw)
+      } catch {
+        return { canceled: false, error: 'Workspace file is not valid JSON' }
+      }
+      if (!isWorkspaceBundle(parsed)) {
+        return { canceled: false, error: 'Unsupported or incompatible workspace file' }
+      }
+      return { canceled: false, path: filePath, fileName: basename(filePath), bundle: parsed }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Import failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.workspaceImportBundle, async (event, bundle: unknown) => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Choose an Empty Folder for the Imported Workspace',
+        properties: ['openDirectory', 'createDirectory']
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const folderPath = result.filePaths[0]
+      if (result.canceled || !folderPath) return { canceled: true }
+      const state = await workspace.importIntoFolder(bundle, folderPath)
+      return { canceled: false, state }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Workspace import failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.moduleExport, async (event, moduleId: string) => {
+    try {
+      const module = await workspace.exportModule(moduleId)
+      const current = workspace.getState().current
+      const bundle = {
+        format: MODULE_EXPORT_FORMAT,
+        formatVersion: MODULE_EXPORT_FORMAT_VERSION,
+        appId: APP_ID,
+        appVersion: app.getVersion(),
+        exportedAt: new Date().toISOString(),
+        workspaceName: current.name,
+        module
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: SaveDialogOptions = {
+        title: 'Export Module Data',
+        defaultPath: join(
+          app.getPath('documents'),
+          moduleExportFileName(current.name, moduleId)
+        ),
+        filters: [{ name: 'Ditto Module', extensions: ['ditto-module'] }]
+      }
+      const result = owner
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { canceled: true }
+      const target = result.filePath.endsWith(MODULE_FILE_EXTENSION)
+        ? result.filePath
+        : `${result.filePath}${MODULE_FILE_EXTENSION}`
+      await writeFile(target, JSON.stringify(bundle, null, 2), 'utf8')
+      return { canceled: false, path: target }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Module export failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.moduleImportPick, async (event) => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Import Module Data',
+        properties: ['openFile'],
+        filters: [{ name: 'Ditto Module', extensions: ['ditto-module', 'json'] }]
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const filePath = result.filePaths[0]
+      if (result.canceled || !filePath) return { canceled: true }
+
+      const info = await stat(filePath)
+      if (info.size > WORKSPACE_MAX_IMPORT_BYTES) {
+        return { canceled: false, error: 'Module file is too large' }
+      }
+      const raw = await readFile(filePath, 'utf8')
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw)
+      } catch {
+        return { canceled: false, error: 'Module file is not valid JSON' }
+      }
+      if (!isModuleBundle(parsed)) {
+        return { canceled: false, error: 'Unsupported or incompatible module file' }
+      }
+      return { canceled: false, path: filePath, fileName: basename(filePath), bundle: parsed }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Module import failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.moduleImportMode, async (_event, moduleId: string) => {
+    const response = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['Cancel', 'Merge', 'Replace'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Import Module Data',
+      message: `How should ${moduleId} data be imported?`,
+      detail:
+        'Merge appends the incoming task tree and remaps IDs. Replace overwrites the current module. Both create a backup first.'
+    })
+    if (response.response === 1) return 'merge'
+    if (response.response === 2) return 'replace'
+    return null
+  })
+
+  ipcMain.handle(IPC_CHANNELS.moduleImportBundle, async (event, bundle: unknown) => {
+    try {
+      if (!isModuleBundle(bundle)) return { canceled: false, error: 'Unsupported module file' }
+      if (bundle.appId !== APP_ID) {
+        return { canceled: false, error: 'Module belongs to another application' }
+      }
+      await workspace.writeModule(bundle.module.id, bundle.module.data, {
+        schemaVersion: bundle.module.schemaVersion,
+        backup: true
+      })
+      return { canceled: false }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Module import failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.moduleBackups, () => workspace.listBackups())
+  ipcMain.handle(IPC_CHANNELS.moduleRestoreBackup, async (_event, fileName: string) => {
+    try {
+      const backups = await workspace.listBackups()
+      const backup = backups.find((entry) => entry.fileName === fileName)
+      if (!backup) return { canceled: false, error: 'Backup file not found' }
+      const response = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['Cancel', 'Restore'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Restore Module Backup',
+        message: `Restore ${backup.moduleId} schema v${backup.schemaVersion}?`,
+        detail: `Backup from ${new Date(backup.createdAt).toLocaleString()}\nThe current module will be backed up before restore.`
+      })
+      if (response.response !== 1) return { canceled: true }
+      const moduleId = await workspace.restoreBackup(fileName)
+      return { canceled: false, moduleId }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Backup restore failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.cloudStatus, async () => {
+    try {
+      return await workspace.status()
+    } catch (error) {
+      return {
+        linked: false,
+        state: 'error',
+        message: error instanceof Error ? error.message : 'Cloud status unavailable'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.cloudLink, async (event) => {
+    try {
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Choose a Cloud Sync Folder',
+        properties: ['openDirectory', 'createDirectory']
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const folderPath = result.filePaths[0]
+      if (result.canceled || !folderPath) return { canceled: true }
+      return { canceled: false, status: await workspace.link(folderPath) }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Could not link cloud folder'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.cloudUnlink, async () => {
+    try {
+      const response = await dialog.showMessageBox({
+        type: 'question',
+        buttons: ['Keep Link', 'Unlink'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Unlink Cloud Sync',
+        message: 'Stop syncing this workspace with its cloud folder?',
+        detail: 'Cloud and local files are not deleted.'
+      })
+      if (response.response !== 1) return { canceled: true }
+      return { canceled: false, status: await workspace.unlink() }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Could not unlink cloud folder'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.cloudPush, async () => {
+    try {
+      const current = await workspace.status()
+      const response = await dialog.showMessageBox({
+        type: 'question',
+        buttons: ['Cancel', 'Push'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Push Workspace to Cloud',
+        message: 'Overwrite the cloud snapshot with this workspace?',
+        detail: current.remoteUpdatedAt
+          ? `Cloud snapshot: ${new Date(current.remoteUpdatedAt).toLocaleString()}\nLocal workspace: ${new Date(current.localUpdatedAt ?? Date.now()).toLocaleString()}`
+          : 'No cloud snapshot exists yet.'
+      })
+      if (response.response !== 1) return { canceled: true }
+      return { canceled: false, status: await workspace.push() }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Cloud push failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.cloudPull, async () => {
+    try {
+      const current = await workspace.status()
+      const response = await dialog.showMessageBox({
+        type: 'warning',
+        buttons: ['Cancel', 'Pull'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Pull Workspace from Cloud',
+        message: 'Replace this workspace with the cloud snapshot?',
+        detail: `Current modules will be backed up in the workspace backups folder first.\nCloud snapshot: ${new Date(current.remoteUpdatedAt ?? Date.now()).toLocaleString()}`
+      })
+      if (response.response !== 1) return { canceled: true }
+      const result = await workspace.pull()
+      return { canceled: false, status: result.status, moduleIds: result.moduleIds }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Cloud pull failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.wallpaperGet, () => getWallpaper())
+  ipcMain.handle(IPC_CHANNELS.wallpaperChoose, () => chooseWallpaper())
+  ipcMain.handle(IPC_CHANNELS.wallpaperClear, () => clearWallpaper())
+
+  ipcMain.on(IPC_CHANNELS.windowMinimize, (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.minimize()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.windowToggleMaximize, (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window) return false
+    if (window.isMaximized()) window.unmaximize()
+    else window.maximize()
+    return window.isMaximized()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.windowIsMaximized, (event) => {
+    return BrowserWindow.fromWebContents(event.sender)?.isMaximized() ?? false
+  })
+
+  ipcMain.on(IPC_CHANNELS.windowClose, (event) => {
+    BrowserWindow.fromWebContents(event.sender)?.close()
+  })
+}
+
+function createWindow(): void {
+  const settings = getSettings()
+
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 1120,
+    minHeight: 720,
+    show: false,
+    frame: false,
+    backgroundColor: windowBackground(settings),
+    autoHideMenuBar: true,
+    title: 'Ditto',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: false
+    }
+  })
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show()
+  })
+
+  mainWindow.on('maximize', () => {
+    if (mainWindow) sendMaximizedState(mainWindow)
+  })
+  mainWindow.on('unmaximize', () => {
+    if (mainWindow) sendMaximizedState(mainWindow)
+  })
+  mainWindow.on('close', (event) => {
+    if (isQuitting) return
+    event.preventDefault()
+    mainWindow?.hide()
+  })
+  mainWindow.on('session-end', () => {
+    // Do not block Windows shutdown/logoff with the hide-to-tray close handler.
+    isQuitting = true
+  })
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const currentUrl = mainWindow?.webContents.getURL()
+    if (currentUrl && url !== currentUrl) event.preventDefault()
+  })
+
+  const rendererUrl = process.env['ELECTRON_RENDERER_URL']
+  if (rendererUrl) {
+    void mainWindow.loadURL(rendererUrl)
+  } else {
+    void mainWindow.loadURL('ditto://app/index.html')
+  }
+
+  mainWindow.webContents.on('did-fail-load', (_event, code, description) => {
+    console.error(`[ditto] renderer failed to load: ${code} ${description}`)
+  })
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('[ditto] renderer process gone:', details)
+  })
+}
+
+const singleInstance = app.requestSingleInstanceLock()
+
+if (!singleInstance) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    showMainWindow()
+  })
+
+  app.on('before-quit', () => {
+    isQuitting = true
+  })
+
+  app.on('will-quit', () => {
+    tray?.destroy()
+    tray = null
+  })
+
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null)
+    app.setAppUserModelId(APP_ID)
+    initSettings()
+    const workspace: WorkspaceRepository & CloudSyncAdapter = new WorkspaceManager({
+      userDataPath: app.getPath('userData'),
+      appId: APP_ID,
+      appVersion: app.getVersion()
+    })
+    await workspace.initialize()
+    registerIpc(workspace)
+
+    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+      callback(false)
+    })
+    registerRendererProtocol()
+
+    createWindow()
+    createTray()
+
+    app.on('activate', () => {
+      showMainWindow()
+    })
+  })
+
+  // Keep Ditto alive in the background after the window is closed.
+  // Quitting is explicit and only happens from the tray menu or app.quit().
+  app.on('window-all-closed', () => {})
+}

@@ -1,0 +1,271 @@
+/*
+ * Industrial — control-room HUD skin.
+ * Dark only. The amber channel is reserved for attention, alerts and actions.
+ */
+
+:root[data-theme='industrial'] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --font-display: 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: none;
+}
+
+:root[data-theme='industrial'][data-mode='dark'] {
+  --bg: #07111a;
+  --bg-glow: #143243;
+  --grid-line: rgb(115 164 185 / 5%);
+
+  --surface: #0b1822;
+  --surface-hover: #0f202c;
+  --surface-raised: #101f2b;
+  --surface-sunken: #061019;
+  --surface-inverse: #c7d7dc;
+
+  --line: #1d3544;
+  --line-soft: #152935;
+  --line-strong: #35515f;
+
+  --text: #d7e2e6;
+  --text-soft: #adc0c7;
+  --text-muted: #748e99;
+  --text-faint: #4d6874;
+
+  --accent: #e46b3a;
+  --accent-fill: #0f2a3a;
+  --accent-fill-hover: #163648;
+  --accent-soft: #172b35;
+  --accent-focus: #ff9d6c;
+  --on-accent: #dbe6e8;
+
+  --warm: #c65f34;
+  --warm-hover: #d56b3d;
+  --warm-ink: #091116;
+  --warm-muted: #4b1d0f;
+
+  --success: #7fb8a3;
+  --danger: #e05a4b;
+
+  --overlay: rgb(2 8 12 / 78%);
+  --shadow-popover: 0 24px 80px rgb(0 0 0 / 60%), 0 0 0 1px rgb(228 107 58 / 12%);
+
+  --grid-opacity: 0.42;
+}
+
+:root[data-theme='industrial'] body {
+  background:
+    radial-gradient(ellipse at 50% -18%, #16384a 0, transparent 52%),
+    linear-gradient(180deg, #07121b 0%, #050c13 100%);
+}
+
+:root[data-theme='industrial'] .titlebar,
+:root[data-theme='industrial'] .statusbar {
+  background: #060f16;
+}
+
+:root[data-theme='industrial'] .titlebar {
+  border-bottom-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+:root[data-theme='industrial'] .statusbar {
+  border-top-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+
+:root[data-theme='industrial'] .brand-word {
+  font-weight: 600;
+  letter-spacing: 0.24em;
+}
+
+:root[data-theme='industrial'] .tile,
+:root[data-theme='industrial'] .panel,
+:root[data-theme='industrial'] .module-card,
+:root[data-theme='industrial'] .side-block,
+:root[data-theme='industrial'] .workspace,
+:root[data-theme='industrial'] .reserved-slot,
+:root[data-theme='industrial'] .mode-card,
+:root[data-theme='industrial'] .slot,
+:root[data-theme='industrial'] .theme-panel,
+:root[data-theme='industrial'] .palette,
+:root[data-theme='industrial'] .modules-link,
+:root[data-theme='industrial'] .empty {
+  clip-path: polygon(
+    9px 0,
+    100% 0,
+    100% calc(100% - 9px),
+    calc(100% - 9px) 100%,
+    0 100%,
+    0 9px
+  );
+}
+
+:root[data-theme='industrial'] .panel,
+:root[data-theme='industrial'] .side-block,
+:root[data-theme='industrial'] .workspace {
+  position: relative;
+}
+
+:root[data-theme='industrial'] .tile::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 26px;
+  height: 1px;
+  background: var(--accent);
+  content: '';
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+:root[data-theme='industrial'] .panel::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 30px;
+  height: 1px;
+  background: var(--accent);
+  content: '';
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+:root[data-theme='industrial'] .tile--focus,
+:root[data-theme='industrial'] .tile--notes {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background:
+    linear-gradient(
+      148deg,
+      color-mix(in srgb, var(--accent-fill) 78%, var(--accent) 22%),
+      var(--accent-fill) 68%
+    );
+}
+
+:root[data-theme='industrial'] .tile--focus:hover,
+:root[data-theme='industrial'] .tile--notes:hover {
+  border-color: var(--accent);
+  background:
+    linear-gradient(
+      148deg,
+      color-mix(in srgb, var(--accent-fill-hover) 76%, var(--accent) 24%),
+      var(--accent-fill-hover) 68%
+    );
+}
+
+:root[data-theme='industrial'] .tile--focus::before,
+:root[data-theme='industrial'] .tile--notes::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent 72%);
+  content: '';
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+:root[data-theme='industrial'] .focus-orbit,
+:root[data-theme='industrial'] .notes-orbit {
+  color: var(--accent);
+  opacity: 0.32;
+}
+
+:root[data-theme='industrial'] .tile--focus .tile-kicker,
+:root[data-theme='industrial'] .tile--notes .tile-kicker {
+  color: color-mix(in srgb, var(--accent) 74%, var(--on-accent));
+}
+
+:root[data-theme='industrial'] .tile--focus .tile-head-right,
+:root[data-theme='industrial'] .tile--notes .tile-head-right,
+:root[data-theme='industrial'] .tile--focus .tile-zh,
+:root[data-theme='industrial'] .tile--notes .tile-zh {
+  color: color-mix(in srgb, var(--on-accent) 46%, transparent);
+}
+
+:root[data-theme='industrial'] .focus-progress span.is-filled {
+  background: var(--accent);
+}
+
+:root[data-theme='industrial'] .focus-chart-head span:last-child,
+:root[data-theme='industrial'] .notes-link {
+  color: var(--accent);
+}
+
+:root[data-theme='industrial'] .tile--focus .chart-bar.is-highlight {
+  background: var(--accent);
+}
+
+:root[data-theme='industrial'] .notes-dots i.is-filled {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+:root[data-theme='industrial'] .focus-number,
+:root[data-theme='industrial'] .tasks-number,
+:root[data-theme='industrial'] .timer-value,
+:root[data-theme='industrial'] .files-count,
+:root[data-theme='industrial'] .reminder-time,
+:root[data-theme='industrial'] .balance-number {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+:root[data-theme='industrial'] .tile--library {
+  background:
+    linear-gradient(120deg, #d06839, var(--warm) 58%),
+    var(--warm);
+}
+
+:root[data-theme='industrial'] .library-title {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+:root[data-theme='industrial'] .theme-atmosphere {
+  display: block;
+}
+
+:root[data-theme='industrial'] .theme-atmosphere__grid {
+  background-image:
+    linear-gradient(rgb(112 163 183 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(112 163 183 / 5%) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 90%), transparent 82%);
+  opacity: 0.8;
+}
+
+:root[data-theme='industrial'] .theme-atmosphere__scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    rgb(160 206 220 / 3.2%) 3px 4px
+  );
+  opacity: 0.9;
+}
+
+:root[data-theme='industrial'] .theme-atmosphere__vignette {
+  background: radial-gradient(ellipse at 50% 4%, transparent 42%, rgb(1 7 11 / 58%) 100%);
+}
+
+:root[data-theme='industrial'] .theme-atmosphere__frame {
+  border: 1px solid color-mix(in srgb, var(--accent) 19%, transparent);
+  clip-path: polygon(
+    18px 0,
+    100% 0,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%,
+    0 18px
+  );
+  color: var(--accent);
+  opacity: 0.8;
+}
+
+:root[data-theme='industrial'] .theme-atmosphere__corner {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}

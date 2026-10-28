@@ -1,0 +1,45 @@
+import { createApp } from 'vue'
+import '@fontsource/space-grotesk/400.css'
+import '@fontsource/space-grotesk/500.css'
+import '@fontsource/space-grotesk/600.css'
+import '@fontsource/ibm-plex-mono/400.css'
+import '@fontsource/ibm-plex-mono/500.css'
+import '@fontsource/michroma/400.css'
+import '@renderer/styles/base.css'
+import '@renderer/themes/business.css'
+import '@renderer/themes/scifi.css'
+import App from './App.vue'
+import router from './router'
+import { hydrateAppearance } from './stores/appearance'
+import { hydrateTodoStore, flushTodoStore, reloadTodoStore } from './features/todo/store'
+import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
+import { setModuleDataLifecycle } from './stores/moduleData'
+import { setCloudSyncLifecycle } from './stores/cloudSync'
+
+async function bootstrap(): Promise<void> {
+  await hydrateAppearance()
+  setWorkspaceLifecycle({
+    beforeSwitch: flushTodoStore,
+    afterSwitch: reloadTodoStore,
+    beforeSnapshot: flushTodoStore
+  })
+  setModuleDataLifecycle({
+    reloadModule: async (moduleId) => {
+      if (moduleId === 'todos') await reloadTodoStore()
+    }
+  })
+  setCloudSyncLifecycle({
+    reloadModules: reloadTodoStore
+  })
+  await hydrateWorkspaceStore()
+  await hydrateTodoStore()
+
+  const app = createApp(App)
+  app.use(router)
+  await router.isReady()
+  app.mount('#app')
+}
+
+void bootstrap().catch((error: unknown) => {
+  console.error('[ditto] bootstrap failed', error)
+})

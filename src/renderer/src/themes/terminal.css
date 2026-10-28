@@ -1,0 +1,389 @@
+/*
+ * Terminal — amber phosphor TUI skin.
+ * Dark only. Monospace everywhere, dot-matrix glass, hard corners.
+ */
+
+:root[data-theme='terminal'] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --font-display: 'VT323', 'IBM Plex Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --font-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: 0 0 0 1px rgb(255 157 66 / 5%);
+}
+
+:root[data-theme='terminal'][data-mode='dark'] {
+  --bg: #080604;
+  --bg-glow: #2b1608;
+  --grid-line: rgb(255 157 66 / 3.5%);
+
+  --surface: #0f0b07;
+  --surface-hover: #17110b;
+  --surface-raised: #15100a;
+  --surface-sunken: #090705;
+  --surface-inverse: #e7bd84;
+
+  --line: #4a3320;
+  --line-soft: #302115;
+  --line-strong: #7a532e;
+
+  --text: #f0c88d;
+  --text-soft: #d8a96b;
+  --text-muted: #b58750;
+  --text-faint: #7f5f3a;
+
+  --accent: #ff9d42;
+  --accent-fill: #170f08;
+  --accent-fill-hover: #1e140b;
+  --accent-soft: #2b1a0d;
+  --accent-focus: #ffc078;
+  --on-accent: #f4c98f;
+
+  --warm: #d07b32;
+  --warm-hover: #e08a3b;
+  --warm-ink: #0a0704;
+  --warm-muted: #3c220f;
+
+  --success: #d5a75b;
+  --danger: #e36c4a;
+
+  --overlay: rgb(5 3 1 / 82%);
+  --shadow-popover: 0 0 0 1px rgb(255 157 66 / 22%), 0 24px 90px rgb(0 0 0 / 75%);
+
+  --grid-opacity: 0;
+}
+
+:root[data-theme='terminal'] body {
+  background:
+    radial-gradient(ellipse at 50% -22%, #2c1709 0, transparent 56%),
+    linear-gradient(180deg, #0b0805 0%, #060403 100%);
+}
+
+:root[data-theme='terminal'] .titlebar,
+:root[data-theme='terminal'] .statusbar {
+  background: #070503;
+}
+
+:root[data-theme='terminal'] .titlebar {
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+:root[data-theme='terminal'] .statusbar {
+  border-top: 1px dashed var(--line-strong);
+}
+
+:root[data-theme='terminal'] .brand-word {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+}
+
+:root[data-theme='terminal'] .brand-word::after {
+  color: var(--accent);
+  content: '_';
+  animation: ditto-terminal-cursor 1.15s steps(1, end) infinite;
+}
+
+:root[data-theme='terminal'] .brand-mark i {
+  background: var(--accent);
+  opacity: 0.36;
+}
+
+:root[data-theme='terminal'] .brand-mark i.is-lit {
+  opacity: 1;
+}
+
+:root[data-theme='terminal'] .titlebar,
+:root[data-theme='terminal'] .statusbar,
+:root[data-theme='terminal'] .view-bar,
+:root[data-theme='terminal'] .panel-head__title,
+:root[data-theme='terminal'] .module-kicker {
+  letter-spacing: 0.09em;
+}
+
+:root[data-theme='terminal'] .tile,
+:root[data-theme='terminal'] .panel,
+:root[data-theme='terminal'] .module-card,
+:root[data-theme='terminal'] .side-block,
+:root[data-theme='terminal'] .workspace,
+:root[data-theme='terminal'] .reserved-slot,
+:root[data-theme='terminal'] .mode-card,
+:root[data-theme='terminal'] .slot,
+:root[data-theme='terminal'] .theme-panel,
+:root[data-theme='terminal'] .palette,
+:root[data-theme='terminal'] .modules-link,
+:root[data-theme='terminal'] .empty {
+  border-radius: 0;
+}
+
+:root[data-theme='terminal'] .tile::after {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: 12px;
+  z-index: 4;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 42%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+  content: '';
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+:root[data-theme='terminal'] .tile-kicker::before {
+  margin-right: 4px;
+  color: var(--accent);
+  content: '>';
+}
+
+:root[data-theme='terminal'] .tile-index::before {
+  color: var(--accent);
+  content: '[';
+}
+
+:root[data-theme='terminal'] .tile-index::after {
+  color: var(--accent);
+  content: ']';
+}
+
+:root[data-theme='terminal'] .panel,
+:root[data-theme='terminal'] .side-block,
+:root[data-theme='terminal'] .workspace {
+  position: relative;
+}
+
+:root[data-theme='terminal'] .panel::before {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  left: 12px;
+  z-index: 3;
+  height: 1px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 45%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+  content: '';
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+:root[data-theme='terminal'] .tile--focus,
+:root[data-theme='terminal'] .tile--notes {
+  border-color: var(--line-strong);
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--accent) 9%, var(--surface) 91%),
+      var(--accent-fill) 76%
+    );
+}
+
+:root[data-theme='terminal'] .tile--focus:hover,
+:root[data-theme='terminal'] .tile--notes:hover {
+  border-color: var(--accent);
+  background:
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--accent) 13%, var(--surface) 87%),
+      var(--accent-fill-hover) 76%
+    );
+}
+
+:root[data-theme='terminal'] .tile--focus .tile-kicker,
+:root[data-theme='terminal'] .tile--notes .tile-kicker {
+  color: var(--accent);
+}
+
+:root[data-theme='terminal'] .tile--focus .tile-head-right,
+:root[data-theme='terminal'] .tile--notes .tile-head-right,
+:root[data-theme='terminal'] .tile--focus .tile-zh,
+:root[data-theme='terminal'] .tile--notes .tile-zh {
+  color: color-mix(in srgb, var(--on-accent) 44%, transparent);
+}
+
+:root[data-theme='terminal'] .focus-orbit,
+:root[data-theme='terminal'] .notes-orbit {
+  color: var(--accent);
+  opacity: 0.28;
+}
+
+:root[data-theme='terminal'] .focus-number,
+:root[data-theme='terminal'] .tasks-number,
+:root[data-theme='terminal'] .timer-value,
+:root[data-theme='terminal'] .files-count,
+:root[data-theme='terminal'] .reminder-time,
+:root[data-theme='terminal'] .balance-number,
+:root[data-theme='terminal'] .ring-value,
+:root[data-theme='terminal'] .library-title {
+  font-weight: 400;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+:root[data-theme='terminal'] .focus-progress span,
+:root[data-theme='terminal'] .focus-progress span.is-filled {
+  flex: 1 1 auto;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 22%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+
+:root[data-theme='terminal'] .focus-progress span.is-filled {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--accent) 0 9px,
+    transparent 9px 12px
+  );
+}
+
+:root[data-theme='terminal'] .tasks-track {
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 18%, transparent) 0 3px,
+    transparent 3px 6px
+  );
+}
+
+:root[data-theme='terminal'] .tasks-track span {
+  width: 75%;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 9px, transparent 9px 12px);
+}
+
+:root[data-theme='terminal'] .tile--focus .chart-bar {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+:root[data-theme='terminal'] .tile--focus .chart-bar.is-highlight {
+  background: var(--accent);
+}
+
+:root[data-theme='terminal'] .focus-chart-head span:last-child,
+:root[data-theme='terminal'] .notes-link {
+  color: var(--accent);
+}
+
+:root[data-theme='terminal'] .notes-dots i.is-filled {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+:root[data-theme='terminal'] .tile--library {
+  background:
+    linear-gradient(115deg, #e08a3b, var(--warm) 62%),
+    var(--warm);
+}
+
+:root[data-theme='terminal'] .library-kicker,
+:root[data-theme='terminal'] .library-sub,
+:root[data-theme='terminal'] .library-count {
+  color: var(--warm-muted);
+}
+
+:root[data-theme='terminal'] .library-action,
+:root[data-theme='terminal'] .library-title {
+  color: var(--warm-ink);
+}
+
+:root[data-theme='terminal'] .library-arrow {
+  border-color: color-mix(in srgb, var(--warm-ink) 45%, transparent);
+}
+
+:root[data-theme='terminal'] .theme-atmosphere {
+  display: block;
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--accent) 42%, transparent) 0.7px,
+    transparent 0.9px
+  );
+  background-size: 4px 4px;
+  mask-image: radial-gradient(ellipse at 50% 38%, #000 0 52%, transparent 84%);
+  opacity: 0.18;
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 2px,
+    rgb(255 157 66 / 5.5%) 2px 3px
+  );
+  opacity: 0.62;
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__vignette {
+  background:
+    radial-gradient(ellipse at 50% 42%, transparent 42%, rgb(2 1 0 / 62%) 100%),
+    linear-gradient(180deg, rgb(255 157 66 / 4%), transparent 12%);
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__sweep {
+  display: block;
+  top: -120px;
+  height: 140px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 7%, transparent),
+    transparent
+  );
+  animation: ditto-terminal-sweep 11s linear infinite;
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__frame {
+  border: 1px dashed color-mix(in srgb, var(--accent) 36%, transparent);
+  color: var(--accent);
+  opacity: 0.72;
+}
+
+:root[data-theme='terminal'] .theme-atmosphere__corner {
+  width: 12px;
+  height: 12px;
+  opacity: 0.8;
+}
+
+:root[data-theme='terminal'] ::selection {
+  background: var(--accent);
+  color: var(--warm-ink);
+}
+
+@keyframes ditto-terminal-cursor {
+  0%,
+  46% {
+    opacity: 1;
+  }
+
+  47%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ditto-terminal-sweep {
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(calc(100vh + 260px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme='terminal'] .brand-word::after {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  :root[data-theme='terminal'] .theme-atmosphere__sweep {
+    display: none;
+  }
+}

@@ -1,0 +1,1007 @@
+import { randomUUID } from 'node:crypto'
+import {
+  copyFile,
+  cp,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile
+} from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
+import { isValidDocumentKey, type DocumentWriteOptions, type JsonDocument } from '../../shared/documents'
+import {
+  WORKSPACE_EXPORT_FORMAT,
+  WORKSPACE_EXPORT_FORMAT_VERSION,
+  WORKSPACE_MANIFEST_SCHEMA_VERSION,
+  WORKSPACE_REGISTRY_SCHEMA_VERSION,
+  isWorkspaceBundle,
+  type CloudSyncStatus,
+  type WorkspaceBundle,
+  type ModuleBackupEntry,
+  type WorkspaceModuleSnapshot,
+  type WorkspaceState,
+  type WorkspaceSummary
+} from '../../shared/workspace'
+import { JsonDocumentStore } from './json-document-store'
+
+interface RegistryEntry {
+  id: string
+  rootPath: string
+  lastOpenedAt: string
+}
+
+interface RegistryFile {
+  schemaVersion: number
+  currentWorkspaceId: string | null
+  workspaces: RegistryEntry[]
+  legacyMigratedAt?: string
+}
+
+interface ModuleEntry {
+  schemaVersion: number
+  updatedAt: string
+}
+
+interface WorkspaceManifest {
+  schemaVersion: number
+  id: string
+  createdAt: string
+  updatedAt: string
+  modules: Record<string, ModuleEntry>
+}
+
+interface SyncEntry {
+  folderPath: string
+  lastLocalUpdatedAt?: string
+  lastRemoteUpdatedAt?: string
+  lastSyncedAt?: string
+}
+
+interface SyncFile {
+  schemaVersion: number
+  workspaces: Record<string, SyncEntry>
+}
+
+export interface CloudSyncAdapter {
+  status(): Promise<CloudSyncStatus>
+  link(folderPath: string): Promise<CloudSyncStatus>
+  unlink(): Promise<CloudSyncStatus>
+  push(): Promise<CloudSyncStatus>
+  pull(): Promise<{ status: CloudSyncStatus; moduleIds: string[] }>
+}
+
+/**
+ * Storage boundary for workspaces. A Workspace is a user-owned folder; the
+ * registry only remembers its local root path. A future cloud adapter can
+ * implement this same contract without changing feature modules or IPC.
+ */
+export interface WorkspaceRepository {
+  initialize(): Promise<void>
+  getState(): WorkspaceState
+  openFolder(rootPath: string): Promise<WorkspaceState>
+  switch(id: string): Promise<WorkspaceState>
+  locate(id: string, rootPath: string): Promise<WorkspaceState>
+  forget(id: string): Promise<WorkspaceState>
+  readModule<T = unknown>(key: string): Promise<JsonDocument<T> | null>
+  writeModule<T>(key: string, data: T, options?: DocumentWriteOptions): Promise<JsonDocument<T>>
+  deleteModule(key: string): Promise<void>
+  listModules(): Promise<string[]>
+  exportModule(key: string): Promise<WorkspaceModuleSnapshot>
+  listBackups(): Promise<ModuleBackupEntry[]>
+  restoreBackup(fileName: string): Promise<string>
+  exportCurrent(): Promise<WorkspaceBundle>
+  importIntoFolder(bundle: unknown, rootPath: string): Promise<WorkspaceState>
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error
+}
+
+function nowISO(): string {
+  return new Date().toISOString()
+}
+
+function cleanFolderName(path: string): string {
+  const name = basename(resolve(path)).trim()
+  if (!name) throw new Error('Choose a folder with a valid name')
+  return name
+}
+
+function backupStamp(): string {
+  return nowISO().replace(/[:.]/g, '-')
+}
+
+function pathKey(path: string): string {
+  const normalized = resolve(path)
+  return process.platform === 'win32' ? normalized.toLowerCase() : normalized
+}
+
+export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
+  private readonly workspacesRoot: string
+  private readonly registryPath: string
+  private readonly syncPath: string
+  private readonly legacyRoot: string
+  private readonly appId: string
+  private readonly appVersion: string
+  private readonly defaultWorkspacePath: string
+  private registry: RegistryFile | null = null
+  private ready: Promise<void> | null = null
+
+  constructor(options: {
+    userDataPath: string
+    appId: string
+    appVersion: string
+  }) {
+    this.workspacesRoot = join(options.userDataPath, 'workspaces')
+    this.registryPath = join(this.workspacesRoot, 'registry.json')
+    this.syncPath = join(this.workspacesRoot, 'sync.json')
+    this.legacyRoot = join(options.userDataPath, 'documents')
+    this.defaultWorkspacePath = join(this.workspacesRoot, 'Local Workspace')
+    this.appId = options.appId
+    this.appVersion = options.appVersion
+  }
+
+  initialize(): Promise<void> {
+    if (this.ready) return this.ready
+    this.ready = this.initializeInternal()
+    return this.ready
+  }
+
+  getState(): WorkspaceState {
+    return this.stateFromEntries(this.requireRegistry())
+  }
+
+  async openFolder(rootPath: string): Promise<WorkspaceState> {
+    await this.initialize()
+    return this.openFolderInternal(rootPath)
+  }
+
+  async switch(id: string): Promise<WorkspaceState> {
+    await this.initialize()
+    const registry = this.requireRegistry()
+    const entry = registry.workspaces.find((item) => item.id === id)
+    if (!entry) throw new Error('Workspace is not registered')
+    const manifest = await this.readManifest(entry.rootPath, false)
+    if (!manifest) throw new Error('Workspace metadata is missing or invalid')
+    registry.currentWorkspaceId = entry.id
+    entry.lastOpenedAt = nowISO()
+    await this.persistRegistry()
+    return this.stateFromEntries(registry)
+  }
+
+  async forget(id: string): Promise<WorkspaceState> {
+    await this.initialize()
+    const registry = this.requireRegistry()
+    if (registry.currentWorkspaceId === id) {
+      throw new Error('Switch to another workspace before removing this one from the registry')
+    }
+    const index = registry.workspaces.findIndex((entry) => entry.id === id)
+    if (index < 0) throw new Error('Workspace is not registered')
+    registry.workspaces.splice(index, 1)
+    await this.persistRegistry()
+    return this.stateFromEntries(registry)
+  }
+
+  async locate(id: string, rootPath: string): Promise<WorkspaceState> {
+    await this.initialize()
+    const registry = this.requireRegistry()
+    const entry = registry.workspaces.find((item) => item.id === id)
+    if (!entry) throw new Error('Workspace is not registered')
+    const root = resolve(rootPath)
+    await this.assertDirectory(root)
+    const manifest = await this.requireManifest(root)
+    if (manifest.id !== id) {
+      throw new Error('Selected folder belongs to a different workspace')
+    }
+    entry.rootPath = root
+    entry.lastOpenedAt = nowISO()
+    registry.currentWorkspaceId = id
+    await this.persistRegistry()
+    return this.stateFromEntries(registry)
+  }
+
+  async readModule<T = unknown>(key: string): Promise<JsonDocument<T> | null> {
+    await this.initialize()
+    return this.store().read<T>(key)
+  }
+
+  async writeModule<T>(
+    key: string,
+    data: T,
+    options?: DocumentWriteOptions
+  ): Promise<JsonDocument<T>> {
+    await this.initialize()
+    return this.writeModuleToCurrent(key, data, options)
+  }
+
+  async deleteModule(key: string): Promise<void> {
+    await this.initialize()
+    if (!isValidDocumentKey(key)) throw new Error('Invalid document key')
+    await this.store().delete(key)
+    await this.removeManifestModule(this.currentRoot(), key)
+  }
+
+  async listModules(): Promise<string[]> {
+    await this.initialize()
+    return this.store().list()
+  }
+
+  async exportModule(key: string): Promise<WorkspaceModuleSnapshot> {
+    await this.initialize()
+    if (!isValidDocumentKey(key)) throw new Error('Invalid module id')
+    const document = await this.store().read(key)
+    if (!document) throw new Error(`Module "${key}" has no local data`)
+    return {
+      id: key,
+      schemaVersion: document.schemaVersion,
+      updatedAt: document.updatedAt,
+      data: document.data
+    }
+  }
+
+  async listBackups(): Promise<ModuleBackupEntry[]> {
+    await this.initialize()
+    const backupsDir = join(this.currentRoot(), 'backups')
+    let names: string[]
+    try {
+      names = await readdir(backupsDir)
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOENT') return []
+      throw error
+    }
+
+    const entries: ModuleBackupEntry[] = []
+    for (const fileName of names) {
+      if (!fileName.endsWith('.json')) continue
+      const filePath = join(backupsDir, fileName)
+      const info = await stat(filePath).catch(() => null)
+      if (!info?.isFile()) continue
+      const raw = await this.readJson(filePath, true).catch(() => null)
+      if (!raw || typeof raw !== 'object') continue
+      const document = raw as Record<string, unknown>
+      if (
+        typeof document.key !== 'string' ||
+        !isValidDocumentKey(document.key) ||
+        typeof document.schemaVersion !== 'number' ||
+        !Number.isInteger(document.schemaVersion) ||
+        document.schemaVersion < 1 ||
+        !('data' in document)
+      ) {
+        continue
+      }
+      entries.push({
+        fileName,
+        moduleId: document.key,
+        schemaVersion: document.schemaVersion,
+        createdAt: info.mtime.toISOString(),
+        size: info.size
+      })
+    }
+    return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async restoreBackup(fileName: string): Promise<string> {
+    await this.initialize()
+    if (fileName !== basename(fileName) || !fileName.endsWith('.json')) {
+      throw new Error('Invalid backup file name')
+    }
+    const root = this.currentRoot()
+    const filePath = join(root, 'backups', fileName)
+    const raw = await this.readJson(filePath, false)
+    if (!raw || typeof raw !== 'object') throw new Error('Backup file is not a valid document')
+    const document = raw as Record<string, unknown>
+    if (
+      typeof document.key !== 'string' ||
+      !isValidDocumentKey(document.key) ||
+      typeof document.schemaVersion !== 'number' ||
+      !Number.isInteger(document.schemaVersion) ||
+      document.schemaVersion < 1 ||
+      !('data' in document)
+    ) {
+      throw new Error('Backup file has an invalid document envelope')
+    }
+    await this.writeModule(document.key, document.data, {
+      schemaVersion: document.schemaVersion,
+      backup: true
+    })
+    return document.key
+  }
+
+  async exportCurrent(): Promise<WorkspaceBundle> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const manifest = await this.requireManifest(entry.rootPath)
+    const modules: WorkspaceModuleSnapshot[] = []
+    for (const key of await this.store().list()) {
+      const document = await this.store().read(key)
+      if (!document) continue
+      modules.push({
+        id: key,
+        schemaVersion: document.schemaVersion,
+        updatedAt: document.updatedAt,
+        data: document.data
+      })
+    }
+    return {
+      format: WORKSPACE_EXPORT_FORMAT,
+      formatVersion: WORKSPACE_EXPORT_FORMAT_VERSION,
+      appId: this.appId,
+      appVersion: this.appVersion,
+      exportedAt: nowISO(),
+      workspace: {
+        name: cleanFolderName(entry.rootPath),
+        createdAt: manifest.createdAt,
+        updatedAt: manifest.updatedAt
+      },
+      modules
+    }
+  }
+
+  async importIntoFolder(value: unknown, rootPath: string): Promise<WorkspaceState> {
+    await this.initialize()
+    if (!isWorkspaceBundle(value)) throw new Error('Unsupported workspace file')
+    if (value.appId !== this.appId) throw new Error('Workspace belongs to another application')
+
+    const root = resolve(rootPath)
+    await this.assertDirectory(root)
+    const entries = await readdir(root)
+    if (entries.length > 0) {
+      throw new Error('Import destination must be an empty folder')
+    }
+
+    let manifest: WorkspaceManifest | null = null
+    const registry = this.requireRegistry()
+    const duplicate = registry.workspaces.find((item) => pathKey(item.rootPath) === pathKey(root))
+    if (duplicate) throw new Error('This folder is already registered as a Workspace')
+
+    try {
+      manifest = await this.initializeWorkspaceAt(root)
+      const store = new JsonDocumentStore(this.modulesDir(root))
+      for (const module of value.modules) {
+        if (!isValidDocumentKey(module.id)) throw new Error(`Invalid module id: ${module.id}`)
+        await store.write(module.id, module.data, { schemaVersion: module.schemaVersion })
+        manifest.modules[module.id] = {
+          schemaVersion: module.schemaVersion,
+          updatedAt: nowISO()
+        }
+      }
+      manifest.updatedAt = nowISO()
+      await this.writeManifest(root, manifest)
+    } catch (error) {
+      await this.cleanupFailedWorkspace(root)
+      throw error
+    }
+
+    const entry: RegistryEntry = {
+      id: manifest.id,
+      rootPath: root,
+      lastOpenedAt: nowISO()
+    }
+    registry.workspaces.push(entry)
+    registry.currentWorkspaceId = entry.id
+    await this.persistRegistry()
+    return this.stateFromEntries(registry)
+  }
+
+  async status(): Promise<CloudSyncStatus> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const manifest = await this.requireManifest(entry.rootPath)
+    const sync = await this.readSyncConfig()
+    const link = sync.workspaces[entry.id]
+    if (!link) {
+      return {
+        linked: false,
+        state: 'not-linked',
+        localUpdatedAt: manifest.updatedAt
+      }
+    }
+
+    const folderPath = link.folderPath
+    const folderInfo = await stat(folderPath).catch(() => null)
+    if (!folderInfo?.isDirectory()) {
+      return {
+        linked: true,
+        state: 'error',
+        folderPath,
+        localUpdatedAt: manifest.updatedAt,
+        message: 'Cloud sync folder is missing or inaccessible'
+      }
+    }
+
+    let remote: WorkspaceBundle | null = null
+    try {
+      remote = await this.readCloudBundle(this.cloudFilePath(folderPath, entry.id))
+    } catch (error) {
+      return {
+        linked: true,
+        state: 'error',
+        folderPath,
+        localUpdatedAt: manifest.updatedAt,
+        lastSyncedAt: link.lastSyncedAt,
+        message: error instanceof Error ? error.message : 'Cloud snapshot is invalid'
+      }
+    }
+
+    if (!remote) {
+      return {
+        linked: true,
+        state: 'local-only',
+        folderPath,
+        localUpdatedAt: manifest.updatedAt,
+        lastSyncedAt: link.lastSyncedAt
+      }
+    }
+
+    const remoteUpdatedAt = remote.workspace.updatedAt
+    const lastLocal = link.lastLocalUpdatedAt
+    const lastRemote = link.lastRemoteUpdatedAt
+    let state: CloudSyncStatus['state']
+    let message: string | undefined
+    if (!lastLocal || !lastRemote) {
+      state = 'conflict'
+      message = 'Local and cloud snapshots have no common sync baseline'
+    } else {
+      const localChanged = manifest.updatedAt !== lastLocal
+      const remoteChanged = remoteUpdatedAt !== lastRemote
+      if (localChanged && remoteChanged) {
+        state = 'conflict'
+        message = 'Both local and cloud changed since the last sync'
+      } else if (localChanged) {
+        state = 'local-ahead'
+      } else if (remoteChanged) {
+        state = 'remote-ahead'
+      } else {
+        state = 'clean'
+      }
+    }
+
+    return {
+      linked: true,
+      state,
+      folderPath,
+      localUpdatedAt: manifest.updatedAt,
+      remoteUpdatedAt,
+      lastSyncedAt: link.lastSyncedAt,
+      message
+    }
+  }
+
+  async link(folderPath: string): Promise<CloudSyncStatus> {
+    await this.initialize()
+    const root = resolve(folderPath)
+    await this.assertDirectory(root)
+    const entry = this.currentEntry()
+    const sync = await this.readSyncConfig()
+    sync.workspaces[entry.id] = { folderPath: root }
+    await this.persistSyncConfig(sync)
+    return this.status()
+  }
+
+  async unlink(): Promise<CloudSyncStatus> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const sync = await this.readSyncConfig()
+    delete sync.workspaces[entry.id]
+    await this.persistSyncConfig(sync)
+    return this.status()
+  }
+
+  async push(): Promise<CloudSyncStatus> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const status = await this.status()
+    if (!status.linked || !status.folderPath) throw new Error('Link a cloud folder first')
+    if (status.state === 'error') throw new Error(status.message ?? 'Cloud sync is unavailable')
+    const sync = await this.readSyncConfig()
+    const link = sync.workspaces[entry.id]
+    if (!link) throw new Error('Link a cloud folder first')
+
+    const bundle = await this.exportCurrent()
+    await this.writeJson(this.cloudFilePath(link.folderPath, entry.id), bundle)
+    link.lastLocalUpdatedAt = bundle.workspace.updatedAt
+    link.lastRemoteUpdatedAt = bundle.workspace.updatedAt
+    link.lastSyncedAt = nowISO()
+    await this.persistSyncConfig(sync)
+    return this.status()
+  }
+
+  async pull(): Promise<{ status: CloudSyncStatus; moduleIds: string[] }> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const status = await this.status()
+    if (!status.linked || !status.folderPath) throw new Error('Link a cloud folder first')
+    const remote = await this.readCloudBundle(this.cloudFilePath(status.folderPath, entry.id))
+    if (!remote) throw new Error('No cloud snapshot exists yet')
+    if (remote.appId !== this.appId) throw new Error('Cloud snapshot belongs to another application')
+
+    const moduleIds: string[] = []
+    for (const module of remote.modules) {
+      if (!isValidDocumentKey(module.id)) throw new Error(`Invalid module id: ${module.id}`)
+      moduleIds.push(module.id)
+    }
+
+    const root = entry.rootPath
+    const modulesDir = this.modulesDir(root)
+    const backupDir = join(root, 'backups', `cloud-${backupStamp()}`)
+    const backupModulesDir = join(backupDir, 'modules')
+    await mkdir(backupDir, { recursive: true })
+    let hadModules = true
+    try {
+      await cp(modulesDir, backupModulesDir, { recursive: true })
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== 'ENOENT') throw error
+      hadModules = false
+    }
+
+    const manifest = await this.requireManifest(root)
+    try {
+      await rm(modulesDir, { recursive: true, force: true })
+      const store = new JsonDocumentStore(modulesDir)
+      const nextModules: Record<string, ModuleEntry> = {}
+      for (const module of remote.modules) {
+        const document = await store.write(module.id, module.data, {
+          schemaVersion: module.schemaVersion
+        })
+        nextModules[module.id] = {
+          schemaVersion: document.schemaVersion,
+          updatedAt: document.updatedAt
+        }
+      }
+      manifest.modules = nextModules
+      manifest.updatedAt = nowISO()
+      await this.writeManifest(root, manifest)
+    } catch (error) {
+      await rm(modulesDir, { recursive: true, force: true })
+      if (hadModules) await cp(backupModulesDir, modulesDir, { recursive: true })
+      throw error
+    }
+
+    const sync = await this.readSyncConfig()
+    const link = sync.workspaces[entry.id]
+    if (!link) throw new Error('Cloud folder link was lost')
+    link.lastLocalUpdatedAt = manifest.updatedAt
+    link.lastRemoteUpdatedAt = remote.workspace.updatedAt
+    link.lastSyncedAt = nowISO()
+    await this.persistSyncConfig(sync)
+    return { status: await this.status(), moduleIds }
+  }
+
+  private cloudFilePath(folderPath: string, workspaceId: string): string {
+    return join(folderPath, `ditto-workspace-${workspaceId}.ditto`)
+  }
+
+  private async readCloudBundle(path: string): Promise<WorkspaceBundle | null> {
+    const info = await stat(path).catch(() => null)
+    if (!info?.isFile()) return null
+    const value = await this.readJson(path, false)
+    if (!isWorkspaceBundle(value)) throw new Error('Cloud snapshot is invalid or incompatible')
+    return value
+  }
+
+  private async readSyncConfig(): Promise<SyncFile> {
+    const value = await this.readJson(this.syncPath, true).catch(() => null)
+    const workspaces: Record<string, SyncEntry> = {}
+    if (value && typeof value === 'object') {
+      const raw = (value as { workspaces?: unknown }).workspaces
+      if (raw && typeof raw === 'object') {
+        for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
+          if (!entry || typeof entry !== 'object') continue
+          const candidate = entry as Partial<SyncEntry>
+          if (typeof candidate.folderPath !== 'string' || !candidate.folderPath) continue
+          workspaces[id] = {
+            folderPath: candidate.folderPath,
+            ...(typeof candidate.lastLocalUpdatedAt === 'string'
+              ? { lastLocalUpdatedAt: candidate.lastLocalUpdatedAt }
+              : {}),
+            ...(typeof candidate.lastRemoteUpdatedAt === 'string'
+              ? { lastRemoteUpdatedAt: candidate.lastRemoteUpdatedAt }
+              : {}),
+            ...(typeof candidate.lastSyncedAt === 'string'
+              ? { lastSyncedAt: candidate.lastSyncedAt }
+              : {})
+          }
+        }
+      }
+    }
+    return { schemaVersion: 1, workspaces }
+  }
+
+  private async persistSyncConfig(sync: SyncFile): Promise<void> {
+    await this.writeJson(this.syncPath, sync)
+  }
+
+  private async initializeInternal(): Promise<void> {
+    await mkdir(this.workspacesRoot, { recursive: true })
+    const loaded = await this.readRegistry()
+    const registry: RegistryFile = loaded ?? {
+      schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
+      currentWorkspaceId: null,
+      workspaces: []
+    }
+    registry.schemaVersion = WORKSPACE_REGISTRY_SCHEMA_VERSION
+
+    const normalized: RegistryEntry[] = []
+    const seenIds = new Set<string>()
+    const seenPaths = new Set<string>()
+    for (const entry of registry.workspaces) {
+      if (!entry || typeof entry.rootPath !== 'string') continue
+      const root = resolve(entry.rootPath)
+      const key = pathKey(root)
+      if (seenPaths.has(key)) continue
+      const manifest = await this.readManifest(root, true)
+      const id = manifest?.id ?? entry.id
+      if (seenIds.has(id)) continue
+      seenPaths.add(key)
+      seenIds.add(id)
+      normalized.push({
+        id,
+        rootPath: root,
+        lastOpenedAt:
+          typeof entry.lastOpenedAt === 'string'
+            ? entry.lastOpenedAt
+            : (manifest?.updatedAt ?? nowISO())
+      })
+    }
+    registry.workspaces = normalized
+
+    const available = registry.workspaces.filter((entry) =>
+      this.manifestCache.has(entry.rootPath)
+    )
+    if (available.length === 0) {
+      const defaultEntry = await this.ensureDefaultWorkspace()
+      registry.workspaces.push(defaultEntry)
+      registry.currentWorkspaceId = defaultEntry.id
+    } else if (
+      !registry.currentWorkspaceId ||
+      !available.some((entry) => entry.id === registry.currentWorkspaceId)
+    ) {
+      const latest = [...available].sort((a, b) => b.lastOpenedAt.localeCompare(a.lastOpenedAt))[0]
+      registry.currentWorkspaceId = latest?.id ?? null
+    }
+
+    this.registry = registry
+    const current = this.currentEntry()
+    current.lastOpenedAt = nowISO()
+
+    if (!registry.legacyMigratedAt) {
+      try {
+        await this.importLegacyDocuments(current)
+        registry.legacyMigratedAt = nowISO()
+      } catch (error) {
+        console.warn('[ditto] legacy document import failed; will retry on next launch', error)
+      }
+    }
+
+    await this.persistRegistry()
+  }
+
+  private async openFolderInternal(rootPath: string): Promise<WorkspaceState> {
+    const root = resolve(rootPath)
+    await this.assertDirectory(root)
+    const folderName = cleanFolderName(root)
+
+    const registry = this.requireRegistry()
+    const existing = registry.workspaces.find(
+      (entry) => pathKey(entry.rootPath) === pathKey(root)
+    )
+    if (existing) {
+      await this.requireManifest(existing.rootPath)
+      registry.currentWorkspaceId = existing.id
+      existing.lastOpenedAt = nowISO()
+      await this.persistRegistry()
+      return this.stateFromEntries(registry)
+    }
+
+    let manifest = await this.readManifest(root, true)
+    if (!manifest) {
+      const manifestExists = await stat(join(root, 'workspace.json'))
+        .then((info) => info.isFile())
+        .catch(() => false)
+      if (manifestExists) {
+        throw new Error(`"${folderName}" contains an invalid or unsupported workspace.json`)
+      }
+      const entries = await readdir(root)
+      if (entries.length > 0) {
+        throw new Error(
+          `"${folderName}" is not empty and does not contain a Ditto workspace.json`
+        )
+      }
+      manifest = await this.initializeWorkspaceAt(root)
+    }
+
+    if (registry.workspaces.some((entry) => entry.id === manifest.id)) {
+      // The folder was moved or renamed. Re-opening it explicitly relocates the
+      // registry entry rather than duplicating the workspace id.
+      registry.workspaces = registry.workspaces.filter((entry) => entry.id !== manifest.id)
+    }
+
+    const entry: RegistryEntry = {
+      id: manifest.id,
+      rootPath: root,
+      lastOpenedAt: nowISO()
+    }
+    registry.workspaces.push(entry)
+    registry.currentWorkspaceId = entry.id
+    await this.persistRegistry()
+    return this.stateFromEntries(registry)
+  }
+
+  private async ensureDefaultWorkspace(): Promise<RegistryEntry> {
+    for (let index = 1; index <= 100; index += 1) {
+      const folderName = index === 1 ? 'Local Workspace' : `Local Workspace ${index}`
+      const root = index === 1 ? this.defaultWorkspacePath : join(this.workspacesRoot, folderName)
+      const info = await stat(root).catch(() => null)
+      if (info?.isDirectory()) {
+        const manifest = await this.readManifest(root, true)
+        if (manifest) {
+          return { id: manifest.id, rootPath: root, lastOpenedAt: nowISO() }
+        }
+        const entries = await readdir(root)
+        if (entries.length === 0) {
+          const created = await this.initializeWorkspaceAt(root)
+          return { id: created.id, rootPath: root, lastOpenedAt: nowISO() }
+        }
+        continue
+      }
+      await mkdir(root, { recursive: true })
+      const created = await this.initializeWorkspaceAt(root)
+      return { id: created.id, rootPath: root, lastOpenedAt: nowISO() }
+    }
+    throw new Error('Could not create a default workspace folder')
+  }
+
+  private async initializeWorkspaceAt(root: string): Promise<WorkspaceManifest> {
+    await mkdir(this.modulesDir(root), { recursive: true })
+    await mkdir(join(root, 'backups'), { recursive: true })
+    const now = nowISO()
+    const manifest: WorkspaceManifest = {
+      schemaVersion: WORKSPACE_MANIFEST_SCHEMA_VERSION,
+      id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
+      modules: {}
+    }
+    await this.writeManifest(root, manifest)
+    return manifest
+  }
+
+  private async cleanupFailedWorkspace(root: string): Promise<void> {
+    await rm(join(root, 'workspace.json'), { force: true })
+    await rm(join(root, 'modules'), { recursive: true, force: true })
+    await rm(join(root, 'backups'), { recursive: true, force: true })
+  }
+
+  private async importLegacyDocuments(entry: RegistryEntry): Promise<void> {
+    const legacy = new JsonDocumentStore(this.legacyRoot)
+    const keys = await legacy.list()
+    if (keys.length === 0) return
+
+    const store = new JsonDocumentStore(this.modulesDir(entry.rootPath))
+    const manifest = await this.requireManifest(entry.rootPath)
+    for (const key of keys) {
+      const existing = await store.read(key)
+      if (existing) continue
+      const document = await legacy.read(key)
+      if (!document) continue
+      const imported = await store.write(key, document.data, {
+        schemaVersion: document.schemaVersion
+      })
+      manifest.modules[key] = {
+        schemaVersion: imported.schemaVersion,
+        updatedAt: imported.updatedAt
+      }
+    }
+    manifest.updatedAt = nowISO()
+    await this.writeManifest(entry.rootPath, manifest)
+  }
+
+  private async writeModuleToCurrent<T>(
+    key: string,
+    data: T,
+    options?: DocumentWriteOptions
+  ): Promise<JsonDocument<T>> {
+    const entry = this.currentEntry()
+    const root = entry.rootPath
+    const store = new JsonDocumentStore(this.modulesDir(root))
+    const schemaVersion = options?.schemaVersion ?? 1
+    const previous = await store.read(key)
+
+    if (previous && (options?.backup || schemaVersion > previous.schemaVersion)) {
+      const source = join(this.modulesDir(root), `${key}.json`)
+      const target = join(root, 'backups', `${key}-${schemaVersion}-${backupStamp()}.json`)
+      await mkdir(join(root, 'backups'), { recursive: true })
+      await copyFile(source, target)
+    }
+
+    const document = await store.write(key, data, options)
+    const manifest = await this.requireManifest(root)
+    manifest.modules[key] = {
+      schemaVersion: document.schemaVersion,
+      updatedAt: document.updatedAt
+    }
+    manifest.updatedAt = document.updatedAt
+    await this.writeManifest(root, manifest)
+    return document
+  }
+
+  private async removeManifestModule(root: string, key: string): Promise<void> {
+    const manifest = await this.readManifest(root, true)
+    if (!manifest || !manifest.modules[key]) return
+    delete manifest.modules[key]
+    manifest.updatedAt = nowISO()
+    await this.writeManifest(root, manifest)
+  }
+
+  private store(): JsonDocumentStore {
+    return new JsonDocumentStore(this.modulesDir(this.currentRoot()))
+  }
+
+  private currentRoot(): string {
+    return this.currentEntry().rootPath
+  }
+
+  private modulesDir(root: string): string {
+    return join(root, 'modules')
+  }
+
+  private requireRegistry(): RegistryFile {
+    if (!this.registry) throw new Error('Workspace repository is not initialized')
+    return this.registry
+  }
+
+  private currentEntry(): RegistryEntry {
+    const registry = this.requireRegistry()
+    const entry = registry.workspaces.find((item) => item.id === registry.currentWorkspaceId)
+    if (!entry) throw new Error('No active workspace')
+    return entry
+  }
+
+  private stateFromEntries(registry: RegistryFile): WorkspaceState {
+    // Summaries are derived from manifests; folder names are the canonical
+    // workspace names, so no separate name is stored in the registry.
+    const summaries: WorkspaceSummary[] = []
+    for (const entry of registry.workspaces) {
+      const manifest = this.manifestCache.get(entry.rootPath)
+      summaries.push({
+        id: entry.id,
+        name: cleanFolderName(entry.rootPath),
+        rootPath: entry.rootPath,
+        available: Boolean(manifest),
+        createdAt: manifest?.createdAt ?? entry.lastOpenedAt,
+        updatedAt: manifest?.updatedAt ?? entry.lastOpenedAt,
+        lastOpenedAt: entry.lastOpenedAt
+      })
+    }
+    const current = summaries.find((item) => item.id === registry.currentWorkspaceId)
+    if (!current) throw new Error('No active workspace')
+    return { current, workspaces: summaries }
+  }
+
+  private manifestCache = new Map<string, WorkspaceManifest>()
+
+  private async requireManifest(root: string): Promise<WorkspaceManifest> {
+    const manifest = await this.readManifest(root, false)
+    if (!manifest) throw new Error('Workspace metadata is missing or invalid')
+    this.manifestCache.set(root, manifest)
+    return manifest
+  }
+
+  private async readManifest(
+    root: string,
+    tolerateMissing: boolean
+  ): Promise<WorkspaceManifest | null> {
+    const path = join(root, 'workspace.json')
+    let value: unknown
+    try {
+      value = await this.readJson(path, tolerateMissing)
+    } catch (error) {
+      if (tolerateMissing) {
+        console.warn('[ditto] ignoring unreadable workspace metadata', path, error)
+        return null
+      }
+      throw error
+    }
+    if (!value || typeof value !== 'object') return null
+    const manifest = value as Partial<WorkspaceManifest>
+    if (
+      typeof manifest.id !== 'string' ||
+      !manifest.id ||
+      typeof manifest.createdAt !== 'string' ||
+      typeof manifest.updatedAt !== 'string' ||
+      !manifest.modules ||
+      typeof manifest.modules !== 'object'
+    ) {
+      return null
+    }
+    const normalized: WorkspaceManifest = {
+      schemaVersion:
+        typeof manifest.schemaVersion === 'number'
+          ? manifest.schemaVersion
+          : WORKSPACE_MANIFEST_SCHEMA_VERSION,
+      id: manifest.id,
+      createdAt: manifest.createdAt,
+      updatedAt: manifest.updatedAt,
+      modules: manifest.modules
+    }
+    if (normalized.schemaVersion > WORKSPACE_MANIFEST_SCHEMA_VERSION) {
+      if (tolerateMissing) return null
+      throw new Error('Workspace metadata was created by a newer version of Ditto')
+    }
+    this.manifestCache.set(root, normalized)
+    return normalized
+  }
+
+  private async writeManifest(root: string, manifest: WorkspaceManifest): Promise<void> {
+    await this.writeJson(join(root, 'workspace.json'), manifest)
+    this.manifestCache.set(root, manifest)
+  }
+
+  private async assertDirectory(root: string): Promise<void> {
+    const info = await stat(root).catch(() => null)
+    if (!info || !info.isDirectory()) throw new Error('Selected workspace folder does not exist')
+  }
+
+  private async readRegistry(): Promise<RegistryFile | null> {
+    const value = await this.readJson(this.registryPath, true)
+    if (!value || typeof value !== 'object') return null
+    const raw = value as Partial<RegistryFile>
+    if (!Array.isArray(raw.workspaces)) return null
+    return {
+      schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION,
+      currentWorkspaceId:
+        typeof raw.currentWorkspaceId === 'string' ? raw.currentWorkspaceId : null,
+      workspaces: raw.workspaces
+        .filter((entry): entry is RegistryEntry => Boolean(entry && typeof entry === 'object'))
+        .filter(
+          (entry) =>
+            typeof entry.id === 'string' &&
+            typeof entry.rootPath === 'string' &&
+            typeof entry.lastOpenedAt === 'string'
+        ),
+      ...(typeof raw.legacyMigratedAt === 'string'
+        ? { legacyMigratedAt: raw.legacyMigratedAt }
+        : {})
+    }
+  }
+
+  private async persistRegistry(): Promise<void> {
+    await mkdir(this.workspacesRoot, { recursive: true })
+    await this.writeJson(this.registryPath, this.requireRegistry())
+  }
+
+  private async readJson(path: string, tolerateMissing: boolean): Promise<unknown | null> {
+    let raw: string
+    try {
+      raw = await readFile(path, 'utf8')
+    } catch (error) {
+      if (tolerateMissing && isNodeError(error) && error.code === 'ENOENT') return null
+      throw error
+    }
+    try {
+      return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw)
+    } catch (error) {
+      if (tolerateMissing) {
+        console.warn('[ditto] ignoring unreadable workspace metadata', path, error)
+        return null
+      }
+      throw new Error(`Workspace metadata is not valid JSON: ${path}`)
+    }
+  }
+
+  private async writeJson(path: string, value: unknown): Promise<void> {
+    const serialized = JSON.stringify(value, null, 2)
+    await mkdir(dirname(path), { recursive: true })
+    const tempPath = `${path}.${randomUUID()}.tmp`
+    await writeFile(tempPath, serialized, 'utf8')
+    try {
+      await rename(tempPath, path)
+    } catch {
+      await copyFile(tempPath, path)
+      await rm(tempPath, { force: true })
+    }
+  }
+}

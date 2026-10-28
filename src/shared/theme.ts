@@ -1,0 +1,101 @@
+export const THEME_IDS = [
+  'business',
+  'industrial',
+  'terminal',
+  'blackline',
+  'thermal',
+  'glass',
+  'scifi'
+] as const
+export type ThemeId = (typeof THEME_IDS)[number]
+
+export type ColorMode = 'light' | 'dark'
+export type ThemeGeneration = 1 | 2 | 3
+
+export interface ThemeDefinition {
+  id: ThemeId
+  label: string
+  caption: string
+  status: 'available' | 'reserved'
+  modes: ColorMode[]
+  generation: ThemeGeneration
+}
+
+export const THEMES: readonly ThemeDefinition[] = [
+  {
+    id: 'business',
+    label: 'Business',
+    caption: 'Flat / Editorial',
+    status: 'available',
+    modes: ['dark', 'light'],
+    generation: 1
+  },
+  {
+    id: 'industrial',
+    label: 'Industrial',
+    caption: 'Control / HUD',
+    status: 'reserved',
+    modes: ['dark'],
+    generation: 1
+  },
+  {
+    id: 'terminal',
+    label: 'Terminal',
+    caption: 'TUI / Retro',
+    status: 'reserved',
+    modes: ['dark'],
+    generation: 1
+  },
+  {
+    id: 'blackline',
+    label: 'Blackline',
+    caption: 'Vector / Blueprint',
+    status: 'reserved',
+    modes: ['dark'],
+    generation: 2
+  },
+  {
+    id: 'thermal',
+    label: 'Thermal',
+    caption: 'Print / Manifest',
+    status: 'reserved',
+    modes: ['dark'],
+    generation: 2
+  },
+  {
+    id: 'glass',
+    label: 'Glass',
+    caption: 'Frost / Depth',
+    status: 'reserved',
+    modes: ['dark'],
+    generation: 2
+  },
+  {
+    id: 'scifi',
+    label: 'Sci-Fi',
+    caption: 'Access / Signal',
+    status: 'available',
+    modes: ['dark', 'light'],
+    generation: 3
+  }
+]
+
+export const AVAILABLE_THEMES = THEMES.filter((theme) => theme.status === 'available')
+
+export const AVAILABLE_THEME_IDS = AVAILABLE_THEMES.map((theme) => theme.id)
+
+export function getThemeDefinition(id: ThemeId): ThemeDefinition {
+  return THEMES.find((theme) => theme.id === id) ?? THEMES[0]
+}
+
+export function themeSupportsMode(id: ThemeId, mode: ColorMode): boolean {
+  return getThemeDefinition(id).modes.includes(mode)
+}
+
+export function isThemeId(value: unknown): value is ThemeId {
+  return typeof value === 'string' && (THEME_IDS as readonly string[]).includes(value)
+}
+
+export function isColorMode(value: unknown): value is ColorMode {
+  return value === 'light' || value === 'dark'
+}

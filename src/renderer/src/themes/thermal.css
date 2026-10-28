@@ -1,0 +1,78 @@
+/*
+ * Thermal — print / manifest skin.
+ * Dark only. Paper, ink, thermal barcodes, scan bloom.
+ */
+
+:root[data-theme='thermal'] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --font-display: 'Anton', 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: none;
+}
+
+:root[data-theme='thermal'][data-mode='dark'] {
+  --bg: #050505;
+  --bg-glow: #151515;
+  --grid-line: rgb(255 255 255 / 2.2%);
+
+  --surface: #0b0b0b;
+  --surface-hover: #121212;
+  --surface-raised: #0d0d0d;
+  --surface-sunken: #030303;
+  --surface-inverse: #f4f1e9;
+
+  --line: #303030;
+  --line-soft: #1e1e1e;
+  --line-strong: #65655f;
+
+  --text: #f7f4ec;
+  --text-soft: #dedad0;
+  --text-muted: #aaa69d;
+  --text-faint: #817d74;
+
+  --accent: #ff4a3d;
+  --accent-fill: #0d0d0d;
+  --accent-fill-hover: #151515;
+  --accent-soft: #1b1110;
+  --accent-focus: #ff9a91;
+  --on-accent: #f4f1e9;
+
+  --warm: #f2efe6;
+  --warm-hover: #fffdf4;
+  --warm-ink: #070707;
+  --warm-muted: #5b5850;
+
+  --success: #d8d3c6;
+  --danger: #ff4438;
+
+  --overlay: rgb(0 0 0 / 84%);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 14%), 0 30px 90px rgb(0 0 0 / 70%);
+
+  --grid-opacity: 0;
+}
+
+:root[data-theme='thermal'] body {
+  background: #050505;
+}
+
+:root[data-theme='thermal'] .titlebar,
+:root[data-theme='thermal'] .statusbar {
+  background: #050505;
+}
+
+:root[data-theme='thermal'] .titlebar {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='thermal'] .brand-word {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme='thermal'] .theme-atmosphere {
+  display: none;
+}

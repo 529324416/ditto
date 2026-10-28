@@ -1,0 +1,97 @@
+/*
+ * Glass — dark frosted surfaces over a user-controlled backdrop.
+ * Dark only. Uses in-app CSS glass, never a transparent OS window.
+ */
+
+:root[data-theme='glass'] {
+  --radius-card: 20px;
+  --radius-control: 999px;
+  --font-display: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: 0 24px 70px rgb(0 0 0 / 24%);
+}
+
+:root[data-theme='glass'][data-mode='dark'] {
+  --bg: #101617;
+  --bg-glow: #2b3634;
+  --grid-line: rgb(255 255 255 / 0%);
+
+  --surface: rgb(20 27 29 / 58%);
+  --surface-hover: rgb(31 39 40 / 66%);
+  --surface-raised: rgb(17 23 25 / 72%);
+  --surface-sunken: rgb(10 14 15 / 54%);
+  --surface-inverse: #eef1ed;
+
+  --line: rgb(255 255 255 / 17%);
+  --line-soft: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 32%);
+
+  --text: #f2f5f2;
+  --text-soft: #cdd5d1;
+  --text-muted: #9aa7a2;
+  --text-faint: #6d7b77;
+
+  --accent: #b9d2ff;
+  --accent-fill: rgb(255 255 255 / 9%);
+  --accent-fill-hover: rgb(255 255 255 / 14%);
+  --accent-soft: rgb(185 210 255 / 13%);
+  --accent-focus: #e0ebff;
+  --on-accent: #0b1113;
+
+  --warm: rgb(239 237 230 / 92%);
+  --warm-hover: rgb(255 255 255 / 96%);
+  --warm-ink: #101415;
+  --warm-muted: #646c69;
+
+  --success: #b9e2c9;
+  --danger: #ffb4ad;
+
+  --overlay: rgb(5 9 10 / 48%);
+  --shadow-popover: 0 40px 120px rgb(0 0 0 / 48%);
+
+  --grid-opacity: 0;
+}
+
+:root[data-theme='glass'] body {
+  background:
+    radial-gradient(ellipse at 15% 0%, #33413c 0, transparent 48%),
+    #101617;
+}
+
+:root[data-theme='glass'] .titlebar,
+:root[data-theme='glass'] .statusbar {
+  background: #0d1314;
+}
+
+:root[data-theme='glass'] .titlebar {
+  border-bottom-color: rgb(255 255 255 / 11%);
+}
+
+:root[data-theme='glass'] .theme-atmosphere {
+  display: none;
+}
+
+:root[data-theme='glass'] .theme-panel {
+  background: rgb(20 26 28 / 92%);
+  backdrop-filter: blur(28px) saturate(135%);
+  -webkit-backdrop-filter: blur(28px) saturate(135%);
+}
+
+:root[data-theme='glass'] .palette {
+  background: rgb(18 24 26 / 94%);
+  backdrop-filter: blur(32px) saturate(135%);
+  -webkit-backdrop-filter: blur(32px) saturate(135%);
+}
+
+:root[data-theme='glass'] .panel,
+:root[data-theme='glass'] .tile,
+:root[data-theme='glass'] .module-card,
+:root[data-theme='glass'] .side-block,
+:root[data-theme='glass'] .workspace,
+:root[data-theme='glass'] .mode-card,
+:root[data-theme='glass'] .slot {
+  backdrop-filter: blur(22px) saturate(130%);
+  -webkit-backdrop-filter: blur(22px) saturate(130%);
+  box-shadow: var(--card-shadow);
+}

@@ -1,0 +1,556 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Archive, RotateCcw, Trash2, X } from '@lucide/vue'
+import {
+  isDefaultTodoProject,
+  type NewProjectInput,
+  type TodoProject
+} from '@renderer/features/todo/model'
+
+const props = defineProps<{
+  open: boolean
+  variant: 'business' | 'scifi'
+  project: TodoProject | null
+}>()
+
+const emit = defineEmits<{
+  close: []
+  save: [input: NewProjectInput]
+  archive: []
+  restore: []
+  delete: []
+}>()
+
+const title = ref('')
+const description = ref('')
+const error = ref<string | null>(null)
+const confirmingDelete = ref(false)
+const titleInput = ref<HTMLInputElement | null>(null)
+
+const isEditing = computed(() => Boolean(props.project))
+const isArchived = computed(() => Boolean(props.project?.archivedAt))
+const isDefault = computed(() => Boolean(props.project && isDefaultTodoProject(props.project)))
+
+function reset(): void {
+  title.value = props.project?.title ?? ''
+  description.value = props.project?.description ?? ''
+  error.value = null
+  confirmingDelete.value = false
+}
+
+function requestClose(): void {
+  emit('close')
+}
+
+function submit(): void {
+  const trimmedTitle = title.value.trim()
+  if (!trimmedTitle) {
+    error.value = 'A project name is required.'
+    titleInput.value?.focus()
+    return
+  }
+  emit('save', {
+    title: trimmedTitle,
+    description: description.value.trim()
+  })
+}
+
+function requestArchive(): void {
+  if (isDefault.value) return
+  emit('archive')
+}
+
+function requestRestore(): void {
+  emit('restore')
+}
+
+function requestDelete(): void {
+  if (isDefault.value) return
+  if (!confirmingDelete.value) {
+    confirmingDelete.value = true
+    return
+  }
+  emit('delete')
+}
+
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (!props.open || event.key !== 'Escape') return
+  event.preventDefault()
+  if (confirmingDelete.value) {
+    confirmingDelete.value = false
+    return
+  }
+  requestClose()
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) return
+    reset()
+    void nextTick(() => titleInput.value?.focus())
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  document.addEventListener('keydown', onDocumentKeydown)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onDocumentKeydown)
+})
+</script>
+
+<template>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      class="todo-project-modal__overlay"
+      @click.self="requestClose"
+      @keydown.esc.stop.prevent="requestClose"
+    >
+      <section
+        class="todo-project-modal"
+        :class="{ 'is-scifi': variant === 'scifi', 'is-business': variant === 'business' }"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="todo-project-modal-title"
+      >
+        <header class="todo-project-modal__head">
+          <div>
+            <span class="todo-project-modal__kicker">
+              {{
+                isEditing
+                  ? isArchived
+                    ? 'PROJECT ARCHIVE / EDIT'
+                    : 'PROJECT / EDIT'
+                  : 'PROJECT MATRIX / NEW PROJECT'
+              }}
+            </span>
+            <h2 id="todo-project-modal-title">
+              {{ isEditing ? 'EDIT PROJECT' : 'NEW PROJECT' }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            class="todo-project-modal__close"
+            aria-label="Close project editor"
+            @click="requestClose"
+          >
+            <X :size="15" :stroke-width="1.6" />
+          </button>
+        </header>
+
+        <form class="todo-project-modal__form" @submit.prevent="submit">
+          <div v-if="isArchived" class="todo-project-modal__notice">
+            <span>ARCHIVED</span>
+            <p>This project is archived. Its tasks are read-only until it is restored.</p>
+          </div>
+
+          <div v-if="isDefault" class="todo-project-modal__notice">
+            <span>DEFAULT PROJECT</span>
+            <p>The default project is permanent. It cannot be archived or deleted.</p>
+          </div>
+
+          <label class="todo-project-modal__field">
+            <span>PROJECT NAME <em>REQUIRED</em></span>
+            <input
+              ref="titleInput"
+              v-model="title"
+              type="text"
+              maxlength="120"
+              spellcheck="false"
+              placeholder="What is this project about?"
+              autocomplete="off"
+            />
+          </label>
+
+          <label class="todo-project-modal__field">
+            <span>DESCRIPTION <em>OPTIONAL</em></span>
+            <textarea
+              v-model="description"
+              rows="4"
+              maxlength="2000"
+              placeholder="A short brief for this project."
+              @keydown.ctrl.enter.prevent="submit"
+            />
+          </label>
+
+          <p v-if="error" class="todo-project-modal__error">{{ error }}</p>
+
+          <div v-if="confirmingDelete" class="todo-project-modal__danger">
+            <span>This removes the project and every task inside it. This cannot be undone.</span>
+            <div>
+              <button type="button" class="todo-project-modal__cancel" @click="confirmingDelete = false">
+                KEEP PROJECT
+              </button>
+              <button type="button" class="todo-project-modal__delete" @click="requestDelete">
+                <Trash2 :size="12" :stroke-width="1.6" />
+                DELETE PROJECT
+              </button>
+            </div>
+          </div>
+
+          <footer class="todo-project-modal__foot">
+            <div v-if="isEditing" class="todo-project-modal__secondary">
+              <button
+                v-if="isArchived"
+                type="button"
+                class="todo-project-modal__restore"
+                @click="requestRestore"
+              >
+                <RotateCcw :size="12" :stroke-width="1.6" />
+                RESTORE
+              </button>
+              <button
+                v-else
+                type="button"
+                class="todo-project-modal__archive"
+                :disabled="isDefault"
+                :title="isDefault ? 'The default project cannot be archived' : 'Archive project'"
+                @click="requestArchive"
+              >
+                <Archive :size="12" :stroke-width="1.6" />
+                ARCHIVE
+              </button>
+              <button
+                type="button"
+                class="todo-project-modal__delete-text"
+                :disabled="isDefault"
+                :title="isDefault ? 'The default project cannot be deleted' : 'Delete project'"
+                @click="requestDelete"
+              >
+                <Trash2 :size="12" :stroke-width="1.6" />
+                DELETE
+              </button>
+            </div>
+            <span v-else class="todo-project-modal__hint">PROJECTS HOLD TASKS / TASK GROUPS</span>
+
+            <div class="todo-project-modal__actions">
+              <button type="button" class="todo-project-modal__cancel" @click="requestClose">
+                CANCEL
+              </button>
+              <button type="submit" class="todo-project-modal__submit">
+                {{ isEditing ? 'SAVE PROJECT' : 'CREATE PROJECT' }}
+              </button>
+            </div>
+          </footer>
+        </form>
+      </section>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.todo-project-modal__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: grid;
+  padding: 24px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  backdrop-filter: blur(9px);
+  place-items: center;
+}
+
+.todo-project-modal {
+  width: min(540px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+
+.todo-project-modal.is-scifi {
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.todo-project-modal__head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.todo-project-modal__kicker {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.todo-project-modal h2 {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.todo-project-modal.is-scifi h2 {
+  color: transparent;
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 1px var(--text);
+}
+
+.todo-project-modal__close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  color: var(--text-faint);
+  place-items: center;
+}
+
+.todo-project-modal__close:hover {
+  color: var(--text);
+}
+
+.todo-project-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px 20px;
+}
+
+.todo-project-modal__notice {
+  padding: 9px 11px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.todo-project-modal__notice span {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.todo-project-modal__notice p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.todo-project-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.todo-project-modal__field > span {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.todo-project-modal__field em {
+  color: var(--text-faint);
+  font-size: 7px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.todo-project-modal__field input,
+.todo-project-modal__field textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.todo-project-modal__field input {
+  height: 40px;
+  padding: 0 9px;
+}
+
+.todo-project-modal__field textarea {
+  min-height: 112px;
+  padding: 9px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.todo-project-modal__field input:focus,
+.todo-project-modal__field textarea:focus {
+  border-color: var(--accent);
+}
+
+.todo-project-modal__error {
+  margin: 0;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.todo-project-modal__foot {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+}
+
+.todo-project-modal__hint {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.todo-project-modal__secondary,
+.todo-project-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.todo-project-modal__secondary {
+  margin-right: auto;
+}
+
+.todo-project-modal__cancel,
+.todo-project-modal__submit,
+.todo-project-modal__archive,
+.todo-project-modal__restore,
+.todo-project-modal__delete-text,
+.todo-project-modal__delete {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 15px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.todo-project-modal__cancel {
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+}
+
+.todo-project-modal__cancel:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.todo-project-modal__submit {
+  border: 1px solid var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.todo-project-modal.is-scifi .todo-project-modal__submit {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.todo-project-modal__submit:hover {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.todo-project-modal__archive,
+.todo-project-modal__restore {
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+}
+
+.todo-project-modal__archive:hover,
+.todo-project-modal__restore:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.todo-project-modal__archive:disabled,
+.todo-project-modal__delete-text:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.todo-project-modal__delete-text {
+  color: var(--text-faint);
+}
+
+.todo-project-modal__delete-text:not(:disabled):hover,
+.todo-project-modal__delete {
+  border: 1px solid color-mix(in srgb, var(--danger) 48%, transparent);
+  color: var(--danger);
+}
+
+.todo-project-modal__danger {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+}
+
+.todo-project-modal__danger > span {
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.todo-project-modal__danger > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 560px) {
+  .todo-project-modal__overlay {
+    padding: 12px;
+    place-items: start center;
+  }
+
+  .todo-project-modal__foot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .todo-project-modal__actions {
+    width: 100%;
+  }
+
+  .todo-project-modal__cancel,
+  .todo-project-modal__submit {
+    flex: 1;
+  }
+}
+</style>

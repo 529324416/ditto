@@ -1,0 +1,102 @@
+/*
+ * Ditto theme contract — business v1
+ *
+ * Every component consumes semantic tokens from this file. A new theme should
+ * only need a new [data-theme="..."] block plus its own decorative layer; it
+ * should not require component branches.
+ */
+
+:root {
+  --texture: none;
+  --grid-opacity: 1;
+  --card-shadow: none;
+}
+
+:root[data-theme='business'] {
+  --radius-card: 2px;
+  --radius-control: 2px;
+}
+
+:root[data-theme='business'][data-mode='dark'] {
+  --bg: #0c0d0f;
+  --bg-glow: #171c22;
+  --grid-line: rgb(255 255 255 / 3.4%);
+
+  --surface: #141619;
+  --surface-hover: #181b1f;
+  --surface-raised: #1b1e23;
+  --surface-sunken: #0f1114;
+  --surface-inverse: #f0eee8;
+
+  --line: #292d32;
+  --line-soft: #20242a;
+  --line-strong: #3d434b;
+
+  --text: #eeede8;
+  --text-soft: #c3c2bb;
+  --text-muted: #858a91;
+  --text-faint: #5e646c;
+
+  --accent: #7f9abb;
+  --accent-fill: #5d7590;
+  --accent-fill-hover: #68819d;
+  --accent-soft: #202a35;
+  --accent-focus: #a9c0dc;
+  --on-accent: #f5f3ed;
+
+  --warm: #cec7b8;
+  --warm-hover: #d8d1c2;
+  --warm-ink: #17181a;
+  --warm-muted: #646055;
+
+  --success: #8fae91;
+  --danger: #cf7d72;
+
+  --overlay: rgb(6 7 8 / 72%);
+  --shadow-popover: 0 22px 80px rgb(0 0 0 / 55%);
+
+  --bg-glow: #151b22;
+  --grid-opacity: 1;
+}
+
+:root[data-theme='business'][data-mode='light'] {
+  --bg: #efede7;
+  --bg-glow: #e2ded4;
+  --grid-line: rgb(22 24 26 / 4.2%);
+
+  --surface: #f8f6f1;
+  --surface-hover: #f1eee7;
+  --surface-raised: #fffdf8;
+  --surface-sunken: #e8e5dd;
+  --surface-inverse: #17191c;
+
+  --line: #d3cfc4;
+  --line-soft: #dfdbd1;
+  --line-strong: #aba69a;
+
+  --text: #17191c;
+  --text-soft: #454a50;
+  --text-muted: #74766f;
+  --text-faint: #9a9b93;
+
+  --accent: #4e6785;
+  --accent-fill: #5b7390;
+  --accent-fill-hover: #657e9c;
+  --accent-soft: #e1e5e9;
+  --accent-focus: #304b69;
+  --on-accent: #f9f7f1;
+
+  --warm: #d4cdbd;
+  --warm-hover: #ddd6c6;
+  --warm-ink: #17181a;
+  --warm-muted: #615d53;
+
+  --success: #53765a;
+  --danger: #a84c43;
+
+  --overlay: rgb(32 31 28 / 42%);
+  --shadow-popover: 0 22px 70px rgb(47 42 33 / 20%);
+
+  --bg-glow: #e3dfd4;
+  --grid-opacity: 0.72;
+}

@@ -1,0 +1,17 @@
+node_modules/
+out/
+dist/
+release/
+.npm-cache/
+.npm-logs/
+.electron-cache/
+.ditto-data/
+.ditto-data.old/
+.ditto-data*/
+.chrome-profile/
+.qa/
+.test-build/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

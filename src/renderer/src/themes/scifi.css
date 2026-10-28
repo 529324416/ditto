@@ -1,0 +1,165 @@
+/*
+ * Sci-Fi — reference study: outlined type, monochrome HUD, dark red signal.
+ * Dark only. The UI is black / white / gray with a single #ad1723 accent.
+ */
+
+:root[data-theme='scifi'] {
+  --radius-card: 0;
+  --radius-control: 0;
+  --font-display: 'Michroma', 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --card-shadow: none;
+}
+
+:root[data-theme='scifi'][data-mode='dark'] {
+  --bg: #050505;
+  --bg-glow: #0a0a0a;
+  --grid-line: rgb(245 245 242 / 3.4%);
+
+  --surface: #0a0a0a;
+  --surface-hover: #101010;
+  --surface-raised: #0d0d0d;
+  --surface-sunken: #030303;
+  --surface-inverse: #f2f2ef;
+
+  --line: #2b2b2b;
+  --line-soft: #191919;
+  --line-strong: #4a4a48;
+
+  --text: #f2f2ef;
+  --text-soft: #d0d0ce;
+  --text-muted: #8b8b88;
+  --text-faint: #5e5e5b;
+
+  --accent: #ad1723;
+  --accent-fill: #150708;
+  --accent-fill-hover: #1e0a0c;
+  --accent-soft: #260d10;
+  --accent-focus: #d5535b;
+  --on-accent: #f5f3f1;
+
+  --warm: #e8e8e4;
+  --warm-hover: #ffffff;
+  --warm-ink: #050505;
+  --warm-muted: #666663;
+
+  --success: #d0d0ce;
+  --danger: #ad1723;
+
+  --overlay: rgb(2 2 2 / 82%);
+  --shadow-popover: 0 0 0 1px rgb(173 23 35 / 16%), 0 30px 100px rgb(0 0 0 / 72%);
+
+  --grid-opacity: 0;
+}
+
+:root[data-theme='scifi'][data-mode='light'] {
+  --bg: #f4f3ef;
+  --bg-glow: #ffffff;
+  --grid-line: rgb(10 10 10 / 4%);
+
+  --surface: #eeece6;
+  --surface-hover: #e6e4dd;
+  --surface-raised: #f8f7f2;
+  --surface-sunken: #e5e3dc;
+  --surface-inverse: #0b0b0b;
+
+  --line: #cfcdc5;
+  --line-soft: #e1dfd8;
+  --line-strong: #8b8a83;
+
+  --text: #0b0b0b;
+  --text-soft: #2b2b2b;
+  --text-muted: #65655f;
+  --text-faint: #8f8e87;
+
+  --accent: #ad1723;
+  --accent-fill: #f8e9ea;
+  --accent-fill-hover: #f1d9db;
+  --accent-soft: #f4dfe1;
+  --accent-focus: #7d0f18;
+  --on-accent: #f7f5f1;
+
+  --warm: #0b0b0b;
+  --warm-hover: #000000;
+  --warm-ink: #f5f3f1;
+  --warm-muted: #6e6d68;
+
+  --success: #1f1f1f;
+  --danger: #ad1723;
+
+  --overlay: rgb(244 243 239 / 86%);
+  --shadow-popover: 0 0 0 1px rgb(173 23 35 / 20%), 0 30px 100px rgb(0 0 0 / 18%);
+
+  --grid-opacity: 0;
+}
+
+:root[data-theme='scifi'] body {
+  background: var(--bg);
+}
+
+:root[data-theme='scifi'] .titlebar,
+:root[data-theme='scifi'] .statusbar {
+  background: var(--bg);
+}
+
+:root[data-theme='scifi'] .titlebar {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='scifi'] .statusbar {
+  border-top-color: var(--line-soft);
+}
+
+:root[data-theme='scifi'] .brand-word {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+}
+
+:root[data-theme='scifi'] .brand-mark i {
+  background: var(--text-muted);
+  opacity: 0.34;
+}
+
+:root[data-theme='scifi'] .brand-mark i.is-lit {
+  background: var(--text);
+  opacity: 1;
+}
+
+:root[data-theme='scifi'] .theme-atmosphere {
+  display: block;
+}
+
+:root[data-theme='scifi'] .theme-atmosphere__grid {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text) 15%, transparent) 0.55px,
+    transparent 0.8px
+  );
+  background-size: 4px 4px;
+  mask-image: linear-gradient(to bottom, #000 0 55%, transparent 100%);
+  opacity: 0.5;
+}
+
+:root[data-theme='scifi'] .theme-atmosphere__scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--text) 2.2%, transparent) 3px 4px
+  );
+  opacity: 0.55;
+}
+
+:root[data-theme='scifi'] .theme-atmosphere__frame {
+  border: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text-faint);
+  opacity: 0.65;
+}
+
+:root[data-theme='scifi'] .theme-atmosphere__corner {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  opacity: 0.7;
+}
