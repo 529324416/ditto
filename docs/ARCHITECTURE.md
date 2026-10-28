@@ -670,6 +670,11 @@ needs them.
 - Renderer component: `src/renderer/src/components/AppIcon.vue`; management UI:
   `src/renderer/src/components/IconLibraryPanel.vue`, hosted by `IconPoolView` at `/tools/icons`
   and opened from the command palette (`Ctrl K` → `Icon Pool`)
+- Picker: `src/renderer/src/components/IconPicker.vue` is the reusable "icon dropdown" for forms
+  (tag templates next). It is an anchored popup, not a modal: user icons first, search across
+  id/name/keywords, 120 results per page, arrow keys + Enter, Esc / outside click close, and a
+  `MANAGE ICONS` link to the tool page. `z-index: 160` keeps it above modal overlays (130) so it can
+  be used inside the tag-template editor later.
 - Tool surfaces are one route per tool (`/tools/icons` now, `/tools/ai` later); `/tools` redirects
   to the icon pool. `AppIcon` stays the shared renderer for every tool.
 - IPC bridge: `window.ditto.icons`

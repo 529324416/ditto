@@ -4,7 +4,6 @@ import { ClipboardPaste, Search, Upload } from '@lucide/vue'
 import type { IconImportResult, IconMeta } from '@shared/icons'
 import AppIcon from './AppIcon.vue'
 import {
-  ensureIcon,
   ensureIcons,
   ensureIconsLoaded,
   importIconFile,
@@ -18,6 +17,10 @@ interface Notice {
   kind: 'ok' | 'error'
   text: string
 }
+
+const emit = defineEmits<{
+  select: [id: string]
+}>()
 
 const pool = useIconPool()
 
@@ -47,22 +50,11 @@ const builtinIcons = computed(() => {
   )
 })
 const visibleBuiltin = computed(() => builtinIcons.value.slice(0, builtinLimit.value))
-const previewIcon = computed<IconMeta | null>(
-  () => userIcons.value.find((meta) => meta.id === selectedId.value) ?? userIcons.value[0] ?? null
-)
 
 watch(
   () => visibleBuiltin.value.map((meta) => meta.id).join(','),
   () => {
     void ensureIcons(visibleBuiltin.value.map((meta) => meta.id))
-  },
-  { immediate: true }
-)
-
-watch(
-  previewIcon,
-  (meta) => {
-    if (meta) void ensureIcon(meta.id)
   },
   { immediate: true }
 )
@@ -84,8 +76,14 @@ function report(result: IconImportResult, success: string): boolean {
   }
   if (!result.meta) return false
   selectedId.value = result.meta.id
+  emit('select', result.meta.id)
   notice.value = { kind: 'ok', text: success.replace('{name}', result.meta.name) }
   return true
+}
+
+function selectIcon(id: string): void {
+  selectedId.value = id
+  emit('select', id)
 }
 
 function messageOf(error: unknown): string {
@@ -227,7 +225,7 @@ async function confirmDelete(id: string): Promise<void> {
           :key="meta.id"
           class="icon-card"
           :class="{ 'is-selected': meta.id === selectedId }"
-          @click="selectedId = meta.id"
+          @click="selectIcon(meta.id)"
         >
           <div class="icon-card__preview">
             <AppIcon :id="meta.id" :size="30" />
@@ -281,23 +279,6 @@ async function confirmDelete(id: string): Promise<void> {
       </div>
     </div>
 
-    <div v-if="previewIcon" class="icon-pool__preview">
-      <span class="icon-pool__label">PREVIEW / {{ previewIcon.name }}</span>
-      <div class="icon-pool__preview-row">
-        <AppIcon v-for="size in [12, 16, 24, 32]" :key="size" :id="previewIcon.id" :size="size" />
-      </div>
-      <div class="icon-pool__preview-row">
-        <AppIcon :id="previewIcon.id" :size="24" color="var(--text)" />
-        <AppIcon :id="previewIcon.id" :size="24" color="var(--accent)" />
-        <AppIcon :id="previewIcon.id" :size="24" color="var(--danger)" />
-      </div>
-      <span class="icon-pool__hint">
-        Size and color are applied with CSS. Single-colour SVGs are normalized to
-        <code>currentColor</code> so they follow the tag/theme color; multi-colour icons keep
-        their own palette.
-      </span>
-    </div>
-
     <p v-if="notice" class="icon-pool__notice" :class="`is-${notice.kind}`">{{ notice.text }}</p>
     <p v-if="pool.error" class="icon-pool__notice is-error">{{ pool.error }}</p>
 
@@ -346,13 +327,6 @@ async function confirmDelete(id: string): Promise<void> {
   padding: 18px;
   border: 1px solid var(--line);
   background: var(--surface);
-}
-
-.icon-pool__label {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  color: var(--text-faint);
 }
 
 .icon-pool__actions {
@@ -590,22 +564,6 @@ async function confirmDelete(id: string): Promise<void> {
 .icon-pool__paste-row span {
   font-size: 11px;
   color: var(--text-muted);
-}
-
-.icon-pool__preview {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.icon-pool__preview-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: center;
-  color: var(--text);
 }
 
 .icon-pool__notice {

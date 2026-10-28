@@ -1,12 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import AppIcon from '@renderer/components/AppIcon.vue'
 import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
+import IconPicker from '@renderer/components/IconPicker.vue'
 import { ensureIconsLoaded, useIconPool } from '@renderer/stores/icons'
 
 const pool = useIconPool()
+const previewId = ref<string | null>(null)
 
 const builtinCount = computed(() => pool.metas.filter((meta) => meta.source === 'builtin').length)
 const userCount = computed(() => pool.metas.filter((meta) => meta.source === 'user').length)
+const previewMeta = computed(
+  () => pool.metas.find((meta) => meta.id === previewId.value) ?? null
+)
+
+watch(
+  () => pool.metas,
+  () => {
+    if (previewId.value && pool.metas.some((meta) => meta.id === previewId.value)) return
+    previewId.value = pool.metas.find((meta) => meta.source === 'user')?.id ?? null
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   void ensureIconsLoaded()
@@ -45,7 +60,31 @@ onMounted(() => {
         </div>
       </header>
 
-      <IconLibraryPanel />
+      <IconLibraryPanel @select="previewId = $event" />
+
+      <section class="icon-pool-page__preview">
+        <div class="icon-pool-page__preview-head">
+          <span class="icon-pool-page__label">PREVIEW</span>
+          <IconPicker v-model="previewId" label="Preview icon" placeholder="Pick an icon" />
+        </div>
+
+        <template v-if="previewMeta">
+          <div class="icon-pool-page__preview-row">
+            <AppIcon v-for="size in [12, 16, 24, 32]" :key="size" :id="previewMeta.id" :size="size" />
+          </div>
+          <div class="icon-pool-page__preview-row">
+            <AppIcon :id="previewMeta.id" :size="24" color="var(--text)" />
+            <AppIcon :id="previewMeta.id" :size="24" color="var(--accent)" />
+            <AppIcon :id="previewMeta.id" :size="24" color="var(--danger)" />
+          </div>
+        </template>
+
+        <span class="icon-pool-page__hint">
+          Size and color are applied with CSS. Single-colour SVGs are normalized to
+          <code>currentColor</code> so they follow the tag/theme color; multi-colour icons keep
+          their own palette.
+        </span>
+      </section>
 
       <footer class="icon-pool-page__foot">
         <span>TOOL LAYER / ICONS · LOCAL ONLY</span>
@@ -181,6 +220,49 @@ onMounted(() => {
   font-size: 8px;
   letter-spacing: 0.1em;
   color: var(--text-faint);
+}
+
+.icon-pool-page__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.icon-pool-page__preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.icon-pool-page__label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+
+.icon-pool-page__preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  color: var(--text);
+}
+
+.icon-pool-page__hint {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+.icon-pool-page__hint code {
+  font-family: var(--font-mono);
+  color: var(--text-soft);
 }
 
 @media (max-width: 900px) {
