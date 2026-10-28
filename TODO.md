@@ -24,7 +24,7 @@
 
 ### 2. 全局搜索 / Command Palette
 
-- 跨所有 Project 搜索 title、notes、collection
+- 跨所有 Project 搜索 title、notes
 - 包含归档 Project，并标记 ARCHIVED
 - 结果直接跳到 Task 或 Project
 - `Ctrl/Cmd K` 打开
@@ -89,7 +89,7 @@
 - 批量完成 / reopen
 - 批量删除 / 移到回收站
 - 批量移动 Project
-- 批量改 priority / collection / dueDate
+- 批量改 priority / dueDate
 
 ### 10. Task 归档 / Someday
 

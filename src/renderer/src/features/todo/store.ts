@@ -12,7 +12,6 @@ import {
   isValidDueDate,
   localDateISO,
   localDateOffset,
-  normalizeCollection,
   sanitizeTodoFilter,
   type NewProjectInput,
   type NewTodoInput,
@@ -103,26 +102,6 @@ const rootNodes = computed(() =>
     (node) => node.projectId === state.activeProjectId
   )
 )
-
-const collections = computed(() => {
-  const names = rootNodes.value
-    .map((node) => node.collection)
-    .filter((value): value is string => Boolean(value))
-  return Array.from(new Set(names)).sort((a, b) => a.localeCompare(b))
-})
-
-const effectiveCollectionById = computed(() => {
-  const result = new Map<string, string | null>()
-  const walk = (node: TodoNode, inherited: string | null): void => {
-    const effective = node.parentId === null ? node.collection : inherited
-    result.set(node.id, effective)
-    if (isTodoGroup(node)) {
-      for (const child of childrenByParent.value.get(node.id) ?? []) walk(child, effective)
-    }
-  }
-  for (const root of childrenByParent.value.get(null) ?? []) walk(root, root.collection)
-  return result
-})
 
 const groupStats = computed(() => {
   const result = new Map<string, GroupStats>()
@@ -481,7 +460,6 @@ export function createNode(input: NewTodoInput): TodoNode | null {
     title: title.slice(0, 200),
     notes: input.notes?.trim().slice(0, 4000) ?? '',
     parentId,
-    collection: parentId ? null : normalizeCollection(input.collection),
     createdAt: now,
     updatedAt: now
   }
@@ -522,9 +500,6 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     node.title = title.slice(0, 200)
   }
   if (patch.notes !== undefined) node.notes = patch.notes.slice(0, 4000)
-  if (node.parentId === null && patch.collection !== undefined) {
-    node.collection = normalizeCollection(patch.collection)
-  }
   if (isTodoTask(node)) {
     if (patch.priority !== undefined) node.priority = patch.priority
     if (patch.dueStartDate !== undefined) {
@@ -629,7 +604,6 @@ export function moveNode(
 
   state.items = state.items.filter((candidate) => candidate.id !== nodeId)
   node.parentId = parentId
-  if (parentId !== null) node.collection = null
   node.updatedAt = new Date().toISOString()
 
   if (targetBeforeId) {
@@ -703,12 +677,10 @@ export function useTodoStore(): {
   stats: typeof stats
   activeProjectStats: typeof activeProjectStats
   projectStats: typeof projectStats
-  collections: typeof collections
   rootNodes: typeof rootNodes
   childrenByParent: typeof childrenByParent
   nodeById: typeof nodeById
   groupStats: typeof groupStats
-  effectiveCollectionById: typeof effectiveCollectionById
   projects: typeof projects
   activeProjects: typeof activeProjects
   archivedProjects: typeof archivedProjects
@@ -742,12 +714,10 @@ export function useTodoStore(): {
     stats,
     activeProjectStats,
     projectStats,
-    collections,
     rootNodes,
     childrenByParent,
     nodeById,
     groupStats,
-    effectiveCollectionById,
     projects,
     activeProjects,
     archivedProjects,

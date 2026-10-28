@@ -20,12 +20,7 @@ import {
   todoPriorityLabel,
   type NewTodoInput
 } from '@renderer/features/todo/model'
-import {
-  ALL_COLLECTIONS,
-  UNGROUPED_COLLECTION,
-  useTodoView,
-  type TodoRow
-} from '@renderer/features/todo/useTodoView'
+import { useTodoView, type TodoRow } from '@renderer/features/todo/useTodoView'
 import { useTodoCompletionHeatmap } from '@renderer/features/todo/useTodoHeatmap'
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { setActiveProject } from '@renderer/features/todo/store'
@@ -44,24 +39,19 @@ import TodoTaskModal from './TodoTaskModal.vue'
 const {
   state,
   stats,
-  collections,
   activeProject,
   activeProjectArchived,
   filter,
   priorityFilter,
-  collectionFilter,
   query,
   filtersActive,
   filterLabel,
   priorityFilterLabel,
-  collectionFilterLabel,
   queryFilterLabel,
   activeFilterCount,
   selectedId,
   selected,
   selectedIsGroup,
-  selectedIsRoot,
-  selectedEffectiveCollection,
   selectedGroupTotal,
   selectedTask,
   visibleRows,
@@ -87,7 +77,6 @@ const {
   commitPriority,
   commitDueStartDate,
   commitDueDate,
-  commitCollection,
   toggleTask,
   removeNode,
   clearCompleted,
@@ -101,12 +90,6 @@ const priorityOptions = [
   { value: 'low', label: 'LOW' }
 ] as const
 
-const collectionOptions = computed(() => [
-  { value: ALL_COLLECTIONS, label: 'ALL' },
-  { value: UNGROUPED_COLLECTION, label: 'UNGROUPED' },
-  ...collections.value.map((name) => ({ value: name, label: name }))
-])
-
 const completionHeatmap = useTodoCompletionHeatmap()
 const { mode, setMode } = useTodoBrowseMode()
 const pageRef = ref<HTMLElement | null>(null)
@@ -119,13 +102,11 @@ watch(mode, async () => {
 const modalOpen = ref(false)
 const modalParentId = ref<string | null>(null)
 const modalParentTitle = ref<string | null>(null)
-const modalInheritedCollection = ref<string | null>(null)
 
 function openRootModal(): void {
   if (activeProjectArchived.value) return
   modalParentId.value = null
   modalParentTitle.value = null
-  modalInheritedCollection.value = null
   modalOpen.value = true
 }
 
@@ -135,7 +116,6 @@ function openSubtaskModal(): void {
   if (!node || !isTodoGroup(node)) return
   modalParentId.value = node.id
   modalParentTitle.value = node.title
-  modalInheritedCollection.value = selectedEffectiveCollection.value
   modalOpen.value = true
 }
 
@@ -277,13 +257,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             :options="priorityOptions"
           />
 
-          <TodoFilterSelect
-            v-model="collectionFilter"
-            label="COLLECTION"
-            variant="scifi"
-            :options="collectionOptions"
-          />
-
           <label class="tsf-search">
             <Search :size="12" :stroke-width="1.5" />
             <input v-model="query" type="search" placeholder="FILTER NODES" aria-label="Filter tasks by text" />
@@ -363,19 +336,16 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                 </button>
                 <span class="tsf-group-icon"><Folder :size="14" :stroke-width="1.4" /></span>
                 <div class="tsf-row__copy">
-                  <span class="tsf-row__title">
-                    {{ row.node.title }}
+                  <div class="tsf-row__line">
+                    <span class="tsf-row__title">{{ row.node.title }}</span>
                     <span class="tsf-group-badge">GROUP</span>
-                  </span>
+                    <span class="tsf-row__meta">
+                      <span>{{ row.groupTotal }} TASKS</span>
+                      <span v-if="row.collapsed">COLLAPSED</span>
+                    </span>
+                  </div>
                   <span v-if="row.node.notes.trim().length" class="tsf-note-preview">
                     {{ todoNotesPreview(row.node.notes) }}
-                  </span>
-                  <span class="tsf-row__meta">
-                    <span>{{ row.groupTotal }} TASKS</span>
-                    <span v-if="row.depth === 0 && row.effectiveCollection" class="tsf-collection">
-                      {{ row.effectiveCollection }}
-                    </span>
-                    <span v-if="row.collapsed">COLLAPSED</span>
                   </span>
                 </div>
                 <span class="tsf-row__state">GROUP</span>
@@ -394,20 +364,21 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                   <Check v-if="taskDone(row)" :size="11" :stroke-width="2" />
                 </button>
                 <div class="tsf-row__copy">
-                  <span class="tsf-row__title">{{ row.node.title }}</span>
-                  <span v-if="row.node.notes.trim().length" class="tsf-note-preview">
-                    {{ todoNotesPreview(row.node.notes) }}
-                  </span>
-                  <span class="tsf-row__meta">
+                  <div class="tsf-row__line">
+                    <span class="tsf-row__title">{{ row.node.title }}</span>
                     <span class="tsf-priority" :class="`is-${taskPriority(row)}`">
                       {{ todoPriorityLabel(taskPriority(row)) }}
                     </span>
-                    <span v-if="taskDueLabel(row)" :class="{ 'is-overdue': taskOverdue(row) }">
+                    <span
+                      v-if="taskDueLabel(row)"
+                      class="tsf-due"
+                      :class="{ 'is-overdue': taskOverdue(row) }"
+                    >
                       {{ taskDueLabel(row) }}
                     </span>
-                    <span v-if="row.depth === 0 && row.effectiveCollection" class="tsf-collection">
-                      {{ row.effectiveCollection }}
-                    </span>
+                  </div>
+                  <span v-if="row.node.notes.trim().length" class="tsf-note-preview">
+                    {{ todoNotesPreview(row.node.notes) }}
                   </span>
                 </div>
                 <span class="tsf-row__state">{{ taskDone(row) ? 'DONE' : 'OPEN' }}</span>
@@ -505,7 +476,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
               :task="completedTask"
               variant="scifi"
               :project-title="activeProject?.title ?? ''"
-              :collection="selectedEffectiveCollection"
               :archived="activeProjectArchived"
               @reopen="reopenCompletedTask"
             />
@@ -593,34 +563,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
               />
             </div>
 
-            <label v-if="selectedIsRoot" class="tsf-field tsf-field--stacked">
-              <span>COLLECTION <em>SELECT OR TYPE NEW</em></span>
-              <div class="tsf-field__combo">
-                <input
-                  v-model="draft.collection"
-                  type="text"
-                  maxlength="80"
-                  list="todo-scifi-collections"
-                  placeholder="NO COLLECTION"
-                  autocomplete="off"
-                  :disabled="activeProjectArchived"
-                  @input="clearFormError"
-                  @keydown.enter.prevent="commitCollection"
-                  @change="commitCollection"
-                  @blur="commitCollection"
-                />
-                <span aria-hidden="true">▾</span>
-              </div>
-              <datalist id="todo-scifi-collections">
-                <option v-for="name in collections" :key="name" :value="name" />
-              </datalist>
-            </label>
-            <div v-else class="tsf-inherited">
-              <span>COLLECTION / INHERITED</span>
-              <strong>{{ selectedEffectiveCollection ?? 'NO COLLECTION' }}</strong>
-              <small>ROOT GROUP CONTROLS THIS BRANCH</small>
-            </div>
-
             <div v-if="!selectedIsGroup" class="tsf-task-dates">
               <div>
                 <span>CREATED</span>
@@ -692,7 +634,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <dl>
               <div><dt>STATUS</dt><dd>{{ filterLabel }}</dd></div>
               <div><dt>PRIORITY</dt><dd>{{ priorityFilterLabel }}</dd></div>
-              <div><dt>COLLECTION</dt><dd>{{ collectionFilterLabel }}</dd></div>
               <div><dt>SEARCH</dt><dd>{{ queryFilterLabel }}</dd></div>
             </dl>
           </div>
@@ -720,10 +661,8 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
     <TodoTaskModal
       :open="modalOpen"
       variant="scifi"
-      :collections="collections"
       :parent-id="modalParentId"
       :parent-title="modalParentTitle"
-      :inherited-collection="modalInheritedCollection"
       @close="modalOpen = false"
       @create="createFromModal"
     />
@@ -1325,8 +1264,21 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   text-decoration: line-through;
 }
 
+.tsf-row__line {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+
+.tsf-row__line .tsf-row__title {
+  flex: 1;
+  min-width: 0;
+}
+
 .tsf-row__meta {
   display: flex;
+  flex: 0 0 auto;
   gap: 7px;
   align-items: center;
   color: var(--text-faint);
@@ -1336,8 +1288,13 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .tsf-priority {
-  padding: 1px 3px;
+  flex: 0 0 auto;
+  padding: 1px 4px;
   border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
 }
 
 .tsf-priority.is-high {
@@ -1345,14 +1302,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   color: var(--accent);
 }
 
-.tsf-row__meta .is-overdue {
-  color: var(--accent);
+.tsf-due {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-.tsf-collection {
-  padding: 1px 3px;
-  border: 1px solid var(--line);
-  color: var(--text-muted);
+.tsf-due.is-overdue {
+  color: var(--accent);
 }
 
 .tsf-row__state {
@@ -1478,25 +1438,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
 .tsf-field--stacked {
   gap: 4px;
-}
-
-.tsf-field__combo {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.tsf-field__combo input {
-  padding-right: 24px;
-}
-
-.tsf-field__combo > span {
-  position: absolute;
-  right: 7px;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  pointer-events: none;
 }
 
 .tsf-editor__pair {
@@ -1752,8 +1693,8 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 .tsf-row {
   grid-template-columns: 26px 22px minmax(0, 1fr) 48px 26px;
   gap: 9px;
-  min-height: 64px;
-  padding: 8px 10px;
+  min-height: 54px;
+  padding: 6px 10px;
 }
 
 .tsf-row__index {
@@ -1972,37 +1913,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 .tsf-add-sub:hover {
   background: var(--accent);
   color: var(--on-accent);
-}
-
-.tsf-inherited {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: baseline;
-  padding: 8px 9px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.tsf-inherited > span {
-  width: 100%;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 6px;
-  letter-spacing: 0.04em;
-}
-
-.tsf-inherited strong {
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 400;
-}
-
-.tsf-inherited small {
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 6px;
 }
 
 .tsf-task-dates {

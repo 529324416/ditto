@@ -1,11 +1,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import {
-  TODO_ALL_COLLECTIONS,
-  TODO_UNGROUPED_COLLECTION,
   isTodoGroup,
   isTodoTask,
   isValidDueDate,
-  normalizeCollection,
   todoPriorityLabel,
   type NewTodoInput,
   type TodoNode,
@@ -18,8 +15,6 @@ import { useTodoStore } from './store'
 
 export type TodoFilter = TodoStatusFilter
 export type TodoPriorityFilter = TodoPriorityFilterValue
-export const ALL_COLLECTIONS = TODO_ALL_COLLECTIONS
-export const UNGROUPED_COLLECTION = TODO_UNGROUPED_COLLECTION
 
 export interface TodoRow {
   node: TodoNode
@@ -27,7 +22,6 @@ export interface TodoRow {
   hasChildren: boolean
   collapsed: boolean
   groupTotal: number
-  effectiveCollection: string | null
 }
 
 export type TodoDropMode = 'before' | 'after' | 'inside' | 'root'
@@ -56,10 +50,6 @@ export function useTodoView() {
     get: () => state.filter.priority,
     set: (value) => store.updateFilter({ priority: value })
   })
-  const collectionFilter = computed<string>({
-    get: () => state.filter.collection,
-    set: (value) => store.updateFilter({ collection: value })
-  })
   const query = computed<string>({
     get: () => state.filter.query,
     set: (value) => store.updateFilter({ query: value })
@@ -76,16 +66,14 @@ export function useTodoView() {
     notes: '',
     priority: 'normal' as TodoPriority,
     dueStartDate: '',
-    dueDate: '',
-    collection: ''
+    dueDate: ''
   })
 
   const filtersActive = computed(
     () =>
       query.value.trim().length > 0 ||
       filter.value !== 'all' ||
-      priorityFilter.value !== 'all' ||
-      collectionFilter.value !== ALL_COLLECTIONS
+      priorityFilter.value !== 'all'
   )
 
   const filterLabel = computed(() =>
@@ -94,72 +82,51 @@ export function useTodoView() {
   const priorityFilterLabel = computed(() =>
     priorityFilter.value === 'all' ? 'ALL' : priorityFilter.value.toUpperCase()
   )
-  const collectionFilterLabel = computed(() => {
-    if (collectionFilter.value === ALL_COLLECTIONS) return 'ALL'
-    if (collectionFilter.value === UNGROUPED_COLLECTION) return 'UNGROUPED'
-    return collectionFilter.value
-  })
   const queryFilterLabel = computed(() => query.value.trim() || 'NONE')
   const activeFilterCount = computed(
     () =>
       (filter.value !== 'all' ? 1 : 0) +
       (priorityFilter.value !== 'all' ? 1 : 0) +
-      (collectionFilter.value !== ALL_COLLECTIONS ? 1 : 0) +
       (query.value.trim() ? 1 : 0)
   )
 
-  function collectionMatches(collection: string | null): boolean {
-    if (collectionFilter.value === ALL_COLLECTIONS) return true
-    if (collectionFilter.value === UNGROUPED_COLLECTION) return collection === null
-    return collection === collectionFilter.value
-  }
-
-  function nodeMatchesText(node: TodoNode, collection: string | null, ignoreQuery: boolean): boolean {
+  function nodeMatchesText(node: TodoNode, ignoreQuery: boolean): boolean {
     if (ignoreQuery) return true
     const term = query.value.trim().toLowerCase()
     if (!term) return true
-    return `${node.title} ${node.notes} ${collection ?? ''}`.toLowerCase().includes(term)
+    return `${node.title} ${node.notes}`.toLowerCase().includes(term)
   }
 
   const visibleRows = computed<TodoRow[]>(() => {
     const children = store.childrenByParent.value
     const groupStats = store.groupStats.value
-    const effectiveCollections = store.effectiveCollectionById.value
     const noTaskFilters = filter.value === 'all' && priorityFilter.value === 'all'
 
-    const build = (
-      node: TodoNode,
-      inheritedCollection: string | null,
-      ignoreQuery: boolean
-    ): FilteredNode | null => {
-      const effectiveCollection =
-        node.parentId === null ? node.collection : inheritedCollection
-      const textMatch = nodeMatchesText(node, effectiveCollection, ignoreQuery)
-      const collectionMatch = collectionMatches(effectiveCollection)
+    const build = (node: TodoNode, ignoreQuery: boolean): FilteredNode | null => {
+      const textMatch = nodeMatchesText(node, ignoreQuery)
 
       if (isTodoTask(node)) {
-        if (!textMatch || !collectionMatch) return null
+        if (!textMatch) return null
         if (filter.value === 'open' && node.status !== 'open') return null
         if (filter.value === 'done' && node.status !== 'done') return null
         if (priorityFilter.value !== 'all' && node.priority !== priorityFilter.value) return null
         return { node, children: [] }
       }
 
-      const selfMatch = textMatch && collectionMatch
-      const ignoreQueryForChildren = ignoreQuery || (selfMatch && noTaskFilters)
+      const ignoreQueryForChildren = ignoreQuery || (textMatch && noTaskFilters)
       const childResults = (children.get(node.id) ?? [])
-        .map((child) => build(child, effectiveCollection, ignoreQueryForChildren))
+        .map((child) => build(child, ignoreQueryForChildren))
         .filter((child): child is FilteredNode => Boolean(child))
 
       const hasTaskFilters = !noTaskFilters
       if (hasTaskFilters && childResults.length === 0) return null
-      if (!hasTaskFilters && !selfMatch && childResults.length === 0) return null
+      if (!hasTaskFilters && !textMatch && childResults.length === 0) return null
       return { node, children: childResults }
     }
 
     const roots = (children.get(null) ?? [])
       .filter((node) => node.projectId === store.state.activeProjectId)
-      .map((node) => build(node, node.collection, false))
+      .map((node) => build(node, false))
       .filter((node): node is FilteredNode => Boolean(node))
 
     const rows: TodoRow[] = []
@@ -174,8 +141,7 @@ export function useTodoView() {
         depth,
         hasChildren: filtered.children.length > 0,
         collapsed,
-        groupTotal: group?.total ?? 0,
-        effectiveCollection: effectiveCollections.get(node.id) ?? null
+        groupTotal: group?.total ?? 0
       })
       if (!collapsed) {
         for (const child of filtered.children) flatten(child, depth + 1)
@@ -190,10 +156,6 @@ export function useTodoView() {
     () => state.items.find((node) => node.id === selectedId.value) ?? null
   )
   const selectedIsGroup = computed(() => Boolean(selected.value && isTodoGroup(selected.value)))
-  const selectedIsRoot = computed(() => selected.value?.parentId === null)
-  const selectedEffectiveCollection = computed(() =>
-    selected.value ? (store.effectiveCollectionById.value.get(selected.value.id) ?? null) : null
-  )
   const selectedGroupTotal = computed(() =>
     selected.value && isTodoGroup(selected.value)
       ? (store.groupStats.value.get(selected.value.id)?.total ?? 0)
@@ -219,7 +181,6 @@ export function useTodoView() {
         draft.priority = 'normal'
         draft.dueStartDate = ''
         draft.dueDate = ''
-        draft.collection = ''
         return
       }
       draft.title = node.title
@@ -227,7 +188,6 @@ export function useTodoView() {
       draft.priority = isTodoTask(node) ? node.priority : 'normal'
       draft.dueStartDate = isTodoTask(node) ? (node.dueStartDate ?? '') : ''
       draft.dueDate = isTodoTask(node) ? (node.dueDate ?? '') : ''
-      draft.collection = node.parentId === null ? (node.collection ?? '') : ''
     },
     { immediate: true }
   )
@@ -258,10 +218,6 @@ export function useTodoView() {
 
   function setPriorityFilter(next: TodoPriorityFilter): void {
     priorityFilter.value = next
-  }
-
-  function setCollectionFilter(next: string): void {
-    collectionFilter.value = next
   }
 
   function resetView(): void {
@@ -465,16 +421,6 @@ export function useTodoView() {
     return true
   }
 
-  function commitCollection(): boolean {
-    const node = draftNode()
-    if (!canEditDraft(node) || node.parentId !== null) return false
-    const collection = normalizeCollection(draft.collection)
-    if (collection !== node.collection) store.updateNode(node.id, { collection })
-    draft.collection = collection ?? ''
-    formError.value = null
-    return true
-  }
-
   function toggleTask(id: string): void {
     store.toggleTask(id)
   }
@@ -498,23 +444,17 @@ export function useTodoView() {
     activeProjectStats: store.activeProjectStats,
     activeProject: store.activeProject,
     activeProjectArchived: store.activeProjectArchived,
-    collections: store.collections,
-    effectiveCollectionById: store.effectiveCollectionById,
     filter,
     priorityFilter,
-    collectionFilter,
     query,
     filtersActive,
     filterLabel,
     priorityFilterLabel,
-    collectionFilterLabel,
     queryFilterLabel,
     activeFilterCount,
     selectedId,
     selected,
     selectedIsGroup,
-    selectedIsRoot,
-    selectedEffectiveCollection,
     selectedGroupTotal,
     visibleRows,
     draft,
@@ -522,7 +462,6 @@ export function useTodoView() {
     syncLabel,
     setFilter,
     setPriorityFilter,
-    setCollectionFilter,
     resetView,
     selectNode,
     toggleGroup,
@@ -541,7 +480,6 @@ export function useTodoView() {
     commitPriority,
     commitDueStartDate,
     commitDueDate,
-    commitCollection,
     toggleTask,
     removeNode,
     clearCompleted,

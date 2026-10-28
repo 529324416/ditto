@@ -20,12 +20,7 @@ import {
   todoPriorityLabel,
   type NewTodoInput
 } from '@renderer/features/todo/model'
-import {
-  ALL_COLLECTIONS,
-  UNGROUPED_COLLECTION,
-  useTodoView,
-  type TodoRow
-} from '@renderer/features/todo/useTodoView'
+import { useTodoView, type TodoRow } from '@renderer/features/todo/useTodoView'
 import { useTodoCompletionHeatmap } from '@renderer/features/todo/useTodoHeatmap'
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { setActiveProject } from '@renderer/features/todo/store'
@@ -44,24 +39,19 @@ import TodoTaskModal from './TodoTaskModal.vue'
 const {
   state,
   stats,
-  collections,
   activeProject,
   activeProjectArchived,
   filter,
   priorityFilter,
-  collectionFilter,
   query,
   filtersActive,
   filterLabel,
   priorityFilterLabel,
-  collectionFilterLabel,
   queryFilterLabel,
   activeFilterCount,
   selectedId,
   selected,
   selectedIsGroup,
-  selectedIsRoot,
-  selectedEffectiveCollection,
   selectedGroupTotal,
   selectedTask,
   visibleRows,
@@ -87,7 +77,6 @@ const {
   commitPriority,
   commitDueStartDate,
   commitDueDate,
-  commitCollection,
   toggleTask,
   removeNode,
   clearCompleted,
@@ -101,12 +90,6 @@ const priorityOptions = [
   { value: 'low', label: 'LOW' }
 ] as const
 
-const collectionOptions = computed(() => [
-  { value: ALL_COLLECTIONS, label: 'ALL' },
-  { value: UNGROUPED_COLLECTION, label: 'UNGROUPED' },
-  ...collections.value.map((name) => ({ value: name, label: name }))
-])
-
 const completionHeatmap = useTodoCompletionHeatmap()
 const { mode, setMode } = useTodoBrowseMode()
 const pageRef = ref<HTMLElement | null>(null)
@@ -119,13 +102,11 @@ watch(mode, async () => {
 const modalOpen = ref(false)
 const modalParentId = ref<string | null>(null)
 const modalParentTitle = ref<string | null>(null)
-const modalInheritedCollection = ref<string | null>(null)
 
 function openRootModal(): void {
   if (activeProjectArchived.value) return
   modalParentId.value = null
   modalParentTitle.value = null
-  modalInheritedCollection.value = null
   modalOpen.value = true
 }
 
@@ -135,7 +116,6 @@ function openSubtaskModal(): void {
   if (!node || !isTodoGroup(node)) return
   modalParentId.value = node.id
   modalParentTitle.value = node.title
-  modalInheritedCollection.value = selectedEffectiveCollection.value
   modalOpen.value = true
 }
 
@@ -280,13 +260,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             :options="priorityOptions"
           />
 
-          <TodoFilterSelect
-            v-model="collectionFilter"
-            label="COLLECTION"
-            variant="business"
-            :options="collectionOptions"
-          />
-
           <label class="todo-search">
             <Search :size="13" :stroke-width="1.5" />
             <input v-model="query" type="search" placeholder="FILTER TASKS" aria-label="Filter tasks by text" />
@@ -358,19 +331,16 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                 </span>
 
                 <div class="todo-copy">
-                  <span class="todo-title">
-                    {{ row.node.title }}
+                  <div class="todo-line">
+                    <span class="todo-title">{{ row.node.title }}</span>
                     <span class="todo-group-badge">GROUP</span>
-                  </span>
+                    <span class="todo-meta">
+                      <span>{{ row.groupTotal }} TASKS</span>
+                      <span v-if="row.collapsed">COLLAPSED</span>
+                    </span>
+                  </div>
                   <span v-if="row.node.notes.trim().length" class="todo-note-preview">
                     {{ todoNotesPreview(row.node.notes) }}
-                  </span>
-                  <span class="todo-meta">
-                    <span>{{ row.groupTotal }} TASKS</span>
-                    <span v-if="row.depth === 0 && row.effectiveCollection" class="todo-collection">
-                      {{ row.effectiveCollection }}
-                    </span>
-                    <span v-if="row.collapsed">COLLAPSED</span>
                   </span>
                 </div>
               </template>
@@ -389,20 +359,21 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                 </button>
 
                 <div class="todo-copy">
-                  <span class="todo-title">{{ row.node.title }}</span>
-                  <span v-if="row.node.notes.trim().length" class="todo-note-preview">
-                    {{ todoNotesPreview(row.node.notes) }}
-                  </span>
-                  <span class="todo-meta">
+                  <div class="todo-line">
+                    <span class="todo-title">{{ row.node.title }}</span>
                     <span class="todo-priority" :class="`is-${taskPriority(row)}`">
                       {{ todoPriorityLabel(taskPriority(row)) }}
                     </span>
-                    <span v-if="taskDueLabel(row)" :class="{ 'is-overdue': taskOverdue(row) }">
+                    <span
+                      v-if="taskDueLabel(row)"
+                      class="todo-due"
+                      :class="{ 'is-overdue': taskOverdue(row) }"
+                    >
                       {{ taskDueLabel(row) }}
                     </span>
-                    <span v-if="row.depth === 0 && row.effectiveCollection" class="todo-collection">
-                      {{ row.effectiveCollection }}
-                    </span>
+                  </div>
+                  <span v-if="row.node.notes.trim().length" class="todo-note-preview">
+                    {{ todoNotesPreview(row.node.notes) }}
                   </span>
                 </div>
               </template>
@@ -506,7 +477,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
               :task="completedTask"
               variant="business"
               :project-title="activeProject?.title ?? ''"
-              :collection="selectedEffectiveCollection"
               :archived="activeProjectArchived"
               @reopen="reopenCompletedTask"
             />
@@ -590,34 +560,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
               />
             </div>
 
-            <label v-if="selectedIsRoot" class="todo-field todo-field--stacked">
-              <span>COLLECTION <em>SELECT OR TYPE NEW</em></span>
-              <div class="todo-field__combo">
-                <input
-                  v-model="draft.collection"
-                  type="text"
-                  maxlength="80"
-                  list="todo-business-collections"
-                  placeholder="No collection"
-                  autocomplete="off"
-                  :disabled="activeProjectArchived"
-                  @input="clearFormError"
-                  @keydown.enter.prevent="commitCollection"
-                  @change="commitCollection"
-                  @blur="commitCollection"
-                />
-                <span aria-hidden="true">▾</span>
-              </div>
-              <datalist id="todo-business-collections">
-                <option v-for="name in collections" :key="name" :value="name" />
-              </datalist>
-            </label>
-            <div v-else class="todo-inherited">
-              <span>COLLECTION / INHERITED</span>
-              <strong>{{ selectedEffectiveCollection ?? 'NO COLLECTION' }}</strong>
-              <small>只由根任务组控制</small>
-            </div>
-
             <div v-if="!selectedIsGroup" class="todo-task-dates">
               <div>
                 <span>CREATED</span>
@@ -689,7 +631,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <dl>
               <div><dt>STATUS</dt><dd>{{ filterLabel }}</dd></div>
               <div><dt>PRIORITY</dt><dd>{{ priorityFilterLabel }}</dd></div>
-              <div><dt>COLLECTION</dt><dd>{{ collectionFilterLabel }}</dd></div>
               <div><dt>SEARCH</dt><dd>{{ queryFilterLabel }}</dd></div>
             </dl>
           </div>
@@ -720,10 +661,8 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
     <TodoTaskModal
       :open="modalOpen"
       variant="business"
-      :collections="collections"
       :parent-id="modalParentId"
       :parent-title="modalParentTitle"
-      :inherited-collection="modalInheritedCollection"
       @close="modalOpen = false"
       @create="createFromModal"
     />
@@ -1323,9 +1262,26 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   letter-spacing: 0.05em;
 }
 
+.todo-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.todo-line .todo-title {
+  flex: 1;
+  min-width: 0;
+}
+
 .todo-priority {
-  padding: 1px 4px;
+  flex: 0 0 auto;
+  padding: 1px 5px;
   border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
 }
 
 .todo-priority.is-high {
@@ -1337,14 +1293,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   color: var(--text-faint);
 }
 
-.todo-meta .is-overdue {
-  color: var(--danger);
+.todo-due {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
-.todo-collection {
-  padding: 1px 4px;
-  border: 1px solid var(--line);
-  color: var(--text-muted);
+.todo-due.is-overdue {
+  color: var(--danger);
 }
 
 .todo-note-flag {
@@ -1489,25 +1448,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
 .todo-field--stacked {
   gap: 4px;
-}
-
-.todo-field__combo {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.todo-field__combo input {
-  padding-right: 26px;
-}
-
-.todo-field__combo > span {
-  position: absolute;
-  right: 8px;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  pointer-events: none;
 }
 
 .todo-editor__pair {
@@ -1768,8 +1708,8 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
 .todo-row {
   gap: 12px;
-  min-height: 56px;
-  padding: 6px 12px;
+  min-height: 50px;
+  padding: 5px 12px;
 }
 
 .todo-check {
@@ -2009,37 +1949,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 .todo-add-sub:hover {
   background: var(--accent);
   color: var(--on-accent);
-}
-
-.todo-inherited {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  align-items: baseline;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.todo-inherited > span {
-  width: 100%;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: 0.04em;
-}
-
-.todo-inherited strong {
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 400;
-}
-
-.todo-inherited small {
-  color: var(--text-faint);
-  font-family: var(--font-body);
-  font-size: 10px;
 }
 
 .todo-task-dates {

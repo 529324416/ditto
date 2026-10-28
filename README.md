@@ -80,19 +80,19 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - Group 只负责结构，不写入也不派生完成状态；没有完成 checkbox，也没有 priority / dueDate
 - 拖拽行可排序；拖到 Group 中部进入该 Group，拖到行上/下边缘做前后排序，拖到根投放区移出 Group
 - Group 不能被拖进自己的后代；拖拽只改 `parentId` 和兄弟顺序，子树会跟随移动
-- 拖出 Group 后节点成为根任务，collection 清空；拖入 Group 后由根 Group 的 collection 覆盖
-- 筛选栏：字符串、完成状态、优先级、collection 可组合过滤；Group 只在自身或后代命中时显示
+- 拖出 Group 后节点成为根任务；拖入 Group 后归入该 Group 的分支
+- 筛选栏：字符串、完成状态、优先级可组合过滤；Group 只在自身或后代命中时显示
 - Filter 下拉改为主题内自定义深色菜单，选项更大；筛选状态写入 `todos.json` 根部并在重启后恢复；右侧 `FILTER STATE` 面板提供 `REFRESH` 重置
 - 任务行在 NOTES 非空时显示一行灰色小字备注预览，最长 160 字符，超出显示省略号
 - 选中具体 Task / TaskGroup 时右侧只保留属性编辑器，隐藏 `FILTER STATE` 与 `LOCAL PROGRESS`，避免页面和右侧栏过长
 - 输入框字符串只过滤任务，不再承担新增职责
 - 功能性文字、行高和 Modal 以长期使用为目标整体放大约 25–30%；装饰性大标题保持原比例
-- Tasks 列表行使用紧凑高度，保留标题、备注预览、优先级和日期；不通过缩小文字来换密度
-- Task 属性改为自动保存：标题回车/失焦保存，备注 Ctrl+Enter/失焦保存，优先级、预期开始、截止日期、collection 变更立即保存；标题为空会回退并提示
+- Tasks 列表行最多两行：标题、优先级标记、日期在同一行，备注预览在下一行；不通过缩小文字来换密度
+- Task 属性改为自动保存：标题回车/失焦保存，备注 Ctrl+Enter/失焦保存，优先级、预期开始、截止日期变更立即保存；标题为空会回退并提示
 - Task 日期字段（`YYYY-MM-DD`）：`createdDate`、`dueStartDate`、`dueDate`、`completedDate`；完成时写入完成日期，reopen 时清除，并在右侧属性栏展示
 - `dueStartDate` 是手动设置的预期开始日期；为空时甘特图回退到 `createdDate`
 - `dueDate` 是预期完成日期；为空时甘特图回退到 `completedDate`
-- 已完成 Task 的属性栏切换为只读信息卡片，只展示 title、notes、priority、Project、collection 和日期；修改前必须先 `REOPEN TO EDIT`
+- 已完成 Task 的属性栏切换为只读信息卡片，只展示 title、notes、priority、Project 和日期；修改前必须先 `REOPEN TO EDIT`
 - `updateNode` 也会拒绝直接修改已完成 Task 的属性，避免绕开 UI
 - 完成 / 重新打开、删除、清理已完成；删除 Group 会级联删除后代
 - 实时 OPEN / DONE / TOTAL、完成率、到期与逾期统计；统计只计算叶子 Task
@@ -112,9 +112,9 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - 日历统计所有 Project（含归档）：START = `dueStartDate ?? createdDate`，END = `dueDate`，DONE = `completedDate`；同一任务命中多个指标时只生成一张带多个标签的卡片
 - Project 新增 `lastActivityAt`：仅由任务完成/重新打开、新增和删除更新，不响应标题、备注等普通编辑；统计柱状图按它排序
 - 数据按扁平节点列表存储，每个节点带 `projectId` 和 `parentId`；渲染时递归成树
-- 只有根节点能设置 collection；嵌套 Task / TaskGroup 继承根 Group 的 collection，自己的值被覆盖
-- 空 TaskGroup 会作为节点保留；空 collection 仍不单独持久化
-- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 8
+- `collection` 字段已在 schema 9 移除：分层统一用 Project + TaskGroup 表达，旧文档里的值在迁移时丢弃
+- 空 TaskGroup 会作为节点保留
+- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 9
 - Dashboard、Library 卡片和全局 ticker 使用真实任务统计，不再显示假数字；统计只覆盖未归档 Project
 
 ### Workspace / Data
@@ -218,7 +218,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / KANBAN 跳转
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / collection）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v8 迁移链以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v9 迁移链以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的三条流程——Project Modal 的 Esc 两段式关闭（先取消删除确认、再关窗）、`OPEN` 筛选下完成任务后只读卡片仍然选中、KANBAN → EDIT 保留兼容筛选且只在会隐藏目标任务时重置。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
@@ -328,7 +328,7 @@ Main process adapters + typed preload IPC
 - 当前只暴露 Business 与 Sci-Fi；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。
-- Tasks 现已支持 Project 外层分组；Project 与任务数据同存于 `todos.json` schema 8。
+- Tasks 现已支持 Project 外层分组；Project 与任务数据同存于 `todos.json` schema 9。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - 没有动态加载第三方模块，也没有 AI / 任意文件系统写入能力。
 - 已接入 electron-builder Windows NSIS 分发；当前构建未做代码签名。

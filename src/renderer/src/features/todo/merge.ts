@@ -33,8 +33,7 @@ export function mergeTodoDocuments(
     ...node,
     id: idMap.get(node.id) ?? createTodoId(),
     projectId: projectIdMap.get(node.projectId) ?? DEFAULT_TODO_PROJECT_ID,
-    parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null,
-    collection: node.parentId ? null : node.collection
+    parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null
   }))
 
   return sanitizeTodoDocument({

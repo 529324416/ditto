@@ -19,6 +19,8 @@ function itemsFrom(data: unknown): Record<string, unknown>[] {
 }
 
 function migrateV1ToV2(data: unknown): unknown {
+  // Historical step: schema 2 introduced `collection`. Schema 9 removes it
+  // again, but the step stays so v1 documents keep a contiguous migration path.
   return {
     items: itemsFrom(data).map((item) => ({
       ...item,
@@ -145,6 +147,29 @@ function migrateV7ToV8(data: unknown): unknown {
   return { ...source, items }
 }
 
+// Schema 9 removes the collection attribute from nodes and from the document
+// filter. TaskGroup and Project already cover the grouping the field expressed,
+// so the stored values are dropped rather than mapped onto another field.
+function withoutCollection(value: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...value }
+  delete next.collection
+  return next
+}
+
+function migrateV8ToV9(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const filter =
+    source.filter && typeof source.filter === 'object'
+      ? withoutCollection(source.filter as Record<string, unknown>)
+      : source.filter
+  return {
+    ...source,
+    items: itemsFrom(data).map(withoutCollection),
+    filter
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -155,7 +180,8 @@ registerModuleMigration({
     { from: 4, to: 5, migrate: migrateV4ToV5 },
     { from: 5, to: 6, migrate: migrateV5ToV6 },
     { from: 6, to: 7, migrate: migrateV6ToV7 },
-    { from: 7, to: 8, migrate: migrateV7ToV8 }
+    { from: 7, to: 8, migrate: migrateV7ToV8 },
+    { from: 8, to: 9, migrate: migrateV8ToV9 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

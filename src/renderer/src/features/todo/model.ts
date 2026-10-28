@@ -1,8 +1,6 @@
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 8
+export const TODO_SCHEMA_VERSION = 9
 export const DEFAULT_TODO_PROJECT_ID = 'project-default'
-export const TODO_ALL_COLLECTIONS = '*'
-export const TODO_UNGROUPED_COLLECTION = ''
 
 export type TodoNodeType = 'task' | 'group'
 export type TodoStatus = 'open' | 'done'
@@ -13,7 +11,6 @@ export type TodoPriorityFilter = 'all' | TodoPriority
 export interface TodoFilterState {
   status: TodoStatusFilter
   priority: TodoPriorityFilter
-  collection: string
   query: string
 }
 
@@ -34,7 +31,6 @@ export interface TodoNodeBase {
   title: string
   notes: string
   parentId: string | null
-  collection: string | null
   createdAt: string
   updatedAt: string
 }
@@ -80,7 +76,6 @@ export interface NewTodoInput {
   priority?: TodoPriority
   dueStartDate?: string | null
   dueDate?: string | null
-  collection?: string | null
 }
 
 export interface TodoPatch {
@@ -89,7 +84,6 @@ export interface TodoPatch {
   priority?: TodoPriority
   dueStartDate?: string | null
   dueDate?: string | null
-  collection?: string | null
 }
 
 export function isTodoTask(node: TodoNode): node is TodoTask {
@@ -120,7 +114,6 @@ export function defaultTodoFilterState(): TodoFilterState {
   return {
     status: 'all',
     priority: 'all',
-    collection: TODO_ALL_COLLECTIONS,
     query: ''
   }
 }
@@ -169,12 +162,6 @@ export function isValidDueDate(value: unknown): value is string {
   return (
     date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
   )
-}
-
-export function normalizeCollection(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const normalized = value.trim().slice(0, 80)
-  return normalized.length > 0 ? normalized : null
 }
 
 export function isTodoOverdue(item: TodoTask): boolean {
@@ -241,12 +228,8 @@ export function sanitizeTodoFilter(raw: unknown): TodoFilterState {
   const value = raw as Record<string, unknown>
   const status: TodoStatusFilter = value.status === 'open' || value.status === 'done' ? value.status : 'all'
   const priority: TodoPriorityFilter = isTodoPriority(value.priority) ? value.priority : 'all'
-  const collection =
-    typeof value.collection === 'string'
-      ? value.collection.trim().slice(0, 80) || TODO_UNGROUPED_COLLECTION
-      : TODO_ALL_COLLECTIONS
   const query = typeof value.query === 'string' ? value.query.slice(0, 200) : ''
-  return { status, priority, collection, query }
+  return { status, priority, query }
 }
 
 export function sanitizeTodoDocument(input: unknown): TodoDocument {
@@ -315,11 +298,8 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     }
   }
 
-  // Collection is a root-only attribute. Nested nodes inherit their root group.
-  for (const node of nodes) {
-    if (node.parentId) node.collection = null
-  }
-
+  // Stale `collection` fields from schema 8 documents are simply dropped here;
+  // the type no longer has the field, so they never reach the app state.
   return { projects, items: nodes, filter: sanitizeTodoFilter(source.filter) }
 }
 
@@ -343,7 +323,6 @@ export function sanitizeTodoNode(raw: unknown): TodoNode | null {
       typeof value.parentId === 'string' && value.parentId.length > 0
         ? value.parentId.slice(0, 120)
         : null,
-    collection: normalizeCollection(value.collection),
     createdAt: validTimestamp(value.createdAt) ?? now,
     updatedAt: validTimestamp(value.updatedAt) ?? now
   }

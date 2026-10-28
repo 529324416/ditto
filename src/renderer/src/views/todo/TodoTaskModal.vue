@@ -6,10 +6,8 @@ import type { NewTodoInput, TodoNodeType, TodoPriority } from '@renderer/feature
 const props = defineProps<{
   open: boolean
   variant: 'business' | 'scifi'
-  collections: readonly string[]
   parentId: string | null
   parentTitle: string | null
-  inheritedCollection: string | null
 }>()
 
 const emit = defineEmits<{
@@ -22,7 +20,6 @@ const notes = ref('')
 const nodeType = ref<TodoNodeType>('task')
 const priority = ref<TodoPriority>('normal')
 const dueDate = ref('')
-const collection = ref('')
 const error = ref<string | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 
@@ -32,7 +29,6 @@ function reset(): void {
   nodeType.value = 'task'
   priority.value = 'normal'
   dueDate.value = ''
-  collection.value = ''
   error.value = null
 }
 
@@ -48,13 +44,11 @@ function submit(): void {
     return
   }
 
-  const nested = props.parentId !== null
   const input: NewTodoInput = {
     type: nodeType.value,
     parentId: props.parentId,
     title: trimmedTitle,
-    notes: notes.value.trim(),
-    collection: nested ? props.inheritedCollection : collection.value.trim() || null
+    notes: notes.value.trim()
   }
 
   if (nodeType.value === 'task') {
@@ -192,30 +186,6 @@ onBeforeUnmount(() => {
               <span>DUE</span>
               <input v-model="dueDate" type="date" />
             </label>
-          </div>
-
-          <label v-if="parentId === null" class="todo-modal__field todo-modal__field--full">
-            <span>COLLECTION <em>SELECT OR TYPE NEW</em></span>
-            <div class="todo-modal__combo">
-              <input
-                v-model="collection"
-                type="text"
-                maxlength="80"
-                list="todo-modal-collections"
-                placeholder="No collection"
-                autocomplete="off"
-              />
-              <span aria-hidden="true">▾</span>
-            </div>
-            <datalist id="todo-modal-collections">
-              <option v-for="name in collections" :key="name" :value="name" />
-            </datalist>
-          </label>
-
-          <div v-else class="todo-modal__inherited">
-            <span>COLLECTION / INHERITED</span>
-            <strong>{{ inheritedCollection ?? 'NO COLLECTION' }}</strong>
-            <small>The parent group controls collection for this branch.</small>
           </div>
 
           <p v-if="error" class="todo-modal__error">{{ error }}</p>
@@ -399,25 +369,6 @@ onBeforeUnmount(() => {
 .todo-modal__field select:focus,
 .todo-modal__field textarea:focus {
   border-color: var(--accent);
-}
-
-.todo-modal__combo {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.todo-modal__combo input {
-  padding-right: 28px;
-}
-
-.todo-modal__combo > span {
-  position: absolute;
-  right: 9px;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  pointer-events: none;
 }
 
 .todo-modal__pair {
@@ -665,37 +616,6 @@ onBeforeUnmount(() => {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.todo-modal__inherited {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: baseline;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.todo-modal__inherited > span {
-  width: 100%;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: 0.05em;
-}
-
-.todo-modal__inherited strong {
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 400;
-}
-
-.todo-modal__inherited small {
-  color: var(--text-faint);
-  font-family: var(--font-body);
-  font-size: 9px;
 }
 
 </style>

@@ -6,7 +6,6 @@ const props = defineProps<{
   task: TodoTask
   variant: 'business' | 'scifi'
   projectTitle: string
-  collection: string | null
   archived: boolean
 }>()
 
@@ -30,7 +29,6 @@ const expectedStart = computed(() => props.task.dueStartDate ?? 'CREATED DATE')
     <dl class="completed-task__meta">
       <div><dt>PRIORITY</dt><dd>{{ priority }}</dd></div>
       <div><dt>PROJECT</dt><dd>{{ props.projectTitle || 'NO PROJECT' }}</dd></div>
-      <div><dt>COLLECTION</dt><dd>{{ props.collection ?? 'NO COLLECTION' }}</dd></div>
       <div><dt>CREATED</dt><dd>{{ props.task.createdDate }}</dd></div>
       <div><dt>EXPECTED START</dt><dd>{{ expectedStart }}</dd></div>
       <div><dt>EXPECTED END</dt><dd>{{ props.task.dueDate ?? '—' }}</dd></div>

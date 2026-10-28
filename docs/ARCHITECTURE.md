@@ -310,7 +310,7 @@ Data model:
 - outer unit: `TodoProject` with `id`, `title`, `description`, `archivedAt`, `lastActivityAt`, timestamps
 - every Workspace has one permanent `project-default`; it cannot be deleted or archived
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`; implemented as a discriminated union, not serialized classes
-- every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `collection`, `createdAt`, `updatedAt`
+- every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
 - `Task` adds `status`, `priority`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`
 - `dueStartDate`, `dueDate`, `createdDate` and `completedDate` are calendar dates in `YYYY-MM-DD`; `completedAt` remains an ISO timestamp for activity metrics
 - calendar dates are validated by round-tripping through `Date`, so impossible
@@ -321,7 +321,7 @@ Data model:
 - `dueDate` is optional; Gantt falls back to `completedDate` when absent and excludes open tasks with neither end date
 - `TaskGroup` adds no task fields; it is a container and derives progress from leaf tasks
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root)
-- the renderer builds `childrenByParent`, effective collection and group progress maps from that list
+- the renderer builds `childrenByParent` and group progress maps from that list
 - the current project scopes the visible roots, stats and task mutations
 
 Project lifecycle:
@@ -340,7 +340,7 @@ TaskGroup behavior:
 - a group property panel exposes `ADD SUBTASK`, which opens the shared modal with `parentId`
 - group rows use a folder mark, `GROUP` badge and a different surface tint
 - groups are structure only: they have no independent completion state or completion checkbox
-- groups have no priority or due date; editing is limited to title, notes and root collection
+- groups have no priority or due date; editing is limited to title and notes
 - deleting a group cascades to all descendants
 
 Moving and ordering:
@@ -351,7 +351,7 @@ Moving and ordering:
 - the root drop zone detaches a node back to root
 - `moveNode` changes only `parentId` plus the flat sibling position; the subtree follows automatically
 - `canMoveNode` rejects self/descendant targets, so a Group can never be moved into its own subtree
-- only Groups can be parents; moving into a Group clears the node's stored collection
+- only Groups can be parents; the moved node follows its new branch
 - dropping into a collapsed Group expands that Group
 - dragging a Task or TaskGroup onto another active Project in the rail calls `moveNodeToProject`
 - the moved node becomes a root of the target Project and its whole subtree receives the target `projectId`
@@ -362,17 +362,26 @@ Task editing:
 - the property panel has no explicit Save button
 - title saves on Enter or blur; an empty title is rejected, the stored title is kept and the draft reverts
 - notes save on Ctrl/Cmd+Enter or blur; whitespace-only notes are stored as an empty string
-- priority, expected start, due date and collection save on their change/commit events
+- priority, expected start and due date save on their change/commit events
 - task expected start / due date use the themed `TodoDatePicker.vue`; both are clearable, and the
   due field opens its popover right-aligned inside the detail column
 - `EXPECTED START` is editable per Task; empty means "use created date" in the Gantt
 - a completed Task renders a read-only detail card instead of the edit form; the card shows title,
-  notes, priority, Project, effective collection and all four dates
+  notes, priority, Project and all four dates
 - editing a completed Task requires `REOPEN TO EDIT`; `updateNode` also rejects patches while the
   Task is done so the rule cannot be bypassed by the UI
 - completed TaskGroups are not covered by this rule; they remain editable and continue to derive
   completion from descendants
 - archived Projects keep the panel read-only and expose only the restore action
+
+Task list rows:
+
+- an EDIT row renders at most two lines: the title line carries the priority tag and the due date on
+  the right, the second line is the notes preview
+- rows without notes stay single-line; group rows use the same shape with the `GROUP` tag and the
+  leaf-task count in place of the priority tag
+- priority and due keep their right-aligned column so the eye can scan dates without reading the
+  whole row; the list no longer stacks title / notes / meta as three separate lines
 
 Completion heatmap:
 
@@ -427,7 +436,7 @@ Global stats:
 - 7-day windows are true sliding windows, not calendar-week buckets
 - project activity: each Project carries `lastActivityAt`; it is touched by Task completion /
   reopen, Task or group creation, Task or group deletion and clear-completed
-- `lastActivityAt` intentionally ignores title, notes, priority, due-date, collection and project
+- `lastActivityAt` intentionally ignores title, notes, priority, due-date and project
   metadata edits; task moves are not counted as activity in this version
 - legacy / imported Projects without the field fall back to the latest task `createdAt` or
   `completedAt`; otherwise editing metadata cannot reorder the activity chart
@@ -532,7 +541,7 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 8 Tasks with `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
+- persisted data: schema 9 Tasks with `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
   `filter` at document root; Project `lastActivityAt`
 - ephemeral UI: browse mode in localStorage; Gantt range/scope/length in a session composable;
   Calendar month/selected day in a session composable
@@ -543,30 +552,30 @@ TODO module contract:
 - further detail for any surface should be documented here first; the large theme views remain a
   layout shell rather than the source of truth for data behavior
 
-Collections:
+Collection (removed in schema 9):
 
-- collection is a root-only attribute
-- a root Task can define its collection directly
-- a root TaskGroup's collection overrides the effective collection for its entire branch
-- nested Tasks and TaskGroups inherit the root group's collection; their stored collection is `null`
-- collection options are derived from root nodes, sorted by name
-- empty collections are not persisted separately; empty TaskGroups are persisted as nodes
+- schemas 2–8 stored a root-only `collection` string on nodes and filtered on it
+- `Project` + `TaskGroup` already express the same grouping, so schema 9 drops the field from
+  nodes and from the document filter; there is no replacement field
+- the v8 → v9 migration deletes the key, and `sanitizeTodoFilter` / `sanitizeTodoNode` ignore it,
+  so a hand-edited schema 8 document cannot reintroduce it
 
 Persistence:
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace
-- schema version `8`: `{ projects, items, filter }`; items carry `projectId`, Tasks carry
+- schema version `9`: `{ projects, items, filter }`; items carry `projectId`, Tasks carry
   `dueStartDate`, `createdDate` and `completedDate`, Projects carry `lastActivityAt`
-- v7 data receives `dueStartDate: null`; v6 data receives `lastActivityAt` seeded from each Project's
-  latest task `createdAt` / `completedAt`; v5 data receives the default document filter; v4 data
-  receives derived calendar dates; v3 data (flat items without projects) migrates into the permanent
-  default project; v2/v1 data follow the earlier chain first
+- v8 data loses `collection`; v7 data receives `dueStartDate: null`; v6 data receives
+  `lastActivityAt` seeded from each Project's latest task `createdAt` / `completedAt`; v5 data
+  receives the default document filter; v4 data receives derived calendar dates; v3 data (flat items
+  without projects) migrates into the permanent default project; v2/v1 data follow the earlier chain
+  first
 - migration chain: v1 → v2 adds collection, v2 → v3 adds node type/parentId, v3 → v4 adds Projects,
   v4 → v5 adds Task date fields, v5 → v6 adds the document filter, v6 → v7 adds Project activity
-  timestamps, v7 → v8 adds the optional Task expected start date
+  timestamps, v7 → v8 adds the optional Task expected start date, v8 → v9 drops collection
 - filter mutations use the same debounced persist path as task changes, so closing the app preserves the current TODO view
 - migration writes create a versioned backup in the Workspace `backups/` directory
-- sanitize on load; 120 character project title, 2000 character description, 200 character node title, 80 character collection, 4000 character notes
+- sanitize on load; 120 character project title, 2000 character description, 200 character node title, 4000 character notes
 - a default project is created on first load when the document or project list is missing
 - invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
 - mutations trigger a short debounced write; UI stays optimistic
@@ -575,18 +584,17 @@ Persistence:
 Filtering:
 
 - all filters operate inside the active Project
-- string search across title, notes and effective collection
+- string search across title and notes
 - status: ALL / OPEN / DONE
 - priority: ALL / HIGH / NORMAL / LOW
-- collection: ALL / UNGROUPED / named collection
-- groups appear when their own text/collection matches or when a descendant matches
+- groups appear when their own text matches or when a descendant matches
 - active filters auto-expand groups so matching descendants remain visible
-- filter state lives at the document root as `filter: { status, priority, collection, query }`
+- filter state lives at the document root as `filter: { status, priority, query }`
 - the store is the single source of truth for filters; `useTodoView` exposes computed bindings and writes changes back through `updateFilter`
 - the document filter is restored on app start and when switching Workspace
 - the right-side `FILTER STATE` panel displays the current filters and a `REFRESH` button resets them
 - selecting a Task or TaskGroup hides `FILTER STATE` and `LOCAL PROGRESS` so the right column stays focused on the editor
-- priority and collection filters use `TodoFilterSelect`, a theme-aware custom menu (no native white popup)
+- the priority filter uses `TodoFilterSelect`, a theme-aware custom menu (no native white popup)
 - selection clears when the selected node leaves the visible set or the active Project changes;
   the exception is a Task that was just completed while a filter hides it — the selection stays so
   the read-only completed card remains visible until the user picks something else
@@ -596,7 +604,6 @@ Creation:
 - `NEW TASK` / `NEW NODE` opens a root modal for the active Project
 - the modal can switch between `TASK` and `TASK GROUP`
 - `ADD SUBTASK` opens the same modal with the selected group as parent
-- when a parent is present, the collection field is replaced by a read-only inherited collection
 - Enter submits; Esc closes; title is required
 - archived Projects hide the creation actions and reject node mutations in the store
 
@@ -666,8 +673,8 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 8 `todos.json` with four projects
-  (default / active / active / archived), groups, collections, every due-date
+  `workspace.json` manifest, and a schema 9 `todos.json` with four projects
+  (default / active / active / archived), groups, every due-date
   bucket and a year of completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness
   launches Electron with `.qa/runtime` as the working directory and never touches
