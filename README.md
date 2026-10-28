@@ -205,11 +205,30 @@ node node_modules/electron/install.js
 
 ```bash
 npm run typecheck   # 主进程 + 渲染进程类型检查
+npm run test        # 纯逻辑单元测试（tsc + node:test）
 npm run build       # 生成 out/ 产物
 npm run start       # 预览构建产物
+npm run qa:shots    # 启动 out/ 产物截图 + 检查渲染层错误
 ```
 
 > 开发模式下 Chromium 的 profile 会写到项目根目录的 `.ditto-data/`，方便隔离和清理。
+
+## 测试与截图验证
+
+两层验证都不引入运行时依赖：
+
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / collection）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v8 迁移链以及模块 Merge。
+- `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
+
+```bash
+npm run qa:shots                      # business / dark
+npm run qa:shots:scifi                # scifi / dark
+npm run qa:shots -- --theme=scifi --mode=light
+```
+
+截图文件名固定为 `<theme>-<mode>-<surface>.png`，同一份 UI 重跑会覆盖同名文件，方便用 git diff 检查视觉回归；fixture 的时间全部相对于“今天”生成，所以统计与热力图每天都有数据。
+
+> Chromium 的多进程 IPC 依赖命名管道，在受限沙箱里无法启动；脚本已经带上 `--no-sandbox`，但仍需要在普通用户会话里执行。
 
 ## 系统托盘
 

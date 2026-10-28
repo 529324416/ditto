@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": false,
+    "outDir": ".test-build",
+    "rootDir": ".",
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@renderer/*": ["src/renderer/src/*"],
+      "@shared/*": ["src/shared/*"]
+    }
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/renderer/src/features/todo/model.ts",
+    "src/renderer/src/features/todo/heatmap.ts",
+    "src/renderer/src/features/todo/stats.ts",
+    "src/renderer/src/features/todo/focus.ts",
+    "src/renderer/src/features/todo/kanban.ts",
+    "src/renderer/src/features/todo/gantt.ts",
+    "src/renderer/src/features/todo/calendar.ts",
+    "src/renderer/src/features/todo/migration.ts",
+    "src/renderer/src/features/todo/merge.ts",
+    "src/renderer/src/features/data/module-migrations.ts",
+    "src/renderer/src/features/data/module-merges.ts",
+    "src/shared/workspace.ts"
+  ]
+}

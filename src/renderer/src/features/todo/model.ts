@@ -162,7 +162,13 @@ export function localDateOffset(days: number): string {
 
 export function isValidDueDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  return !Number.isNaN(Date.parse(`${value}T00:00:00`))
+  const [year, month, day] = value.split('-').map(Number)
+  // Round-trip through Date so impossible dates such as 2026-02-31 are rejected
+  // instead of silently rolling into the next month.
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+  )
 }
 
 export function normalizeCollection(value: unknown): string | null {

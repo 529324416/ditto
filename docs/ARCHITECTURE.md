@@ -1,9 +1,10 @@
-# Architecture / Stages 1–3
+# Architecture / Stages 1–4
 
 Stage 1 established the theme/page contract, module data split and minimal tool
 layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
 the Workspace data layer, module migration/backups and full workspace
-export/import.
+export/import. Stage 4 added module import/export, workspace relocation and the
+Folder cloud-sync adapter; the test and QA harness came in afterwards.
 
 ## Active surface
 
@@ -312,6 +313,9 @@ Data model:
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `collection`, `createdAt`, `updatedAt`
 - `Task` adds `status`, `priority`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`
 - `dueStartDate`, `dueDate`, `createdDate` and `completedDate` are calendar dates in `YYYY-MM-DD`; `completedAt` remains an ISO timestamp for activity metrics
+- calendar dates are validated by round-tripping through `Date`, so impossible
+  values such as `2026-02-31` are rejected and sanitize to `null` instead of
+  silently rolling into the next month
 - `createdDate` is assigned when the Task is created; completing writes `completedDate`, reopening clears both `completedDate` and `completedAt`
 - `dueStartDate` is optional and edited manually; Gantt falls back to `createdDate` when absent
 - `dueDate` is optional; Gantt falls back to `completedDate` when absent and excludes open tasks with neither end date
@@ -628,6 +632,54 @@ Constraints and guarantees:
 This is intentionally not a general file editor. It is a small persistence tool
 for feature state. File-editing and AI tools will be added only when a feature
 needs them.
+
+## Test and QA harness
+
+Two layers, both dependency-free (no Vitest, no Playwright):
+
+```text
+npm run test        tsc -p tsconfig.test.json  ->  .test-build/
+                    node --test --test-isolation=none ".test-build/tests/*.test.js"
+
+npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile + workspace)
+                    scripts/qa/capture.mjs   ->  Electron + CDP -> devlog/screenshots/
+```
+
+Unit tests:
+
+- config: `tsconfig.test.json` (CommonJS, `rootDir: "."`, `outDir: .test-build`)
+- tests: `tests/*.test.ts`, fixtures in `tests/helpers/fixtures.ts`
+- alias resolution: `tests/helpers/setup.ts` patches `Module._resolveFilename` for
+  `@shared/*` and `@renderer/*`, because `tsc` keeps those specifiers verbatim
+- covered today: `model` sanitizers and date helpers, completion heatmap, global
+  stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar month
+  grids and counts, the v1→v8 migration chain, and TODO module merge
+- `--test-isolation=none` keeps the run in one process: the default per-file
+  child process needs piped stdio, which restricted Windows sandboxes reject
+- invariants this protects: pure builders stay free of Vue and the store, and
+  migration/sanitize behavior is pinned before schema changes
+
+Screenshot harness:
+
+- `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
+  (`settings.json` theme/mode + one-entry workspace registry), a valid
+  `workspace.json` manifest, and a schema 8 `todos.json` with four projects
+  (default / active / active / archived), groups, collections, every due-date
+  bucket and a year of completion history. Dates are relative to "today".
+- the app derives `userData` from `process.cwd()` while unpackaged, so the harness
+  launches Electron with `.qa/runtime` as the working directory and never touches
+  `.ditto-data` or a real workspace
+- `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global
+  `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard plus the five
+  Tasks modes, pins the viewport to 1440x920, captures PNGs and fails on any
+  renderer console error, uncaught exception, or surface that never appears
+- output names are deterministic (`<theme>-<mode>-<surface>.png` plus
+  `<theme>-<mode>-report.json`), so re-running and diffing the images is a usable
+  visual-regression check
+- Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
+  in a normal user session
+
+Neither layer is part of the app bundle: `.qa/` and `.test-build/` are ignored.
 
 ## Not in this stage
 

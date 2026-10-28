@@ -48,6 +48,11 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test:build": "tsc -p tsconfig.test.json",
+    "test": "npm run test:build && node --test --test-isolation=none \".test-build/tests/*.test.js\"",
+    "qa:fixture": "node scripts/qa/fixture.mjs",
+    "qa:shots": "node scripts/qa/capture.mjs",
+    "qa:shots:scifi": "node scripts/qa/capture.mjs --theme=scifi",
     "dist:win": "npm run typecheck && npm run build && electron-builder --win nsis"
   },
   "dependencies": {
