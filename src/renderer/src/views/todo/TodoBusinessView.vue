@@ -341,6 +341,15 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                     <span class="todo-title">{{ row.node.title }}</span>
                     <span class="todo-group-badge">GROUP</span>
                     <span class="todo-meta">
+                      <span
+                        v-if="row.groupComplete"
+                        class="todo-group-done"
+                        role="img"
+                        aria-label="All tasks completed"
+                        title="All tasks completed"
+                      >
+                        <Check :size="8" :stroke-width="3" />
+                      </span>
                       <span>{{ row.groupTotal }} TASKS</span>
                       <span v-if="row.collapsed">COLLAPSED</span>
                     </span>
@@ -1903,6 +1912,18 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   font-weight: 400;
   letter-spacing: 0.04em;
   vertical-align: 2px;
+}
+
+/* Solid dot + check: every task in the group is done. */
+.todo-group-done {
+  display: grid;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  place-items: center;
 }
 
 .todo-group-summary {

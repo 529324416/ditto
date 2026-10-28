@@ -344,6 +344,8 @@ TaskGroup behavior:
 - group rows carry no folder icon: they use a stronger accent tint across the whole row, an
   accent-tinted title and the `GROUP` badge right after the title; the chevron still collapses them
 - groups are structure only: they have no independent completion state or completion checkbox
+- a group whose leaf tasks are all completed shows a solid accent dot with a check next to its task
+  count (`groupComplete`); empty groups show no marker, and the row stays visible either way
 - groups have no priority or due date; editing is limited to title and notes
 - deleting a group cascades to all descendants
 
@@ -597,7 +599,10 @@ Filtering:
 - string search across title and notes
 - status: ALL / OPEN / DONE
 - priority: ALL / HIGH / NORMAL / LOW
-- groups appear when their own text matches or when a descendant matches
+- TaskGroups are never hidden by the status filter: an empty group, a group with open tasks and a
+  fully completed group all stay in the list. Only the task-level filters (priority, text search)
+  prune a group, and only when neither the group itself nor a descendant matches.
+- a group whose leaf tasks are all done keeps its row and shows the solid check marker
 - changing a filter expands every Group once (`expandAllGroups`), so matches are visible immediately;
   after that a Group can still be collapsed manually while the filter stays active
 - filter state lives at the document root as `filter: { status, priority, query }`
@@ -616,8 +621,9 @@ Creation:
 - the modal can switch between `TASK` and `TASK GROUP`
 - `ADD SUBTASK` opens the same modal with the selected group as parent
 - Enter submits; Esc closes; title is required
-- a created node that the current filter would hide (typically a new empty TaskGroup) clears the
-  filter and scrolls itself into view, so creation never looks like a failure
+- a new TaskGroup is never hidden by a status filter, so it appears without touching the current
+  filter; a new Task that a priority / text filter would hide clears the filter and both kinds
+  scroll themselves into view, so creation never looks like a failure
 - archived Projects hide the creation actions and reject node mutations in the store
 
 ## Tool layer

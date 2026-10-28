@@ -22,6 +22,7 @@ export interface TodoRow {
   hasChildren: boolean
   collapsed: boolean
   groupTotal: number
+  groupComplete: boolean
 }
 
 export type TodoDropMode = 'before' | 'after' | 'inside' | 'root'
@@ -106,7 +107,9 @@ export function useTodoView() {
   const visibleRows = computed<TodoRow[]>(() => {
     const children = store.childrenByParent.value
     const groupStats = store.groupStats.value
-    const noTaskFilters = filter.value === 'all' && priorityFilter.value === 'all'
+    const hasPriorityFilter = priorityFilter.value !== 'all'
+    const hasTextFilter = query.value.trim().length > 0
+    const noStatusOrPriorityFilter = filter.value === 'all' && !hasPriorityFilter
 
     const build = (node: TodoNode, ignoreQuery: boolean): FilteredNode | null => {
       const textMatch = nodeMatchesText(node, ignoreQuery)
@@ -115,18 +118,21 @@ export function useTodoView() {
         if (!textMatch) return null
         if (filter.value === 'open' && node.status !== 'open') return null
         if (filter.value === 'done' && node.status !== 'done') return null
-        if (priorityFilter.value !== 'all' && node.priority !== priorityFilter.value) return null
+        if (hasPriorityFilter && node.priority !== priorityFilter.value) return null
         return { node, children: [] }
       }
 
-      const ignoreQueryForChildren = ignoreQuery || (textMatch && noTaskFilters)
+      // Groups are structure, not tasks: the status filter (ALL / OPEN / DONE)
+      // never hides them, so an empty group or a fully completed group stays in
+      // the list. Only the task-level filters (priority, text search) can prune
+      // a group, and only when neither it nor its descendants match.
+      const ignoreQueryForChildren = ignoreQuery || (textMatch && noStatusOrPriorityFilter)
       const childResults = (children.get(node.id) ?? [])
         .map((child) => build(child, ignoreQueryForChildren))
         .filter((child): child is FilteredNode => Boolean(child))
 
-      const hasTaskFilters = !noTaskFilters
-      if (hasTaskFilters && childResults.length === 0) return null
-      if (!hasTaskFilters && !textMatch && childResults.length === 0) return null
+      if (hasPriorityFilter && childResults.length === 0) return null
+      if (hasTextFilter && !textMatch && childResults.length === 0) return null
       return { node, children: childResults }
     }
 
@@ -148,7 +154,8 @@ export function useTodoView() {
         depth,
         hasChildren: filtered.children.length > 0,
         collapsed,
-        groupTotal: group?.total ?? 0
+        groupTotal: group?.total ?? 0,
+        groupComplete: Boolean(group && group.total > 0 && group.done === group.total)
       })
       if (!collapsed) {
         for (const child of filtered.children) flatten(child, depth + 1)
@@ -386,11 +393,10 @@ export function useTodoView() {
       formError.value = 'Task title cannot be empty.'
       return false
     }
-    // A new group has no task attributes and no descendants yet, so an active
-    // status / priority / text filter can hide it completely; a new task can be
-    // hidden by a priority or text filter too. Creating something invisible reads
-    // as a failure, so drop the filter and scroll the new row into view.
-    if (!visibleRows.value.some((row) => row.node.id === node.id)) {
+    // The status filter never hides a group, so only a new Task can be invisible
+    // here (priority / text filter). Groups keep the user's filter untouched; a
+    // hidden Task clears the filter as a last resort.
+    if (isTodoTask(node) && !visibleRows.value.some((row) => row.node.id === node.id)) {
       store.resetFilter()
     }
     selectedId.value = node.id
