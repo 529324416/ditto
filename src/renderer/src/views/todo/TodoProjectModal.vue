@@ -108,7 +108,6 @@ onBeforeUnmount(() => {
       v-if="open"
       class="todo-project-modal__overlay"
       @click.self="requestClose"
-      @keydown.esc.stop.prevent="requestClose"
     >
       <section
         class="todo-project-modal"

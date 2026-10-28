@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { Archive, Pencil, Plus, RotateCcw } from '@lucide/vue'
 import {
   isDefaultTodoProject,
@@ -33,8 +33,15 @@ const {
 const modalOpen = ref(false)
 const editingProject = ref<TodoProject | null>(null)
 const dropTargetProjectId = ref<string | null>(null)
+let dropTimer: ReturnType<typeof window.setTimeout> | null = null
 
 const TODO_DRAG_TYPE = 'application/x-ditto-todo'
+
+onBeforeUnmount(() => {
+  if (dropTimer === null) return
+  window.clearTimeout(dropTimer)
+  dropTimer = null
+})
 
 const visibleProjects = computed(() =>
   state.showArchivedProjects ? archivedProjects.value : activeProjects.value
@@ -137,7 +144,9 @@ function onProjectDrop(project: TodoProject, event: DragEvent): void {
   const targetProjectId = project.id
   // Let the browser finish the drag lifecycle before the source row is removed.
   // Removing it inside `drop` can swallow `dragend` and leave HTML5 DnD stuck.
-  window.setTimeout(() => {
+  if (dropTimer !== null) window.clearTimeout(dropTimer)
+  dropTimer = window.setTimeout(() => {
+    dropTimer = null
     moveNodeToProject(nodeId, targetProjectId)
   }, 0)
 }

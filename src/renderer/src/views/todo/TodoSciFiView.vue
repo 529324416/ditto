@@ -185,8 +185,10 @@ function reopenCompletedTask(): void {
 async function openKanbanTask(id: string, projectId: string): Promise<void> {
   if (!setActiveProject(projectId)) return
   await nextTick()
-  resetView()
   selectNode(id)
+  // Jumping in from the board must not wipe the saved EDIT filters unless they
+  // would hide the task that was just clicked.
+  if (!visibleRows.value.some((row) => row.node.id === id)) resetView()
   setMode('edit')
 }
 </script>

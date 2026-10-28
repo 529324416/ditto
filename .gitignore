@@ -11,6 +11,7 @@ release/
 .chrome-profile/
 .qa/
 .test-build/
+devlog/screenshots/
 *.log
 *.tsbuildinfo
 .DS_Store

@@ -8,13 +8,9 @@
 
 ## P0 — 下一批
 
-### 0. 扫描发现的缺陷（未修）
+### 0. 扫描发现，尚未处理
 
-- `TodoProjectModal` 的 Esc 直接走 overlay 关闭，绕过了删除二次确认的分支；关闭前应先复位 `confirmingDelete`
-- 筛选为 `OPEN` 时点击完成，任务立刻被筛掉，`selectedId` 被清空，完成态只读卡片来不及显示
-- KANBAN 卡片进入 EDIT 前调用 `resetView()`，会清掉用户已保存的筛选，属于导航副作用
-- 行内删除与 `CLEAR COMPLETED` 都没有确认（并入下面的回收站 + Undo 一起解决）
-- `TodoProjectRail` 拖拽到 Project 用的 `window.setTimeout` 没有句柄，组件卸载后仍会执行
+- 行内删除与 `CLEAR COMPLETED` 都没有确认（暂不单独处理，并入第 1 项回收站 + Undo 一起解决）
 
 ### 1. 任务回收站 + Undo
 

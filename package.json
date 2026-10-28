@@ -53,6 +53,7 @@
     "qa:fixture": "node scripts/qa/fixture.mjs",
     "qa:shots": "node scripts/qa/capture.mjs",
     "qa:shots:scifi": "node scripts/qa/capture.mjs --theme=scifi",
+    "qa:flows": "node scripts/qa/flows.mjs",
     "dist:win": "npm run typecheck && npm run build && electron-builder --win nsis"
   },
   "dependencies": {

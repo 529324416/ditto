@@ -504,8 +504,9 @@ Kanban / Focus:
   - urgency: overdue 10, today 7, next3 4, next7 2, later 1, none 0
 - columns are ordered by due bucket; cards within a column are sorted by score, due date, priority,
   created date and title
-- `TodoKanbanView.vue` is read-only: clicking a card opens the Task in EDIT, switches to its Project
-  and clears the EDIT filter so the selected Task is visible
+- `TodoKanbanView.vue` is read-only: clicking a card opens the Task in EDIT and switches to its
+  Project; the saved EDIT filters are kept unless they would hide that Task, in which case they are
+  reset so the clicked Task is selected and visible
 - Dashboard `TASK FOCUS` uses the same focus builder but only shows coarse counts and up to
   three items; the whole block is a single link to Tasks → KANBAN, with no nested action
 - the board and Dashboard Focus intentionally exclude archived Projects
@@ -586,7 +587,9 @@ Filtering:
 - the right-side `FILTER STATE` panel displays the current filters and a `REFRESH` button resets them
 - selecting a Task or TaskGroup hides `FILTER STATE` and `LOCAL PROGRESS` so the right column stays focused on the editor
 - priority and collection filters use `TodoFilterSelect`, a theme-aware custom menu (no native white popup)
-- selection clears when the selected node leaves the visible set or the active Project changes
+- selection clears when the selected node leaves the visible set or the active Project changes;
+  the exception is a Task that was just completed while a filter hides it — the selection stays so
+  the read-only completed card remains visible until the user picks something else
 
 Creation:
 
@@ -675,11 +678,25 @@ Screenshot harness:
   renderer console error, uncaught exception, or surface that never appears
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
   `<theme>-<mode>-report.json`), so re-running and diffing the images is a usable
-  visual-regression check
+  local visual-regression check; they live under `devlog/screenshots/`, which is
+  git-ignored because the title-bar clock changes on every capture
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
   in a normal user session
 
-Neither layer is part of the app bundle: `.qa/` and `.test-build/` are ignored.
+Behavioural flows:
+
+- `scripts/qa/flows.mjs` (`npm run qa:flows`) drives the real UI over the same
+  launcher; it covers what unit tests cannot reach:
+  - project modal: Escape cancels the delete confirmation before it closes the modal
+  - completing a Task under an `OPEN` filter keeps the read-only completed card
+    selected, with the filter untouched
+  - Kanban → EDIT keeps a filter that does not hide the clicked Task and resets
+    only filters that would hide it
+- each section runs independently; a failure prints the label, saves
+  `devlog/screenshots/qa-flows-failure.png` and the process exits non-zero
+
+Neither layer is part of the app bundle: `.qa/`, `.test-build/` and the captured
+screenshots are ignored.
 
 ## Not in this stage
 

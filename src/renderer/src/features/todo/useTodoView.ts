@@ -233,9 +233,15 @@ export function useTodoView() {
   )
 
   watch(visibleRows, (rows) => {
-    if (selectedId.value && !rows.some((row) => row.node.id === selectedId.value)) {
-      selectedId.value = null
-    }
+    const id = selectedId.value
+    if (!id) return
+    if (rows.some((row) => row.node.id === id)) return
+    // Completing a task while an OPEN filter is active removes the row from the
+    // list. Keep the selection so the read-only completed card stays visible
+    // until the user selects something else or the node is gone.
+    const node = store.nodeById.value.get(id)
+    if (node && isTodoTask(node) && node.status === 'done') return
+    selectedId.value = null
   })
 
   watch(
