@@ -318,6 +318,8 @@ Main process adapters + typed preload IPC
 
 完整说明见 [架构记录](docs/ARCHITECTURE.md)。
 
+开发日志在 `devlog/`：每个开发会话一个 `YYYYMMDDHHmm.md`（文件名取会话开始时间），会话结束时统一整理该会话的全部改动；不要在会话中为单次改动另建文件。
+
 ## 安全基线
 
 - `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`
