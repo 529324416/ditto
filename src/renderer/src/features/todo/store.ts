@@ -10,6 +10,7 @@ import {
   isValidDueDate,
   localDateISO,
   localDateOffset,
+  sanitizeTagIds,
   sanitizeTodoFilter,
   sanitizeTodoTagTemplate,
   type NewProjectInput,
@@ -85,6 +86,30 @@ const tagTemplates = computed(() => combineTagTemplates(state.tagTemplates))
 const tagTemplateById = computed(
   () => new Map(tagTemplates.value.map((template) => [template.id, template]))
 )
+
+const knownTagIds = computed(
+  () => new Set(tagTemplates.value.flatMap((template) => template.items.map((tag) => tag.id)))
+)
+
+function projectTemplateTagIds(projectId: string | null): Set<string> {
+  const project = projectId ? projectById.value.get(projectId) : activeProject.value
+  const template = project?.tagTemplateId
+    ? tagTemplateById.value.get(project.tagTemplateId)
+    : null
+  return new Set(template?.items.map((tag) => tag.id) ?? [])
+}
+
+function stripTagReferences(tagIds: ReadonlySet<string>): void {
+  if (tagIds.size === 0) return
+  const now = new Date().toISOString()
+  for (const node of state.items) {
+    if (!isTodoTask(node)) continue
+    const next = node.tagIds.filter((id) => !tagIds.has(id))
+    if (next.length === node.tagIds.length) continue
+    node.tagIds = next
+    node.updatedAt = now
+  }
+}
 
 const projectById = computed(() => new Map(state.projects.map((project) => [project.id, project])))
 
@@ -469,8 +494,16 @@ export function saveTagTemplate(template: TodoTagTemplate): TodoTagTemplate | nu
   const sanitized = sanitizeTodoTagTemplate(template)
   if (!sanitized) return null
   const index = state.tagTemplates.findIndex((candidate) => candidate.id === sanitized.id)
-  if (index >= 0) state.tagTemplates[index] = sanitized
-  else state.tagTemplates.push(sanitized)
+  const previous = index >= 0 ? state.tagTemplates[index] : null
+  if (previous) {
+    const nextIds = new Set(sanitized.items.map((item) => item.id))
+    stripTagReferences(
+      new Set(previous.items.filter((item) => !nextIds.has(item.id)).map((item) => item.id))
+    )
+    state.tagTemplates[index] = sanitized
+  } else {
+    state.tagTemplates.push(sanitized)
+  }
   scheduleSave()
   return sanitized
 }
@@ -493,9 +526,14 @@ export function tagTemplateUsage(id: string): number {
   return state.projects.filter((project) => project.tagTemplateId === id).length
 }
 
+export function tagUsage(tagId: string): number {
+  return state.items.filter(isTodoTask).filter((node) => node.tagIds.includes(tagId)).length
+}
+
 export function deleteTagTemplate(id: string): boolean {
   const index = state.tagTemplates.findIndex((template) => template.id === id)
   if (index < 0) return false
+  stripTagReferences(new Set(state.tagTemplates[index].items.map((item) => item.id)))
   state.tagTemplates.splice(index, 1)
   for (const project of state.projects) {
     if (project.tagTemplateId === id) project.tagTemplateId = BUILTIN_TAG_TEMPLATE_ID
@@ -611,6 +649,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       type: 'task',
       status: 'open',
       priority: isTodoPriority(input.priority) ? input.priority : 'normal',
+      tagIds: sanitizeTagIds(input.tagIds, projectTemplateTagIds(project.id)),
       dueStartDate: isValidDueDate(input.dueStartDate) ? input.dueStartDate : null,
       dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
       createdDate: localDateISO(nowDate),
@@ -640,6 +679,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   if (patch.notes !== undefined) node.notes = patch.notes.slice(0, 4000)
   if (isTodoTask(node)) {
     if (patch.priority !== undefined) node.priority = patch.priority
+    if (patch.tagIds !== undefined) {
+      node.tagIds = sanitizeTagIds(patch.tagIds, knownTagIds.value)
+    }
     if (patch.dueStartDate !== undefined) {
       node.dueStartDate = isValidDueDate(patch.dueStartDate)
         ? patch.dueStartDate
@@ -649,6 +691,21 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
       node.dueDate = isValidDueDate(patch.dueDate) ? patch.dueDate : null
     }
   }
+  node.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+/**
+ * Replaces a task's tag list. Tag ids are validated against the workspace's
+ * templates (not just the project's current one), so switching a project to
+ * another template never strips tags the task already carries.
+ */
+export function setTaskTags(id: string, tagIds: readonly string[]): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
+  if (node.status === 'done') return false
+  node.tagIds = sanitizeTagIds(tagIds, knownTagIds.value)
   node.updatedAt = new Date().toISOString()
   scheduleSave()
   return true
@@ -858,6 +915,8 @@ export function useTodoStore(): {
   duplicateTagTemplate: typeof duplicateTagTemplate
   deleteTagTemplate: typeof deleteTagTemplate
   tagTemplateUsage: typeof tagTemplateUsage
+  tagUsage: typeof tagUsage
+  setTaskTags: typeof setTaskTags
   setActiveProject: typeof setActiveProject
   setArchivedView: typeof setArchivedView
   updateFilter: typeof updateFilter
@@ -905,6 +964,8 @@ export function useTodoStore(): {
     duplicateTagTemplate,
     deleteTagTemplate,
     tagTemplateUsage,
+    tagUsage,
+    setTaskTags,
     setActiveProject,
     setArchivedView,
     updateFilter,

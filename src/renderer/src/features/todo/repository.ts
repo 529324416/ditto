@@ -50,20 +50,22 @@ export async function saveTodos(
   tagTemplates: readonly TodoTagTemplate[],
   lastTagTemplateId: string
 ): Promise<string> {
-  const document = await writeDocument<TodoDocument>(
-    TODO_DOCUMENT_KEY,
-    {
-      projects: projects.map((project) => ({ ...project })),
-      items: items.map((item) => ({ ...item })),
-      filter: { ...filter },
-      tagTemplates: tagTemplates.map((template) => ({
-        ...template,
-        items: template.items.map((tag) => ({ ...tag }))
-      })),
-      lastTagTemplateId
-    },
-    { schemaVersion: TODO_SCHEMA_VERSION }
-  )
+  const payload: TodoDocument = {
+    projects: projects.map((project) => ({ ...project })),
+    items: items.map((item) => ({ ...item })),
+    filter: { ...filter },
+    tagTemplates: tagTemplates.map((template) => ({
+      ...template,
+      items: template.items.map((tag) => ({ ...tag }))
+    })),
+    lastTagTemplateId
+  }
+  // IPC uses structured clone, which rejects Vue's reactive Proxy objects
+  // (nested arrays such as task tagIds are proxies too). Normalize to plain JSON.
+  const data = JSON.parse(JSON.stringify(payload)) as TodoDocument
+  const document = await writeDocument<TodoDocument>(TODO_DOCUMENT_KEY, data, {
+    schemaVersion: TODO_SCHEMA_VERSION
+  })
   return document.updatedAt
 }
 

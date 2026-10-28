@@ -10,7 +10,8 @@ export function mergeTodoDocuments(
   const incomingDoc = sanitizeTodoDocument(incoming)
 
   // Custom templates come with fresh ids so two workspaces cannot collide on a
-  // template (or item) id; task tag references map through the same table later.
+  // template (or item) id; task tag references map through the same table.
+  const tagIdMap = new Map<string, string>()
   const templateIdMap = new Map<string, string>()
   const importedTemplates = incomingDoc.tagTemplates.map((template) => {
     const id = createTagTemplateId()
@@ -18,7 +19,11 @@ export function mergeTodoDocuments(
     return {
       ...template,
       id,
-      items: template.items.map((item) => ({ ...item, id: createTagItemId() }))
+      items: template.items.map((item) => {
+        const tagId = createTagItemId()
+        tagIdMap.set(item.id, tagId)
+        return { ...item, id: tagId }
+      })
     }
   })
 
@@ -48,7 +53,10 @@ export function mergeTodoDocuments(
         ...node,
         id: idMap.get(node.id) ?? createTodoId(),
         projectId,
-        parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null
+        parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null,
+        ...(node.type === 'task'
+          ? { tagIds: node.tagIds.map((tagId) => tagIdMap.get(tagId) ?? tagId) }
+          : {})
       }
     ]
   })

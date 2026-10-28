@@ -28,6 +28,8 @@ import TodoFilterSelect from './TodoFilterSelect.vue'
 import TodoGanttView from './TodoGanttView.vue'
 import TodoCalendarView from './TodoCalendarView.vue'
 import TodoCompletedTaskCard from './TodoCompletedTaskCard.vue'
+import TodoTagEditor from './TodoTagEditor.vue'
+import TodoTagStrip from './TodoTagStrip.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoKanbanView from './TodoKanbanView.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
@@ -384,6 +386,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                 <div class="tsf-row__copy">
                   <div class="tsf-row__line">
                     <span class="tsf-row__title">{{ row.node.title }}</span>
+                    <TodoTagStrip v-if="row.tags.length" :tags="row.tags" />
                     <span class="tsf-priority" :class="`is-${taskPriority(row)}`">
                       {{ todoPriorityLabel(taskPriority(row)) }}
                     </span>
@@ -580,6 +583,10 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                 :disabled="activeProjectArchived"
                 @update:model-value="onDueStartDateChange"
               />
+            </div>
+
+            <div v-if="!selectedIsGroup" class="tsf-tag-section">
+              <TodoTagEditor :task-id="selected.id" variant="scifi" />
             </div>
 
             <div v-if="!selectedIsGroup" class="tsf-task-dates">

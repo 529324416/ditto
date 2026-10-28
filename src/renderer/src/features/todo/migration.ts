@@ -227,6 +227,19 @@ function migrateV10ToV11(data: unknown): unknown {
   }
 }
 
+// Schema 12 adds tags to tasks. Tag definitions live in the templates added by
+// schema 11; existing tasks start without tags.
+function migrateV11ToV12(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  return {
+    ...source,
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, tagIds: Array.isArray(item.tagIds) ? item.tagIds : [] }
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -240,7 +253,8 @@ registerModuleMigration({
     { from: 7, to: 8, migrate: migrateV7ToV8 },
     { from: 8, to: 9, migrate: migrateV8ToV9 },
     { from: 9, to: 10, migrate: migrateV9ToV10 },
-    { from: 10, to: 11, migrate: migrateV10ToV11 }
+    { from: 10, to: 11, migrate: migrateV10ToV11 },
+    { from: 11, to: 12, migrate: migrateV11ToV12 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

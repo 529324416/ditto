@@ -9,8 +9,10 @@ import {
   type TodoPriority,
   type TodoPriorityFilter as TodoPriorityFilterValue,
   type TodoStatusFilter,
+  type TodoTag,
   type TodoTask
 } from './model'
+import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
 
 export type TodoFilter = TodoStatusFilter
@@ -23,6 +25,7 @@ export interface TodoRow {
   collapsed: boolean
   groupTotal: number
   groupComplete: boolean
+  tags: TodoTag[]
 }
 
 export type TodoDropMode = 'before' | 'after' | 'inside' | 'root'
@@ -155,7 +158,12 @@ export function useTodoView() {
         hasChildren: filtered.children.length > 0,
         collapsed,
         groupTotal: group?.total ?? 0,
-        groupComplete: Boolean(group && group.total > 0 && group.done === group.total)
+        groupComplete: Boolean(group && group.total > 0 && group.done === group.total),
+        tags: isTodoTask(node)
+          ? node.tagIds
+              .map((id) => findTag(store.tagTemplates.value, id))
+              .filter((tag): tag is TodoTag => Boolean(tag))
+          : []
       })
       if (!collapsed) {
         for (const child of filtered.children) flatten(child, depth + 1)

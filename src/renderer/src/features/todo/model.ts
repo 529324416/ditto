@@ -9,7 +9,7 @@ import {
 } from './tag-templates'
 
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 11
+export const TODO_SCHEMA_VERSION = 12
 
 /**
  * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
@@ -69,6 +69,7 @@ export interface TodoTask extends TodoNodeBase {
   type: 'task'
   status: TodoStatus
   priority: TodoPriority
+  tagIds: string[]
   dueStartDate: string | null
   dueDate: string | null
   createdDate: string
@@ -110,6 +111,7 @@ export interface NewTodoInput {
   title: string
   notes?: string
   priority?: TodoPriority
+  tagIds?: string[]
   dueStartDate?: string | null
   dueDate?: string | null
 }
@@ -118,6 +120,7 @@ export interface TodoPatch {
   title?: string
   notes?: string
   priority?: TodoPriority
+  tagIds?: string[]
   dueStartDate?: string | null
   dueDate?: string | null
 }
@@ -346,6 +349,10 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     ...BUILTIN_TAG_TEMPLATES.map((template) => template.id),
     ...tagTemplates.map((template) => template.id)
   ])
+  const knownTagIds = new Set<string>()
+  for (const template of [...BUILTIN_TAG_TEMPLATES, ...tagTemplates]) {
+    for (const tag of template.items) knownTagIds.add(tag.id)
+  }
 
   // Projects are user-owned: no implicit default, and the stored order is kept.
   const projects: TodoProject[] = []
@@ -361,7 +368,7 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   const nodes: TodoNode[] = []
   const nodeIds = new Set<string>()
   for (const raw of rawItems) {
-    const node = sanitizeTodoNode(raw)
+    const node = sanitizeTodoNode(raw, knownTagIds)
     if (!node || nodeIds.has(node.id)) continue
     // A node belongs to exactly one project; without its project it is dropped.
     if (!projectIds.has(node.projectId)) continue
@@ -416,7 +423,23 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   }
 }
 
-export function sanitizeTodoNode(raw: unknown): TodoNode | null {
+export function sanitizeTagIds(raw: unknown, valid?: ReadonlySet<string>): string[] {
+  if (!Array.isArray(raw)) return []
+  const result: string[] = []
+  const seen = new Set<string>()
+  for (const value of raw) {
+    if (typeof value !== 'string') continue
+    const id = value.trim()
+    if (!id || seen.has(id)) continue
+    if (valid && !valid.has(id)) continue
+    seen.add(id)
+    result.push(id.slice(0, 120))
+    if (result.length >= 12) break
+  }
+  return result
+}
+
+export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>): TodoNode | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
   const title = typeof value.title === 'string' ? value.title.trim() : ''
@@ -467,6 +490,7 @@ export function sanitizeTodoNode(raw: unknown): TodoNode | null {
     type: 'task',
     status,
     priority: isTodoPriority(value.priority) ? value.priority : 'normal',
+    tagIds: sanitizeTagIds(value.tagIds, validTagIds),
     dueStartDate: isValidDueDate(value.dueStartDate) ? value.dueStartDate : null,
     dueDate: isValidDueDate(value.dueDate) ? value.dueDate : null,
     createdDate,

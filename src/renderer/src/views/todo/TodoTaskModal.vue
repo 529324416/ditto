@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus, X } from '@lucide/vue'
 import type { NewTodoInput, TodoNodeType, TodoPriority } from '@renderer/features/todo/model'
+import { useTodoStore } from '@renderer/features/todo/store'
+import TodoTagPicker from './TodoTagPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -15,11 +17,16 @@ const emit = defineEmits<{
   create: [input: NewTodoInput]
 }>()
 
+const store = useTodoStore()
+const tagOptions = computed(() => store.activeProjectTagTemplate.value?.items ?? [])
+const templateName = computed(() => store.activeProjectTagTemplate.value?.name ?? '')
+
 const title = ref('')
 const notes = ref('')
 const nodeType = ref<TodoNodeType>('task')
 const priority = ref<TodoPriority>('normal')
 const dueDate = ref('')
+const selectedTagIds = ref<string[]>([])
 const error = ref<string | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 
@@ -29,6 +36,7 @@ function reset(): void {
   nodeType.value = 'task'
   priority.value = 'normal'
   dueDate.value = ''
+  selectedTagIds.value = []
   error.value = null
 }
 
@@ -54,6 +62,7 @@ function submit(): void {
   if (nodeType.value === 'task') {
     input.priority = priority.value
     input.dueDate = dueDate.value || null
+    input.tagIds = [...selectedTagIds.value]
   }
 
   emit('create', input)
@@ -186,6 +195,18 @@ onBeforeUnmount(() => {
               <span>DUE</span>
               <input v-model="dueDate" type="date" />
             </label>
+          </div>
+
+          <div v-if="nodeType === 'task'" class="todo-modal__field todo-modal__field--full">
+            <span>TAGS <em>{{ tagOptions.length ? templateName : 'NO TEMPLATE' }}</em></span>
+            <TodoTagPicker
+              v-model="selectedTagIds"
+              :options="tagOptions"
+              :variant="variant"
+            />
+            <p v-if="!tagOptions.length" class="todo-modal__tag-hint">
+              Assign a tag template to this project from the project editor.
+            </p>
           </div>
 
           <p v-if="error" class="todo-modal__error">{{ error }}</p>
@@ -398,6 +419,13 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 5px;
   letter-spacing: 0.04em;
+}
+
+.todo-modal__tag-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .todo-modal__actions {

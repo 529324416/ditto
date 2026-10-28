@@ -30,13 +30,15 @@ const {
   saveTagTemplate,
   duplicateTagTemplate,
   deleteTagTemplate,
-  tagTemplateUsage
+  tagTemplateUsage,
+  tagUsage
 } = store
 
 const activeId = ref<string>(BUILTIN_TAG_TEMPLATE_ID)
 const draft = ref<TodoTagTemplate | null>(null)
 const error = ref<string | null>(null)
 const confirmingDelete = ref(false)
+const pendingRemove = ref<TodoTag | null>(null)
 const saving = ref(false)
 const titleInput = ref<HTMLInputElement | null>(null)
 
@@ -57,6 +59,7 @@ function selectTemplate(id: string): void {
   activeId.value = id
   error.value = null
   confirmingDelete.value = false
+  pendingRemove.value = null
   const template = tagTemplates.value.find((candidate) => candidate.id === id)
   draft.value = template && !template.builtin ? clone(template) : null
 }
@@ -121,9 +124,20 @@ function addTag(): void {
   draft.value.items.push(tag)
 }
 
-function removeTag(id: string): void {
+function removeTag(tag: TodoTag): void {
   if (!draft.value) return
-  draft.value.items = draft.value.items.filter((item) => item.id !== id)
+  if (tagUsage(tag.id) > 0) {
+    pendingRemove.value = tag
+    return
+  }
+  draft.value.items = draft.value.items.filter((item) => item.id !== tag.id)
+}
+
+function confirmRemoveTag(): void {
+  const tag = pendingRemove.value
+  if (!tag || !draft.value) return
+  draft.value.items = draft.value.items.filter((item) => item.id !== tag.id)
+  pendingRemove.value = null
 }
 
 function save(): void {
@@ -293,10 +307,33 @@ function requestDelete(): void {
                   type="button"
                   class="tag-template-modal__remove"
                   aria-label="Remove tag"
-                  @click="removeTag(tag.id)"
+                  @click="removeTag(tag)"
                 >
                   <X :size="12" :stroke-width="1.6" />
                 </button>
+              </div>
+
+              <div v-if="pendingRemove" class="tag-template-modal__confirm">
+                <span>
+                  “{{ pendingRemove.title }}” is used by {{ tagUsage(pendingRemove.id) }} task(s).
+                  Removing it also strips the tag from those tasks.
+                </span>
+                <div>
+                  <button
+                    type="button"
+                    class="tag-template-modal__button tag-template-modal__button--danger"
+                    @click="confirmRemoveTag"
+                  >
+                    REMOVE TAG
+                  </button>
+                  <button
+                    type="button"
+                    class="tag-template-modal__button"
+                    @click="pendingRemove = null"
+                  >
+                    CANCEL
+                  </button>
+                </div>
               </div>
 
               <button
@@ -683,6 +720,26 @@ span.tag-template-modal__tag-title {
 
 .tag-template-modal__remove:hover {
   color: var(--danger);
+}
+
+.tag-template-modal__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+}
+
+.tag-template-modal__confirm > span {
+  color: var(--text-soft);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tag-template-modal__confirm > div {
+  display: flex;
+  gap: 6px;
 }
 
 .tag-template-modal__empty {

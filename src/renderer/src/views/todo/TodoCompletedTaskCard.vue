@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { todoPriorityLabel, type TodoTask } from '@renderer/features/todo/model'
+import { todoPriorityLabel, type TodoTask, type TodoTag } from '@renderer/features/todo/model'
+import { findTag } from '@renderer/features/todo/tag-templates'
+import { useTodoStore } from '@renderer/features/todo/store'
+import TodoTagStrip from './TodoTagStrip.vue'
 
 const props = defineProps<{
   task: TodoTask
@@ -13,8 +16,14 @@ const emit = defineEmits<{
   reopen: []
 }>()
 
+const store = useTodoStore()
 const priority = computed(() => todoPriorityLabel(props.task.priority))
 const expectedStart = computed(() => props.task.dueStartDate ?? 'CREATED DATE')
+const tags = computed<TodoTag[]>(() =>
+  props.task.tagIds
+    .map((id) => findTag(store.tagTemplates.value, id))
+    .filter((tag): tag is TodoTag => Boolean(tag))
+)
 </script>
 
 <template>
@@ -34,6 +43,11 @@ const expectedStart = computed(() => props.task.dueStartDate ?? 'CREATED DATE')
       <div><dt>EXPECTED END</dt><dd>{{ props.task.dueDate ?? '—' }}</dd></div>
       <div><dt>COMPLETED</dt><dd>{{ props.task.completedDate ?? '—' }}</dd></div>
     </dl>
+
+    <div v-if="tags.length" class="completed-task__tags">
+      <span>TAGS</span>
+      <TodoTagStrip :tags="tags" :max="12" />
+    </div>
 
     <footer class="completed-task__foot">
       <button
@@ -76,6 +90,22 @@ const expectedStart = computed(() => props.task.dueStartDate ?? 'CREATED DATE')
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.05em;
+}
+
+.completed-task__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.completed-task__tags > span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
 }
 
 .completed-task__head h3 {

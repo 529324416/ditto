@@ -73,9 +73,11 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - 每个 Project 独立存放自己的 Task / TaskGroup；切换 Project 会切换任务列表、统计与属性面板
 - Task / TaskGroup 可以直接拖拽到另一个 Project，子树会整体迁移；Project 栏在拖拽经过时会高亮；移动后可以立即继续拖拽，不会卡住拖拽状态
 - Project 归档后从活动列表移入 `ARCHIVED` 视图，任务只读；可随时 `RESTORE` 恢复编辑
-- 每个 Project 绑定一个 tag 模板：内置「标准程序开发」（新增/修复/移除/优化/调整）或自定义模板；新建项目默认使用上一次选择的模板
+- 每个 Project 绑定一个 tag 模板：内置「程序开发」（新增/修复/移除/优化/调整）、写作、设计、会议协作、个人事务、质量保障，或自定义模板；新建项目默认使用上一次选择的模板
 - Tag 模板由一组 tag 组成（标题 + 图标 + 颜色）；内置模板只读、可复制为自定义模板，模板管理器支持新建、编辑条目（`IconPicker` + 调色板）与删除
 - 删除自定义模板时，绑定它的项目回退到内置模板，并在删除前显示占用该模板的项目数
+- Task 可挂多个 tag：新建任务时从当前项目模板勾选，任务详情可随时增删；行内用小型彩色图标 + 标题显示（最多 3 个，其余显示数量）
+- 切换项目模板会保留任务上已有的 tag；删除模板条目时先显示使用量并确认，再从任务中清理引用
 - 旧 schema 的 TODO 数据迁移后统一进入一个普通 Project（不承诺恢复旧结构）
 - 点击 `NEW TASK` / `NEW NODE` 打开 Modal；至少填写标题，Enter 添加，Esc 退出
 - Modal 顶部可在 `TASK` / `TASK GROUP` 之间切换；Task 有优先级与截止日期，TaskGroup 只有标题、备注和子节点
@@ -122,7 +124,7 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - 数据按扁平节点列表存储，每个节点带 `projectId` 和 `parentId`；渲染时递归成树
 - `collection` 字段已在 schema 9 移除：分层统一用 Project + TaskGroup 表达，旧文档里的值在迁移时丢弃
 - 空 TaskGroup 会作为节点保留
-- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 11
+- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 12
 - Dashboard、Library 卡片和全局 ticker 使用真实任务统计，不再显示假数字；统计只覆盖未归档 Project
 
 ### Workspace / Data
@@ -226,9 +228,9 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、tag 模板与 tag 净化、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v11 迁移链、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、tag 模板与 tag 净化、任务 tag 净化、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v12 迁移链、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
-- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 删除回退。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
+- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / 条目删除清理。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
 ```bash
 npm run qa:shots                      # business / dark
@@ -347,7 +349,7 @@ Main process adapters + typed preload IPC
 - 当前只暴露 Business 与 Sci-Fi；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。
-- Tasks 现已支持 Project 外层分组与 tag 模板；Project 与任务数据同存于 `todos.json` schema 11。
+- Tasks 现已支持 Project 外层分组、tag 模板与任务 tag；Project 与任务数据同存于 `todos.json` schema 12。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - 没有动态加载第三方模块，也没有 AI / 任意文件系统写入能力。
 - 已接入 electron-builder Windows NSIS 分发；当前构建未做代码签名。
