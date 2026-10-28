@@ -1,5 +1,16 @@
+import {
+  BUILTIN_TAG_TEMPLATE_ID,
+  BUILTIN_TAG_TEMPLATES,
+  createTagItemId,
+  createTagTemplateId,
+  defaultTagColor,
+  isBuiltinTagTemplateId,
+  isTagColor
+} from './tag-templates'
+
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 10
+export const TODO_SCHEMA_VERSION = 11
+
 /**
  * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
  * creates a default project; the v9 → v10 migration retires this id.
@@ -22,10 +33,25 @@ export interface TodoProject {
   id: string
   title: string
   description: string
+  tagTemplateId: string | null
   archivedAt: string | null
   lastActivityAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+export interface TodoTag {
+  id: string
+  title: string
+  iconId: string | null
+  color: string
+}
+
+export interface TodoTagTemplate {
+  id: string
+  name: string
+  builtin: boolean
+  items: TodoTag[]
 }
 
 export interface TodoNodeBase {
@@ -60,16 +86,22 @@ export interface TodoDocument {
   projects: TodoProject[]
   items: TodoNode[]
   filter: TodoFilterState
+  /** Custom templates only; built-in templates live in `tag-templates.ts`. */
+  tagTemplates: TodoTagTemplate[]
+  /** Template preselected when a new project is created. */
+  lastTagTemplateId: string
 }
 
 export interface NewProjectInput {
   title: string
   description?: string
+  tagTemplateId?: string | null
 }
 
 export interface TodoProjectPatch {
   title?: string
   description?: string
+  tagTemplateId?: string | null
 }
 
 export interface NewTodoInput {
@@ -107,6 +139,7 @@ export function createLegacyDefaultProject(now = new Date().toISOString()): Todo
     id: LEGACY_TODO_PROJECT_ID,
     title: 'Default Project',
     description: 'Permanent project for this workspace.',
+    tagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -126,7 +159,9 @@ export function createEmptyTodoDocument(): TodoDocument {
   return {
     projects: [],
     items: [],
-    filter: defaultTodoFilterState()
+    filter: defaultTodoFilterState(),
+    tagTemplates: [],
+    lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID
   }
 }
 
@@ -205,7 +240,10 @@ export function createTodoId(): string {
   return `todo-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
-export function sanitizeTodoProject(raw: unknown): TodoProject | null {
+export function sanitizeTodoProject(
+  raw: unknown,
+  templateIds?: ReadonlySet<string>
+): TodoProject | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
   const title = typeof value.title === 'string' ? value.title.trim() : ''
@@ -215,16 +253,80 @@ export function sanitizeTodoProject(raw: unknown): TodoProject | null {
   const id =
     typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTodoId()
   const archivedAt = validTimestamp(value.archivedAt)
+  const tagTemplateId =
+    typeof value.tagTemplateId === 'string' && value.tagTemplateId.length > 0
+      ? templateIds
+        ? templateIds.has(value.tagTemplateId)
+          ? value.tagTemplateId
+          : null
+        : value.tagTemplateId.slice(0, 120)
+      : null
 
   return {
     id,
     title: title.slice(0, 120),
     description: typeof value.description === 'string' ? value.description.slice(0, 2000) : '',
+    tagTemplateId,
     archivedAt,
     lastActivityAt: validTimestamp(value.lastActivityAt),
     createdAt: validTimestamp(value.createdAt) ?? now,
     updatedAt: validTimestamp(value.updatedAt) ?? now
   }
+}
+
+export function sanitizeTodoTag(raw: unknown, index = 0): TodoTag | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const title = typeof value.title === 'string' ? value.title.trim() : ''
+  if (!title) return null
+  const iconId =
+    typeof value.iconId === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/i.test(value.iconId.trim())
+      ? value.iconId.trim()
+      : null
+  return {
+    id:
+      typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTagItemId(),
+    title: title.slice(0, 60),
+    iconId,
+    color: isTagColor(value.color) ? value.color.toLowerCase() : defaultTagColor(index)
+  }
+}
+
+export function sanitizeTodoTagTemplate(raw: unknown): TodoTagTemplate | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const name = typeof value.name === 'string' ? value.name.trim() : ''
+  if (!name) return null
+  const id =
+    typeof value.id === 'string' && value.id.length > 0
+      ? value.id.slice(0, 120)
+      : createTagTemplateId()
+  if (isBuiltinTagTemplateId(id)) return null
+
+  const items: TodoTag[] = []
+  const seen = new Set<string>()
+  const rawItems = Array.isArray(value.items) ? value.items : []
+  for (const [index, rawItem] of rawItems.entries()) {
+    const item = sanitizeTodoTag(rawItem, index)
+    if (!item || seen.has(item.id)) continue
+    seen.add(item.id)
+    items.push(item)
+  }
+
+  return { id, name: name.slice(0, 80), builtin: false, items }
+}
+
+export function sanitizeTodoTagTemplates(raw: unknown): TodoTagTemplate[] {
+  const list = Array.isArray(raw) ? raw : []
+  const result: TodoTagTemplate[] = []
+  const seen = new Set<string>()
+  for (const entry of list) {
+    const template = sanitizeTodoTagTemplate(entry)
+    if (!template || seen.has(template.id)) continue
+    seen.add(template.id)
+    result.push(template)
+  }
+  return result
 }
 
 export function sanitizeTodoFilter(raw: unknown): TodoFilterState {
@@ -239,12 +341,17 @@ export function sanitizeTodoFilter(raw: unknown): TodoFilterState {
 export function sanitizeTodoDocument(input: unknown): TodoDocument {
   const source = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
   const rawProjects = Array.isArray(source.projects) ? source.projects : []
+  const tagTemplates = sanitizeTodoTagTemplates(source.tagTemplates)
+  const templateIds = new Set<string>([
+    ...BUILTIN_TAG_TEMPLATES.map((template) => template.id),
+    ...tagTemplates.map((template) => template.id)
+  ])
 
   // Projects are user-owned: no implicit default, and the stored order is kept.
   const projects: TodoProject[] = []
   const projectIds = new Set<string>()
   for (const raw of rawProjects) {
-    const project = sanitizeTodoProject(raw)
+    const project = sanitizeTodoProject(raw, templateIds)
     if (!project || projectIds.has(project.id)) continue
     projectIds.add(project.id)
     projects.push(project)
@@ -295,7 +402,18 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
 
   // Stale `collection` fields from schema 8 documents are simply dropped here;
   // the type no longer has the field, so they never reach the app state.
-  return { projects, items: nodes, filter: sanitizeTodoFilter(source.filter) }
+  const lastTagTemplateId =
+    typeof source.lastTagTemplateId === 'string' && templateIds.has(source.lastTagTemplateId)
+      ? source.lastTagTemplateId
+      : BUILTIN_TAG_TEMPLATE_ID
+
+  return {
+    projects,
+    items: nodes,
+    filter: sanitizeTodoFilter(source.filter),
+    tagTemplates,
+    lastTagTemplateId
+  }
 }
 
 export function sanitizeTodoNode(raw: unknown): TodoNode | null {

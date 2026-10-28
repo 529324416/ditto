@@ -1,4 +1,4 @@
-﻿# Ditto — TODO Module Backlog
+# Ditto — TODO Module Backlog
 
 > 仅保留尚未完成的事项。  
 > 已完成功能的细节见 `README.md`、`docs/ARCHITECTURE.md` 和 `devlog/`。  
@@ -38,13 +38,12 @@
   - 甘特图 bar → 对应 Task
   - 日历任务卡片 → 对应 Task
 
-### 4. Tasks tag 系统（图标池已就绪）
+### 4. Tasks 任务 tag（模板已完成）
 
-- tag 由模板决定：内置模板 + 自定义模板；模板条目包含标题、图标（图标池 id）、颜色
-- 自定义模板随工作区写入 `todos.json`（schema 11）
-- 任务可挂多个 tag；tag 渲染时按模板实时解析，改模板即全量生效
-- 删除模板 / 条目时先显示使用量并确认，再清理任务引用
-- 设置页管理模板；图标选择复用图标池（`AppIcon` / 选择器）
+- tag 模板已完成：内置「标准程序开发」+ 自定义模板，项目绑定，schema 11
+- 下一步：Task 增加 `tagIds: string[]`（schema 12），从当前项目模板里多选 tag
+- tag 按模板实时解析（改标题/颜色/图标后全量生效），不存快照
+- 删除 tag 条目时先显示使用量并确认，再从任务中清理引用
 - 任务行内 tag 展示单独设计，避免挤压现有的两行结构
 - 按 tag 筛选可后置
 

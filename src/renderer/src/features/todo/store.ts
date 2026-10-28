@@ -11,6 +11,7 @@ import {
   localDateISO,
   localDateOffset,
   sanitizeTodoFilter,
+  sanitizeTodoTagTemplate,
   type NewProjectInput,
   type NewTodoInput,
   type TodoFilterState,
@@ -18,14 +19,23 @@ import {
   type TodoPatch,
   type TodoProject,
   type TodoProjectPatch,
+  type TodoTagTemplate,
   type TodoTask
 } from './model'
+import {
+  BUILTIN_TAG_TEMPLATE_ID,
+  allTagTemplates as combineTagTemplates,
+  createTagItemId,
+  createTagTemplateId
+} from './tag-templates'
 import { loadTodos, saveTodos } from './repository'
 
 export interface TodoState {
   projects: TodoProject[]
   items: TodoNode[]
   filter: TodoFilterState
+  tagTemplates: TodoTagTemplate[]
+  lastTagTemplateId: string
   activeProjectId: string | null
   showArchivedProjects: boolean
   loaded: boolean
@@ -55,6 +65,8 @@ const state = reactive<TodoState>({
   projects: [],
   items: [],
   filter: defaultTodoFilterState(),
+  tagTemplates: [],
+  lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
   activeProjectId: null,
   showArchivedProjects: false,
   loaded: false,
@@ -67,6 +79,12 @@ const state = reactive<TodoState>({
 const collapsedIds = reactive(new Set<string>())
 
 const projects = computed(() => state.projects)
+
+const tagTemplates = computed(() => combineTagTemplates(state.tagTemplates))
+
+const tagTemplateById = computed(
+  () => new Map(tagTemplates.value.map((template) => [template.id, template]))
+)
 
 const projectById = computed(() => new Map(state.projects.map((project) => [project.id, project])))
 
@@ -83,6 +101,12 @@ const activeProject = computed(() => {
 })
 
 const activeProjectArchived = computed(() => Boolean(activeProject.value?.archivedAt))
+
+const activeProjectTagTemplate = computed(() =>
+  activeProject.value?.tagTemplateId
+    ? (tagTemplateById.value.get(activeProject.value.tagTemplateId) ?? null)
+    : null
+)
 
 const nodeById = computed(() => new Map(state.items.map((node) => [node.id, node])))
 
@@ -217,7 +241,13 @@ async function persist(): Promise<void> {
   saving = true
   state.saving = true
   try {
-    const updatedAt = await saveTodos(state.projects, state.items, state.filter)
+    const updatedAt = await saveTodos(
+      state.projects,
+      state.items,
+      state.filter,
+      state.tagTemplates,
+      state.lastTagTemplateId
+    )
     state.lastSavedAt = updatedAt
     state.error = null
   } catch (error) {
@@ -242,6 +272,8 @@ export function hydrateTodoStore(): Promise<void> {
       state.projects = document.projects
       state.items = document.items
       state.filter = document.filter
+      state.tagTemplates = document.tagTemplates
+      state.lastTagTemplateId = document.lastTagTemplateId
       const hasActiveProject = document.projects.some((project) => !project.archivedAt)
       const hasArchivedProject = document.projects.some((project) => Boolean(project.archivedAt))
       state.activeProjectId = hasActiveProject
@@ -254,6 +286,8 @@ export function hydrateTodoStore(): Promise<void> {
       state.projects = []
       state.items = []
       state.filter = defaultTodoFilterState()
+      state.tagTemplates = []
+      state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
       state.activeProjectId = null
       state.showArchivedProjects = false
       state.error = errorMessage(error)
@@ -293,6 +327,8 @@ export async function reloadTodoStore(): Promise<void> {
   state.projects = []
   state.items = []
   state.filter = defaultTodoFilterState()
+  state.tagTemplates = []
+  state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
   state.activeProjectId = null
   state.showArchivedProjects = false
   state.loaded = false
@@ -330,16 +366,30 @@ export function resetFilter(): void {
   scheduleSave()
 }
 
+function defaultTagTemplateId(): string {
+  return tagTemplateById.value.has(state.lastTagTemplateId)
+    ? state.lastTagTemplateId
+    : BUILTIN_TAG_TEMPLATE_ID
+}
+
+function resolveTagTemplateId(value: string | null | undefined): string | null {
+  if (value === null) return null
+  if (!value) return defaultTagTemplateId()
+  return tagTemplateById.value.has(value) ? value : defaultTagTemplateId()
+}
+
 export function createProject(input: NewProjectInput): TodoProject | null {
   if (!state.loaded) return null
   const title = input.title.trim()
   if (!title) return null
 
   const now = new Date().toISOString()
+  const tagTemplateId = resolveTagTemplateId(input.tagTemplateId)
   const project: TodoProject = {
     id: createTodoId(),
     title: title.slice(0, 120),
     description: input.description?.trim().slice(0, 2000) ?? '',
+    tagTemplateId,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -349,6 +399,7 @@ export function createProject(input: NewProjectInput): TodoProject | null {
   state.projects.push(project)
   state.activeProjectId = project.id
   state.showArchivedProjects = false
+  if (tagTemplateId) state.lastTagTemplateId = tagTemplateId
   scheduleSave()
   return project
 }
@@ -388,7 +439,68 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   if (patch.description !== undefined) {
     project.description = patch.description.slice(0, 2000)
   }
+  if (patch.tagTemplateId !== undefined) {
+    const tagTemplateId = patch.tagTemplateId === null ? null : resolveTagTemplateId(patch.tagTemplateId)
+    project.tagTemplateId = tagTemplateId
+    if (tagTemplateId) state.lastTagTemplateId = tagTemplateId
+  }
   project.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+/* ---- tag templates ---- */
+
+export function createTagTemplate(name = 'New template'): TodoTagTemplate | null {
+  if (!state.loaded) return null
+  const template: TodoTagTemplate = {
+    id: createTagTemplateId(),
+    name: name.trim().slice(0, 80) || 'New template',
+    builtin: false,
+    items: []
+  }
+  state.tagTemplates.push(template)
+  scheduleSave()
+  return template
+}
+
+export function saveTagTemplate(template: TodoTagTemplate): TodoTagTemplate | null {
+  if (!state.loaded) return null
+  const sanitized = sanitizeTodoTagTemplate(template)
+  if (!sanitized) return null
+  const index = state.tagTemplates.findIndex((candidate) => candidate.id === sanitized.id)
+  if (index >= 0) state.tagTemplates[index] = sanitized
+  else state.tagTemplates.push(sanitized)
+  scheduleSave()
+  return sanitized
+}
+
+export function duplicateTagTemplate(id: string): TodoTagTemplate | null {
+  const source = tagTemplateById.value.get(id)
+  if (!source) return null
+  const copy: TodoTagTemplate = {
+    id: createTagTemplateId(),
+    name: `${source.name} copy`.slice(0, 80),
+    builtin: false,
+    items: source.items.map((item) => ({ ...item, id: createTagItemId() }))
+  }
+  state.tagTemplates.push(copy)
+  scheduleSave()
+  return copy
+}
+
+export function tagTemplateUsage(id: string): number {
+  return state.projects.filter((project) => project.tagTemplateId === id).length
+}
+
+export function deleteTagTemplate(id: string): boolean {
+  const index = state.tagTemplates.findIndex((template) => template.id === id)
+  if (index < 0) return false
+  state.tagTemplates.splice(index, 1)
+  for (const project of state.projects) {
+    if (project.tagTemplateId === id) project.tagTemplateId = BUILTIN_TAG_TEMPLATE_ID
+  }
+  if (state.lastTagTemplateId === id) state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
   scheduleSave()
   return true
 }
@@ -714,6 +826,9 @@ export function useTodoStore(): {
   nodeById: typeof nodeById
   groupStats: typeof groupStats
   projects: typeof projects
+  tagTemplates: typeof tagTemplates
+  tagTemplateById: typeof tagTemplateById
+  activeProjectTagTemplate: typeof activeProjectTagTemplate
   activeProjects: typeof activeProjects
   archivedProjects: typeof archivedProjects
   activeProject: typeof activeProject
@@ -738,6 +853,11 @@ export function useTodoStore(): {
   archiveProject: typeof archiveProject
   restoreProject: typeof restoreProject
   removeProject: typeof removeProject
+  createTagTemplate: typeof createTagTemplate
+  saveTagTemplate: typeof saveTagTemplate
+  duplicateTagTemplate: typeof duplicateTagTemplate
+  deleteTagTemplate: typeof deleteTagTemplate
+  tagTemplateUsage: typeof tagTemplateUsage
   setActiveProject: typeof setActiveProject
   setArchivedView: typeof setArchivedView
   updateFilter: typeof updateFilter
@@ -753,6 +873,9 @@ export function useTodoStore(): {
     nodeById,
     groupStats,
     projects,
+    tagTemplates,
+    tagTemplateById,
+    activeProjectTagTemplate,
     activeProjects,
     archivedProjects,
     activeProject,
@@ -777,6 +900,11 @@ export function useTodoStore(): {
     archiveProject,
     restoreProject,
     removeProject,
+    createTagTemplate,
+    saveTagTemplate,
+    duplicateTagTemplate,
+    deleteTagTemplate,
+    tagTemplateUsage,
     setActiveProject,
     setArchivedView,
     updateFilter,

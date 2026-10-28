@@ -1,4 +1,5 @@
 import { createTodoId, sanitizeTodoDocument, type TodoDocument } from './model'
+import { createTagItemId, createTagTemplateId } from './tag-templates'
 import { registerModuleMerge } from '../data/module-merges'
 
 export function mergeTodoDocuments(
@@ -8,13 +9,32 @@ export function mergeTodoDocuments(
   const currentDoc = sanitizeTodoDocument(current)
   const incomingDoc = sanitizeTodoDocument(incoming)
 
+  // Custom templates come with fresh ids so two workspaces cannot collide on a
+  // template (or item) id; task tag references map through the same table later.
+  const templateIdMap = new Map<string, string>()
+  const importedTemplates = incomingDoc.tagTemplates.map((template) => {
+    const id = createTagTemplateId()
+    templateIdMap.set(template.id, id)
+    return {
+      ...template,
+      id,
+      items: template.items.map((item) => ({ ...item, id: createTagItemId() }))
+    }
+  })
+
   // Projects are user-owned with no shared identity across workspaces, so every
   // incoming project becomes a new project instead of folding into a default.
   const projectIdMap = new Map<string, string>()
   const importedProjects = incomingDoc.projects.map((project) => {
     const id = createTodoId()
     projectIdMap.set(project.id, id)
-    return { ...project, id }
+    return {
+      ...project,
+      id,
+      tagTemplateId: project.tagTemplateId
+        ? (templateIdMap.get(project.tagTemplateId) ?? project.tagTemplateId)
+        : null
+    }
   })
 
   const idMap = new Map<string, string>()
@@ -36,7 +56,9 @@ export function mergeTodoDocuments(
   return sanitizeTodoDocument({
     projects: [...currentDoc.projects, ...importedProjects],
     items: [...currentDoc.items, ...imported],
-    filter: currentDoc.filter
+    filter: currentDoc.filter,
+    tagTemplates: [...currentDoc.tagTemplates, ...importedTemplates],
+    lastTagTemplateId: currentDoc.lastTagTemplateId
   })
 }
 

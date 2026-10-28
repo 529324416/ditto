@@ -9,14 +9,21 @@ import {
   type TodoDocument,
   type TodoFilterState,
   type TodoNode,
-  type TodoProject
+  type TodoProject,
+  type TodoTagTemplate
 } from './model'
 
 export async function loadTodos(): Promise<TodoDocument> {
   const document = await readDocument<TodoDocument>(TODO_DOCUMENT_KEY)
   if (!document) {
     const fresh = createEmptyTodoDocument()
-    await saveTodos(fresh.projects, fresh.items, fresh.filter)
+    await saveTodos(
+      fresh.projects,
+      fresh.items,
+      fresh.filter,
+      fresh.tagTemplates,
+      fresh.lastTagTemplateId
+    )
     return fresh
   }
 
@@ -39,14 +46,21 @@ export async function loadTodos(): Promise<TodoDocument> {
 export async function saveTodos(
   projects: readonly TodoProject[],
   items: readonly TodoNode[],
-  filter: TodoFilterState
+  filter: TodoFilterState,
+  tagTemplates: readonly TodoTagTemplate[],
+  lastTagTemplateId: string
 ): Promise<string> {
   const document = await writeDocument<TodoDocument>(
     TODO_DOCUMENT_KEY,
     {
       projects: projects.map((project) => ({ ...project })),
       items: items.map((item) => ({ ...item })),
-      filter: { ...filter }
+      filter: { ...filter },
+      tagTemplates: tagTemplates.map((template) => ({
+        ...template,
+        items: template.items.map((tag) => ({ ...tag }))
+      })),
+      lastTagTemplateId
     },
     { schemaVersion: TODO_SCHEMA_VERSION }
   )
@@ -60,5 +74,8 @@ function sameDocumentShape(original: unknown, sanitized: TodoDocument): boolean 
     return false
   }
   if (!Array.isArray(source.items) || source.items.length !== sanitized.items.length) return false
+  if (!Array.isArray(source.tagTemplates)) return false
+  if (source.tagTemplates.length !== sanitized.tagTemplates.length) return false
+  if (source.lastTagTemplateId !== sanitized.lastTagTemplateId) return false
   return true
 }

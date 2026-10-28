@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Archive, RotateCcw, Trash2, X } from '@lucide/vue'
+import { Archive, RotateCcw, Tags, Trash2, X } from '@lucide/vue'
 import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
+import { useTodoStore } from '@renderer/features/todo/store'
+import TodoSelect from './TodoSelect.vue'
+import TodoTagTemplateModal from './TodoTagTemplateModal.vue'
 
 const props = defineProps<{
   open: boolean
@@ -17,20 +20,32 @@ const emit = defineEmits<{
   delete: []
 }>()
 
+const store = useTodoStore()
+
 const title = ref('')
 const description = ref('')
+const tagTemplateId = ref('')
 const error = ref<string | null>(null)
 const confirmingDelete = ref(false)
+const tagManagerOpen = ref(false)
 const titleInput = ref<HTMLInputElement | null>(null)
 
 const isEditing = computed(() => Boolean(props.project))
 const isArchived = computed(() => Boolean(props.project?.archivedAt))
+const tagTemplateOptions = computed(() => [
+  { value: '', label: 'NO TEMPLATE' },
+  ...store.tagTemplates.value.map((template) => ({ value: template.id, label: template.name }))
+])
 
 function reset(): void {
   title.value = props.project?.title ?? ''
   description.value = props.project?.description ?? ''
+  tagTemplateId.value = props.project
+    ? (props.project.tagTemplateId ?? '')
+    : store.state.lastTagTemplateId
   error.value = null
   confirmingDelete.value = false
+  tagManagerOpen.value = false
 }
 
 function requestClose(): void {
@@ -46,8 +61,18 @@ function submit(): void {
   }
   emit('save', {
     title: trimmedTitle,
-    description: description.value.trim()
+    description: description.value.trim(),
+    tagTemplateId: tagTemplateId.value || null
   })
+}
+
+function openTagManager(): void {
+  tagManagerOpen.value = true
+}
+
+function handleTemplateSelected(id: string): void {
+  tagTemplateId.value = id
+  tagManagerOpen.value = false
 }
 
 function requestArchive(): void {
@@ -68,6 +93,8 @@ function requestDelete(): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!props.open || event.key !== 'Escape') return
+  // The tag-template manager is a modal on top of this one; let it handle Esc.
+  if (tagManagerOpen.value) return
   event.preventDefault()
   if (confirmingDelete.value) {
     confirmingDelete.value = false
@@ -154,6 +181,26 @@ onBeforeUnmount(() => {
           </label>
 
           <label class="todo-project-modal__field">
+            <span>TAG TEMPLATE <em>OPTIONAL</em></span>
+            <div class="todo-project-modal__template-row">
+              <TodoSelect
+                v-model="tagTemplateId"
+                :options="tagTemplateOptions"
+                :variant="variant"
+                label="Tag template"
+              />
+              <button
+                type="button"
+                class="todo-project-modal__template-manage"
+                @click="openTagManager"
+              >
+                <Tags :size="12" :stroke-width="1.6" />
+                MANAGE
+              </button>
+            </div>
+          </label>
+
+          <label class="todo-project-modal__field">
             <span>DESCRIPTION <em>OPTIONAL</em></span>
             <textarea
               v-model="description"
@@ -223,6 +270,14 @@ onBeforeUnmount(() => {
           </footer>
         </form>
       </section>
+
+      <TodoTagTemplateModal
+        :open="tagManagerOpen"
+        :variant="variant"
+        :initial-template-id="tagTemplateId || null"
+        @close="tagManagerOpen = false"
+        @select="handleTemplateSelected"
+      />
     </div>
   </Teleport>
 </template>
@@ -388,6 +443,38 @@ onBeforeUnmount(() => {
 .todo-project-modal__field input:focus,
 .todo-project-modal__field textarea:focus {
   border-color: var(--accent);
+}
+
+.todo-project-modal__template-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.todo-project-modal__template-row :deep(.todo-select) {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 340px;
+}
+
+.todo-project-modal__template-manage {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.todo-project-modal__template-manage:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .todo-project-modal__error {

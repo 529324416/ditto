@@ -9,6 +9,7 @@ import {
   sanitizeTodoDocument,
   type TodoDocument
 } from './model'
+import { BUILTIN_TAG_TEMPLATE_ID } from './tag-templates'
 import { registerModuleMigration } from '../data/module-migrations'
 
 function itemsFrom(data: unknown): Record<string, unknown>[] {
@@ -205,6 +206,27 @@ function migrateV9ToV10(data: unknown): unknown {
   }
 }
 
+// Schema 11 adds tag templates. Existing projects start on the built-in
+// development template so tags are usable immediately; the document gains an
+// empty custom-template list and the "last used template" default.
+function migrateV10ToV11(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects)
+    ? source.projects.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), tagTemplateId: BUILTIN_TAG_TEMPLATE_ID }
+          : raw
+      )
+    : []
+  return {
+    ...source,
+    projects,
+    tagTemplates: Array.isArray(source.tagTemplates) ? source.tagTemplates : [],
+    lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -217,7 +239,8 @@ registerModuleMigration({
     { from: 6, to: 7, migrate: migrateV6ToV7 },
     { from: 7, to: 8, migrate: migrateV7ToV8 },
     { from: 8, to: 9, migrate: migrateV8ToV9 },
-    { from: 9, to: 10, migrate: migrateV9ToV10 }
+    { from: 9, to: 10, migrate: migrateV9ToV10 },
+    { from: 10, to: 11, migrate: migrateV10ToV11 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

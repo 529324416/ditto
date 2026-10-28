@@ -155,6 +155,7 @@ function manageIcons(): void {
 }
 
 onMounted(() => {
+  void ensureIconsLoaded()
   document.addEventListener('pointerdown', onDocumentPointerDown)
   window.addEventListener('resize', placePanel)
   window.addEventListener('scroll', placePanel, true)
