@@ -668,8 +668,10 @@ needs them.
 - Main adapter: `src/main/tools/icon-library.ts`
 - Renderer client/cache: `src/renderer/src/stores/icons.ts`
 - Renderer component: `src/renderer/src/components/AppIcon.vue`; management UI:
-  `src/renderer/src/components/IconLibraryPanel.vue`, hosted by `ToolLayerView` at `/tools`
+  `src/renderer/src/components/IconLibraryPanel.vue`, hosted by `IconPoolView` at `/tools/icons`
   and opened from the command palette (`Ctrl K` → `Icon Pool`)
+- Tool surfaces are one route per tool (`/tools/icons` now, `/tools/ai` later); `/tools` redirects
+  to the icon pool. `AppIcon` stays the shared renderer for every tool.
 - IPC bridge: `window.ditto.icons`
 - Scope: application assets, not workspace data, so every module and workspace shares them
 
@@ -706,6 +708,9 @@ Rendering:
   dependency a late-arriving icon would keep rendering the fallback forever
 - user icon deletion asks for an explicit confirmation strip and the panel re-reads the pool from
   disk after every mutation, so the UI and `userData/icons` cannot drift apart
+- page scrolling: `.app-main` is `overflow: hidden`, so every routed view owns its own scroll
+  container; the icon pool page uses `height: 100%` + `overflow-y: auto` and keeps the built-in
+  catalog in normal flow (no nested scroll) so `SHOW MORE` stays reachable
 
 Notes:
 

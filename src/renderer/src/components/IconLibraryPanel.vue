@@ -35,7 +35,6 @@ const confirmingId = ref<string | null>(null)
 const selectedId = ref<string | null>(null)
 
 const userIcons = computed(() => pool.metas.filter((meta) => meta.source === 'user'))
-const builtinCount = computed(() => pool.metas.filter((meta) => meta.source === 'builtin').length)
 const builtinIcons = computed(() => {
   const term = search.value.trim().toLowerCase()
   const all = pool.metas.filter((meta) => meta.source === 'builtin')
@@ -198,28 +197,13 @@ async function confirmDelete(id: string): Promise<void> {
 
 <template>
   <section class="icon-pool">
-    <header class="icon-pool__head">
-      <div class="icon-pool__intro">
-        <span class="icon-pool__code">TOOL LAYER / ICON POOL</span>
-        <h2>ICONS</h2>
-        <p>
-          Built-in icons are read-only. Uploaded SVGs are validated and stored under
-          <code>userData/icons</code>, then available to every module.
-        </p>
-      </div>
-      <div class="icon-pool__counts">
-        <span>{{ userIcons.length }} USER</span>
-        <span>{{ builtinCount }} BUILT-IN</span>
-      </div>
-    </header>
-
     <div class="icon-pool__actions">
       <button class="ip-btn ip-btn--primary" :disabled="busy" @click="upload">
-        <Upload :size="13" :stroke-width="1.6" />
+        <Upload :size="14" :stroke-width="1.6" />
         UPLOAD SVG
       </button>
       <button class="ip-btn" :disabled="busy" @click="pasteOpen = !pasteOpen">
-        <ClipboardPaste :size="13" :stroke-width="1.6" />
+        <ClipboardPaste :size="14" :stroke-width="1.6" />
         PASTE SVG
       </button>
       <span class="icon-pool__hint">or drop an .svg file below · 128 KB max</span>
@@ -362,60 +346,11 @@ async function confirmDelete(id: string): Promise<void> {
   background: var(--surface);
 }
 
-.icon-pool__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-
-.icon-pool__intro {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.icon-pool__code,
 .icon-pool__label {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.08em;
   color: var(--text-faint);
-}
-
-.icon-pool__intro h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.icon-pool__intro p {
-  margin: 0;
-  max-width: 62ch;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.icon-pool__intro code {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-soft);
-}
-
-.icon-pool__counts {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: flex-end;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-  white-space: nowrap;
 }
 
 .icon-pool__actions {
@@ -427,9 +362,10 @@ async function confirmDelete(id: string): Promise<void> {
 
 .ip-btn {
   display: inline-flex;
-  gap: 6px;
+  gap: 7px;
   align-items: center;
-  padding: 6px 10px;
+  min-height: 34px;
+  padding: 8px 14px;
   border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--text-soft);
@@ -506,8 +442,6 @@ async function confirmDelete(id: string): Promise<void> {
 
 .icon-pool__grid--builtin {
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  max-height: 280px;
-  overflow: auto;
 }
 
 .icon-card {
@@ -592,22 +526,30 @@ async function confirmDelete(id: string): Promise<void> {
 }
 
 .ip-mini {
-  padding: 1px 3px;
-  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 3px 7px;
+  border: 1px solid var(--line-strong);
   background: transparent;
-  color: var(--text-faint);
+  color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.05em;
   cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
 .ip-mini:hover {
+  border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .ip-mini--danger:hover {
+  border-color: var(--danger);
   color: var(--danger);
+  background: transparent;
 }
 
 .icon-pool__paste {
@@ -683,21 +625,25 @@ async function confirmDelete(id: string): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-bottom: 4px;
 }
 
 .icon-pool__toggle {
   align-self: flex-start;
-  padding: 0;
-  border: 0;
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
   background: transparent;
-  color: var(--text-faint);
+  color: var(--text-soft);
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.08em;
   cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease;
 }
 
 .icon-pool__toggle:hover {
+  border-color: var(--accent);
   color: var(--accent);
 }
 

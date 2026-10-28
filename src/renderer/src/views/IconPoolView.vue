@@ -1,34 +1,45 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
+import { ensureIconsLoaded, useIconPool } from '@renderer/stores/icons'
+
+const pool = useIconPool()
+
+const builtinCount = computed(() => pool.metas.filter((meta) => meta.source === 'builtin').length)
+const userCount = computed(() => pool.metas.filter((meta) => meta.source === 'user').length)
+
+onMounted(() => {
+  void ensureIconsLoaded()
+})
 </script>
 
 <template>
-  <section class="tools-view">
-    <div class="tools-inner">
-      <header class="tools-head">
-        <div class="tools-kicker">
-          <span class="tools-kicker__index">01</span>
+  <section class="icon-pool-page">
+    <div class="icon-pool-page__inner">
+      <header class="icon-pool-page__head">
+        <div class="icon-pool-page__kicker">
+          <span class="icon-pool-page__index">01</span>
           <span>TOOL LAYER</span>
-          <span class="tools-kicker__sep">/</span>
-          <span class="tools-kicker__muted">SHARED CAPABILITIES</span>
+          <span class="icon-pool-page__sep">/</span>
+          <span class="icon-pool-page__muted">ICONS</span>
         </div>
-        <div class="tools-head__row">
-          <div class="tools-head__copy">
-            <h1>工具层<span>TOOLS</span></h1>
+        <div class="icon-pool-page__row">
+          <div class="icon-pool-page__copy">
+            <h1>图标池<span>ICON POOL</span></h1>
             <p>
-              Modul-agnostic local capabilities. The icon pool is the first one: a read-only
-              Lucide catalog plus your own SVG icons, exposed to every module through the same
-              contract.
+              A read-only Lucide catalog plus your own SVG icons. Uploaded files are validated and
+              stored under <code>userData/icons</code>; every module references them by id through
+              the same tool contract.
             </p>
           </div>
-          <div class="tools-stats">
-            <div class="tools-stat">
-              <span>TOOLS</span>
-              <strong>01</strong>
+          <div class="icon-pool-page__stats">
+            <div class="icon-pool-page__stat">
+              <span>BUILT-IN</span>
+              <strong>{{ builtinCount }}</strong>
             </div>
-            <div class="tools-stat">
-              <span>MODULES</span>
-              <strong>06</strong>
+            <div class="icon-pool-page__stat">
+              <span>USER</span>
+              <strong>{{ userCount }}</strong>
             </div>
           </div>
         </div>
@@ -36,8 +47,8 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
 
       <IconLibraryPanel />
 
-      <footer class="tools-foot">
-        <span>TOOL LAYER / LOCAL ONLY</span>
+      <footer class="icon-pool-page__foot">
+        <span>TOOL LAYER / ICONS · LOCAL ONLY</span>
         <span>OPEN VIA CTRL K → ICON POOL</span>
       </footer>
     </div>
@@ -45,12 +56,14 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
 </template>
 
 <style scoped>
-.tools-view {
-  min-height: 100%;
-  padding: 22px var(--page-pad) 32px;
+.icon-pool-page {
+  width: 100%;
+  height: 100%;
+  padding: 22px var(--page-pad) 40px;
+  overflow-y: auto;
 }
 
-.tools-inner {
+.icon-pool-page__inner {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -58,7 +71,7 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
   margin: 0 auto;
 }
 
-.tools-kicker {
+.icon-pool-page__kicker {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -68,35 +81,35 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
   color: var(--text-faint);
 }
 
-.tools-kicker__index {
+.icon-pool-page__index {
   padding: 1px 4px;
   border: 1px solid var(--line);
   color: var(--accent);
 }
 
-.tools-kicker__sep {
+.icon-pool-page__sep {
   color: var(--line-strong);
 }
 
-.tools-kicker__muted {
+.icon-pool-page__muted {
   color: var(--text-faint);
 }
 
-.tools-head__row {
+.icon-pool-page__row {
   display: flex;
   gap: 24px;
   align-items: flex-end;
   justify-content: space-between;
 }
 
-.tools-head__copy {
+.icon-pool-page__copy {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.tools-head h1 {
+.icon-pool-page h1 {
   display: flex;
   gap: 10px;
   align-items: baseline;
@@ -108,7 +121,7 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
   color: var(--text);
 }
 
-.tools-head h1 span {
+.icon-pool-page h1 span {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 400;
@@ -116,36 +129,42 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
   color: var(--text-faint);
 }
 
-.tools-head p {
-  max-width: 72ch;
+.icon-pool-page p {
+  max-width: 74ch;
   margin: 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-muted);
 }
 
-.tools-stats {
+.icon-pool-page code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-soft);
+}
+
+.icon-pool-page__stats {
   display: flex;
   gap: 22px;
   align-items: flex-end;
   flex: 0 0 auto;
 }
 
-.tools-stat {
+.icon-pool-page__stat {
   display: flex;
   flex-direction: column;
   gap: 2px;
   align-items: flex-end;
 }
 
-.tools-stat span {
+.icon-pool-page__stat span {
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.1em;
   color: var(--text-faint);
 }
 
-.tools-stat strong {
+.icon-pool-page__stat strong {
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 500;
@@ -153,7 +172,7 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
   color: var(--text-soft);
 }
 
-.tools-foot {
+.icon-pool-page__foot {
   display: flex;
   justify-content: space-between;
   padding-top: 10px;
@@ -165,7 +184,7 @@ import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
 }
 
 @media (max-width: 900px) {
-  .tools-head__row {
+  .icon-pool-page__row {
     flex-direction: column;
     align-items: flex-start;
   }

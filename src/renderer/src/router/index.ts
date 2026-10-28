@@ -3,7 +3,7 @@ import DashboardView from '@renderer/views/DashboardView.vue'
 import ModuleLibraryView from '@renderer/views/ModuleLibraryView.vue'
 import ModuleView from '@renderer/views/ModuleView.vue'
 import SettingsView from '@renderer/views/SettingsView.vue'
-import ToolLayerView from '@renderer/views/ToolLayerView.vue'
+import IconPoolView from '@renderer/views/IconPoolView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -31,8 +31,12 @@ const router = createRouter({
     },
     {
       path: '/tools',
-      name: 'tools',
-      component: ToolLayerView
+      redirect: '/tools/icons'
+    },
+    {
+      path: '/tools/icons',
+      name: 'tools-icons',
+      component: IconPoolView
     },
     {
       path: '/:pathMatch(.*)*',

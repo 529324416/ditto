@@ -87,7 +87,7 @@ const commands = computed<PaletteCommand[]>(() => {
       group: 'TOOLS',
       icon: ImageIcon,
       keywords: 'icons icon pool svg upload library 图标 图标池',
-      run: () => void router.push('/tools')
+      run: () => void router.push('/tools/icons')
     }
   ]
 
