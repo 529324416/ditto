@@ -44,6 +44,10 @@ watch(
 )
 
 const html = computed(() => {
+  // Track the pool version: `iconSvg` reads a plain Map, so a late-arriving
+  // SVG must invalidate this computed explicitly (otherwise the fallback would
+  // be rendered forever).
+  void pool.version
   const base = (props.id ? iconSvg(props.id) : undefined) ?? FALLBACK_ICON
   const scope = props.id ? `${props.id.replace(/[^a-z0-9-]/gi, '-')}--` : ''
   return scopeReferences(base, scope)

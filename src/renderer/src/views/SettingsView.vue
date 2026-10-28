@@ -23,7 +23,6 @@ import {
 import { themePage } from '@renderer/themes/experiences'
 import WorkspaceDataPanel from '@renderer/components/WorkspaceDataPanel.vue'
 import CloudSyncPanel from '@renderer/components/CloudSyncPanel.vue'
-import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
 
 const platformLabel = computed(() => {
   if (appMeta.platform === 'win32') return 'WINDOWS'
@@ -290,7 +289,6 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
       <aside class="settings-side">
         <WorkspaceDataPanel />
         <CloudSyncPanel />
-        <IconLibraryPanel />
 
         <section class="panel">
           <div class="panel-head">

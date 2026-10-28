@@ -668,7 +668,8 @@ needs them.
 - Main adapter: `src/main/tools/icon-library.ts`
 - Renderer client/cache: `src/renderer/src/stores/icons.ts`
 - Renderer component: `src/renderer/src/components/AppIcon.vue`; management UI:
-  `src/renderer/src/components/IconLibraryPanel.vue` (used by both Settings themes)
+  `src/renderer/src/components/IconLibraryPanel.vue`, hosted by `ToolLayerView` at `/tools`
+  and opened from the command palette (`Ctrl K` → `Icon Pool`)
 - IPC bridge: `window.ditto.icons`
 - Scope: application assets, not workspace data, so every module and workspace shares them
 
@@ -701,6 +702,10 @@ Rendering:
 - a missing icon falls back to a neutral tag glyph, so module data can reference an icon that was
   deleted without breaking
 - `v-html` is limited to sanitized output; the page CSP remains the second line of defense
+- `AppIcon` tracks the pool version explicitly: the SVG cache is a plain `Map`, so without that
+  dependency a late-arriving icon would keep rendering the fallback forever
+- user icon deletion asks for an explicit confirmation strip and the panel re-reads the pool from
+  disk after every mutation, so the UI and `userData/icons` cannot drift apart
 
 Notes:
 
@@ -773,9 +778,10 @@ Behavioural flows:
   - dragging a project card reorders the rail
   - every project can be deleted, the resulting empty workspace asks for a
     project, and creating one activates it
-  - the icon pool accepts a pasted SVG, renders it at CSS-driven sizes, rejects a
-    script-bearing SVG, survives a reload, renders the built-in catalog and deletes
-    the user icon again
+  - the icon pool opens from the command palette, accepts a pasted SVG, renders
+    it at CSS-driven sizes (not the fallback), rejects a script-bearing SVG,
+    survives a reload, renders the built-in catalog and keeps real icons after
+    expanding it, then deletes the user icon again
 - each section runs independently; a failure prints the label plus a page/error
   snapshot, saves `devlog/screenshots/qa-flows-failure.png` and exits non-zero
 - the launcher disables Chromium's occlusion throttling

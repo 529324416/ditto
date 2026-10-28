@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Cpu,
   Crosshair,
+  Image as ImageIcon,
   Layers,
   LayoutGrid,
   LibraryBig,
@@ -26,7 +27,7 @@ interface PaletteCommand {
   id: string
   label: string
   meta: string
-  group: 'GO' | 'MODULES' | 'THEMES' | 'APPEARANCE'
+  group: 'GO' | 'MODULES' | 'TOOLS' | 'THEMES' | 'APPEARANCE'
   icon: Component
   keywords: string
   run: () => void
@@ -75,6 +76,18 @@ const commands = computed<PaletteCommand[]>(() => {
       icon: Settings,
       keywords: 'settings preferences config 设置 偏好',
       run: () => void router.push('/settings')
+    }
+  ]
+
+  const tools: PaletteCommand[] = [
+    {
+      id: 'tools-icons',
+      label: 'Icon Pool',
+      meta: 'TOOL LAYER / ICONS',
+      group: 'TOOLS',
+      icon: ImageIcon,
+      keywords: 'icons icon pool svg upload library 图标 图标池',
+      run: () => void router.push('/tools')
     }
   ]
 
@@ -129,7 +142,7 @@ const commands = computed<PaletteCommand[]>(() => {
     })
   }
 
-  return [...navigate, ...modules, ...themes, ...appearance]
+  return [...navigate, ...modules, ...tools, ...themes, ...appearance]
 })
 
 const filtered = computed(() => {

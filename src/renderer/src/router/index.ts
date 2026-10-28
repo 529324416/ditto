@@ -3,6 +3,7 @@ import DashboardView from '@renderer/views/DashboardView.vue'
 import ModuleLibraryView from '@renderer/views/ModuleLibraryView.vue'
 import ModuleView from '@renderer/views/ModuleView.vue'
 import SettingsView from '@renderer/views/SettingsView.vue'
+import ToolLayerView from '@renderer/views/ToolLayerView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -27,6 +28,11 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: SettingsView
+    },
+    {
+      path: '/tools',
+      name: 'tools',
+      component: ToolLayerView
     },
     {
       path: '/:pathMatch(.*)*',

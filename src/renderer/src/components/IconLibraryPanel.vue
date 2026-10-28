@@ -98,6 +98,7 @@ async function upload(): Promise<void> {
   notice.value = null
   try {
     report(await importIconFile(), 'Added “{name}”.')
+    void ensureIconsLoaded(true)
   } catch (error) {
     notice.value = { kind: 'error', text: messageOf(error) }
   } finally {
@@ -116,6 +117,7 @@ async function submitPaste(): Promise<void> {
       pasteText.value = ''
       pasteOpen.value = false
     }
+    void ensureIconsLoaded(true)
   } catch (error) {
     notice.value = { kind: 'error', text: messageOf(error) }
   } finally {
@@ -136,6 +138,7 @@ async function onDrop(event: DragEvent): Promise<void> {
   try {
     const text = await file.text()
     report(await importIconSvg(text, file.name.replace(/\.svg$/i, '')), 'Added “{name}”.')
+    void ensureIconsLoaded(true)
   } catch (error) {
     notice.value = { kind: 'error', text: messageOf(error) }
   } finally {
@@ -147,6 +150,7 @@ function startRename(meta: IconMeta): void {
   editingId.value = meta.id
   editingName.value = meta.name
   confirmingId.value = null
+  selectedId.value = meta.id
 }
 
 async function commitRename(): Promise<void> {
@@ -168,6 +172,7 @@ async function commitRename(): Promise<void> {
 function requestDelete(id: string): void {
   confirmingId.value = id
   editingId.value = null
+  selectedId.value = id
 }
 
 async function confirmDelete(id: string): Promise<void> {
@@ -182,6 +187,7 @@ async function confirmDelete(id: string): Promise<void> {
     }
     if (selectedId.value === id) selectedId.value = null
     notice.value = { kind: 'ok', text: 'Icon deleted.' }
+    void ensureIconsLoaded(true)
   } catch (error) {
     notice.value = { kind: 'error', text: messageOf(error) }
   } finally {
@@ -261,15 +267,16 @@ async function confirmDelete(id: string): Promise<void> {
             <span class="icon-card__meta">{{ formatBytes(meta.bytes) }}</span>
             <div class="icon-card__row">
               <button class="ip-mini" @click.stop="startRename(meta)">RENAME</button>
-              <template v-if="confirmingId === meta.id">
-                <button class="ip-mini ip-mini--danger" @click.stop="confirmDelete(meta.id)">
-                  DELETE?
-                </button>
-                <button class="ip-mini" @click.stop="confirmingId = null">NO</button>
-              </template>
-              <button v-else class="ip-mini ip-mini--danger" @click.stop="requestDelete(meta.id)">
+              <button class="ip-mini ip-mini--danger" @click.stop="requestDelete(meta.id)">
                 DELETE
               </button>
+            </div>
+            <div v-if="confirmingId === meta.id" class="icon-card__confirm" @click.stop>
+              <span>Delete “{{ meta.name }}”?</span>
+              <button class="ip-mini ip-mini--danger" @click.stop="confirmDelete(meta.id)">
+                CONFIRM DELETE
+              </button>
+              <button class="ip-mini" @click.stop="confirmingId = null">CANCEL</button>
             </div>
           </template>
         </li>
@@ -555,6 +562,22 @@ async function confirmDelete(id: string): Promise<void> {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+.icon-card__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 10px;
+  color: var(--text-soft);
+}
+
+.icon-card__confirm span {
+  flex: 1 1 100%;
+  color: var(--danger);
 }
 
 .icon-card__rename {

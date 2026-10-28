@@ -225,7 +225,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 - `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v10 迁移链、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
-- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、图标池的导入 / 预览 / 拒绝 / 持久化 / 删除。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
+- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
 ```bash
 npm run qa:shots                      # business / dark
@@ -321,7 +321,7 @@ Main process adapters + typed preload IPC
   - 用户图标保存在 `<userData>/icons/`（`index.json` + 每个图标一个 `.svg`），跨 Workspace 共享；
   - 导入的 SVG 走白名单净化（只允许基础形状/路径/本地渐变，拒绝 script、style、事件属性、外链），存入前和读取时各校验一次；
   - 渲染层通过 `window.ditto.icons` + `AppIcon` 使用图标，尺寸/颜色由 CSS 控制，不改写 SVG 字符串；
-  - Settings 的 ICON POOL 面板支持上传文件、拖拽、粘贴 SVG、改名、删除和预览。
+  - 独立 `TOOLS` 页面（`#/tools`，也可从命令面板 `Ctrl K` → `Icon Pool` 打开）管理图标：上传文件、拖拽、粘贴 SVG、改名、删除和预览。
 - 图标 id 会写进模块数据（例如后续的 tag 模板）；用户图标不随 `.ditto` 工作区导出，缺失时由 `AppIcon` 显示兜底图标。
 
 完整说明见 [架构记录](docs/ARCHITECTURE.md)。

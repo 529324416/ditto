@@ -76,15 +76,34 @@ export async function ensureIcon(id: string | null | undefined): Promise<string 
 }
 
 export async function ensureIcons(ids: readonly string[]): Promise<void> {
-  const missing = [...new Set(ids)].filter((id) => !svgs.has(id))
+  const missing = [...new Set(ids)].filter((id) => !svgs.has(id) && !pending.has(id))
   if (missing.length === 0) return
-  const fetched = await bridge()
-    .readMany(missing)
-    .catch(() => ({}) as Record<string, string>)
-  for (const [id, svg] of Object.entries(fetched)) {
-    if (svg) svgs.set(id, svg)
+
+  let request: Promise<Record<string, string>>
+  try {
+    request = bridge()
+      .readMany(missing)
+      .then((fetched) => {
+        for (const [id, svg] of Object.entries(fetched)) {
+          if (svg) svgs.set(id, svg)
+        }
+        state.version += 1
+        return fetched
+      })
+      .catch(() => ({}) as Record<string, string>)
+  } catch {
+    return
   }
-  if (Object.keys(fetched).length > 0) state.version += 1
+
+  // Share the batch with components that ask for a single id, so a grid of
+  // icons does not turn into one IPC round-trip per icon.
+  for (const id of missing) {
+    const entry = request
+      .then((fetched) => fetched[id] ?? null)
+      .finally(() => pending.delete(id))
+    pending.set(id, entry)
+  }
+  await request
 }
 
 function mergeMeta(meta: IconMeta): void {
