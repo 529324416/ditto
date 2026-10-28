@@ -292,7 +292,9 @@ async function confirmDelete(id: string): Promise<void> {
         <AppIcon :id="previewIcon.id" :size="24" color="var(--danger)" />
       </div>
       <span class="icon-pool__hint">
-        Size and color are applied with CSS; the stored SVG is never rewritten.
+        Size and color are applied with CSS. Single-colour SVGs are normalized to
+        <code>currentColor</code> so they follow the tag/theme color; multi-colour icons keep
+        their own palette.
       </span>
     </div>
 

@@ -10,6 +10,7 @@ import {
   iconKeywords,
   iconNameFromId,
   normalizeIconName,
+  normalizeIconTint,
   sanitizeIconSvg,
   type IconImportResult,
   type IconMeta
@@ -49,6 +50,11 @@ function sanitizeUserEntry(raw: unknown): UserIconEntry | null {
     updatedAt: isTimestamp(value.updatedAt) ? value.updatedAt : new Date().toISOString(),
     bytes: typeof value.bytes === 'number' && value.bytes >= 0 ? value.bytes : 0
   }
+}
+
+function sanitizeAndTint(raw: string): string | null {
+  const sanitized = sanitizeIconSvg(raw)
+  return sanitized.ok ? normalizeIconTint(sanitized.svg) : null
 }
 
 /**
@@ -101,10 +107,10 @@ export class IconLibrary {
     if (builtin !== undefined) {
       const cached = this.builtinSanitized.get(id)
       if (cached) return cached
-      const result = sanitizeIconSvg(builtin)
-      if (!result.ok) return null
-      this.builtinSanitized.set(id, result.svg)
-      return result.svg
+      const svg = sanitizeAndTint(builtin)
+      if (!svg) return null
+      this.builtinSanitized.set(id, svg)
+      return svg
     }
 
     await this.initialize()
@@ -149,8 +155,11 @@ export class IconLibrary {
 
   async importSvg(svg: string, name?: string): Promise<IconImportResult> {
     await this.initialize()
-    const sanitized = sanitizeIconSvg(svg)
-    if (!sanitized.ok) return { error: sanitized.error }
+    const prepared = sanitizeAndTint(svg)
+    if (!prepared) {
+      const sanitized = sanitizeIconSvg(svg)
+      return { error: sanitized.ok ? 'Could not prepare the icon' : sanitized.error }
+    }
 
     const id = `user-${randomUUID()}`
     const displayName = normalizeIconName(name, 'Custom icon')
@@ -161,12 +170,12 @@ export class IconLibrary {
       keywords: iconKeywords(displayName),
       createdAt: now,
       updatedAt: now,
-      bytes: byteLength(sanitized.svg)
+      bytes: byteLength(prepared)
     }
 
     try {
       await mkdir(this.root, { recursive: true })
-      await this.writeIconFile(id, sanitized.svg)
+      await this.writeIconFile(id, prepared)
       this.userIndex.push(entry)
       await this.writeIndex()
       return { meta: this.toMeta(entry) }
@@ -275,8 +284,7 @@ export class IconLibrary {
       const info = await stat(this.iconFile(entry.id))
       if (!info.isFile() || info.size > MAX_ICON_SVG_BYTES) return null
       const raw = await readFile(this.iconFile(entry.id), 'utf8')
-      const sanitized = sanitizeIconSvg(raw)
-      return sanitized.ok ? sanitized.svg : null
+      return sanitizeAndTint(raw)
     } catch {
       return null
     }

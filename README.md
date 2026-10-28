@@ -320,7 +320,8 @@ Main process adapters + typed preload IPC
   - 内置目录是根目录的 `icons.json`（1856 个 Lucide 图标），构建时由主进程持有、只读；
   - 用户图标保存在 `<userData>/icons/`（`index.json` + 每个图标一个 `.svg`），跨 Workspace 共享；
   - 导入的 SVG 走白名单净化（只允许基础形状/路径/本地渐变，拒绝 script、style、事件属性、外链），存入前和读取时各校验一次；
-  - 渲染层通过 `window.ditto.icons` + `AppIcon` 使用图标，尺寸/颜色由 CSS 控制，不改写 SVG 字符串；
+  - 渲染层通过 `window.ditto.icons` + `AppIcon` 使用图标，尺寸/颜色由 CSS 控制，不改写尺寸；
+  - 单色 SVG（所有 `fill`/`stroke` 同一种颜色）会归一化为 `currentColor`，跟随主题/tag 颜色；多色或含渐变/引用的图标保留原色；
   - 图标池有独立页面（`#/tools/icons`，也可从命令面板 `Ctrl K` → `Icon Pool` 打开）管理图标：上传文件、拖拽、粘贴 SVG、改名、删除和预览。工具层不再共用一个页面：未来 AI 这类重型工具会各占独立路由（如 `/tools/ai`）。
 - 图标 id 会写进模块数据（例如后续的 tag 模板）；用户图标不随 `.ditto` 工作区导出，缺失时由 `AppIcon` 显示兜底图标。
 

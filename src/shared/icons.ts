@@ -358,8 +358,45 @@ export function sanitizeIconSvg(input: unknown): IconSanitizeResult {
   return { ok: true, svg: pieces.join(''), viewBox }
 }
 
-/** "a-arrow-down" -> "A Arrow Down" */
-export function iconNameFromId(id: string): string {
+const TINT_ATTR_PATTERN = /\b(fill|stroke|stop-color)="([^"]*)"/g
+const TINT_EXEMPT_VALUES = new Set(['none', 'transparent', 'currentcolor', 'inherit'])
+
+/**
+ * Makes a single-colour icon follow the surrounding CSS `color`.
+ *
+ * Icons pasted from other sites often hard-code `fill="#000000"` /
+ * `stroke="#000000"`, which cannot be tinted by a tag colour. When every paint in
+ * the icon resolves to one colour, that colour is replaced with `currentColor`;
+ * genuinely multi-colour icons are left untouched.
+ */
+export function normalizeIconTint(svg: string): string {
+  // Gradients / masks reference paint servers; rewriting their stops would change
+  // the artwork, so leave those icons alone.
+  if (/url\s*\(/.test(svg)) return svg
+
+  const colors = new Set<string>()
+  let colorAttributes = 0
+  for (const match of svg.matchAll(TINT_ATTR_PATTERN)) {
+    colorAttributes += 1
+    const value = (match[2] ?? '').trim().toLowerCase()
+    if (!value || TINT_EXEMPT_VALUES.has(value)) continue
+    colors.add(value)
+  }
+
+  if (colors.size > 1) return svg
+  if (colors.size === 0) {
+    // No paint at all: SVG's default fill is black, so make it follow the text colour.
+    if (colorAttributes > 0) return svg
+    return svg.replace('<svg ', '<svg fill="currentColor" ')
+  }
+
+  return svg.replace(TINT_ATTR_PATTERN, (match, attr: string, value: string) => {
+    const lower = value.trim().toLowerCase()
+    return TINT_EXEMPT_VALUES.has(lower) ? match : `${attr}="currentColor"`
+  })
+}
+
+/** "a-arrow-down" -> "A Arrow Down" */export function iconNameFromId(id: string): string {
   return id
     .replace(/[-_]+/g, ' ')
     .replace(/\s+/g, ' ')

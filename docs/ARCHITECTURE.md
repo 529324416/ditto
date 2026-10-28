@@ -681,6 +681,10 @@ Storage:
 - user: `<userData>/icons/<id>.svg` plus `index.json` (`id`, `name`, `keywords`, timestamps, bytes)
 - ids: built-in ids stay `lucide-id`; user icons use `user-<uuid>`; `index.json` is rebuilt from
   valid `user-*.svg` files when it is missing or corrupt
+- single-colour normalization: when every `fill`/`stroke`/`stop-color` resolves to one colour, it is
+  rewritten to `currentColor` so the icon follows the tag/theme colour; multi-colour icons and icons
+  with `url(#…)` paint servers keep their palette. Applied on import and again on read, so icons
+  imported before this rule also start following colours
 - writes are temp-file + rename; the previous index is kept as `index.json.bak`
 - limits: 128 KB per SVG, 80-character names, root `<svg>` and a `viewBox` required
 
