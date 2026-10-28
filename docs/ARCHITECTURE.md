@@ -662,6 +662,53 @@ This is intentionally not a general file editor. It is a small persistence tool
 for feature state. File-editing and AI tools will be added only when a feature
 needs them.
 
+### IconLibrary
+
+- Contract: `src/shared/icons.ts` (`IconMeta`, `IconImportResult`, sanitizer)
+- Main adapter: `src/main/tools/icon-library.ts`
+- Renderer client/cache: `src/renderer/src/stores/icons.ts`
+- Renderer component: `src/renderer/src/components/AppIcon.vue`; management UI:
+  `src/renderer/src/components/IconLibraryPanel.vue` (used by both Settings themes)
+- IPC bridge: `window.ditto.icons`
+- Scope: application assets, not workspace data, so every module and workspace shares them
+
+Storage:
+
+- built-in: bundled `icons.json` (Lucide, 1,856 ids), read-only, imported into the main bundle
+- user: `<userData>/icons/<id>.svg` plus `index.json` (`id`, `name`, `keywords`, timestamps, bytes)
+- ids: built-in ids stay `lucide-id`; user icons use `user-<uuid>`; `index.json` is rebuilt from
+  valid `user-*.svg` files when it is missing or corrupt
+- writes are temp-file + rename; the previous index is kept as `index.json.bak`
+- limits: 128 KB per SVG, 80-character names, root `<svg>` and a `viewBox` required
+
+Sanitizer rules (`sanitizeIconSvg`):
+
+- allow-list of tags only: `svg/g/path/circle/ellipse/rect/line/polyline/polygon/defs/
+  linearGradient/radialGradient/stop/use`
+- allow-list of attributes (geometry, paint, gradients, `viewBox`, local `href`); no `style`,
+  `class`, event handlers, `script`, `style`, `foreignObject`, `image` or `a`
+- values may not contain markup, control characters, `javascript:`, `expression(`, `@import` or
+  `data:` URLs; `url(...)` must be a local `url(#id)` and `href` must be `#id`
+- numeric `width`/`height` synthesize a `viewBox` when it is missing
+- applied on import *and* on read, so a hand-edited file cannot bypass validation
+
+Rendering:
+
+- `AppIcon` injects the sanitized SVG inline and scopes its ids by icon id before injection, so
+  two icons cannot collide on `id` / `url(#…)`
+- size and color are presentation only: the wrapper sets width/height and `color`, and CSS sizes
+  the inner `<svg>` (`width/height` attributes are never rewritten)
+- a missing icon falls back to a neutral tag glyph, so module data can reference an icon that was
+  deleted without breaking
+- `v-html` is limited to sanitized output; the page CSP remains the second line of defense
+
+Notes:
+
+- user icons are app-global and are not part of a `.ditto` workspace export; a module that
+  references a missing icon keeps the id and renders the fallback until the user re-adds it
+- the tool deliberately exposes no "resize SVG string" API; callers pass a size to `AppIcon`
+
+
 ## Test and QA harness
 
 Two layers, both dependency-free (no Vitest, no Playwright):
@@ -682,7 +729,8 @@ Unit tests:
   `@shared/*` and `@renderer/*`, because `tsc` keeps those specifiers verbatim
 - covered today: `model` sanitizers and date helpers, completion heatmap, global
   stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar month
-  grids and counts, the v1→v8 migration chain, and TODO module merge
+  grids and counts, the v1→v10 migration chain, the SVG icon sanitizer (scripts,
+  event handlers, external refs, malformed markup, size limits) and TODO module merge
 - `--test-isolation=none` keeps the run in one process: the default per-file
   child process needs piped stdio, which restricted Windows sandboxes reject
 - invariants this protects: pure builders stay free of Vue and the store, and
@@ -725,6 +773,9 @@ Behavioural flows:
   - dragging a project card reorders the rail
   - every project can be deleted, the resulting empty workspace asks for a
     project, and creating one activates it
+  - the icon pool accepts a pasted SVG, renders it at CSS-driven sizes, rejects a
+    script-bearing SVG, survives a reload, renders the built-in catalog and deletes
+    the user icon again
 - each section runs independently; a failure prints the label plus a page/error
   snapshot, saves `devlog/screenshots/qa-flows-failure.png` and exits non-zero
 - the launcher disables Chromium's occlusion throttling

@@ -32,6 +32,7 @@ import {
   type WorkspaceImportPickResult
 } from '../shared/workspace'
 import { getSettings, initSettings, updateSettings } from './settings'
+import { IconLibrary } from './tools/icon-library'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
 import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
 
@@ -166,7 +167,10 @@ function registerRendererProtocol(): void {
   })
 }
 
-function registerIpc(workspace: WorkspaceRepository & CloudSyncAdapter): void {
+function registerIpc(
+  workspace: WorkspaceRepository & CloudSyncAdapter,
+  icons: IconLibrary
+): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
   ipcMain.on(IPC_CHANNELS.settingsGetSync, (event) => {
@@ -603,6 +607,23 @@ function registerIpc(workspace: WorkspaceRepository & CloudSyncAdapter): void {
   ipcMain.handle(IPC_CHANNELS.wallpaperChoose, () => chooseWallpaper())
   ipcMain.handle(IPC_CHANNELS.wallpaperClear, () => clearWallpaper())
 
+  ipcMain.handle(IPC_CHANNELS.iconsList, () => icons.list())
+  ipcMain.handle(IPC_CHANNELS.iconsRead, (_event, id: string) => icons.read(id))
+  ipcMain.handle(IPC_CHANNELS.iconsReadMany, (_event, ids: unknown) =>
+    icons.readMany(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [])
+  )
+  ipcMain.handle(IPC_CHANNELS.iconsImportFile, () => icons.importFile())
+  ipcMain.handle(IPC_CHANNELS.iconsImportSvg, (_event, svg: unknown, name?: unknown) =>
+    icons.importSvg(
+      typeof svg === 'string' ? svg : '',
+      typeof name === 'string' ? name : undefined
+    )
+  )
+  ipcMain.handle(IPC_CHANNELS.iconsRename, (_event, id: string, name: string) =>
+    icons.rename(id, name)
+  )
+  ipcMain.handle(IPC_CHANNELS.iconsRemove, (_event, id: string) => icons.remove(id))
+
   ipcMain.on(IPC_CHANNELS.windowMinimize, (event) => {
     BrowserWindow.fromWebContents(event.sender)?.minimize()
   })
@@ -722,7 +743,8 @@ if (!singleInstance) {
       appVersion: app.getVersion()
     })
     await workspace.initialize()
-    registerIpc(workspace)
+    const iconLibrary = new IconLibrary({ userDataPath: app.getPath('userData') })
+    registerIpc(workspace, iconLibrary)
 
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
       callback(false)

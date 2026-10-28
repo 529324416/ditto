@@ -1,5 +1,6 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { DocumentTool } from './documents'
+import type { IconLibraryTool } from './icons'
 import type { CloudSyncBridge, ModuleBridge, WorkspaceBridge } from './workspace'
 
 export const IPC_CHANNELS = {
@@ -30,6 +31,13 @@ export const IPC_CHANNELS = {
   cloudUnlink: 'ditto:cloud:unlink',
   cloudPush: 'ditto:cloud:push',
   cloudPull: 'ditto:cloud:pull',
+  iconsList: 'ditto:icons:list',
+  iconsRead: 'ditto:icons:read',
+  iconsReadMany: 'ditto:icons:read-many',
+  iconsImportFile: 'ditto:icons:import-file',
+  iconsImportSvg: 'ditto:icons:import-svg',
+  iconsRename: 'ditto:icons:rename',
+  iconsRemove: 'ditto:icons:remove',
   wallpaperGet: 'ditto:wallpaper:get',
   wallpaperChoose: 'ditto:wallpaper:choose',
   wallpaperClear: 'ditto:wallpaper:clear',
@@ -58,6 +66,7 @@ export interface DittoBridge {
   workspace: WorkspaceBridge
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge
+  icons: IconLibraryTool
   wallpaper: {
     get(): Promise<WallpaperState>
     choose(): Promise<WallpaperState>

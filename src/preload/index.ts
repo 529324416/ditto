@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS, type DittoBridge, type WallpaperState } from '../shared/ipc'
 import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
+import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import type {
   ModuleBackupEntry,
@@ -80,6 +81,19 @@ const bridge: DittoBridge = {
     unlink: () => ipcRenderer.invoke(IPC_CHANNELS.cloudUnlink) as Promise<CloudSyncResult>,
     push: () => ipcRenderer.invoke(IPC_CHANNELS.cloudPush) as Promise<CloudSyncResult>,
     pull: () => ipcRenderer.invoke(IPC_CHANNELS.cloudPull) as Promise<CloudSyncResult>
+  },
+  icons: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.iconsList) as Promise<IconMeta[]>,
+    read: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.iconsRead, id) as Promise<string | null>,
+    readMany: (ids: string[]) =>
+      ipcRenderer.invoke(IPC_CHANNELS.iconsReadMany, ids) as Promise<Record<string, string>>,
+    importFile: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.iconsImportFile) as Promise<IconImportResult>,
+    importSvg: (svg: string, name?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.iconsImportSvg, svg, name) as Promise<IconImportResult>,
+    rename: (id: string, name: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.iconsRename, id, name) as Promise<IconImportResult>,
+    remove: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.iconsRemove, id) as Promise<boolean>
   },
   wallpaper: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperGet) as Promise<WallpaperState>,

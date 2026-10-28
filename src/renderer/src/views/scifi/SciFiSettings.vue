@@ -21,6 +21,7 @@ import {
 } from '@renderer/stores/appearance'
 import WorkspaceDataPanel from '@renderer/components/WorkspaceDataPanel.vue'
 import CloudSyncPanel from '@renderer/components/CloudSyncPanel.vue'
+import IconLibraryPanel from '@renderer/components/IconLibraryPanel.vue'
 
 const platformLabel = computed(() => {
   if (appMeta.platform === 'win32') return 'WINDOWS'
@@ -201,6 +202,7 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
       <aside class="sf-settings__side">
         <WorkspaceDataPanel />
         <CloudSyncPanel />
+        <IconLibraryPanel />
 
         <section class="sf-panel">
           <div class="sf-panel__head">

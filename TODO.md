@@ -1,4 +1,4 @@
-# Ditto — TODO Module Backlog
+﻿# Ditto — TODO Module Backlog
 
 > 仅保留尚未完成的事项。  
 > 已完成功能的细节见 `README.md`、`docs/ARCHITECTURE.md` 和 `devlog/`。  
@@ -38,7 +38,17 @@
   - 甘特图 bar → 对应 Task
   - 日历任务卡片 → 对应 Task
 
-### 4. Dashboard 有限配置框架
+### 4. Tasks tag 系统（图标池已就绪）
+
+- tag 由模板决定：内置模板 + 自定义模板；模板条目包含标题、图标（图标池 id）、颜色
+- 自定义模板随工作区写入 `todos.json`（schema 11）
+- 任务可挂多个 tag；tag 渲染时按模板实时解析，改模板即全量生效
+- 删除模板 / 条目时先显示使用量并确认，再清理任务引用
+- 设置页管理模板；图标选择复用图标池（`AppIcon` / 选择器）
+- 任务行内 tag 展示单独设计，避免挤压现有的两行结构
+- 按 tag 筛选可后置
+
+### 5. Dashboard 有限配置框架
 
 - 显示 / 隐藏区块
 - 紧凑 / 舒适密度
@@ -46,7 +56,7 @@
 - `BRIEFING` / `FOCUS` / `BALANCED` 布局 preset
 - 暂不做自由拖拽、任意尺寸、任意网格
 
-### 5. Hot 今日资讯区域
+### 6. Hot 今日资讯区域
 
 - 由独立会话推进
 - 通过 Dashboard Summary Widget 契约接入
@@ -56,7 +66,7 @@
 
 ## P1 — 实用增强
 
-### 6. 日期筛选与保存筛选
+### 7. 日期筛选与保存筛选
 
 - Due Today
 - Overdue
@@ -67,7 +77,7 @@
 - Created This Week
 - 保存为 Filter Preset：`MY WEEK`、`DEEP WORK`、`OVERDUE`、`SOMEDAY`
 
-### 7. 到期提醒 / 系统通知
+### 8. 到期提醒 / 系统通知
 
 - 今天到期
 - 已逾期
@@ -76,14 +86,14 @@
 - 托盘显示 due / overdue 数量
 - 点击通知打开对应 Task
 
-### 8. 重复任务
+### 9. 重复任务
 
 - 每天 / 每周 / 每月 / 每 N 天
 - 完成后自动生成下一条 open Task
 - 原完成记录保留
 - 新任务继承 title、notes、priority 和日期偏移
 
-### 9. 批量操作
+### 10. 批量操作
 
 - 多选 Task
 - 批量完成 / reopen
@@ -91,14 +101,14 @@
 - 批量移动 Project
 - 批量改 priority / dueDate
 
-### 10. Task 归档 / Someday
+### 11. Task 归档 / Someday
 
 - 单任务归档，不删除
 - `SOMEDAY` 状态或过滤条件
 - 归档任务不进入活跃列表与活跃统计
 - 可恢复
 
-### 11. Project 健康度
+### 12. Project 健康度
 
 - 最近 14 / 30 天没有活动的 Project
 - 有 open Task 但长期没有完成的 Project
@@ -110,7 +120,7 @@
 
 ## P2 — 更大或更晚
 
-### 12. 任务依赖 / 里程碑
+### 13. 任务依赖 / 里程碑
 
 - `blockedBy` / `blocks`
 - 甘特图依赖线
@@ -118,14 +128,14 @@
 - 依赖未完成提示
 - 暂不做拖拽改期
 
-### 13. Markdown 笔记 / 链接 / 附件
+### 14. Markdown 笔记 / 链接 / 附件
 
 - 链接自动识别
 - 轻量 Markdown
 - 本地文件 / 附件
 - 不扩展成完整文档编辑器
 
-### 14. 快捷键与可访问性
+### 15. 快捷键与可访问性
 
 - `N` 新建
 - `E` 编辑
@@ -137,7 +147,7 @@
 - 弹层焦点返回
 - 模式切换支持键盘
 
-### 15. 性能与工程收尾
+### 16. 性能与工程收尾
 
 - Task 列表虚拟滚动
 - 甘特图行虚拟化
