@@ -1,7 +1,8 @@
 import {
-  DEFAULT_TODO_PROJECT_ID,
+  LEGACY_TODO_PROJECT_ID,
   TODO_SCHEMA_VERSION,
-  createDefaultTodoProject,
+  createLegacyDefaultProject,
+  createTodoId,
   defaultTodoFilterState,
   isValidDueDate,
   localDateISO,
@@ -39,14 +40,15 @@ function migrateV2ToV3(data: unknown): unknown {
   }
 }
 
-// Schema 4 introduces Projects. Old workspaces keep their nodes in the
-// permanent default project; this is a convenience, not a recovery guarantee.
+// Schema 4 introduces Projects. Old workspaces keep their nodes in the legacy
+// default project, which the v9 → v10 step later turns into a normal project or
+// drops when it is empty.
 function migrateV3ToV4(data: unknown): unknown {
   return {
-    projects: [createDefaultTodoProject()],
+    projects: [createLegacyDefaultProject()],
     items: itemsFrom(data).map((item) => ({
       ...item,
-      projectId: DEFAULT_TODO_PROJECT_ID
+      projectId: LEGACY_TODO_PROJECT_ID
     }))
   }
 }
@@ -85,7 +87,11 @@ function migrateV4ToV5(data: unknown): unknown {
 // filter survives an app restart.
 function migrateV5ToV6(data: unknown): unknown {
   if (!data || typeof data !== 'object') {
-    return { projects: [createDefaultTodoProject()], items: [], filter: defaultTodoFilterState() }
+    return {
+      projects: [createLegacyDefaultProject()],
+      items: [],
+      filter: defaultTodoFilterState()
+    }
   }
   const source = data as Record<string, unknown>
   return {
@@ -170,6 +176,35 @@ function migrateV8ToV9(data: unknown): unknown {
   }
 }
 
+// Schema 10 retires the automatic default project. Projects are user-owned from
+// now on: an empty legacy default project is dropped, and one that still holds
+// tasks is turned into a normal project (new id, same title/description) so no
+// task is lost.
+function migrateV9ToV10(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects) ? source.projects : []
+  const legacy = projects.find(
+    (raw) => raw && typeof raw === 'object' && (raw as Record<string, unknown>).id === LEGACY_TODO_PROJECT_ID
+  )
+  if (!legacy) return data
+
+  const items = itemsFrom(data)
+  const legacyHasTasks = items.some((item) => item.projectId === LEGACY_TODO_PROJECT_ID)
+  if (!legacyHasTasks) {
+    return { ...source, projects: projects.filter((raw) => raw !== legacy) }
+  }
+
+  const nextId = createTodoId()
+  return {
+    ...source,
+    projects: projects.map((raw) => (raw === legacy ? { ...(legacy as Record<string, unknown>), id: nextId } : raw)),
+    items: items.map((item) =>
+      item.projectId === LEGACY_TODO_PROJECT_ID ? { ...item, projectId: nextId } : item
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -181,7 +216,8 @@ registerModuleMigration({
     { from: 5, to: 6, migrate: migrateV5ToV6 },
     { from: 6, to: 7, migrate: migrateV6ToV7 },
     { from: 7, to: 8, migrate: migrateV7ToV8 },
-    { from: 8, to: 9, migrate: migrateV8ToV9 }
+    { from: 8, to: 9, migrate: migrateV8ToV9 },
+    { from: 9, to: 10, migrate: migrateV9ToV10 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

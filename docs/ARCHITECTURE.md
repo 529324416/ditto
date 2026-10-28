@@ -308,7 +308,8 @@ Files:
 Data model:
 
 - outer unit: `TodoProject` with `id`, `title`, `description`, `archivedAt`, `lastActivityAt`, timestamps
-- every Workspace has one permanent `project-default`; it cannot be deleted or archived
+- projects are user-owned: there is no built-in or protected project, and the stored array order is the rail order
+- a workspace may legitimately have zero projects; nodes always require an existing project and are dropped otherwise
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`; implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
 - `Task` adds `status`, `priority`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`
@@ -327,10 +328,12 @@ Data model:
 Project lifecycle:
 
 - the vertical project rail selects, creates, edits, deletes, archives and restores projects
+- project cards are draggable: dropping one before/after another reorders the rail and persists the order in `todos.json`
 - project name and description are edited through `TodoProjectModal`; deletion asks for confirmation
 - archive moves a project out of the active list into the archived view; its tasks become read-only
 - restore clears `archivedAt`, selects the project again and re-enables task mutations
-- deleting a project cascades to its nodes; the permanent default project is protected in the store
+- deleting a project cascades to its nodes; every project can be deleted, including the last one
+- with no active project the rail keeps the archived toggle and the main panel asks for a project; creating one activates it
 - dashboard/ticker metrics count only non-archived projects
 
 TaskGroup behavior:
@@ -338,7 +341,8 @@ TaskGroup behavior:
 - any TaskGroup can contain Tasks and other TaskGroups; nesting is unbounded
 - clicking a group row selects it and toggles expansion; the chevron toggles without changing selection
 - a group property panel exposes `ADD SUBTASK`, which opens the shared modal with `parentId`
-- group rows use a folder mark, `GROUP` badge and a different surface tint
+- group rows carry no folder icon: they use a stronger accent tint across the whole row, an
+  accent-tinted title and the `GROUP` badge right after the title; the chevron still collapses them
 - groups are structure only: they have no independent completion state or completion checkbox
 - groups have no priority or due date; editing is limited to title and notes
 - deleting a group cascades to all descendants
@@ -545,8 +549,8 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 9 Tasks with `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
-  `filter` at document root; Project `lastActivityAt`
+- persisted data: schema 10 Tasks with `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
+  `filter` at document root; Project `lastActivityAt`; project array order is the rail order
 - ephemeral UI: browse mode in localStorage; Gantt range/scope/length in a session composable;
   Calendar month/selected day in a session composable
 - archived Projects: editable views are read-only; stats totals include them but ranking omits them;
@@ -567,20 +571,22 @@ Collection (removed in schema 9):
 Persistence:
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace
-- schema version `9`: `{ projects, items, filter }`; items carry `projectId`, Tasks carry
+- schema version `10`: `{ projects, items, filter }`; items carry `projectId`, Tasks carry
   `dueStartDate`, `createdDate` and `completedDate`, Projects carry `lastActivityAt`
-- v8 data loses `collection`; v7 data receives `dueStartDate: null`; v6 data receives
-  `lastActivityAt` seeded from each Project's latest task `createdAt` / `completedAt`; v5 data
-  receives the default document filter; v4 data receives derived calendar dates; v3 data (flat items
-  without projects) migrates into the permanent default project; v2/v1 data follow the earlier chain
-  first
+- v9 data retires the legacy `project-default`: an empty one is dropped, and one that still holds
+  tasks is renamed to a fresh id so every task keeps its project; v8 data loses `collection`; v7 data
+  receives `dueStartDate: null`; v6 data receives `lastActivityAt` seeded from each Project's latest
+  task `createdAt` / `completedAt`; v5 data receives the default document filter; v4 data receives
+  derived calendar dates; v3 data (flat items without projects) migrates into the legacy project,
+  which v9 → v10 then converts; v2/v1 data follow the earlier chain first
 - migration chain: v1 → v2 adds collection, v2 → v3 adds node type/parentId, v3 → v4 adds Projects,
   v4 → v5 adds Task date fields, v5 → v6 adds the document filter, v6 → v7 adds Project activity
-  timestamps, v7 → v8 adds the optional Task expected start date, v8 → v9 drops collection
+  timestamps, v7 → v8 adds the optional Task expected start date, v8 → v9 drops collection,
+  v9 → v10 removes the automatic default project
 - filter mutations use the same debounced persist path as task changes, so closing the app preserves the current TODO view
 - migration writes create a versioned backup in the Workspace `backups/` directory
 - sanitize on load; 120 character project title, 2000 character description, 200 character node title, 4000 character notes
-- a default project is created on first load when the document or project list is missing
+- sanitize keeps the stored project order, creates no project, and drops nodes whose project is missing
 - invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
 - mutations trigger a short debounced write; UI stays optimistic
 - switching Workspace flushes pending writes before the main process changes scope
@@ -610,6 +616,8 @@ Creation:
 - the modal can switch between `TASK` and `TASK GROUP`
 - `ADD SUBTASK` opens the same modal with the selected group as parent
 - Enter submits; Esc closes; title is required
+- a created node that the current filter would hide (typically a new empty TaskGroup) clears the
+  filter and scrolls itself into view, so creation never looks like a failure
 - archived Projects hide the creation actions and reject node mutations in the store
 
 ## Tool layer
@@ -678,9 +686,9 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 9 `todos.json` with four projects
-  (default / active / active / archived), groups, every due-date
-  bucket and a year of completion history. Dates are relative to "today".
+  `workspace.json` manifest, and a schema 10 `todos.json` with three user projects
+  (two active, one archived), groups, every due-date bucket and a year of
+  completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness
   launches Electron with `.qa/runtime` as the working directory and never touches
   `.ditto-data` or a real workspace
@@ -704,8 +712,19 @@ Behavioural flows:
     selected, with the filter untouched
   - Kanban → EDIT keeps a filter that does not hide the clicked Task and resets
     only filters that would hide it
-- each section runs independently; a failure prints the label, saves
-  `devlog/screenshots/qa-flows-failure.png` and the process exits non-zero
+  - a group collapses while a filter is active, and creating a group under a
+    filter reveals it (and clears the filter)
+  - dragging near the list edges scrolls a long list, the last row still starts a
+    drag, and dropping a row reorders the list
+  - dragging a project card reorders the rail
+  - every project can be deleted, the resulting empty workspace asks for a
+    project, and creating one activates it
+- each section runs independently; a failure prints the label plus a page/error
+  snapshot, saves `devlog/screenshots/qa-flows-failure.png` and exits non-zero
+- the launcher disables Chromium's occlusion throttling
+  (`--disable-backgrounding-occluded-windows` and friends): an automated window is
+  often covered, which pauses `requestAnimationFrame` and leaves the
+  `mode="out-in"` route transition stuck, so navigation would never finish
 
 Neither layer is part of the app bundle: `.qa/`, `.test-build/` and the captured
 screenshots are ignored.

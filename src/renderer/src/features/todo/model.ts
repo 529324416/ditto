@@ -1,6 +1,10 @@
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 9
-export const DEFAULT_TODO_PROJECT_ID = 'project-default'
+export const TODO_SCHEMA_VERSION = 10
+/**
+ * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
+ * creates a default project; the v9 → v10 migration retires this id.
+ */
+export const LEGACY_TODO_PROJECT_ID = 'project-default'
 
 export type TodoNodeType = 'task' | 'group'
 export type TodoStatus = 'open' | 'done'
@@ -94,13 +98,13 @@ export function isTodoGroup(node: TodoNode): node is TodoGroup {
   return node.type === 'group'
 }
 
-export function isDefaultTodoProject(project: TodoProject): boolean {
-  return project.id === DEFAULT_TODO_PROJECT_ID
-}
-
-export function createDefaultTodoProject(now = new Date().toISOString()): TodoProject {
+/**
+ * Legacy project used by the v3 → v4 and v5 → v6 migration steps. New documents
+ * never contain it; v9 → v10 retires it (see migration.ts).
+ */
+export function createLegacyDefaultProject(now = new Date().toISOString()): TodoProject {
   return {
-    id: DEFAULT_TODO_PROJECT_ID,
+    id: LEGACY_TODO_PROJECT_ID,
     title: 'Default Project',
     description: 'Permanent project for this workspace.',
     archivedAt: null,
@@ -120,7 +124,7 @@ export function defaultTodoFilterState(): TodoFilterState {
 
 export function createEmptyTodoDocument(): TodoDocument {
   return {
-    projects: [createDefaultTodoProject()],
+    projects: [],
     items: [],
     filter: defaultTodoFilterState()
   }
@@ -216,7 +220,7 @@ export function sanitizeTodoProject(raw: unknown): TodoProject | null {
     id,
     title: title.slice(0, 120),
     description: typeof value.description === 'string' ? value.description.slice(0, 2000) : '',
-    archivedAt: id === DEFAULT_TODO_PROJECT_ID ? null : archivedAt,
+    archivedAt,
     lastActivityAt: validTimestamp(value.lastActivityAt),
     createdAt: validTimestamp(value.createdAt) ?? now,
     updatedAt: validTimestamp(value.updatedAt) ?? now
@@ -236,6 +240,7 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   const source = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
   const rawProjects = Array.isArray(source.projects) ? source.projects : []
 
+  // Projects are user-owned: no implicit default, and the stored order is kept.
   const projects: TodoProject[] = []
   const projectIds = new Set<string>()
   for (const raw of rawProjects) {
@@ -245,24 +250,14 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     projects.push(project)
   }
 
-  let defaultProject = projects.find(isDefaultTodoProject)
-  if (!defaultProject) {
-    defaultProject = createDefaultTodoProject()
-    projects.unshift(defaultProject)
-    projectIds.add(defaultProject.id)
-  } else {
-    // Keep the permanent project first in the rail.
-    projects.splice(projects.indexOf(defaultProject), 1)
-    projects.unshift(defaultProject)
-  }
-
   const rawItems = Array.isArray(source.items) ? source.items : []
   const nodes: TodoNode[] = []
   const nodeIds = new Set<string>()
   for (const raw of rawItems) {
     const node = sanitizeTodoNode(raw)
     if (!node || nodeIds.has(node.id)) continue
-    if (!projectIds.has(node.projectId)) node.projectId = DEFAULT_TODO_PROJECT_ID
+    // A node belongs to exactly one project; without its project it is dropped.
+    if (!projectIds.has(node.projectId)) continue
     nodeIds.add(node.id)
     nodes.push(node)
   }
@@ -311,12 +306,15 @@ export function sanitizeTodoNode(raw: unknown): TodoNode | null {
 
   const now = new Date().toISOString()
   const type: TodoNodeType = value.type === 'group' ? 'group' : 'task'
+  // Nodes always belong to a project; without one the node is unusable.
+  const projectId =
+    typeof value.projectId === 'string' && value.projectId.length > 0
+      ? value.projectId.slice(0, 120)
+      : ''
+  if (!projectId) return null
   const base = {
     id: typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTodoId(),
-    projectId:
-      typeof value.projectId === 'string' && value.projectId.length > 0
-        ? value.projectId.slice(0, 120)
-        : DEFAULT_TODO_PROJECT_ID,
+    projectId,
     title: title.slice(0, 200),
     notes: typeof value.notes === 'string' ? value.notes.slice(0, 4000) : '',
     parentId:

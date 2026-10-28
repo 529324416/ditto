@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { Archive, Pencil, Plus, RotateCcw } from '@lucide/vue'
-import {
-  isDefaultTodoProject,
-  type NewProjectInput,
-  type TodoProject
-} from '@renderer/features/todo/model'
+import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoProjectModal from './TodoProjectModal.vue'
 
@@ -24,6 +20,7 @@ const {
   setArchivedView,
   createProject,
   updateProject,
+  moveProject,
   archiveProject,
   restoreProject,
   removeProject,
@@ -33,9 +30,12 @@ const {
 const modalOpen = ref(false)
 const editingProject = ref<TodoProject | null>(null)
 const dropTargetProjectId = ref<string | null>(null)
+const draggingProjectId = ref<string | null>(null)
+const projectDropTarget = ref<{ id: string; mode: 'before' | 'after' } | null>(null)
 let dropTimer: ReturnType<typeof window.setTimeout> | null = null
 
 const TODO_DRAG_TYPE = 'application/x-ditto-todo'
+const PROJECT_DRAG_TYPE = 'application/x-ditto-project'
 
 onBeforeUnmount(() => {
   if (dropTimer === null) return
@@ -109,6 +109,57 @@ function toggleArchivedView(): void {
   setArchivedView(!state.showArchivedProjects)
 }
 
+/* ---- project reordering (drag a project card up/down) ---- */
+
+function onProjectDragStart(event: DragEvent, project: TodoProject): void {
+  draggingProjectId.value = project.id
+  projectDropTarget.value = null
+  dropTargetProjectId.value = null
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData(PROJECT_DRAG_TYPE, project.id)
+  }
+}
+
+function endProjectDrag(): void {
+  draggingProjectId.value = null
+  projectDropTarget.value = null
+}
+
+function dropMode(event: DragEvent): 'before' | 'after' {
+  const entry = event.currentTarget as HTMLElement | null
+  if (!entry) return 'before'
+  const rect = entry.getBoundingClientRect()
+  return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+}
+
+function dragProjectOver(event: DragEvent, project: TodoProject): void {
+  const dragging = draggingProjectId.value
+  if (!dragging || dragging === project.id) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  projectDropTarget.value = { id: project.id, mode: dropMode(event) }
+}
+
+function dropProject(event: DragEvent, project: TodoProject): void {
+  const dragging = draggingProjectId.value
+  if (!dragging || dragging === project.id) {
+    endProjectDrag()
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  const mode = projectDropTarget.value?.id === project.id ? projectDropTarget.value.mode : 'before'
+  const list = visibleProjects.value
+  const index = list.findIndex((candidate) => candidate.id === project.id)
+  // `moveProject` inserts before the given project; "after" uses the next card.
+  const beforeId = mode === 'before' ? project.id : (list[index + 1]?.id ?? null)
+  moveProject(dragging, beforeId)
+  endProjectDrag()
+}
+
+/* ---- moving tasks onto another project ---- */
+
 function canDropOnProject(project: TodoProject): boolean {
   return (
     state.loaded &&
@@ -130,6 +181,7 @@ function onProjectDragLeave(project: TodoProject, event: DragEvent): void {
   const entry = event.currentTarget as HTMLElement | null
   if (related instanceof Node && entry?.contains(related)) return
   if (dropTargetProjectId.value === project.id) dropTargetProjectId.value = null
+  if (projectDropTarget.value?.id === project.id) projectDropTarget.value = null
 }
 
 function onProjectDrop(project: TodoProject, event: DragEvent): void {
@@ -150,6 +202,17 @@ function onProjectDrop(project: TodoProject, event: DragEvent): void {
     moveNodeToProject(nodeId, targetProjectId)
   }, 0)
 }
+
+/** One set of entry handlers: project reordering or task moving. */
+function onEntryDragOver(event: DragEvent, project: TodoProject): void {
+  if (draggingProjectId.value) dragProjectOver(event, project)
+  else onProjectDragOver(project, event)
+}
+
+function onEntryDrop(event: DragEvent, project: TodoProject): void {
+  if (draggingProjectId.value) dropProject(event, project)
+  else onProjectDrop(project, event)
+}
 </script>
 
 <template>
@@ -164,24 +227,30 @@ function onProjectDrop(project: TodoProject, event: DragEvent): void {
         v-for="project in visibleProjects"
         :key="project.id"
         class="project-entry"
-        :class="{ 'is-drop-target': dropTargetProjectId === project.id }"
-        @dragover="onProjectDragOver(project, $event)"
+        draggable="true"
+        :class="{
+          'is-drop-target': dropTargetProjectId === project.id,
+          'is-dragging': draggingProjectId === project.id,
+          'is-drop-before': projectDropTarget?.id === project.id && projectDropTarget.mode === 'before',
+          'is-drop-after': projectDropTarget?.id === project.id && projectDropTarget.mode === 'after'
+        }"
+        @dragstart="onProjectDragStart($event, project)"
+        @dragend="endProjectDrag"
+        @dragover="onEntryDragOver($event, project)"
         @dragleave="onProjectDragLeave(project, $event)"
-        @drop="onProjectDrop(project, $event)"
+        @drop="onEntryDrop($event, project)"
       >
         <button
           type="button"
           class="project-card"
           :class="{
             'is-active': project.id === activeProject?.id,
-            'is-archived': Boolean(project.archivedAt),
-            'is-default': isDefaultTodoProject(project)
+            'is-archived': Boolean(project.archivedAt)
           }"
           @click="selectProject(project)"
         >
           <span class="project-card__title">{{ project.title }}</span>
           <span class="project-card__meta">
-            <span v-if="isDefaultTodoProject(project)" class="project-card__tag">DEFAULT</span>
             <span v-if="project.archivedAt" class="project-card__tag is-archived">ARCHIVED</span>
             <span>{{ projectSummary(project).open }} OPEN / {{ projectSummary(project).total }}</span>
           </span>
@@ -286,6 +355,31 @@ function onProjectDrop(project: TodoProject, event: DragEvent): void {
 .project-entry {
   position: relative;
   flex: 0 0 auto;
+  cursor: grab;
+}
+
+.project-entry.is-dragging {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+
+.project-entry.is-drop-before::before,
+.project-entry.is-drop-after::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  height: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.project-entry.is-drop-before::before {
+  top: -1px;
+}
+
+.project-entry.is-drop-after::after {
+  bottom: -1px;
 }
 
 .project-card {

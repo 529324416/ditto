@@ -68,15 +68,18 @@ Sci-Fi 整合了参考图里的黑底点阵、白色描边大字、斜切 access
 Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO store 与本地文档，只替换呈现方式：
 
 - 任务页左侧新增竖向 `PROJECT` 栏：项目切换、新建、编辑名称/简介、删除、归档与查看归档项目都在这里
-- 每个 Workspace 至少有一个永久 `Default Project`，不能删除或归档
+- Project 全部由用户创建与命名，没有内置/受保护的默认 Project；删掉最后一个 Project 后主面板提示先建项目
+- Project 支持拖拽上下排序，顺序写入 `todos.json`
 - 每个 Project 独立存放自己的 Task / TaskGroup；切换 Project 会切换任务列表、统计与属性面板
 - Task / TaskGroup 可以直接拖拽到另一个 Project，子树会整体迁移；Project 栏在拖拽经过时会高亮；移动后可以立即继续拖拽，不会卡住拖拽状态
 - Project 归档后从活动列表移入 `ARCHIVED` 视图，任务只读；可随时 `RESTORE` 恢复编辑
-- 旧 schema 的 TODO 数据迁移后统一进入默认 Project（不承诺恢复旧结构）
+- 旧 schema 的 TODO 数据迁移后统一进入一个普通 Project（不承诺恢复旧结构）
 - 点击 `NEW TASK` / `NEW NODE` 打开 Modal；至少填写标题，Enter 添加，Esc 退出
 - Modal 顶部可在 `TASK` / `TASK GROUP` 之间切换；Task 有优先级与截止日期，TaskGroup 只有标题、备注和子节点
+- 新建的节点如果会被当前筛选藏起来（典型是空 TaskGroup），会自动清空筛选并滚动到新行
 - 从 Group 属性栏的 `ADD SUBTASK` 打开子级 Modal，type 仍可切换，因此 TaskGroup 可以继续嵌套 TaskGroup
 - 点击 Group 行会选中它并展开/折叠；折叠后子节点隐藏，Group 行保留类型标记和叶子任务总数；筛选生效时仍可手动折叠（改筛选会先统一展开一次）
+- Group 行不再显示文件夹图标，改用整行强调底色 + 主题色标题 + `GROUP` 标记来区分
 - Group 只负责结构，不写入也不派生完成状态；没有完成 checkbox，也没有 priority / dueDate
 - 拖拽行可排序；拖到 Group 中部进入该 Group，拖到行上/下边缘做前后排序，拖到根投放区移出 Group
 - 列表超过一屏时，把行拖到列表上下边缘会自动滚动，长列表可以一次拖到任意位置；根投放区是悬浮层，拖拽开始不会改变列表高度
@@ -115,7 +118,7 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - 数据按扁平节点列表存储，每个节点带 `projectId` 和 `parentId`；渲染时递归成树
 - `collection` 字段已在 schema 9 移除：分层统一用 Project + TaskGroup 表达，旧文档里的值在迁移时丢弃
 - 空 TaskGroup 会作为节点保留
-- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 9
+- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 10
 - Dashboard、Library 卡片和全局 ticker 使用真实任务统计，不再显示假数字；统计只覆盖未归档 Project
 
 ### Workspace / Data
@@ -219,7 +222,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / KANBAN 跳转
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v9 迁移链以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期）、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v10 迁移链以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的三条流程——Project Modal 的 Esc 两段式关闭（先取消删除确认、再关窗）、`OPEN` 筛选下完成任务后只读卡片仍然选中、KANBAN → EDIT 保留兼容筛选且只在会隐藏目标任务时重置。分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
@@ -329,7 +332,7 @@ Main process adapters + typed preload IPC
 - 当前只暴露 Business 与 Sci-Fi；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。
-- Tasks 现已支持 Project 外层分组；Project 与任务数据同存于 `todos.json` schema 9。
+- Tasks 现已支持 Project 外层分组；Project 与任务数据同存于 `todos.json` schema 10。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - 没有动态加载第三方模块，也没有 AI / 任意文件系统写入能力。
 - 已接入 electron-builder Windows NSIS 分发；当前构建未做代码签名。

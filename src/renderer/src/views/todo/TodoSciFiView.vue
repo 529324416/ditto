@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Folder,
   Plus,
   Search,
   Trash2,
@@ -107,7 +106,7 @@ const modalParentId = ref<string | null>(null)
 const modalParentTitle = ref<string | null>(null)
 
 function openRootModal(): void {
-  if (activeProjectArchived.value) return
+  if (!activeProject.value || activeProjectArchived.value) return
   modalParentId.value = null
   modalParentTitle.value = null
   modalOpen.value = true
@@ -220,6 +219,18 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
       <TodoProjectRail variant="scifi" />
 
       <main class="tsf-main" @dragover="onListDragOver">
+        <div v-if="!state.loaded" class="tsf-state">
+          <span>READING LOCAL DOCUMENT</span>
+          <strong>LOADING TASK MATRIX …</strong>
+        </div>
+
+        <div v-else-if="!activeProject" class="tsf-state tsf-state--empty">
+          <span>NO PROJECT / 00</span>
+          <strong>CREATE A PROJECT FIRST.</strong>
+          <p>用左侧的 NEW PROJECT 建一个项目；任务和分组都归属于项目。</p>
+        </div>
+
+        <template v-else>
         <div v-if="activeProjectArchived" class="tsf-archive-banner">
           <div>
             <span>ARCHIVED PROJECT / VIEW ONLY</span>
@@ -295,16 +306,12 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
         <p v-if="state.error" class="tsf-error">LOCAL DOCUMENT / {{ state.error }}</p>
 
-        <div v-if="!state.loaded" class="tsf-state">
-          <span>READING LOCAL DOCUMENT</span>
-          <strong>LOADING TASK MATRIX …</strong>
-        </div>
-
-        <template v-else-if="visibleRows.length">
+        <template v-if="visibleRows.length">
           <div ref="listRef" class="tsf-list">
             <div
               v-for="(row, index) in visibleRows"
               :key="row.node.id"
+              :data-node-id="row.node.id"
               class="tsf-row"
               :class="{
                 'is-group': isTodoGroup(row.node),
@@ -337,7 +344,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                   <ChevronRight v-if="row.collapsed" :size="14" :stroke-width="1.6" />
                   <ChevronDown v-else :size="14" :stroke-width="1.6" />
                 </button>
-                <span class="tsf-group-icon"><Folder :size="14" :stroke-width="1.4" /></span>
                 <div class="tsf-row__copy">
                   <div class="tsf-row__line">
                     <span class="tsf-row__title">{{ row.node.title }}</span>
@@ -351,7 +357,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                     {{ todoNotesPreview(row.node.notes) }}
                   </span>
                 </div>
-                <span class="tsf-row__state">GROUP</span>
+                <span class="tsf-row__state" aria-hidden="true" />
               </template>
 
               <template v-else>
@@ -454,6 +460,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <ArrowUpRight :size="11" :stroke-width="1.5" />
           </button>
         </div>
+        </template>
       </main>
 
       <aside class="tsf-side">
@@ -1826,14 +1833,19 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .tsf-row.is-group {
-  grid-template-columns: 26px 20px 24px minmax(0, 1fr) 48px 26px;
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
 }
 
 .tsf-row.is-group .tsf-row__title {
+  flex: 0 1 auto;
+  color: color-mix(in srgb, var(--accent) 58%, var(--text));
   font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.01em;
+}
+
+.tsf-row.is-group .tsf-row__meta {
+  margin-left: auto;
 }
 
 .tsf-expand {
@@ -1846,15 +1858,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
 .tsf-expand:hover {
   color: var(--text);
-}
-
-.tsf-group-icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--line-strong);
-  color: var(--accent);
-  place-items: center;
 }
 
 .tsf-group-badge {
@@ -2026,10 +2029,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 .tsf-row {
   position: relative;
   cursor: grab;
-}
-
-.tsf-row.is-group {
-  grid-template-columns: 26px 20px 24px minmax(0, 1fr) 48px 26px;
 }
 
 .tsf-row.is-dragging {

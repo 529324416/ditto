@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Folder,
   Plus,
   Search,
   Trash2,
@@ -107,7 +106,7 @@ const modalParentId = ref<string | null>(null)
 const modalParentTitle = ref<string | null>(null)
 
 function openRootModal(): void {
-  if (activeProjectArchived.value) return
+  if (!activeProject.value || activeProjectArchived.value) return
   modalParentId.value = null
   modalParentTitle.value = null
   modalOpen.value = true
@@ -223,6 +222,18 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
       <TodoProjectRail variant="business" />
 
       <main class="todo-main" @dragover="onListDragOver">
+        <div v-if="!state.loaded" class="todo-state">
+          <span>READING LOCAL DOCUMENT</span>
+          <strong>LOADING TASKS …</strong>
+        </div>
+
+        <div v-else-if="!activeProject" class="todo-state todo-state--empty">
+          <span>NO PROJECT / 00</span>
+          <strong>Create a project first.</strong>
+          <p>用左侧的 NEW PROJECT 建一个项目；任务和分组都归属于项目。</p>
+        </div>
+
+        <template v-else>
         <div v-if="activeProjectArchived" class="todo-archive-banner">
           <div>
             <span>ARCHIVED PROJECT / VIEW ONLY</span>
@@ -288,16 +299,12 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
         <p v-if="state.error" class="todo-error">LOCAL STORE / {{ state.error }}</p>
 
-        <div v-if="!state.loaded" class="todo-state">
-          <span>READING LOCAL DOCUMENT</span>
-          <strong>LOADING TASKS …</strong>
-        </div>
-
-        <template v-else-if="visibleRows.length">
+        <template v-if="visibleRows.length">
           <ul ref="listRef" class="todo-list">
             <li
               v-for="(row, index) in visibleRows"
               :key="row.node.id"
+              :data-node-id="row.node.id"
               class="todo-row"
               :class="{
                 'is-group': isTodoGroup(row.node),
@@ -328,10 +335,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                   <ChevronRight v-if="row.collapsed" :size="14" :stroke-width="1.6" />
                   <ChevronDown v-else :size="14" :stroke-width="1.6" />
                 </button>
-
-                <span class="todo-group-icon">
-                  <Folder :size="15" :stroke-width="1.4" />
-                </span>
 
                 <div class="todo-copy">
                   <div class="todo-line">
@@ -454,6 +457,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <ArrowUpRight :size="12" :stroke-width="1.5" />
           </button>
         </div>
+        </template>
       </main>
 
       <aside class="todo-side">
@@ -1863,11 +1867,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .todo-row.is-group {
-  background: color-mix(in srgb, var(--accent) 3.5%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
 }
 
 .todo-row.is-group .todo-title {
-  font-weight: 500;
+  flex: 0 1 auto;
+  color: color-mix(in srgb, var(--accent) 62%, var(--text));
+  font-weight: 600;
+}
+
+.todo-row.is-group .todo-meta {
+  margin-left: auto;
 }
 
 .todo-expand {
@@ -1881,16 +1891,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
 .todo-expand:hover {
   color: var(--text);
-}
-
-.todo-group-icon {
-  display: grid;
-  flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--line-strong);
-  color: var(--accent);
-  place-items: center;
 }
 
 .todo-group-badge {

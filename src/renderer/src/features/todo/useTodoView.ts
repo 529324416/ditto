@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   isTodoGroup,
   isTodoTask,
@@ -34,6 +34,11 @@ export interface TodoDropTarget {
 interface FilteredNode {
   node: TodoNode
   children: FilteredNode[]
+}
+
+function cssEscape(value: string): string {
+  const escape = (globalThis as { CSS?: { escape?: (input: string) => string } }).CSS?.escape
+  return escape ? escape(value) : value.replace(/["\\]/g, '\\$&')
 }
 
 export function useTodoView() {
@@ -381,7 +386,18 @@ export function useTodoView() {
       formError.value = 'Task title cannot be empty.'
       return false
     }
+    // A new group has no task attributes and no descendants yet, so an active
+    // status / priority / text filter can hide it completely; a new task can be
+    // hidden by a priority or text filter too. Creating something invisible reads
+    // as a failure, so drop the filter and scroll the new row into view.
+    if (!visibleRows.value.some((row) => row.node.id === node.id)) {
+      store.resetFilter()
+    }
     selectedId.value = node.id
+    void nextTick(() => {
+      const row = listRef.value?.querySelector(`[data-node-id="${cssEscape(node.id)}"]`)
+      row?.scrollIntoView({ block: 'nearest' })
+    })
     return true
   }
 

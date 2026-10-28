@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Archive, RotateCcw, Trash2, X } from '@lucide/vue'
-import {
-  isDefaultTodoProject,
-  type NewProjectInput,
-  type TodoProject
-} from '@renderer/features/todo/model'
+import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
 
 const props = defineProps<{
   open: boolean
@@ -29,7 +25,6 @@ const titleInput = ref<HTMLInputElement | null>(null)
 
 const isEditing = computed(() => Boolean(props.project))
 const isArchived = computed(() => Boolean(props.project?.archivedAt))
-const isDefault = computed(() => Boolean(props.project && isDefaultTodoProject(props.project)))
 
 function reset(): void {
   title.value = props.project?.title ?? ''
@@ -56,7 +51,6 @@ function submit(): void {
 }
 
 function requestArchive(): void {
-  if (isDefault.value) return
   emit('archive')
 }
 
@@ -65,7 +59,6 @@ function requestRestore(): void {
 }
 
 function requestDelete(): void {
-  if (isDefault.value) return
   if (!confirmingDelete.value) {
     confirmingDelete.value = true
     return
@@ -147,11 +140,6 @@ onBeforeUnmount(() => {
             <p>This project is archived. Its tasks are read-only until it is restored.</p>
           </div>
 
-          <div v-if="isDefault" class="todo-project-modal__notice">
-            <span>DEFAULT PROJECT</span>
-            <p>The default project is permanent. It cannot be archived or deleted.</p>
-          </div>
-
           <label class="todo-project-modal__field">
             <span>PROJECT NAME <em>REQUIRED</em></span>
             <input
@@ -206,8 +194,7 @@ onBeforeUnmount(() => {
                 v-else
                 type="button"
                 class="todo-project-modal__archive"
-                :disabled="isDefault"
-                :title="isDefault ? 'The default project cannot be archived' : 'Archive project'"
+                title="Archive project"
                 @click="requestArchive"
               >
                 <Archive :size="12" :stroke-width="1.6" />
@@ -216,8 +203,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="todo-project-modal__delete-text"
-                :disabled="isDefault"
-                :title="isDefault ? 'The default project cannot be deleted' : 'Delete project'"
+                title="Delete project"
                 @click="requestDelete"
               >
                 <Trash2 :size="12" :stroke-width="1.6" />

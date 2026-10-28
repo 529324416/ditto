@@ -1,9 +1,7 @@
 import { computed, reactive } from 'vue'
 import {
-  DEFAULT_TODO_PROJECT_ID,
   createTodoId,
   defaultTodoFilterState,
-  isDefaultTodoProject,
   isTodoDueToday,
   isTodoGroup,
   isTodoOverdue,
@@ -28,7 +26,7 @@ export interface TodoState {
   projects: TodoProject[]
   items: TodoNode[]
   filter: TodoFilterState
-  activeProjectId: string
+  activeProjectId: string | null
   showArchivedProjects: boolean
   loaded: boolean
   loading: boolean
@@ -57,7 +55,7 @@ const state = reactive<TodoState>({
   projects: [],
   items: [],
   filter: defaultTodoFilterState(),
-  activeProjectId: DEFAULT_TODO_PROJECT_ID,
+  activeProjectId: null,
   showArchivedProjects: false,
   loaded: false,
   loading: false,
@@ -78,9 +76,11 @@ const archivedProjects = computed(() =>
   state.projects.filter((project) => Boolean(project.archivedAt))
 )
 
-const activeProject = computed(
-  () => projectById.value.get(state.activeProjectId) ?? state.projects[0] ?? null
-)
+const activeProject = computed(() => {
+  const byId = state.activeProjectId ? projectById.value.get(state.activeProjectId) : undefined
+  if (byId) return byId
+  return state.projects.find((project) => !project.archivedAt) ?? null
+})
 
 const activeProjectArchived = computed(() => Boolean(activeProject.value?.archivedAt))
 
@@ -178,7 +178,7 @@ const projectStats = computed(() => {
 })
 
 const activeProjectStats = computed(
-  () => projectStats.value.get(state.activeProjectId) ?? emptyStats()
+  () => projectStats.value.get(state.activeProjectId ?? '') ?? emptyStats()
 )
 
 // Dashboard/ticker metrics cover open (non-archived) projects only.
@@ -242,14 +242,19 @@ export function hydrateTodoStore(): Promise<void> {
       state.projects = document.projects
       state.items = document.items
       state.filter = document.filter
-      state.activeProjectId = defaultProjectId(document.projects)
-      state.showArchivedProjects = false
+      const hasActiveProject = document.projects.some((project) => !project.archivedAt)
+      const hasArchivedProject = document.projects.some((project) => Boolean(project.archivedAt))
+      state.activeProjectId = hasActiveProject
+        ? initialProjectId(document.projects)
+        : (document.projects[0]?.id ?? null)
+      // A workspace with only archived projects opens straight into that view.
+      state.showArchivedProjects = !hasActiveProject && hasArchivedProject
       state.error = null
     } catch (error) {
       state.projects = []
       state.items = []
       state.filter = defaultTodoFilterState()
-      state.activeProjectId = DEFAULT_TODO_PROJECT_ID
+      state.activeProjectId = null
       state.showArchivedProjects = false
       state.error = errorMessage(error)
     } finally {
@@ -288,7 +293,7 @@ export async function reloadTodoStore(): Promise<void> {
   state.projects = []
   state.items = []
   state.filter = defaultTodoFilterState()
-  state.activeProjectId = DEFAULT_TODO_PROJECT_ID
+  state.activeProjectId = null
   state.showArchivedProjects = false
   state.loaded = false
   state.loading = false
@@ -298,14 +303,12 @@ export async function reloadTodoStore(): Promise<void> {
   await hydrateTodoStore()
 }
 
-function defaultProjectId(projects: readonly TodoProject[]): string {
-  const defaultProject = projects.find(isDefaultTodoProject)
-  if (defaultProject) return defaultProject.id
-  return projects.find((project) => !project.archivedAt)?.id ?? DEFAULT_TODO_PROJECT_ID
+function initialProjectId(projects: readonly TodoProject[]): string | null {
+  return projects.find((project) => !project.archivedAt)?.id ?? null
 }
 
-function fallbackProjectId(): string {
-  return defaultProjectId(state.projects)
+function fallbackProjectId(): string | null {
+  return state.projects.find((project) => !project.archivedAt)?.id ?? null
 }
 
 function isProjectArchived(projectId: string): boolean {
@@ -350,6 +353,29 @@ export function createProject(input: NewProjectInput): TodoProject | null {
   return project
 }
 
+/**
+ * Reorders projects. The `projects` array order is the persisted order, so this
+ * only moves one entry; every task stays attached to its project id.
+ */
+export function moveProject(id: string, beforeId: string | null = null): boolean {
+  const project = projectById.value.get(id)
+  if (!project) return false
+  if (beforeId === id) return true
+
+  const before = beforeId ? projectById.value.get(beforeId) : null
+  const rest = state.projects.filter((candidate) => candidate.id !== id)
+  if (before) {
+    const index = rest.findIndex((candidate) => candidate.id === before.id)
+    if (index >= 0) rest.splice(index, 0, project)
+    else rest.push(project)
+  } else {
+    rest.push(project)
+  }
+  state.projects = rest
+  scheduleSave()
+  return true
+}
+
 export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   const project = projectById.value.get(id)
   if (!project) return false
@@ -369,7 +395,7 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
 
 export function archiveProject(id: string): boolean {
   const project = projectById.value.get(id)
-  if (!project || isDefaultTodoProject(project) || project.archivedAt) return false
+  if (!project || project.archivedAt) return false
 
   project.archivedAt = new Date().toISOString()
   project.updatedAt = project.archivedAt
@@ -392,7 +418,7 @@ export function restoreProject(id: string): boolean {
 
 export function removeProject(id: string): boolean {
   const project = projectById.value.get(id)
-  if (!project || isDefaultTodoProject(project)) return false
+  if (!project) return false
 
   const removedNodeIds = new Set(
     state.items.filter((node) => node.projectId === id).map((node) => node.id)
@@ -708,6 +734,7 @@ export function useTodoStore(): {
   expandAllGroups: typeof expandAllGroups
   createProject: typeof createProject
   updateProject: typeof updateProject
+  moveProject: typeof moveProject
   archiveProject: typeof archiveProject
   restoreProject: typeof restoreProject
   removeProject: typeof removeProject
@@ -746,6 +773,7 @@ export function useTodoStore(): {
     expandAllGroups,
     createProject,
     updateProject,
+    moveProject,
     archiveProject,
     restoreProject,
     removeProject,
