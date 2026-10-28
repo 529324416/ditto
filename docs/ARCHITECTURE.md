@@ -362,11 +362,12 @@ Tag system (schema 11–13):
 - `SINGLE` projects render the same pickers, but choosing another tag replaces the current one and
   clicking the active tag clears it; saving a project as `SINGLE` trims existing tasks to their first
   tag, so the invariant holds for old data
-- row chips render before the task title (larger than the old title-line tags) and cap at three with
-  a `+n` overflow marker; the detail panel and completed card show the full set
-- the project modal owns the `TAG TEMPLATE` selector; `TodoTagTemplateModal` is a separate modal
-  (template list + editor) opened from `MANAGE`, with duplicate-to-custom, add/remove tags, the
-  `IconPicker` and the fixed palette
+- row chips render before the task title as 19px chips with 9px labels and cap at three with a `+n`
+  overflow marker; the detail panel and completed card show the full set
+- the project modal owns the `TAG TEMPLATE` selector and the `TAG MODE` toggle;
+  `TodoTagTemplateModal` is a separate modal (template list + editor) opened from `MANAGE`, with
+  duplicate-to-custom, add/remove tags, the `IconPicker`, the fixed palette and the template's
+  reference `SINGLE` / `MULTIPLE` setting
 - task tagging: `TodoTaskModal` offers the project template's tags when creating a task, the task
   detail panel toggles them (`TodoTagEditor` → `setTaskTags`), and rows show a compact strip
   (`TodoTagStrip`, max three + overflow count). Completed tasks keep their tags read-only

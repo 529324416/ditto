@@ -221,7 +221,7 @@ npm run test        # 纯逻辑单元测试（tsc + node:test）
 npm run build       # 生成 out/ 产物
 npm run start       # 预览构建产物
 npm run qa:shots    # 启动 out/ 产物截图 + 检查渲染层错误
-npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Project / 图标池 / tag 模板
+npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Project / 图标池 / tag
 ```
 
 > 开发模式下 Chromium 的 profile 会写到项目根目录的 `.ditto-data/`，方便隔离和清理。
