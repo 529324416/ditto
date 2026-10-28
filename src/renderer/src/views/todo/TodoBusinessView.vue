@@ -63,9 +63,12 @@ const {
   selectNode,
   toggleGroup,
   draggingId,
+  draggingIsNested,
+  listRef,
   dropTarget,
   startDrag,
   dragOverRow,
+  onListDragOver,
   dropOnRow,
   dragOverRoot,
   dropOnRoot,
@@ -219,7 +222,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
     <div class="todo-biz__layout">
       <TodoProjectRail variant="business" />
 
-      <main class="todo-main">
+      <main class="todo-main" @dragover="onListDragOver">
         <div v-if="activeProjectArchived" class="todo-archive-banner">
           <div>
             <span>ARCHIVED PROJECT / VIEW ONLY</span>
@@ -291,7 +294,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
         </div>
 
         <template v-else-if="visibleRows.length">
-          <ul class="todo-list">
+          <ul ref="listRef" class="todo-list">
             <li
               v-for="(row, index) in visibleRows"
               :key="row.node.id"
@@ -406,7 +409,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
           </div>
 
           <div
-            v-if="draggingId"
+            v-if="draggingId && draggingIsNested"
             class="todo-root-drop"
             :class="{ 'is-over': dropTarget?.mode === 'root' }"
             @dragover.prevent="dragOverRoot"
@@ -997,6 +1000,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .todo-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2096,12 +2100,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .todo-root-drop {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
   display: flex;
   gap: 6px 12px;
   align-items: baseline;
-  margin-top: 8px;
-  padding: 11px 12px;
+  padding: 10px 12px;
   border: 1px dashed var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;

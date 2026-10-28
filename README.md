@@ -76,9 +76,10 @@ Tasks 是第一个真实功能模块。Business 与 Sci-Fi 共用同一份 TODO 
 - 点击 `NEW TASK` / `NEW NODE` 打开 Modal；至少填写标题，Enter 添加，Esc 退出
 - Modal 顶部可在 `TASK` / `TASK GROUP` 之间切换；Task 有优先级与截止日期，TaskGroup 只有标题、备注和子节点
 - 从 Group 属性栏的 `ADD SUBTASK` 打开子级 Modal，type 仍可切换，因此 TaskGroup 可以继续嵌套 TaskGroup
-- 点击 Group 行会选中它并展开/折叠；折叠后子节点隐藏，Group 行保留类型标记和叶子任务总数
+- 点击 Group 行会选中它并展开/折叠；折叠后子节点隐藏，Group 行保留类型标记和叶子任务总数；筛选生效时仍可手动折叠（改筛选会先统一展开一次）
 - Group 只负责结构，不写入也不派生完成状态；没有完成 checkbox，也没有 priority / dueDate
 - 拖拽行可排序；拖到 Group 中部进入该 Group，拖到行上/下边缘做前后排序，拖到根投放区移出 Group
+- 列表超过一屏时，把行拖到列表上下边缘会自动滚动，长列表可以一次拖到任意位置；根投放区是悬浮层，拖拽开始不会改变列表高度
 - Group 不能被拖进自己的后代；拖拽只改 `parentId` 和兄弟顺序，子树会跟随移动
 - 拖出 Group 后节点成为根任务；拖入 Group 后归入该 Group 的分支
 - 筛选栏：字符串、完成状态、优先级可组合过滤；Group 只在自身或后代命中时显示

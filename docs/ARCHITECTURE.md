@@ -348,7 +348,11 @@ Moving and ordering:
 - rows are HTML5 draggable
 - dropping on the upper/lower edge of a row orders before/after it within that row's parent
 - dropping on the middle band of a Group moves the node inside that Group
-- the root drop zone detaches a node back to root
+- the root drop zone detaches a node back to root; it is an absolutely positioned overlay that only
+  appears while a nested node is dragged, so starting a drag never shrinks or reflows the list
+- dragging near the list's top or bottom edge scrolls it (`onListDragOver`), which is what makes a
+  long list reorderable in one gesture; Chromium's own auto-scroll stops working once the pointer
+  leaves the scroll container, so the list handles it explicitly
 - `moveNode` changes only `parentId` plus the flat sibling position; the subtree follows automatically
 - `canMoveNode` rejects self/descendant targets, so a Group can never be moved into its own subtree
 - only Groups can be parents; the moved node follows its new branch
@@ -588,7 +592,8 @@ Filtering:
 - status: ALL / OPEN / DONE
 - priority: ALL / HIGH / NORMAL / LOW
 - groups appear when their own text matches or when a descendant matches
-- active filters auto-expand groups so matching descendants remain visible
+- changing a filter expands every Group once (`expandAllGroups`), so matches are visible immediately;
+  after that a Group can still be collapsed manually while the filter stays active
 - filter state lives at the document root as `filter: { status, priority, query }`
 - the store is the single source of truth for filters; `useTodoView` exposes computed bindings and writes changes back through `updateFilter`
 - the document filter is restored on app start and when switching Workspace

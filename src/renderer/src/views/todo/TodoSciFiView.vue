@@ -63,9 +63,12 @@ const {
   selectNode,
   toggleGroup,
   draggingId,
+  draggingIsNested,
+  listRef,
   dropTarget,
   startDrag,
   dragOverRow,
+  onListDragOver,
   dropOnRow,
   dragOverRoot,
   dropOnRoot,
@@ -216,7 +219,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
     <div class="tsf-grid">
       <TodoProjectRail variant="scifi" />
 
-      <main class="tsf-main">
+      <main class="tsf-main" @dragover="onListDragOver">
         <div v-if="activeProjectArchived" class="tsf-archive-banner">
           <div>
             <span>ARCHIVED PROJECT / VIEW ONLY</span>
@@ -298,7 +301,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
         </div>
 
         <template v-else-if="visibleRows.length">
-          <div class="tsf-list">
+          <div ref="listRef" class="tsf-list">
             <div
               v-for="(row, index) in visibleRows"
               :key="row.node.id"
@@ -402,7 +405,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
           </div>
 
           <div
-            v-if="draggingId"
+            v-if="draggingId && draggingIsNested"
             class="tsf-root-drop"
             :class="{ 'is-over': dropTarget?.mode === 'root' }"
             @dragover.prevent="dragOverRoot"
@@ -1001,6 +1004,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .tsf-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2059,12 +2063,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .tsf-root-drop {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
   display: flex;
   gap: 6px 12px;
   align-items: baseline;
-  margin-top: 8px;
-  padding: 10px;
+  padding: 9px 10px;
   border: 1px dashed var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 94%, var(--bg));
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 7px;

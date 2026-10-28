@@ -56,6 +56,7 @@ export function useTodoView() {
   })
 
   const selectedId = ref<string | null>(null)
+  const listRef = ref<HTMLElement | null>(null)
   const formError = ref<string | null>(null)
   const draggingId = ref<string | null>(null)
   const dropTarget = ref<TodoDropTarget | null>(null)
@@ -134,8 +135,9 @@ export function useTodoView() {
       const node = filtered.node
       const group =
         isTodoGroup(node) && groupStats.get(node.id) ? groupStats.get(node.id) : undefined
-      const collapsed =
-        isTodoGroup(node) && !filtersActive.value && store.isNodeCollapsed(node.id)
+      // Collapsing is a user action and stays available while filters are active;
+      // filters only expand groups when they change (see the watcher below).
+      const collapsed = isTodoGroup(node) && store.isNodeCollapsed(node.id)
       rows.push({
         node,
         depth,
@@ -205,6 +207,15 @@ export function useTodoView() {
   })
 
   watch(
+    () => `${state.filter.status}|${state.filter.priority}|${state.filter.query}`,
+    () => {
+      // A filter change reveals matches once; after that the user can collapse a
+      // group again even while the filter stays active.
+      store.expandAllGroups()
+    }
+  )
+
+  watch(
     () => store.state.activeProjectId,
     () => {
       selectedId.value = null
@@ -248,6 +259,36 @@ export function useTodoView() {
       event.dataTransfer.setData('application/x-ditto-todo', id)
     }
   }
+
+  /**
+   * Scrolls a long list while a row is dragged near its top or bottom edge.
+   * Chromium only auto-scrolls when the pointer stays inside the scrollable
+   * element, which is not the case once the drag hint covers the list bottom.
+   */
+  function onListDragOver(event: DragEvent): void {
+    if (!draggingId.value) return
+    const list = listRef.value
+    if (!list) return
+    const maxScroll = list.scrollHeight - list.clientHeight
+    if (maxScroll <= 0) return
+
+    const rect = list.getBoundingClientRect()
+    const edge = 48
+    let step = 0
+    if (event.clientY < rect.top + edge) {
+      step = -Math.ceil((rect.top + edge - event.clientY) / 5)
+    } else if (event.clientY > rect.bottom - edge) {
+      step = Math.ceil((event.clientY - (rect.bottom - edge)) / 5)
+    }
+    if (step === 0) return
+    list.scrollTop = Math.min(maxScroll, Math.max(0, list.scrollTop + step))
+  }
+
+  const draggingIsNested = computed(() => {
+    const id = draggingId.value
+    if (!id) return false
+    return Boolean(store.nodeById.value.get(id)?.parentId)
+  })
 
   function dragOverRow(event: DragEvent, row: TodoRow): void {
     const id = draggingId.value
@@ -466,9 +507,12 @@ export function useTodoView() {
     selectNode,
     toggleGroup,
     draggingId,
+    draggingIsNested,
+    listRef,
     dropTarget,
     startDrag,
     dragOverRow,
+    onListDragOver,
     dropOnRow,
     dragOverRoot,
     dropOnRoot,

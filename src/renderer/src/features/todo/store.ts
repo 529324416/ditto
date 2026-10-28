@@ -668,6 +668,12 @@ export function isNodeCollapsed(id: string): boolean {
   return collapsedIds.has(id)
 }
 
+/** Expands every group; used when the filter changes so matches stay visible. */
+export function expandAllGroups(): void {
+  if (collapsedIds.size === 0) return
+  collapsedIds.clear()
+}
+
 function taskNodes(): TodoTask[] {
   return state.items.filter(isTodoTask)
 }
@@ -699,6 +705,7 @@ export function useTodoStore(): {
   toggleGroupCollapsed: typeof toggleGroupCollapsed
   isGroupCollapsed: typeof isGroupCollapsed
   isNodeCollapsed: typeof isNodeCollapsed
+  expandAllGroups: typeof expandAllGroups
   createProject: typeof createProject
   updateProject: typeof updateProject
   archiveProject: typeof archiveProject
@@ -736,6 +743,7 @@ export function useTodoStore(): {
     toggleGroupCollapsed,
     isGroupCollapsed,
     isNodeCollapsed,
+    expandAllGroups,
     createProject,
     updateProject,
     archiveProject,
