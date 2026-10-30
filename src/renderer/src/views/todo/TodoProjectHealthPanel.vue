@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 import type { ProjectHealthSnapshot } from '@renderer/features/todo/health/model'
+import { projectHealthTrend } from '@renderer/features/todo/health/store'
 
 const props = defineProps<{
   health: ProjectHealthSnapshot | null
@@ -9,6 +12,32 @@ const props = defineProps<{
 function levelStyle(score: number | null): Record<string, string> {
   return { '--health-level': `${score ?? 0}%` }
 }
+
+const trend = computed(() =>
+  props.health ? projectHealthTrend(props.health.projectId) : null
+)
+
+// 5 → two up arrows, 4 → one up, 3 → none, 2 → one down, 1 → two down.
+const arrowCount = computed(() => {
+  switch (trend.value?.level) {
+    case 5:
+      return 2
+    case 4:
+      return 1
+    case 2:
+      return -1
+    case 1:
+      return -2
+    default:
+      return 0
+  }
+})
+
+const trendTitle = computed(() => {
+  if (!trend.value) return '7D TREND · NEEDS TODAY AND ONE EARLIER DAY'
+  const sign = trend.value.change > 0 ? '+' : ''
+  return `7D TREND · ${sign}${trend.value.change} PTS VS PRIOR AVG · ${trend.value.samples} DAYS`
+})
 </script>
 
 <template>
@@ -27,7 +56,30 @@ function levelStyle(score: number | null): Record<string, string> {
         <strong class="project-health__score">
           {{ props.health?.overall ?? '—' }}<em v-if="props.health?.overall != null">/100</em>
         </strong>
-        <span class="project-health__label">OVERALL</span>
+        <div class="project-health__score-side">
+          <span class="project-health__label">OVERALL</span>
+          <span
+            v-if="props.health"
+            class="project-health__trend"
+            :class="{ 'is-up': arrowCount > 0, 'is-down': arrowCount < 0 }"
+            :title="trendTitle"
+            :aria-label="trendTitle"
+            role="img"
+          >
+            <ArrowUp
+              v-for="index in Math.max(0, arrowCount)"
+              :key="`up-${index}`"
+              :size="16"
+              :stroke-width="2.4"
+            />
+            <ArrowDown
+              v-for="index in Math.max(0, -arrowCount)"
+              :key="`down-${index}`"
+              :size="16"
+              :stroke-width="2.4"
+            />
+          </span>
+        </div>
       </div>
       <div class="project-health__bar">
         <span :style="{ width: `${props.health?.overall ?? 0}%` }" />
@@ -102,8 +154,32 @@ function levelStyle(score: number | null): Record<string, string> {
 .project-health__score-row {
   display: flex;
   gap: 9px;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
+}
+
+.project-health__score-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-end;
+  padding-top: 3px;
+}
+
+.project-health__trend {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  min-height: 17px;
+  color: var(--text-faint);
+}
+
+.project-health__trend.is-up {
+  color: var(--health-high);
+}
+
+.project-health__trend.is-down {
+  color: var(--health-low);
 }
 
 .project-health__score {

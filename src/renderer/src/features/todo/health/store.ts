@@ -3,15 +3,20 @@ import { localDateISO, type TodoNode, type TodoProject } from '../model'
 import {
   DEFAULT_HEALTH_WEIGHTS,
   applyCompletionDelta,
+  calculateProjectHealthTrend,
   calculateWorkspaceHealth,
   pruneCompletionDays,
+  pruneHealthDays,
   sanitizeHealthWeights,
   sanitizeTodoHealthDocument,
   seedCompletionDays,
   timestampDate,
+  upsertHealthDay,
   type HealthWeights,
   type ProjectHealthSnapshot,
+  type ProjectHealthTrend,
   type TodoCompletionDay,
+  type TodoHealthDay,
   type TodoHealthDocument
 } from './model'
 import { loadTodoHealth, saveTodoHealth } from './repository'
@@ -22,6 +27,7 @@ export interface TodoHealthState {
   saving: boolean
   error: string | null
   completionDays: TodoCompletionDay[]
+  healthDays: TodoHealthDay[]
   weights: HealthWeights
   snapshots: Record<string, ProjectHealthSnapshot>
   lastCalculatedOn: string | null
@@ -33,6 +39,7 @@ const state = reactive<TodoHealthState>({
   saving: false,
   error: null,
   completionDays: [],
+  healthDays: [],
   weights: { ...DEFAULT_HEALTH_WEIGHTS },
   snapshots: {},
   lastCalculatedOn: null
@@ -41,16 +48,25 @@ const state = reactive<TodoHealthState>({
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let saving = false
 let saveQueued = false
+let clock: ReturnType<typeof setInterval> | null = null
+let lastProjects: readonly TodoProject[] = []
+let lastNodes: readonly TodoNode[] = []
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/**
+ * Recomputes the in-memory snapshots and folds the current overall scores into
+ * today's history entry. Returns true when the stored history changed.
+ */
 function refreshSnapshots(
   projects: readonly TodoProject[],
   nodes: readonly TodoNode[],
   today: string
-): void {
+): boolean {
+  lastProjects = projects
+  lastNodes = nodes
   state.snapshots = calculateWorkspaceHealth(
     projects,
     nodes,
@@ -59,6 +75,17 @@ function refreshSnapshots(
     state.weights
   )
   state.lastCalculatedOn = today
+
+  const scores: Record<string, number> = {}
+  for (const project of projects) {
+    if (project.archivedAt) continue
+    const overall = state.snapshots[project.id]?.overall
+    if (typeof overall === 'number') scores[project.id] = overall
+  }
+  const nextDays = upsertHealthDay(pruneHealthDays(state.healthDays, today), today, scores)
+  const changed = JSON.stringify(nextDays) !== JSON.stringify(state.healthDays)
+  state.healthDays = nextDays
+  return changed
 }
 
 function scheduleSave(): void {
@@ -83,6 +110,10 @@ async function persist(): Promise<void> {
     const document: TodoHealthDocument = {
       seeded: true,
       completionDays: state.completionDays.map((day) => ({
+        date: day.date,
+        byProject: { ...day.byProject }
+      })),
+      healthDays: state.healthDays.map((day) => ({
         date: day.date,
         byProject: { ...day.byProject }
       })),
@@ -117,11 +148,13 @@ export async function hydrateTodoHealth(
     const document = stored ?? {
       seeded: false,
       completionDays: [],
+      healthDays: [],
       weights: { ...DEFAULT_HEALTH_WEIGHTS },
       lastCalculatedOn: null
     }
     const beforePrune = document.completionDays.length
     state.completionDays = pruneCompletionDays(document.completionDays, today)
+    state.healthDays = pruneHealthDays(document.healthDays, today)
     state.weights = sanitizeHealthWeights(document.weights)
     state.lastCalculatedOn = document.lastCalculatedOn
     if (!document.seeded) {
@@ -129,7 +162,7 @@ export async function hydrateTodoHealth(
     }
     const dateChanged = state.lastCalculatedOn !== today
     const seedsCurrentCompleteTasks = !hadDocument || !document.seeded
-    refreshSnapshots(projects, nodes, today)
+    const historyChanged = refreshSnapshots(projects, nodes, today)
     state.loaded = true
     state.error = null
 
@@ -137,6 +170,7 @@ export async function hydrateTodoHealth(
       seedsCurrentCompleteTasks ||
       dateChanged ||
       !hadDocument ||
+      historyChanged ||
       beforePrune !== state.completionDays.length
     ) {
       await persist()
@@ -145,6 +179,7 @@ export async function hydrateTodoHealth(
     state.error = errorMessage(error)
     // A corrupt health document must not make the whole TODO module unusable.
     state.completionDays = pruneCompletionDays(seedCompletionDays(nodes), today)
+    state.healthDays = []
     state.weights = sanitizeHealthWeights(undefined)
     refreshSnapshots(projects, nodes, today)
     state.loaded = true
@@ -165,8 +200,8 @@ export function notifyTodoHealthDataChanged(
   if (!state.loaded) return
   const today = localDateISO()
   const previousDate = state.lastCalculatedOn
-  refreshSnapshots(projects, nodes, today)
-  if (previousDate !== today) scheduleSave()
+  const historyChanged = refreshSnapshots(projects, nodes, today)
+  if (previousDate !== today || historyChanged) scheduleSave()
 }
 
 export function recordTodoCompletion(projectId: string, date: string): void {
@@ -213,6 +248,7 @@ export function resetTodoHealth(): void {
   state.saving = false
   state.error = null
   state.completionDays = []
+  state.healthDays = []
   state.weights = { ...DEFAULT_HEALTH_WEIGHTS }
   state.snapshots = {}
   state.lastCalculatedOn = null
@@ -235,4 +271,24 @@ export function useTodoHealth(): TodoHealthState {
 
 export function projectHealth(projectId: string): ProjectHealthSnapshot | null {
   return state.snapshots[projectId] ?? null
+}
+
+/** Recency-weighted 7-day trend for one Project, or null with < 2 samples. */
+export function projectHealthTrend(projectId: string): ProjectHealthTrend | null {
+  return calculateProjectHealthTrend(state.healthDays, projectId, localDateISO())
+}
+
+/**
+ * Keeps the daily history correct when the app stays open across midnight.
+ * Recomputes only when the local date moved past the last calculation.
+ */
+export function startTodoHealthClock(): void {
+  if (clock) return
+  clock = setInterval(() => {
+    if (!state.loaded) return
+    const today = localDateISO()
+    if (state.lastCalculatedOn === today) return
+    const historyChanged = refreshSnapshots(lastProjects, lastNodes, today)
+    if (historyChanged) scheduleSave()
+  }, 60_000)
 }

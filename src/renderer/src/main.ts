@@ -21,6 +21,7 @@ import App from './App.vue'
 import router from './router'
 import { hydrateAppearance } from './stores/appearance'
 import { hydrateTodoStore, flushTodoStore, reloadTodoStore } from './features/todo/store'
+import { startTodoHealthClock } from './features/todo/health/store'
 import { startWorkerRuntime } from './workers/runtime'
 import { startNoticeBridge } from './stores/notices'
 import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
@@ -44,6 +45,7 @@ async function bootstrap(): Promise<void> {
   })
   await hydrateWorkspaceStore()
   await hydrateTodoStore()
+  startTodoHealthClock()
   startNoticeBridge()
 
   const app = createApp(App)

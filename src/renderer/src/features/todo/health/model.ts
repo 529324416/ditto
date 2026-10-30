@@ -7,10 +7,14 @@ import {
 } from '../model'
 
 export const TODO_HEALTH_DOCUMENT_KEY = 'todo-health'
-export const TODO_HEALTH_SCHEMA_VERSION = 1
+// Schema 2 adds the bounded per-Project overall-score history used by the 7-day
+// trend indicator. Schema 1 documents load with an empty history.
+export const TODO_HEALTH_SCHEMA_VERSION = 2
 export const TODO_HEALTH_FORMULA_VERSION = 2
 /** Kept well beyond the 14-day trend window; bounded for document size. */
 export const TODO_COMPLETION_RETENTION_DAYS = 400
+/** One week of daily overall scores, today included. */
+export const TODO_HEALTH_HISTORY_DAYS = 7
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -54,6 +58,22 @@ export interface TodoCompletionDay {
   byProject: Record<string, number>
 }
 
+/** One day of stored 0–100 overall scores, one entry per active Project. */
+export interface TodoHealthDay {
+  date: string
+  byProject: Record<string, number>
+}
+
+export type HealthTrendLevel = 1 | 2 | 3 | 4 | 5
+
+export interface ProjectHealthTrend {
+  level: HealthTrendLevel
+  /** Today's score minus the recency-weighted average of the week. */
+  change: number
+  /** Recorded days inside the trailing week (today included). */
+  samples: number
+}
+
 export type HealthRawValue = number | string | null
 export type HealthRaw = Record<string, HealthRawValue>
 
@@ -80,6 +100,7 @@ export interface ProjectHealthSnapshot {
 export interface TodoHealthDocument {
   seeded: boolean
   completionDays: TodoCompletionDay[]
+  healthDays: TodoHealthDay[]
   weights: HealthWeights
   lastCalculatedOn: string | null
 }
@@ -88,6 +109,7 @@ export function createEmptyTodoHealthDocument(): TodoHealthDocument {
   return {
     seeded: false,
     completionDays: [],
+    healthDays: [],
     weights: { ...DEFAULT_HEALTH_WEIGHTS },
     lastCalculatedOn: null
   }
@@ -202,6 +224,112 @@ export function pruneCompletionDays(
   if (!isDateOnly(today)) return sanitizeCompletionDays(days)
   const cutoff = addHealthDays(today, -TODO_COMPLETION_RETENTION_DAYS)
   return sanitizeCompletionDays(days).filter((day) => day.date >= cutoff)
+}
+
+function normalizeHealthScores(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object') return {}
+  const result: Record<string, number> = {}
+  for (const [projectId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (projectId.length === 0 || projectId.length > 120) continue
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) continue
+    result[projectId] = Math.max(0, Math.min(100, Math.round(raw)))
+  }
+  return result
+}
+
+export function sanitizeHealthDays(value: unknown): TodoHealthDay[] {
+  if (!Array.isArray(value)) return []
+  const merged = new Map<string, Record<string, number>>()
+
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') continue
+    const candidate = entry as { date?: unknown; byProject?: unknown }
+    if (!isDateOnly(candidate.date)) continue
+    const scores = normalizeHealthScores(candidate.byProject)
+    if (Object.keys(scores).length === 0) continue
+    const bucket = merged.get(candidate.date) ?? {}
+    Object.assign(bucket, scores)
+    merged.set(candidate.date, bucket)
+  }
+
+  return [...merged.entries()]
+    .map(([date, byProject]) => ({ date, byProject }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Keeps the trailing week only, today included. */
+export function pruneHealthDays(
+  days: readonly TodoHealthDay[],
+  today: string
+): TodoHealthDay[] {
+  if (!isDateOnly(today)) return sanitizeHealthDays(days)
+  const cutoff = addHealthDays(today, -(TODO_HEALTH_HISTORY_DAYS - 1))
+  return sanitizeHealthDays(days).filter((day) => day.date >= cutoff && day.date <= today)
+}
+
+/** Replaces the scores of one recorded day; an empty score set drops the day. */
+export function upsertHealthDay(
+  days: readonly TodoHealthDay[],
+  date: string,
+  scores: Record<string, number>
+): TodoHealthDay[] {
+  if (!isDateOnly(date)) return sanitizeHealthDays(days)
+  const clean = normalizeHealthScores(scores)
+  const next = sanitizeHealthDays(days).filter((day) => day.date !== date)
+  if (Object.keys(clean).length > 0) next.push({ date, byProject: clean })
+  return next.sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** Five display levels from the recency-weighted average daily change. */
+export function healthTrendLevel(averageChange: number): HealthTrendLevel {
+  if (!Number.isFinite(averageChange)) return 3
+  if (averageChange > 10) return 5
+  if (averageChange > 5) return 4
+  if (averageChange > -5) return 3
+  if (averageChange > -10) return 2
+  return 1
+}
+
+/**
+ * Trend = today's overall score minus a recency-weighted average of the
+ * recorded week. Yesterday weighs most (6), six days ago least (1); missing
+ * days simply drop out of the average. Both today's score and at least one
+ * earlier sample are required.
+ */
+export function calculateProjectHealthTrend(
+  days: readonly TodoHealthDay[],
+  projectId: string,
+  today = localDateISO()
+): ProjectHealthTrend | null {
+  if (!projectId || !isDateOnly(today)) return null
+  const cutoff = addHealthDays(today, -(TODO_HEALTH_HISTORY_DAYS - 1))
+  const scores = new Map<string, number>()
+  for (const day of sanitizeHealthDays(days)) {
+    if (day.date < cutoff || day.date > today) continue
+    const score = day.byProject[projectId]
+    if (typeof score === 'number') scores.set(day.date, score)
+  }
+
+  const todayScore = scores.get(today)
+  if (todayScore === undefined) return null
+
+  let weighted = 0
+  let weightTotal = 0
+  for (let age = 1; age < TODO_HEALTH_HISTORY_DAYS; age += 1) {
+    const score = scores.get(addHealthDays(today, -age))
+    if (score === undefined) continue
+    const weight = TODO_HEALTH_HISTORY_DAYS - age
+    weighted += score * weight
+    weightTotal += weight
+  }
+  if (weightTotal === 0) return null
+
+  const change = todayScore - weighted / weightTotal
+  return {
+    level: healthTrendLevel(change),
+    change: Math.round(change * 10) / 10,
+    samples: scores.size
+  }
 }
 
 /** Add +1 for a completion or -1 for a reopen; zero counts are removed. */
@@ -501,6 +629,7 @@ export function sanitizeTodoHealthDocument(value: unknown): TodoHealthDocument {
   return {
     seeded: source.seeded === true,
     completionDays: sanitizeCompletionDays(source.completionDays),
+    healthDays: sanitizeHealthDays(source.healthDays),
     weights: hasSchedulingWeight
       ? sanitizeHealthWeights(rawWeights)
       : { ...DEFAULT_HEALTH_WEIGHTS },

@@ -189,7 +189,7 @@ Local layout:
   workspace.json
   modules/
     todos.json             # TODO domain document (schema 17)
-    todo-health.json       # completion history + health weights / last date
+    todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
     todos-17-<timestamp>.json
@@ -688,8 +688,14 @@ Completion history and project health:
 
 - completion history is a separate document: `<workspace>/modules/todo-health.json`,
   key `todo-health`, not part of `todos.json` and not governed by its schema
-- data: `seeded`, `completionDays` (local `YYYY-MM-DD` + per-Project counts), `weights`,
-  `lastCalculatedOn`; history is retained for 400 days
+- data (schema 2): `seeded`, `completionDays` (local `YYYY-MM-DD` + per-Project counts),
+  `healthDays` (one overall score per active Project per local day, trailing 7 days), `weights`,
+  `lastCalculatedOn`; completion history is retained for 400 days. Schema 1 documents load with an
+  empty `healthDays` array
+- today's `healthDays` entry is rebuilt from the current snapshots on hydrate, date rollover and
+  every TODO mutation: it is overwritten, never appended twice, and Projects with an
+  `insufficient` score are omitted. A one-minute renderer clock records a new day when the app stays
+  open across midnight
 - when the document is first created, history is seeded from the currently retained Tasks whose
   `status` is `done` (using `completedDate`, then `completedAt`). Later “clear completed” actions
   intentionally do not remove history
@@ -716,13 +722,21 @@ Completion history and project health:
   `insufficient` and `overall: null` instead of a misleading 100
 - `features/todo/health/store.ts` hydrates after the TODO store, recalculates snapshots on launch,
   stores `lastCalculatedOn`, and refreshes in-memory snapshots on every TODO mutation. Snapshots are
-  derived memory state; the persisted source is completion history
+  derived memory state; the persisted source is completion history and daily overall scores
+- `calculateProjectHealthTrend(days, projectId, today)` returns today's overall score minus a
+  recency-weighted average of the recorded week: yesterday weighs 6, six days ago 1, and missing
+  days drop out. Both today and at least one earlier day are required
+- `healthTrendLevel` maps the change to five levels: `> 10` → 5, `> 5` → 4, `> -5` → 3,
+  `> -10` → 2, otherwise 1. The panel renders two green up arrows / one green up arrow / nothing /
+  one red down arrow / two red down arrows. Arrow colours use `--health-high` / `--health-low`
+  because some themes (Hangar) intentionally map `--success` to ink
 - workspace export/import already includes every document under `modules/`, so `todo-health.json`
   travels with the workspace bundle
 - presentation: `TodoProjectHealthPanel.vue` sits directly below `LOCAL PROGRESS` in the EDIT right
   rail (no selected Task); the old empty `TASK DETAIL / NO SELECTION` placeholder was removed, while
   a selected Task or Group still opens its editor. The panel leads with the large overall score and
-  bar, then the six dimension rows and coverage
+  bar, then the six dimension rows and coverage. The score row's right side holds `OVERALL` and the
+  7-day trend arrows; the tooltip reports the point change and sample count
 - color is a per-theme interpolation from `--health-low` to `--health-high` by the 0–100 score;
   `color-mix(in srgb, ...)` is applied per overall score and per dimension row so low scores read red
   and high scores read green

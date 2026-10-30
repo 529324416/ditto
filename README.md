@@ -274,10 +274,12 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 空 TaskGroup 会作为节点保留
 - JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 17
 - 完成历史独立存于 `<workspace-folder>/modules/todo-health.json`，不写入 `todos.json`：按本地日期和 Project 聚合，首次启用时从当前已完成任务 seed；完成 +1，重新打开 -1，清理已完成任务不会删除历史；保留最近 400 天
+- 同一健康文档还保存每个未归档 Project 最近 7 天的每日综合健康度（`healthDays`，schema 2），旧 schema 1 文档按空历史加载；同一天只保留一条，分数变化时覆盖当天条目
 - 项目健康度是纯计算层：`calculateProjectHealth(project, nodes, completionDays, today, weights)` 返回 `calculatedOn`、`overall`、`coverage` 与六个维度的 0–100 分；默认权重为 activity 22 / staleOpen 18 / overdue 23 / dueWeek 14 / scheduling 10 / completionTrend 13，允许传自定义权重
 - 健康度六维采用绝对口径：活跃度与滞留 open task 用 14 / 30 / 60 天分段衰减，逾期与本周到期用 `1 - 数量 / open`，scheduling 用 open 任务里有 dueDate 的占比，完成趋势用 `(recent7 + 1) / (recent7 + prev7 + 2)`；无完成历史时该维度为 `N/A` 并从加权分母剔除，空 Project 返回 `insufficient` 而不是满分
-- 应用启动时加载健康文档；日期变化会重新计算，任务进度变化时也会刷新内存中的健康快照
+- 应用启动、日期变化与任务数据变化时重新计算；每日综合分会写回健康文档的当天条目，跨午夜由一分钟一次的时钟触发重算与记录
 - EDIT 视图右侧 Project 属性栏中展示 `PROJECT HEALTH`：综合健康度大号数字置顶，下面按行列出六维分数与细条；健康板紧贴 `LOCAL PROGRESS`，不再沉底；空 TaskDetail 信息板已移除。分数颜色由 `--health-low` / `--health-high` 以 0–100 插值，四个主题各自定义红绿端点
+- 综合分右侧显示 7 日趋势：今日综合分减去过去 6 天的加权平均（昨天权重 6、六天前 1）。`> +10` 显示两个绿色↑，`+5 ~ +10` 一个绿色↑，`-5 ~ +5` 无符号，`-10 ~ -5` 一个红色↓，`< -10` 两个红色↓；不足两天记录时不显示
 - STATS 视图的 Project 排名拆成两列：左侧是原有完成度排名，右侧是 Project Health Ranking，默认高分到低分，可切换 `LOW → HIGH`；两栏都点击进入对应 Project 的 EDIT
 - 健康度颜色端点：Business `#a84c43 → #53765a`（dark `#cf7d72 → #8fae91`）、Sci-Fi `#8d1019 → #3f6f4a`（dark `#ad1723 → #9ccf9f`）、Hangar `#b0463d → #4c7a55`、Ledger `#b13c45 → #6f9b73`
 - Dashboard、Library 卡片和全局 ticker 使用真实任务统计，不再显示假数字；统计只覆盖未归档 Project
@@ -426,7 +428,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v17 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v17 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除。当前共 81 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
