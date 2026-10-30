@@ -1049,6 +1049,20 @@
   background: var(--hg-soft-2);
 }
 
+:root[data-theme='hangar'] .kanban-column.is-drop-ready {
+  border-color: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .kanban-column.is-drop-target {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .kanban-column.is-drop-target .kanban-column__list {
+  background: var(--hg-accent-soft);
+}
+
 :root[data-theme='hangar'] .kanban-card {
   border: 1px solid var(--hg-hair);
   border-radius: 6px;

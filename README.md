@@ -252,6 +252,7 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - Dashboard 的 focus 槽使用模块自带的 `TODAY BRIEF` Summary Widget：今日 headline、OVERDUE / DUE TODAY / OPEN 三个实时指标与最多 3 组推荐，整个面板是 KANBAN 单一入口。Business 沿用原 Task Focus 的蓝色 focus tile，Sci-Fi / Hangar / Ledger 各自复用原有 focus / log 槽位
 - Dashboard Summary Widget 契约：模块提供组件，Dashboard 只负责槽位和主题 variant；当前默认挂载 `tasks-brief`，`tasks-focus` 仍保留注册但不再挂载，Hot 摘要尚未接入
 - `KANBAN` 全局看板：按截止时间分为 OVERDUE / TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER / NO DATE，列内按优先级与紧迫度混合评分排序；点击卡片进入 EDIT
+- KANBAN 卡片支持跨列拖拽改期：拖到 TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER 会把 `dueDate` 设为今天 `+0` / `+3` / `+7` / `+14` 天，拖到 NO DATE 会清空 `dueDate`；OVERDUE 只能作为拖出源，不能作为拖入目标，其他列之间均可互相拖拽
 - KANBAN 的 TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER 列底部提供 `+` 新增入口，复用同一个任务 Modal；Project / TaskGroup 可选，dueDate 默认按列偏移 `+0` / `+3` / `+7` / `+15` 天
 - 看板与 Dashboard Focus 只覆盖未归档 Project；看板的混合评分为 `priorityWeight * 2 + urgencyWeight`
 - `STATS` 全局统计模式：顶部大尺寸热力图，三块信息板（总量与完成率、单日/7 日峰值与 streak、7 日滑窗活跃度），最近 10 个有任务活动 Project 的柱状图，以及未归档 Project 的完成度排名（前 10 + 展开全部）
@@ -425,7 +426,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v17 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v17 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除。当前共 81 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 

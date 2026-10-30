@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { ArrowUpRight, Plus } from '@lucide/vue'
 import type { TodoFocusBucket, TodoFocusItem } from '@renderer/features/todo/focus'
-import { isTodoKanbanAddBucket } from '@renderer/features/todo/kanban'
+import {
+  canTodoKanbanDrop,
+  isTodoKanbanAddBucket,
+  todoKanbanDropDueDate
+} from '@renderer/features/todo/kanban'
 import { formatTodoDue, todoNotesPreview, todoPriorityLabel } from '@renderer/features/todo/model'
 import { useTodoKanban } from '@renderer/features/todo/useTodoKanban'
+import { useTodoStore } from '@renderer/features/todo/store'
 
 const props = defineProps<{
   variant: 'business' | 'scifi'
@@ -20,6 +25,59 @@ function canAdd(columnId: TodoFocusBucket): boolean {
 }
 
 const { data } = useTodoKanban()
+const store = useTodoStore()
+
+const draggingItem = ref<TodoFocusItem | null>(null)
+const dropTarget = ref<TodoFocusBucket | null>(null)
+// A drag ends with a mouseup; suppress the click that could otherwise open the
+// card or the column's add modal.
+let lastDragAt = 0
+
+function isDropColumn(columnId: TodoFocusBucket): boolean {
+  return canTodoKanbanDrop(columnId)
+}
+
+function onDragStart(item: TodoFocusItem, event: DragEvent): void {
+  draggingItem.value = item
+  lastDragAt = Date.now()
+  if (!event.dataTransfer) return
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', item.id)
+}
+
+function onDragEnd(): void {
+  draggingItem.value = null
+  dropTarget.value = null
+  lastDragAt = Date.now()
+}
+
+function onDragOver(columnId: TodoFocusBucket, event: DragEvent): void {
+  if (!draggingItem.value || !canTodoKanbanDrop(columnId)) {
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
+    return
+  }
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  dropTarget.value = columnId
+}
+
+function onDragLeave(columnId: TodoFocusBucket, event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  if (dropTarget.value === columnId) dropTarget.value = null
+}
+
+function onDrop(columnId: TodoFocusBucket, event: DragEvent): void {
+  event.preventDefault()
+  const item = draggingItem.value
+  dropTarget.value = null
+  lastDragAt = Date.now()
+  if (!item || !canTodoKanbanDrop(columnId)) return
+  // Same-column drops are not a re-sort gesture; keep the current due date.
+  if (item.bucket === columnId) return
+  store.updateNode(item.id, { dueDate: todoKanbanDropDueDate(columnId) })
+}
 
 const boardSummary = computed(() => [
   { label: 'OPEN', value: data.value.open },
@@ -34,7 +92,13 @@ function dueLabel(item: TodoFocusItem): string {
 }
 
 function openTask(item: TodoFocusItem): void {
+  if (Date.now() - lastDragAt < 250) return
   emit('openTask', item.id, item.projectId)
+}
+
+function addTask(columnId: TodoFocusBucket): void {
+  if (Date.now() - lastDragAt < 250) return
+  emit('addTask', columnId)
 }
 </script>
 
@@ -47,7 +111,10 @@ function openTask(item: TodoFocusItem): void {
           <span>ACTIVE PROJECTS / PRIORITY + DUE</span>
         </div>
         <h1>Kanban<em>今日优先级</em></h1>
-        <p>按截止时间分列，列内使用优先级与紧迫度混合评分排序。点击卡片进入编辑。</p>
+        <p>
+          按截止时间分列，列内使用优先级与紧迫度混合评分排序。拖拽卡片到其他列可改截止日期，点击卡片进入编辑；OVERDUE
+          只能移出。
+        </p>
       </div>
       <div class="kanban-summary">
         <div v-for="item in boardSummary" :key="item.label">
@@ -62,7 +129,16 @@ function openTask(item: TodoFocusItem): void {
         v-for="column in data.columns"
         :key="column.id"
         class="kanban-column"
-        :class="`is-${column.id}`"
+        :class="[
+          `is-${column.id}`,
+          {
+            'is-drop-ready': draggingItem && isDropColumn(column.id),
+            'is-drop-target': dropTarget === column.id
+          }
+        ]"
+        @dragover="onDragOver(column.id, $event)"
+        @dragleave="onDragLeave(column.id, $event)"
+        @drop="onDrop(column.id, $event)"
       >
         <header class="kanban-column__head">
           <div>
@@ -78,7 +154,11 @@ function openTask(item: TodoFocusItem): void {
             :key="item.id"
             type="button"
             class="kanban-card"
+            :class="{ 'is-dragging': draggingItem?.id === item.id }"
+            draggable="true"
             @click="openTask(item)"
+            @dragstart="onDragStart(item, $event)"
+            @dragend="onDragEnd"
           >
             <span class="kanban-card__head">
               <span class="kanban-card__priority" :class="`is-${item.priority}`">
@@ -108,7 +188,7 @@ function openTask(item: TodoFocusItem): void {
             class="kanban-add"
             :aria-label="`Add task to ${column.label}`"
             :title="`Add task to ${column.label}`"
-            @click="emit('addTask', column.id)"
+            @click="addTask(column.id)"
           >
             <Plus :size="22" :stroke-width="1.8" />
           </button>
@@ -233,6 +313,9 @@ function openTask(item: TodoFocusItem): void {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  transition:
+    border-color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
 }
 
 .todo-kanban.is-scifi .kanban-column {
@@ -246,6 +329,19 @@ function openTask(item: TodoFocusItem): void {
 
 .kanban-column.is-today {
   border-top-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+}
+
+.kanban-column.is-drop-ready {
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+}
+
+.kanban-column.is-drop-target {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.kanban-column.is-drop-target .kanban-column__list {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 .kanban-column__head {
@@ -339,6 +435,18 @@ function openTask(item: TodoFocusItem): void {
 .kanban-card:hover {
   border-color: var(--accent);
   background: var(--surface-hover);
+}
+
+.kanban-card[draggable='true'] {
+  cursor: grab;
+}
+
+.kanban-card[draggable='true']:active {
+  cursor: grabbing;
+}
+
+.kanban-card.is-dragging {
+  opacity: 0.45;
 }
 
 .kanban-card__head {

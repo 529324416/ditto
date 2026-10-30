@@ -43,11 +43,20 @@ const COLUMN_ORDER: TodoFocusBucket[] = [
 
 export type TodoKanbanAddBucket = 'today' | 'next3' | 'next7' | 'later'
 
+export type TodoKanbanDropBucket = TodoKanbanAddBucket | 'none'
+
 const ADD_DUE_OFFSETS: Record<TodoKanbanAddBucket, number> = {
   today: 0,
   next3: 3,
   next7: 7,
   later: 15
+}
+
+const DROP_DUE_OFFSETS: Record<TodoKanbanAddBucket, number> = {
+  today: 0,
+  next3: 3,
+  next7: 7,
+  later: 14
 }
 
 export function isTodoKanbanAddBucket(id: TodoFocusBucket): id is TodoKanbanAddBucket {
@@ -57,6 +66,29 @@ export function isTodoKanbanAddBucket(id: TodoFocusBucket): id is TodoKanbanAddB
 /** Default due date for a new Task created from a Kanban column. */
 export function todoKanbanAddDueDate(id: TodoFocusBucket): string | null {
   return isTodoKanbanAddBucket(id) ? localDateOffset(ADD_DUE_OFFSETS[id]) : null
+}
+
+/**
+ * OVERDUE is source-only: a card may be dragged out of it but never dropped
+ * into it. Every other column accepts a dragged card.
+ */
+export function canTodoKanbanDrop(id: TodoFocusBucket): id is TodoKanbanDropBucket {
+  return id !== 'overdue'
+}
+
+/**
+ * Due date applied to a card dropped into a column: TODAY stays today, the
+ * date columns move to +3 / +7 / +14 days, and NO DATE clears the due date.
+ */
+export function todoKanbanDropDueDate(
+  id: TodoKanbanDropBucket,
+  today = localDateISO()
+): string | null {
+  if (id === 'none') return null
+  const [year, month, day] = today.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  date.setDate(date.getDate() + DROP_DUE_OFFSETS[id])
+  return localDateISO(date)
 }
 
 export function buildTodoKanban(

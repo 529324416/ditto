@@ -1058,6 +1058,12 @@ Kanban / Focus:
   - urgency: overdue 10, today 7, next3 4, next7 2, later 1, none 0
 - columns are ordered by due bucket; cards within a column are sorted by score, due date, priority,
   created date and title
+- cards are draggable between columns. Dropping a card calls `updateNode(id, { dueDate })` with
+  `kanban.ts` → `todoKanbanDropDueDate`: `today` → today, `next3` / `next7` / `later` → today +3 /
+  +7 / +14 days, `none` → `null`. `canTodoKanbanDrop` rejects `overdue`, so an overdue card can be
+  dragged out but nothing can be dropped into OVERDUE; same-column drops are a no-op. The dragged
+  card is dimmed and valid columns highlight through `is-drop-ready` / `is-drop-target`; click
+  handlers ignore the click that follows a drag
 - `TodoKanbanView.vue` card clicks are read-only: clicking a card opens the Task in EDIT and switches
   to its Project; the saved EDIT filters are kept unless they would hide that Task, in which case they
   are reset so the clicked Task is selected and visible
