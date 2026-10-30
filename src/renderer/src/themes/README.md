@@ -14,6 +14,8 @@ theme-specific composition at the route level; shared data and state stay common
 | 02 | `thermal` | reserved | dark | dashboard only |
 | 02 | `glass` | reserved | dark | dashboard only |
 | 03 | `scifi` | available / reference | dark / light | Dashboard + Library + Settings + Module Shell |
+| 03 | `hangar` | available / experimental | light | Dashboard + themed HeaderBar + full Tasks workflow + Hangar Library / Settings surfaces; Module Shell uses the shared page |
+| 04 | `ledger` | available / dark-only | dark | Dashboard + themed HeaderBar + full Tasks workflow; shared Library / Settings / Module Shell under base tokens |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -45,18 +47,112 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - Avoid hardcoded black/white in page components. Use `var(--text)` or
   `color-mix(in srgb, var(--text) …)` so both modes work.
 - `sanitizeSettings` rejects unsupported modes and reserved IDs.
+- `hangar.css` is intentionally light-only: it has no dark block, and requesting
+  dark resolves to the first supported mode (`light`). `hangar-ui.css` extends
+  the surface language to HeaderBar controls/popovers, the complete Tasks
+  workflow, its five browse modes and task modals; `hangar-pages.css` migrates
+  the shared Module Library / Settings pages. Neither file forks a workflow.
+
+## Hangar experiment
+
+- `HANGAR_THEME_ENABLED` in `src/shared/theme.ts` is the rollback switch. Set it
+  to `false` and the theme disappears from `AVAILABLE_THEMES`; a stored Hangar
+  selection falls back to Business on the next sanitize.
+- For a full removal, delete `hangar.css`, `hangar-ui.css`, `hangar-pages.css`,
+  `HangarDashboard.vue`, `HangarPlate.vue`, `HangarSchematic.vue`, the Hangar
+  `ThemeExperience`, the Hangar `features/index.ts` mapping and the `hangar`
+  metadata entry.
+- Palette: `#ffffff` / `#1a1a21` structure plus one accent `#0066ec`. Accent is
+  not a third theme colour: it is a semantic layer exposed as `--hg-accent`;
+  change that single value (and its hover/soft derivatives) to retheme
+  selection, focus, primary actions, active filters and key data. Task/group
+  selection uses a light accent tint with dark text, never a black row with
+  nested white labels. Visual rules: white armor plates, near-black structural
+  bars, soft multi-layer gray shadows, filleted blunt chamfers and spec-sheet
+  micro labels. Chakra Petch is the closest installed display face.
+- Dashboard surfaces use `HangarPlate.vue`: it measures itself and generates an
+  SVG path made of 45° chamfers whose two obtuse vertices are filleted. The path
+  is filled white, stroked with a 1px hairline, and carries contact + ambient
+  shadows through an SVG filter. This is why it cannot be expressed with plain
+  `border-radius` or `corner-shape`: those keep the chamfer vertices sharp.
+- `HangarPlate` also supports approved mid-edge routes: inward trapezoid notch
+  and outward trapezoid, both with 120° side walls. Positions and lengths are
+  fixed pixels. Every vertex uses a true 6px fillet radius; the mixed
+  rounded-corner / sharp-diagonal route and vertical rectangular tabs were
+  rejected and are not generated anymore.
+- `HangarDashboard.vue` owns a one-shot entry sequence: backdrop fade, Header
+  drop, rail slide-in, stage rise/scale, then staggered spec bar, content,
+  footer, stat cards, TASK FOCUS / SIGNAL and menu rows. It is CSS-only,
+  transform + opacity, and disabled under `prefers-reduced-motion`.
+- `border-image` was considered and rejected: nine-slice geometry does not adapt
+  cleanly to responsive panels and would not give us the halo/soft-shadow pass.
+  The generated path is local to one component and follows the real measured box.
+- The schematic inside the art card is a quiet technical field: empty dimension
+  frame, rings, ticks, barcode, dot matrix, 45° hatch and orthogonal lines. No
+  object, no central stack, no random polygons.
+- Supporting details (mini barcodes, hatch blocks, dot matrices, chevrons,
+  segmented bars, QR-like blocks, ruler) are deliberately small or low-opacity
+  and live below the content layer. The stage top uses a full HUD strip; the
+  three white stat cards use chevron / segments / QR signatures.
+- Weight is a separate layer: `--hg-gray-85: #d9d9d9` flat masses, flat panels
+  without shadow, and coarse 45° arrays (11/22px). A stripe array uses one ink
+  plus the panel colour only: white on black headers, black on gray pads, black
+  on white/light panels. Never place black/white stripes in a panel shadow path
+  — the ambient shadow introduces a third gray. The bold stripe band lives at
+  the bottom of the left Project rail, spanning the rail with a short inset on
+  each side; it uses a 50% gray `#808080` ground with white stripes. The old
+  stage-level 80px square was removed. The larger stage gray surface and focus
+  pad were also removed.
+- Tasks reuse the same language: Project header white stripes on black, a flat
+  gray side pad with a black stripe square, and thin white stripe bands inside
+  Kanban / Stats / Calendar black headers.
+- Dot matrices are only placed at a panel top or partially under content; no
+  free-floating background dot matrices. The stage top carries a measurement
+  line + ticks + barcode, and each white stat carries a different quiet detail.
+- The Dashboard is layered: field/grid/dot background, white armor plates,
+  floating black bars, detached stat and signal modules. Bars intentionally
+  overlap plate edges.
+- Tasks has been migrated to the same 6px white-plate + black-bar + soft-shadow
+  surface system; do not clip containers that own anchored menus.
+- Module Library and Settings keep the shared DOM/data but are restyled by
+  `hangar-pages.css`: black module-card heads and icon blocks, black page-stat
+  chips, white Settings plates with black panel heads, a black token specimen
+  and About card, four-up theme slots, and Hangar control styling for Workspace
+  Data / Cloud Sync. Module Shell remains on the shared page.
+
+## Ledger
+
+- Dark-only `generation: 4` theme. Palette: background `#16171c`, quiet
+  text / panel `#3e3b44`, text `#fffde3`, signal `#b13c45`. No fifth colour and
+  no gradients.
+- `ledger.css` owns the semantic block, `--ld-*` material tokens, HeaderBar /
+  StatusBar and shared Settings / Library overrides. `ledger-ui.css` extends the
+  type-led surface to the full Business Tasks workflow, modals and popovers.
+- Rules: no panel outlines; only buttons / inputs carry a 1px border. `#3e3b44`
+  rounded panels are reserved for modules that need weight (Dashboard profile,
+  project rail, task list, detail panels). Tags are rendered as bracketed mono
+  text so tag data colours never introduce a fifth palette.
+- `views/dashboards/LedgerDashboard.vue`: real completion %, 7-day bars, active
+  project's open tasks, Project portfolio, Workspace / Trash metadata and a
+  code-style system report. The dot matrix is the only large decorative layer.
+- `scripts/qa/capture.mjs` supports `--theme=ledger` (default dark) and
+  `--width` / `--height` for minimum-window captures.
 
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`.
+   state to `src/shared/theme.ts`. Generation 4 is currently the newest slot and
+   is labelled `LATEST` in the switcher.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
-3. Import the stylesheet in `src/renderer/src/main.ts`.
+3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
+   surface add a second `<id>-ui.css` imported after the token file.
 4. Add optional atmosphere styling through `ThemeAtmosphere.vue`.
 5. Add the Dashboard layout to `experiences.ts` and bind it to the theme id.
 6. For additional theme-specific pages, add host-level mounts in the relevant view.
 7. Keep the default fallback in `DEFAULT_SETTINGS` as `business` unless the
    product direction changes.
+8. Add a switcher preview, Settings mode-canvas / slot-swatch colours, the
+   main-process window background, and the QA capture allow-list.
 
 ## Required tokens
 
@@ -68,6 +164,8 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   `--accent-focus`, `--on-accent`
 - Warm panel: `--warm`, `--warm-hover`, `--warm-ink`, `--warm-muted`
 - Feedback: `--success`, `--danger`
+- Project health: `--health-low` (0) and `--health-high` (100); the TODO health
+  panel/ranking interpolate between them with `color-mix()` using the score
 - Chrome: `--overlay`, `--shadow-popover`, `--bg-glow`, `--grid-line`,
   `--grid-opacity`
 - Shape/type hooks: `--radius-card`, `--radius-control`, `--font-display`,

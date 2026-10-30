@@ -1,5 +1,26 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC_CHANNELS, type DittoBridge, type WallpaperState } from '../shared/ipc'
+import type {
+  AiChatRequest,
+  AiChatResponse,
+  AiConfig,
+  AiModelsResponse,
+  AiProviderId,
+  AiStatusResponse,
+  AiStreamEvent,
+  AiTestResponse
+} from '../shared/ai'
+import type { NoticeMessage } from '../shared/notices'
+import type {
+  WorkerConfig,
+  WorkerConfigDocument,
+  WorkerId,
+  WorkerLogEntry,
+  WorkerReport,
+  WorkerSnapshot,
+  WorkerStatus,
+  WorkerTick
+} from '../shared/workers'
 import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
@@ -95,6 +116,86 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.iconsRename, id, name) as Promise<IconImportResult>,
     remove: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.iconsRemove, id) as Promise<boolean>
   },
+  ai: {
+    getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.aiGetConfig) as Promise<AiConfig>,
+    updateConfig: (config: AiConfig) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiUpdateConfig, config) as Promise<AiConfig>,
+    listModels: (providerId?: AiProviderId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiListModels, providerId) as Promise<AiModelsResponse>,
+    test: (providerId?: AiProviderId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiTest, providerId) as Promise<AiTestResponse>,
+    chat: (request: AiChatRequest, onEvent?: (event: AiStreamEvent) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: AiStreamEvent): void => {
+        if (!payload || payload.requestId !== request.requestId) return
+        onEvent?.(payload)
+      }
+      if (onEvent) ipcRenderer.on(IPC_CHANNELS.aiStreamEvent, listener)
+      const pending = ipcRenderer.invoke(
+        IPC_CHANNELS.aiChat,
+        request
+      ) as Promise<AiChatResponse>
+      return pending.finally(() => {
+        if (onEvent) ipcRenderer.removeListener(IPC_CHANNELS.aiStreamEvent, listener)
+      })
+    },
+    abort: (requestId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiAbort, requestId) as Promise<boolean>,
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.aiStatus) as Promise<AiStatusResponse>
+  },
+  workers: {
+    getSnapshot: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.workersGetSnapshot) as Promise<WorkerSnapshot>,
+    updateConfig: (workerId: WorkerId, config: WorkerConfig) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.workersUpdateConfig,
+        workerId,
+        config
+      ) as Promise<WorkerConfig>,
+    attach: () => ipcRenderer.invoke(IPC_CHANNELS.workersAttach) as Promise<void>,
+    report: (report: WorkerReport) =>
+      ipcRenderer.invoke(IPC_CHANNELS.workersReport, report) as Promise<void>,
+    runNow: (workerId: WorkerId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.workersRunNow, workerId) as Promise<boolean>,
+    listLogs: (workerId?: WorkerId, limit?: number) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.workersLogs,
+        workerId,
+        limit
+      ) as Promise<WorkerLogEntry[]>,
+    onTick: (callback: (tick: WorkerTick) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, tick: WorkerTick): void => {
+        callback(tick)
+      }
+      ipcRenderer.on(IPC_CHANNELS.workerTick, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.workerTick, listener)
+    },
+    onConfigChange: (callback: (config: WorkerConfigDocument) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        config: WorkerConfigDocument
+      ): void => {
+        callback(config)
+      }
+      ipcRenderer.on(IPC_CHANNELS.workerConfigChanged, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.workerConfigChanged, listener)
+    },
+    onStatusChange: (callback: (statuses: WorkerStatus[]) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, statuses: WorkerStatus[]): void => {
+        callback(statuses)
+      }
+      ipcRenderer.on(IPC_CHANNELS.workerStatusChanged, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.workerStatusChanged, listener)
+    }
+  },
+  notices: {
+    on: (callback: (notice: NoticeMessage) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, notice: NoticeMessage): void => {
+        callback(notice)
+      }
+      ipcRenderer.on(IPC_CHANNELS.noticePush, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.noticePush, listener)
+    }
+  },
   wallpaper: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperGet) as Promise<WallpaperState>,
     choose: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperChoose) as Promise<WallpaperState>,
@@ -113,6 +214,10 @@ const bridge: DittoBridge = {
       ipcRenderer.on(IPC_CHANNELS.windowMaximizedChanged, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.windowMaximizedChanged, listener)
     }
+  },
+  shell: {
+    openExternal: (url: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url) as Promise<boolean>
   }
 }
 

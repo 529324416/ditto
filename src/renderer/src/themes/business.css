@@ -51,6 +51,8 @@
 
   --success: #8fae91;
   --danger: #cf7d72;
+  --health-low: #cf7d72;
+  --health-high: #8fae91;
 
   --overlay: rgb(6 7 8 / 72%);
   --shadow-popover: 0 22px 80px rgb(0 0 0 / 55%);
@@ -93,6 +95,8 @@
 
   --success: #53765a;
   --danger: #a84c43;
+  --health-low: #a84c43;
+  --health-high: #53765a;
 
   --overlay: rgb(32 31 28 / 42%);
   --shadow-popover: 0 22px 70px rgb(47 42 33 / 20%);

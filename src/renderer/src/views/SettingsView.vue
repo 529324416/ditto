@@ -40,15 +40,22 @@ const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
 const settingsPage = computed(() => themePage(state.themeId, 'settings'))
 
-const fontLabel = computed(() =>
-  state.themeId === 'scifi' ? 'DISPLAY / MICHROMA' : 'DISPLAY / SPACE GROTESK'
-)
+const fontLabel = computed(() => {
+  if (state.themeId === 'scifi') return 'DISPLAY / MICHROMA'
+  if (state.themeId === 'hangar') return 'DISPLAY / CHAKRA PETCH'
+  if (state.themeId === 'ledger') return 'DISPLAY / SPACE GROTESK + IBM PLEX MONO'
+  return 'DISPLAY / SPACE GROTESK'
+})
 
 const modeCopy = computed(() => {
-  if (activeTheme.value.modes.length > 1) {
-    return `${activeTheme.value.label} 支持 Dark / Light 双模式，切换会同步到主进程窗口底色。`
+  const theme = activeTheme.value
+  if (theme.modes.length > 1) {
+    return `${theme.label} 支持 Dark / Light 双模式，切换会同步到主进程窗口底色。`
   }
-  return `${activeTheme.value.label} 是暗色单模式皮肤，切入时会自动落到 DARK。`
+  if (theme.modes[0] === 'light') {
+    return `${theme.label} 是亮色单模式皮肤，切入时会自动落到 LIGHT；暗色卡片保留为锁定状态。`
+  }
+  return `${theme.label} 是暗色单模式皮肤，切入时会自动落到 DARK。`
 })
 
 const shortcuts = [
@@ -103,8 +110,9 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>设置与外观<span>SETTINGS</span></h1>
         <p>
-          初期只启用 Business 与 Sci-Fi 两套体验。其他主题作为代码检查点保留，
-          不再进入切换器与设置页。Sci-Fi 现在有完整的 Dark / Light 反色模式。
+          当前开放 Business、Sci-Fi、实验性的 Hangar 与全新的 Ledger 四套体验。其他主题作为代码
+          检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式
+          皮肤，Ledger 是暗色单模式的文字与间距驱动界面。
         </p>
       </div>
       <div class="page-stats">
@@ -197,12 +205,17 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
                   <span class="canvas-block canvas-block--b" />
                   <span class="canvas-warm" />
                   <span class="canvas-line" />
+                  <span v-if="!supportsDark" class="mode-lock">
+                    <Lock :size="10" :stroke-width="1.6" />
+                    LIGHT ONLY
+                  </span>
                 </div>
                 <div class="mode-card__foot">
                   <span class="mode-card__name">DARK / 02</span>
                   <span class="mode-card__state">
-                    <Check v-if="!isLight" :size="11" :stroke-width="2" />
-                    {{ !isLight ? 'ACTIVE' : 'SWITCH' }}
+                    <Lock v-if="!supportsDark" :size="11" :stroke-width="1.6" />
+                    <Check v-else-if="!isLight" :size="11" :stroke-width="2" />
+                    {{ !supportsDark ? 'LIGHT ONLY' : !isLight ? 'ACTIVE' : 'SWITCH' }}
                   </span>
                 </div>
               </button>
@@ -695,6 +708,58 @@ h1 span {
     #050505;
 }
 
+.mode-canvas--hangar-light,
+.mode-canvas--hangar-dark {
+  --p-bg: color-mix(in srgb, #1a1a21 4%, #ffffff);
+  --p-surface: #ffffff;
+  --p-line: #1a1a21;
+  --p-soft: color-mix(in srgb, #1a1a21 8%, #ffffff);
+  --p-text: #1a1a21;
+  --p-accent: #1a1a21;
+  --p-warm: color-mix(in srgb, #1a1a21 18%, #ffffff);
+  background:
+    linear-gradient(90deg, transparent 0 49.6%, rgb(26 26 33 / 7%) 50%, transparent 50.4%)
+      0 0 / 32px 32px,
+    linear-gradient(rgb(26 26 33 / 7%) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--p-bg);
+}
+
+.mode-canvas--ledger-light,
+.mode-canvas--ledger-dark {
+  --p-bg: #16171c;
+  --p-surface: #3e3b44;
+  --p-line: #3e3b44;
+  --p-soft: #1d1e24;
+  --p-text: #fffde3;
+  --p-accent: #fffde3;
+  --p-warm: #3e3b44;
+  background: #16171c;
+}
+
+.mode-canvas--ledger-light .canvas-hero,
+.mode-canvas--ledger-dark .canvas-hero {
+  background: #fffde3;
+  color: #16171c;
+  box-shadow: inset 0 -3px 0 #b13c45;
+}
+
+.mode-canvas--ledger-light .canvas-line,
+.mode-canvas--ledger-dark .canvas-line {
+  background: #b13c45;
+  opacity: 0.75;
+}
+
+.mode-canvas--ledger-light .canvas-block,
+.mode-canvas--ledger-dark .canvas-block {
+  border: 0;
+  border-radius: 3px;
+}
+
+.mode-canvas--ledger-light .canvas-warm,
+.mode-canvas--ledger-dark .canvas-warm {
+  border-radius: 3px;
+}
+
 .mode-card.is-disabled .mode-canvas {
   filter: grayscale(0.7) brightness(0.55);
   opacity: 0.52;
@@ -1040,6 +1105,48 @@ h1 span {
 
 .slot__swatch--scifi i:nth-child(4) {
   background: #5d5d5a;
+}
+
+.slot__swatch--hangar {
+  background: #ffffff;
+  border-color: #1a1a21;
+}
+
+.slot__swatch--hangar i {
+  background: #1a1a21;
+}
+
+.slot__swatch--hangar i:nth-child(2) {
+  background: #1a1a21;
+}
+
+.slot__swatch--hangar i:nth-child(3) {
+  background: #c9c9ce;
+}
+
+.slot__swatch--hangar i:nth-child(4) {
+  background: #ffffff;
+}
+
+.slot__swatch--ledger {
+  background: #16171c;
+  border-color: #3e3b44;
+}
+
+.slot__swatch--ledger i {
+  background: #3e3b44;
+}
+
+.slot__swatch--ledger i:nth-child(2) {
+  background: #b13c45;
+}
+
+.slot__swatch--ledger i:nth-child(3) {
+  background: #fffde3;
+}
+
+.slot__swatch--ledger i:nth-child(4) {
+  background: #1d1e24;
 }
 
 .slot__copy {

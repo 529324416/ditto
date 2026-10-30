@@ -27,6 +27,23 @@ export function mergeTodoDocuments(
     }
   })
 
+  // Collections are lightweight labels, so a merge reuses an existing local
+  // collection with the same title (case-insensitive) instead of duplicating it.
+  const collectionIdMap = new Map<string, string>()
+  const mergedCollections = [...currentDoc.collections]
+  for (const collection of incomingDoc.collections) {
+    const existing = mergedCollections.find(
+      (candidate) => candidate.title.toLocaleLowerCase() === collection.title.toLocaleLowerCase()
+    )
+    if (existing) {
+      collectionIdMap.set(collection.id, existing.id)
+      continue
+    }
+    const next = { ...collection, id: createTodoId() }
+    collectionIdMap.set(collection.id, next.id)
+    mergedCollections.push(next)
+  }
+
   // Projects are user-owned with no shared identity across workspaces, so every
   // incoming project becomes a new project instead of folding into a default.
   const projectIdMap = new Map<string, string>()
@@ -36,6 +53,9 @@ export function mergeTodoDocuments(
     return {
       ...project,
       id,
+      collectionId: project.collectionId
+        ? (collectionIdMap.get(project.collectionId) ?? null)
+        : null,
       tagTemplateId: project.tagTemplateId
         ? (templateIdMap.get(project.tagTemplateId) ?? project.tagTemplateId)
         : null
@@ -63,10 +83,14 @@ export function mergeTodoDocuments(
 
   return sanitizeTodoDocument({
     projects: [...currentDoc.projects, ...importedProjects],
+    collections: mergedCollections,
     items: [...currentDoc.items, ...imported],
     filter: currentDoc.filter,
     tagTemplates: [...currentDoc.tagTemplates, ...importedTemplates],
-    lastTagTemplateId: currentDoc.lastTagTemplateId
+    lastTagTemplateId: currentDoc.lastTagTemplateId,
+    // The recycle bin is local history, not module content: a merge keeps the
+    // current workspace's trash and never imports another workspace's deletes.
+    trash: currentDoc.trash
   })
 }
 

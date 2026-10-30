@@ -17,9 +17,10 @@ const root = ref<HTMLElement | null>(null)
 const availableCount = computed(() => AVAILABLE_THEMES.length)
 const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
+const canToggle = computed(() => supportsLight.value && supportsDark.value)
 const themeGroups = computed(() => {
-  const labels = ['DEFAULT', 'STUDY', 'REFERENCE']
-  return [1, 2, 3]
+  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'LATEST']
+  return [1, 2, 3, 4]
     .map((generation) => ({
       id: `gen-${generation}`,
       label: `GEN.0${generation} / ${labels[generation - 1]}`,
@@ -47,7 +48,7 @@ function changeTheme(themeId: ThemeId, event: MouseEvent): void {
 }
 
 function quickToggle(event: MouseEvent): void {
-  if (!supportsLight.value) return
+  if (!canToggle.value) return
   toggleMode({ x: event.clientX, y: event.clientY })
 }
 
@@ -153,15 +154,21 @@ onBeforeUnmount(() => {
               :class="{ 'is-active': !isLight }"
               :aria-pressed="!isLight"
               :disabled="!supportsDark"
+              :title="supportsDark ? 'Switch to dark mode' : 'This theme is light only'"
               @click="changeMode('dark', $event)"
             >
-              <Moon :size="12" :stroke-width="1.7" />
-              DARK
+              <Lock v-if="!supportsDark" :size="12" :stroke-width="1.7" />
+              <Moon v-else :size="12" :stroke-width="1.7" />
+              {{ supportsDark ? 'DARK' : 'N/A' }}
             </button>
           </div>
           <p v-if="!supportsLight" class="mode-note">
             <Lock :size="9" :stroke-width="1.6" />
             {{ activeTheme.label.toUpperCase() }} IS A DARK-ONLY SKIN
+          </p>
+          <p v-else-if="!supportsDark" class="mode-note">
+            <Lock :size="9" :stroke-width="1.6" />
+            {{ activeTheme.label.toUpperCase() }} IS A LIGHT-ONLY SKIN
           </p>
           <p v-else class="mode-note mode-note--ready">
             {{ activeTheme.label.toUpperCase() }} SUPPORTS INVERTED LIGHT MODE
@@ -171,20 +178,30 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="quick-toggle"
-          :disabled="!supportsLight"
-          :class="{ 'is-disabled': !supportsLight }"
+          :disabled="!canToggle"
+          :class="{ 'is-disabled': !canToggle }"
           @click="quickToggle"
         >
           <span>QUICK TOGGLE</span>
-          <span>{{ supportsLight ? (isLight ? 'GO DARK' : 'GO LIGHT') : 'DARK ONLY' }}</span>
-          <Lock v-if="!supportsLight" :size="11" :stroke-width="1.6" />
+          <span>
+            {{
+              canToggle
+                ? isLight
+                  ? 'GO DARK'
+                  : 'GO LIGHT'
+                : supportsLight
+                  ? 'LIGHT ONLY'
+                  : 'DARK ONLY'
+            }}
+          </span>
+          <Lock v-if="!canToggle" :size="11" :stroke-width="1.6" />
           <component :is="isLight ? Moon : Sun" v-else :size="12" :stroke-width="1.6" />
         </button>
 
         <div class="theme-panel__foot">
           <span>{{ activeTheme.label.toUpperCase() }} / V1</span>
           <span>{{ state.themeId }}.theme</span>
-          <span>{{ supportsLight ? 'CTRL SHIFT L' : 'DARK ONLY' }}</span>
+          <span>{{ canToggle ? 'CTRL SHIFT L' : supportsLight ? 'LIGHT ONLY' : 'DARK ONLY' }}</span>
         </div>
       </div>
     </Transition>
@@ -545,6 +562,70 @@ onBeforeUnmount(() => {
     rgb(255 255 255 / 38%) 0 1px,
     transparent 1px 4px
   );
+}
+
+.theme-preview--hangar {
+  background:
+    linear-gradient(90deg, transparent 0 49%, rgb(26 26 33 / 14%) 50%, transparent 51%),
+    #ffffff;
+  border-color: rgb(26 26 33 / 16%);
+  box-shadow:
+    0 1px 2px rgb(26 26 33 / 8%),
+    0 5px 10px rgb(26 26 33 / 14%);
+}
+
+.theme-preview--hangar .theme-preview__rail {
+  background: #1a1a21;
+  border-color: #1a1a21;
+}
+
+.theme-preview--hangar .theme-preview__block--a {
+  height: 15px;
+  background: #ffffff;
+  border: 1px solid #1a1a21;
+}
+
+.theme-preview--hangar .theme-preview__block--b {
+  top: 6px;
+  left: 32px;
+  width: 8px;
+  height: 8px;
+  background: #1a1a21;
+}
+
+.theme-preview--hangar .theme-preview__line {
+  border-color: rgb(26 26 33 / 26%);
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(26 26 33 / 42%) 0 1px,
+    transparent 1px 4px
+  );
+}
+
+.theme-preview--ledger {
+  background: #16171c;
+  border-color: rgb(255 253 227 / 14%);
+}
+
+.theme-preview--ledger .theme-preview__rail {
+  background: #b13c45;
+  border-color: #b13c45;
+}
+
+.theme-preview--ledger .theme-preview__block--a {
+  height: 15px;
+  background: #fffde3;
+}
+
+.theme-preview--ledger .theme-preview__block--b {
+  top: 9px;
+  height: 6px;
+  background: #3e3b44;
+}
+
+.theme-preview--ledger .theme-preview__line {
+  border-color: rgb(62 59 68 / 90%);
+  border-radius: 2px;
 }
 
 .theme-row__copy {

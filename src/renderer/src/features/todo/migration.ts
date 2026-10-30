@@ -263,6 +263,68 @@ function migrateV12ToV13(data: unknown): unknown {
   return { ...source, projects, tagTemplates }
 }
 
+// Schema 14 adds the task recycle bin. Existing documents simply start with an
+// empty trash; deleted nodes from before this version were never recoverable.
+function migrateV13ToV14(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  return {
+    ...source,
+    trash: Array.isArray(source.trash) ? source.trash : []
+  }
+}
+
+// Schema 15 adds an optional external link to Tasks. Existing tasks start with
+// no link; only absolute http(s) URLs are accepted by sanitize.
+function migrateV14ToV15(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  return {
+    ...source,
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, link: typeof item.link === 'string' ? item.link : null }
+    )
+  }
+}
+
+// Schema 16 adds the persisted multi-select tag filter. Existing documents start
+// with no selected tags and ANY matching, which is the unfiltered default.
+function migrateV15ToV16(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const filter =
+    source.filter && typeof source.filter === 'object'
+      ? {
+          ...(source.filter as Record<string, unknown>),
+          tags: Array.isArray((source.filter as Record<string, unknown>).tags)
+            ? (source.filter as Record<string, unknown>).tags
+            : [],
+          tagMatch: (source.filter as Record<string, unknown>).tagMatch === 'all' ? 'all' : 'any'
+        }
+      : defaultTodoFilterState()
+  return { ...source, filter }
+}
+
+// Schema 17 adds flat Project collections. Existing documents start with no
+// collections and every Project unfiled; the old node-level `collection` field
+// from schemas 2–8 is unrelated and stays removed.
+function migrateV16ToV17(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects)
+    ? source.projects.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), collectionId: null }
+          : raw
+      )
+    : []
+  return {
+    ...source,
+    collections: Array.isArray(source.collections) ? source.collections : [],
+    projects
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -278,7 +340,11 @@ registerModuleMigration({
     { from: 9, to: 10, migrate: migrateV9ToV10 },
     { from: 10, to: 11, migrate: migrateV10ToV11 },
     { from: 11, to: 12, migrate: migrateV11ToV12 },
-    { from: 12, to: 13, migrate: migrateV12ToV13 }
+    { from: 12, to: 13, migrate: migrateV12ToV13 },
+    { from: 13, to: 14, migrate: migrateV13ToV14 },
+    { from: 14, to: 15, migrate: migrateV14ToV15 },
+    { from: 15, to: 16, migrate: migrateV15ToV16 },
+    { from: 16, to: 17, migrate: migrateV16ToV17 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

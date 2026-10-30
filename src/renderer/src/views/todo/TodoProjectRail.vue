@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Archive, Pencil, Plus, RotateCcw } from '@lucide/vue'
 import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoProjectModal from './TodoProjectModal.vue'
+import TodoSelect from './TodoSelect.vue'
 
 defineProps<{
   variant: 'business' | 'scifi'
@@ -12,6 +13,7 @@ defineProps<{
 const store = useTodoStore()
 const {
   state,
+  collections,
   activeProjects,
   archivedProjects,
   activeProject,
@@ -29,6 +31,9 @@ const {
 
 const modalOpen = ref(false)
 const editingProject = ref<TodoProject | null>(null)
+/** '' means ALL; otherwise a collection id. Session-only. */
+const collectionFilter = ref('')
+const defaultCollectionId = ref<string | null>(null)
 const dropTargetProjectId = ref<string | null>(null)
 const draggingProjectId = ref<string | null>(null)
 const projectDropTarget = ref<{ id: string; mode: 'before' | 'after' } | null>(null)
@@ -43,8 +48,32 @@ onBeforeUnmount(() => {
   dropTimer = null
 })
 
-const visibleProjects = computed(() =>
+const scopedProjects = computed(() =>
   state.showArchivedProjects ? archivedProjects.value : activeProjects.value
+)
+const visibleProjects = computed(() =>
+  collectionFilter.value
+    ? scopedProjects.value.filter((project) => project.collectionId === collectionFilter.value)
+    : scopedProjects.value
+)
+const collectionFilterOptions = computed(() => [
+  { value: '', label: `ALL COLLECTIONS (${scopedProjects.value.length})` },
+  ...collections.value.map((collection) => ({
+    value: collection.id,
+    label: `${collection.title} (${scopedProjects.value.filter((project) => project.collectionId === collection.id).length})`
+  }))
+])
+
+watch(
+  () => collections.value.map((collection) => collection.id).join('|'),
+  () => {
+    if (
+      collectionFilter.value &&
+      !collections.value.some((collection) => collection.id === collectionFilter.value)
+    ) {
+      collectionFilter.value = ''
+    }
+  }
 )
 
 function projectSummary(project: TodoProject): {
@@ -66,11 +95,13 @@ function selectProject(project: TodoProject): void {
 
 function openCreate(): void {
   editingProject.value = null
+  defaultCollectionId.value = collectionFilter.value || null
   modalOpen.value = true
 }
 
 function openEdit(project: TodoProject): void {
   editingProject.value = project
+  defaultCollectionId.value = null
   modalOpen.value = true
 }
 
@@ -222,6 +253,15 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
       <span>{{ visibleProjects.length }}</span>
     </header>
 
+    <div class="project-rail__filter">
+      <TodoSelect
+        v-model="collectionFilter"
+        :options="collectionFilterOptions"
+        :variant="variant"
+        label="Filter projects by collection"
+      />
+    </div>
+
     <div class="project-rail__list">
       <div
         v-for="project in visibleProjects"
@@ -270,7 +310,13 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
       </div>
 
       <p v-if="visibleProjects.length === 0" class="project-rail__empty">
-        {{ state.showArchivedProjects ? 'NO ARCHIVED PROJECTS' : 'NO ACTIVE PROJECTS' }}
+        {{
+          collectionFilter
+            ? 'NO PROJECTS IN THIS COLLECTION'
+            : state.showArchivedProjects
+              ? 'NO ARCHIVED PROJECTS'
+              : 'NO ACTIVE PROJECTS'
+        }}
       </p>
     </div>
 
@@ -296,6 +342,7 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
       :open="modalOpen"
       :variant="variant"
       :project="editingProject"
+      :default-collection-id="defaultCollectionId"
       @close="closeModal"
       @save="handleSave"
       @archive="handleArchive"
@@ -307,6 +354,7 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
 
 <style scoped>
 .project-rail {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -314,7 +362,7 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .project-rail.is-scifi {
@@ -340,6 +388,30 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
 .project-rail__head span:first-child {
   color: var(--text-soft);
   font-weight: 500;
+}
+
+.project-rail__filter {
+  flex: 0 0 auto;
+  padding: 7px 8px 0;
+}
+
+.project-rail__filter :deep(.todo-select) {
+  width: 100%;
+}
+
+.project-rail__filter :deep(.todo-select__button) {
+  height: 27px;
+  padding: 0 7px;
+  font-size: 8px;
+}
+
+.project-rail__filter :deep(.todo-select__menu) {
+  width: max(100%, 220px);
+}
+
+.project-rail__filter :deep(.todo-select__menu button) {
+  min-height: 30px;
+  font-size: 9px;
 }
 
 .project-rail__list {

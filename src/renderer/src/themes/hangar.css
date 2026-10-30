@@ -1,0 +1,591 @@
+/*
+ * Hangar — dual-mode armor / hangar skin.
+ *
+ * Two-tone material: white / near-black structure plus one blue accent. Every
+ * gray is mixed from the two structural tones.
+ * - light: armor plates over a light drafting field; dark: plates over a near-
+ *   black field with the structure colours inverted
+ * - near-black / warm-white ink for type, bars and structural contrast
+ * - modern industrial soft shadows: contact + ambient, never solid offset
+ * - machined edges: mixed rounded corners and blunt chamfers
+ *
+ * `--hg-paper` and `--hg-ink` swap between modes; the shared-page extensions in
+ * hangar-ui.css / hangar-pages.css are mode-agnostic and consume those tokens.
+ */
+
+:root[data-theme='hangar'] {
+  --radius-card: 6px;
+  --radius-control: 6px;
+  --radius-chip: 6px;
+  --font-display: 'Chakra Petch', 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+
+  /* Single vivid accent. Change this one value to retheme selection, focus and
+   * primary actions across the whole Hangar surface. */
+  --hg-accent: #0066ec;
+  --hg-accent-hover: #0052c4;
+
+  --hg-hair: rgb(var(--hg-ink-rgb) / 10%);
+  --hg-hair-strong: rgb(var(--hg-ink-rgb) / 16%);
+  --hg-shadow-control:
+    0 1px 2px rgb(var(--hg-shadow-rgb) / 6%),
+    0 8px 18px rgb(var(--hg-shadow-rgb) / 7%);
+  --hg-shadow-panel:
+    0 2px 4px rgb(var(--hg-shadow-rgb) / 5%),
+    0 18px 36px rgb(var(--hg-shadow-rgb) / 8%),
+    0 34px 70px rgb(var(--hg-shadow-rgb) / 4%);
+  --hg-shadow-popover:
+    0 2px 4px rgb(var(--hg-shadow-rgb) / 6%),
+    0 24px 56px rgb(var(--hg-shadow-rgb) / 16%),
+    0 0 0 1px rgb(var(--hg-shadow-rgb) / 8%);
+
+  --card-shadow:
+    0 1px 2px rgb(var(--hg-shadow-rgb) / 6%),
+    0 16px 32px rgb(var(--hg-shadow-rgb) / 8%),
+    0 32px 64px rgb(var(--hg-shadow-rgb) / 5%);
+}
+
+:root[data-theme='hangar'][data-mode='light'] {
+  --hg-paper: #ffffff;
+  --hg-ink: #1a1a21;
+  --hg-plate-rgb: 255 255 255;
+  --hg-ink-rgb: 26 26 33;
+  --hg-shadow-rgb: 19 19 23;
+  --hg-soft: #f7f7f8;
+  --hg-soft-hover: #f5f5f6;
+  --hg-soft-2: #fbfbfb;
+  --hg-soft-fill: rgb(26 26 33 / 9%);
+  --hg-gray-85: #d9d9d9;
+  --hg-band: #808080;
+  --hg-band-stripe: #ffffff;
+  --hg-overlay: rgb(26 26 33 / 34%);
+  --hg-shell: #ffffff;
+  --hg-steel: color-mix(in srgb, #1a1a21 8%, #ffffff);
+
+  --hg-accent-soft: color-mix(in srgb, var(--hg-accent) 10%, #ffffff);
+  --hg-accent-soft-strong: color-mix(in srgb, var(--hg-accent) 18%, #ffffff);
+  --hg-accent-ink: color-mix(in srgb, var(--hg-accent) 72%, #1a1a21);
+
+  --bg: color-mix(in srgb, #1a1a21 4%, #ffffff);
+  --bg-glow: #ffffff;
+  --grid-line: rgb(26 26 33 / 5.5%);
+
+  --surface: #ffffff;
+  --surface-hover: color-mix(in srgb, #1a1a21 5%, #ffffff);
+  --surface-raised: #ffffff;
+  --surface-sunken: color-mix(in srgb, #1a1a21 7%, #ffffff);
+  --surface-inverse: #1a1a21;
+
+  --line: #1a1a21;
+  --line-soft: rgb(26 26 33 / 18%);
+  --line-strong: #1a1a21;
+
+  --text: #1a1a21;
+  --text-soft: color-mix(in srgb, #1a1a21 84%, #ffffff);
+  --text-muted: color-mix(in srgb, #1a1a21 62%, #ffffff);
+  --text-faint: color-mix(in srgb, #1a1a21 44%, #ffffff);
+
+  --accent: var(--hg-accent);
+  --accent-fill: var(--hg-accent);
+  --accent-fill-hover: var(--hg-accent-hover);
+  --accent-soft: var(--hg-accent-soft);
+  --accent-focus: var(--hg-accent);
+  --on-accent: #ffffff;
+
+  --warm: #1a1a21;
+  --warm-hover: color-mix(in srgb, #1a1a21 82%, #ffffff);
+  --warm-ink: #ffffff;
+  --warm-muted: color-mix(in srgb, #1a1a21 62%, #ffffff);
+
+  --success: #1a1a21;
+  --danger: #1a1a21;
+  --health-low: #b0463d;
+  --health-high: #4c7a55;
+
+  --overlay: rgb(255 255 255 / 88%);
+  --shadow-popover:
+    0 2px 4px rgb(26 26 33 / 6%),
+    0 24px 56px rgb(26 26 33 / 16%),
+    0 0 0 1px rgb(26 26 33 / 8%);
+
+  --grid-opacity: 0.8;
+}
+
+:root[data-theme='hangar'] body {
+  background:
+    linear-gradient(90deg, transparent 0 49.9%, rgb(var(--hg-ink-rgb) / 4.5%) 50%, transparent 50.1%)
+      0 0 / 96px 96px,
+    linear-gradient(rgb(var(--hg-ink-rgb) / 4.5%) 1px, transparent 1px) 0 0 / 96px 96px,
+    radial-gradient(circle at 78% -6%, var(--bg-glow) 0, transparent 46%),
+    var(--bg);
+}
+
+:root[data-theme='hangar'] body::before {
+  background-size: 24px 24px;
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 55%), transparent 64%);
+  opacity: 0.45;
+}
+
+/* Chrome ------------------------------------------------------------------ */
+
+:root[data-theme='hangar'] .titlebar {
+  border-bottom: 2px solid var(--line);
+  background: var(--surface-raised);
+}
+
+:root[data-theme='hangar'] .titlebar::after {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  width: 18%;
+  height: 2px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+:root[data-theme='hangar'] .brand-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='hangar'] .brand-mark {
+  grid-template-columns: repeat(3, 3px);
+  gap: 2px;
+}
+
+:root[data-theme='hangar'] .brand-mark i {
+  background: var(--line);
+  opacity: 0.28;
+}
+
+:root[data-theme='hangar'] .brand-mark i.is-lit {
+  background: var(--accent);
+  opacity: 1;
+}
+
+:root[data-theme='hangar'] .brand-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .ticker__item {
+  border-left-color: color-mix(in srgb, var(--line) 34%, transparent);
+}
+
+:root[data-theme='hangar'] .ticker__key {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .ticker__value {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .status-dot,
+:root[data-theme='hangar'] .statusbar__dot {
+  border-radius: 0;
+  background: var(--success);
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .statusbar {
+  --text: var(--hg-paper);
+  --text-soft: color-mix(in srgb, var(--hg-paper) 84%, transparent);
+  --text-muted: color-mix(in srgb, var(--hg-paper) 62%, transparent);
+  --text-faint: color-mix(in srgb, var(--hg-paper) 44%, transparent);
+  --line-strong: color-mix(in srgb, var(--hg-paper) 32%, transparent);
+  --accent: var(--hg-paper);
+  --success: var(--hg-paper);
+
+  border-top: 2px solid var(--line);
+  background: var(--surface-inverse);
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .command-trigger,
+:root[data-theme='hangar'] .theme-trigger {
+  border-color: var(--line);
+  background: var(--surface-raised);
+  box-shadow: 2px 2px 0 rgb(var(--hg-shadow-rgb) / 88%);
+}
+
+:root[data-theme='hangar'] .command-trigger:hover,
+:root[data-theme='hangar'] .theme-trigger:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme='hangar'] .command-trigger kbd {
+  border-color: var(--line);
+  background: var(--surface-sunken);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .user__avatar {
+  border-radius: 0;
+  border-color: var(--line);
+}
+
+:root[data-theme='hangar'] .window-control--close:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Atmosphere -------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .theme-atmosphere {
+  display: block;
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__grid {
+  background-image:
+    linear-gradient(rgb(var(--hg-ink-rgb) / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--hg-ink-rgb) / 5%) 1px, transparent 1px);
+  background-size: 96px 96px;
+  mask-image: linear-gradient(to bottom, #000 0 42%, transparent 100%);
+  opacity: 0.85;
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__scanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 5px,
+    rgb(var(--hg-ink-rgb) / 1.6%) 5px 6px
+  );
+  opacity: 0.7;
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__vignette {
+  background: radial-gradient(ellipse at center, transparent 58%, rgb(var(--hg-shadow-rgb) / 5%) 100%);
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__frame {
+  inset: 8px;
+  border: 1px solid rgb(var(--hg-ink-rgb) / 22%);
+  color: var(--accent);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%
+  );
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__corner {
+  width: 26px;
+  height: 26px;
+  color: var(--accent);
+  opacity: 1;
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__corner--tl,
+:root[data-theme='hangar'] .theme-atmosphere__corner--tr {
+  border-top-width: 2px;
+}
+
+:root[data-theme='hangar'] .theme-atmosphere__corner--bl,
+:root[data-theme='hangar'] .theme-atmosphere__corner--br {
+  border-bottom-width: 2px;
+}
+
+/* Shared surfaces --------------------------------------------------------- */
+
+:root[data-theme='hangar'] .module-card,
+:root[data-theme='hangar'] .panel,
+:root[data-theme='hangar'] .side-block,
+:root[data-theme='hangar'] .workspace,
+:root[data-theme='hangar'] .tile,
+:root[data-theme='hangar'] .mode-card,
+:root[data-theme='hangar'] .slot,
+:root[data-theme='hangar'] .stat,
+:root[data-theme='hangar'] .toolbar,
+:root[data-theme='hangar'] .search {
+  border-color: var(--line);
+}
+
+:root[data-theme='hangar'] .module-card,
+:root[data-theme='hangar'] .panel,
+:root[data-theme='hangar'] .side-block,
+:root[data-theme='hangar'] .workspace,
+:root[data-theme='hangar'] .tile,
+:root[data-theme='hangar'] .mode-card {
+  box-shadow: var(--card-shadow);
+}
+
+:root[data-theme='hangar'] .module-card:hover,
+:root[data-theme='hangar'] .slot:hover,
+:root[data-theme='hangar'] .mode-card:hover {
+  transform: translate(-1px, -1px);
+}
+
+:root[data-theme='hangar'] .module-card,
+:root[data-theme='hangar'] .tile,
+:root[data-theme='hangar'] .slot,
+:root[data-theme='hangar'] .mode-card {
+  transition:
+    transform 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+:root[data-theme='hangar'] .page-head h1,
+:root[data-theme='hangar'] .module-head h1,
+:root[data-theme='hangar'] .not-found h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme='hangar'] .page-head h1 {
+  text-transform: uppercase;
+}
+
+:root[data-theme='hangar'] .slot.is-active {
+  border-color: var(--accent);
+  box-shadow: 4px 4px 0 var(--accent);
+}
+
+:root[data-theme='hangar'] .theme-row.is-active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Tasks (Business view reused under the Hangar token contract) ------------- */
+
+:root[data-theme='hangar'] .todo-biz {
+  background:
+    linear-gradient(90deg, transparent 0 49.94%, rgb(var(--hg-ink-rgb) / 3.5%) 50%, transparent 50.06%)
+      0 0 / 72px 72px;
+}
+
+:root[data-theme='hangar'] .todo-biz__top {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-back:hover {
+  color: var(--accent);
+}
+
+:root[data-theme='hangar'] .todo-biz__head {
+  border-bottom: 2px solid var(--line);
+}
+
+:root[data-theme='hangar'] .todo-biz h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='hangar'] .todo-biz h1 em {
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+:root[data-theme='hangar'] .todo-biz__stats div {
+  padding-left: 15px;
+  border-left: 2px solid var(--line);
+}
+
+:root[data-theme='hangar'] .todo-biz__stats strong {
+  font-weight: 700;
+}
+
+:root[data-theme='hangar'] .project-rail {
+  --text: #ffffff;
+  --text-soft: #d8d8dc;
+  --text-muted: #b3b3b9;
+  --text-faint: #8e8e96;
+  --line: #37373d;
+  --line-soft: #26262b;
+  --line-strong: #55555d;
+  --surface: #19191d;
+  --surface-hover: #232329;
+  --surface-raised: #202026;
+  --surface-sunken: #101014;
+  --accent: #ffffff;
+  --accent-fill: #ffffff;
+  --accent-focus: rgb(255 255 255 / 70%);
+  --on-accent: #1a1a21;
+
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Shape the rail with a background plate instead of clip-path on the rail
+ * itself: the anchored collection menu and project modal must escape the
+ * silhouette. */
+:root[data-theme='hangar'] .project-rail::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--surface-inverse);
+  clip-path: polygon(
+    0 14px,
+    14px 0,
+    100% 0,
+    100% calc(100% - 24px),
+    calc(100% - 24px) 100%,
+    0 100%
+  );
+  filter: drop-shadow(5px 5px 0 rgb(var(--hg-shadow-rgb) / 18%));
+  content: '';
+  pointer-events: none;
+}
+
+:root[data-theme='hangar'] .project-rail .project-card {
+  border-color: transparent;
+}
+
+:root[data-theme='hangar'] .project-rail__new {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:root[data-theme='hangar'] .todo-list,
+:root[data-theme='hangar'] .todo-editor,
+:root[data-theme='hangar'] .todo-progress {
+  border: 2px solid var(--line);
+  background: var(--surface-raised);
+  box-shadow: 4px 4px 0 color-mix(in srgb, var(--line) 72%, transparent);
+}
+
+/* Editor and progress use a background plate, not a clip on the container:
+ * the editor hosts anchored date / tag popovers that must not be cut off. */
+:root[data-theme='hangar'] .todo-editor,
+:root[data-theme='hangar'] .todo-progress {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .todo-editor {
+  --hg-panel-shape: polygon(
+    12px 0,
+    100% 0,
+    100% calc(100% - 16px),
+    calc(100% - 16px) 100%,
+    0 100%,
+    0 12px
+  );
+}
+
+:root[data-theme='hangar'] .todo-progress {
+  --hg-panel-shape: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
+}
+
+:root[data-theme='hangar'] .todo-editor::before,
+:root[data-theme='hangar'] .todo-progress::before,
+:root[data-theme='hangar'] .todo-editor::after,
+:root[data-theme='hangar'] .todo-progress::after {
+  position: absolute;
+  clip-path: var(--hg-panel-shape);
+  content: '';
+  pointer-events: none;
+}
+
+:root[data-theme='hangar'] .todo-editor::before,
+:root[data-theme='hangar'] .todo-progress::before {
+  inset: 0;
+  z-index: -2;
+  background: var(--line);
+  filter: drop-shadow(4px 4px 0 rgb(var(--hg-shadow-rgb) / 15%));
+}
+
+:root[data-theme='hangar'] .todo-editor::after,
+:root[data-theme='hangar'] .todo-progress::after {
+  inset: 2px;
+  z-index: -1;
+  background: var(--surface-raised);
+}
+
+/* The task list has no nested popovers, so it can carry a true clipped armor
+ * edge. The editor and project rail are intentionally left rectangular: they
+ * contain anchored date / tag / collection menus that an ancestor clip-path
+ * would cut off. */
+:root[data-theme='hangar'] .todo-list,
+:root[data-theme='hangar'] .todo-filter-state {
+  border: 0;
+  filter:
+    drop-shadow(1px 0 0 var(--line))
+    drop-shadow(-1px 0 0 var(--line))
+    drop-shadow(0 1px 0 var(--line))
+    drop-shadow(0 -1px 0 var(--line))
+    drop-shadow(4px 4px 0 rgb(var(--hg-shadow-rgb) / 14%));
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    18px 100%,
+    0 calc(100% - 18px)
+  );
+}
+
+:root[data-theme='hangar'] .todo-filter-state {
+  --hg-filter-shape: polygon(
+    0 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+  clip-path: var(--hg-filter-shape);
+}
+
+:root[data-theme='hangar'] .todo-toolbar .todo-new {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: var(--hg-shadow-control);
+  font-weight: 500;
+}
+
+:root[data-theme='hangar'] .todo-toolbar .todo-new:hover {
+  background: var(--accent-fill-hover);
+  color: var(--on-accent);
+}
+
+:root[data-theme='hangar'] .todo-filters button.is-active {
+  background: var(--line);
+  color: var(--surface-raised);
+}
+
+:root[data-theme='hangar'] .todo-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 2px 2px 0 var(--accent);
+}
+
+:root[data-theme='hangar'] .todo-panel-head {
+  border-bottom-width: 2px;
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='hangar'] .todo-row {
+  border-bottom-color: color-mix(in srgb, var(--line) 18%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-row:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme='hangar'] .mode-switch button.is-active {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Theme switcher / settings previews are scoped in their components; the
+ * palette-specific preview classes live next to the base preview styles. */

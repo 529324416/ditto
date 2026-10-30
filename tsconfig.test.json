@@ -28,8 +28,17 @@
     "src/renderer/src/features/todo/calendar.ts",
     "src/renderer/src/features/todo/migration.ts",
     "src/renderer/src/features/todo/merge.ts",
+    "src/renderer/src/features/todo/brief/model.ts",
+    "src/renderer/src/features/todo/brief/snapshot.ts",
+    "src/renderer/src/features/todo/brief/fingerprint.ts",
+    "src/renderer/src/features/todo/brief/prompt.ts",
     "src/renderer/src/features/data/module-migrations.ts",
     "src/renderer/src/features/data/module-merges.ts",
-    "src/shared/workspace.ts"
+    "src/shared/workspace.ts",
+    "src/shared/theme.ts",
+    "src/shared/settings.ts",
+    "src/shared/ai.ts",
+    "src/shared/ai-stream.ts",
+    "src/shared/workers.ts"
   ]
 }

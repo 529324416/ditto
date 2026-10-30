@@ -4,6 +4,8 @@ import ModuleLibraryView from '@renderer/views/ModuleLibraryView.vue'
 import ModuleView from '@renderer/views/ModuleView.vue'
 import SettingsView from '@renderer/views/SettingsView.vue'
 import IconPoolView from '@renderer/views/IconPoolView.vue'
+import AiToolView from '@renderer/views/AiToolView.vue'
+import WorkersView from '@renderer/views/WorkersView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -37,6 +39,16 @@ const router = createRouter({
       path: '/tools/icons',
       name: 'tools-icons',
       component: IconPoolView
+    },
+    {
+      path: '/tools/ai',
+      name: 'tools-ai',
+      component: AiToolView
+    },
+    {
+      path: '/workers',
+      name: 'workers',
+      component: WorkersView
     },
     {
       path: '/:pathMatch(.*)*',

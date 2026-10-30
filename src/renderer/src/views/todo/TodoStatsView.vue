@@ -2,14 +2,22 @@
 import { computed } from 'vue'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
 import { useTodoStats } from '@renderer/features/todo/useTodoStats'
+import { useTodoHealth } from '@renderer/features/todo/health/store'
 import TodoProjectActivityChart from './TodoProjectActivityChart.vue'
 import TodoProjectRanking from './TodoProjectRanking.vue'
+import TodoProjectHealthRanking from './TodoProjectHealthRanking.vue'
 
 const props = defineProps<{
   variant: 'business' | 'scifi'
 }>()
 
+const emit = defineEmits<{
+  selectDay: [date: string]
+  openProject: [id: string]
+}>()
+
 const stats = useTodoStats()
+const health = useTodoHealth()
 
 const rangeLabel = computed(
   () => `${stats.value.startDate} → ${stats.value.endDate}`
@@ -59,6 +67,7 @@ function deltaClass(value: number): string {
       :variant="props.variant"
       large
       title="COMPLETION ACTIVITY / ALL PROJECTS / LAST 12 MONTHS"
+      @select-day="emit('selectDay', $event)"
     />
 
     <div class="stats-boards">
@@ -147,10 +156,19 @@ function deltaClass(value: number): string {
       :variant="props.variant"
     />
 
-    <TodoProjectRanking
-      :ranking="stats.ranking"
-      :variant="props.variant"
-    />
+    <div class="project-rankings">
+      <TodoProjectRanking
+        :ranking="stats.ranking"
+        :variant="props.variant"
+        @open-project="emit('openProject', $event)"
+      />
+      <TodoProjectHealthRanking
+        :ranking="stats.ranking"
+        :health="health.snapshots"
+        :variant="props.variant"
+        @open-project="emit('openProject', $event)"
+      />
+    </div>
   </section>
 </template>
 
@@ -399,6 +417,19 @@ function deltaClass(value: number): string {
 
 .stats-board__list dd.is-neutral {
   color: var(--text-faint);
+}
+
+.project-rankings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .project-rankings {
+    grid-template-columns: 1fr;
+  }
 }
 
 .todo-stats.is-scifi .stats-head h1 {

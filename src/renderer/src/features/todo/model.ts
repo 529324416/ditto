@@ -1,3 +1,4 @@
+import { sanitizeExternalUrl } from '@shared/links'
 import {
   BUILTIN_TAG_TEMPLATE_ID,
   BUILTIN_TAG_TEMPLATES,
@@ -9,7 +10,12 @@ import {
 } from './tag-templates'
 
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 13
+export const TODO_SCHEMA_VERSION = 17
+
+/** Soft-deleted nodes are kept for this many days before they are purged. */
+export const TODO_TRASH_RETENTION_DAYS = 30
+/** The trash is bounded; the oldest entries fall off beyond this count. */
+export const TODO_TRASH_MAX_ENTRIES = 200
 
 /**
  * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
@@ -22,17 +28,29 @@ export type TodoStatus = 'open' | 'done'
 export type TodoPriority = 'low' | 'normal' | 'high'
 export type TodoStatusFilter = 'all' | TodoStatus
 export type TodoPriorityFilter = 'all' | TodoPriority
+export type TodoTagMatch = 'any' | 'all'
 
 export interface TodoFilterState {
   status: TodoStatusFilter
   priority: TodoPriorityFilter
   query: string
+  /** Tag ids selected for the multi-select tag filter. */
+  tags: string[]
+  /** `any` = at least one selected tag; `all` = every selected tag. */
+  tagMatch: TodoTagMatch
+}
+
+export interface TodoCollection {
+  id: string
+  title: string
 }
 
 export interface TodoProject {
   id: string
   title: string
   description: string
+  /** Optional flat collection; `null` means the Project is unfiled. */
+  collectionId: string | null
   tagTemplateId: string | null
   /** Final rule for the project; the template only provides a reference default. */
   tagSingle: boolean
@@ -74,6 +92,8 @@ export interface TodoTask extends TodoNodeBase {
   status: TodoStatus
   priority: TodoPriority
   tagIds: string[]
+  /** Optional external reference; only absolute http(s) URLs are stored. */
+  link: string | null
   dueStartDate: string | null
   dueDate: string | null
   createdDate: string
@@ -87,19 +107,38 @@ export interface TodoGroup extends TodoNodeBase {
 
 export type TodoNode = TodoTask | TodoGroup
 
+export interface TodoTrashEntry {
+  id: string
+  projectId: string
+  /** Project title at deletion time, used when the project is renamed. */
+  projectTitle: string
+  kind: 'node' | 'clear-completed'
+  title: string
+  /** Root of the deleted subtree; `null` for a completed-task batch. */
+  rootId: string | null
+  deletedAt: string
+  /** Flat subtree snapshot; ids and parent links are the originals. */
+  nodes: TodoNode[]
+}
+
 export interface TodoDocument {
   projects: TodoProject[]
+  /** Flat user-created Project collections; array order is display order. */
+  collections: TodoCollection[]
   items: TodoNode[]
   filter: TodoFilterState
   /** Custom templates only; built-in templates live in `tag-templates.ts`. */
   tagTemplates: TodoTagTemplate[]
   /** Template preselected when a new project is created. */
   lastTagTemplateId: string
+  /** Soft-deleted nodes, most recent first. */
+  trash: TodoTrashEntry[]
 }
 
 export interface NewProjectInput {
   title: string
   description?: string
+  collectionId?: string | null
   tagTemplateId?: string | null
   tagSingle?: boolean
 }
@@ -107,17 +146,21 @@ export interface NewProjectInput {
 export interface TodoProjectPatch {
   title?: string
   description?: string
+  collectionId?: string | null
   tagTemplateId?: string | null
   tagSingle?: boolean
 }
 
 export interface NewTodoInput {
   type?: TodoNodeType
+  /** Target project; defaults to the active project when omitted. */
+  projectId?: string | null
   parentId?: string | null
   title: string
   notes?: string
   priority?: TodoPriority
   tagIds?: string[]
+  link?: string | null
   dueStartDate?: string | null
   dueDate?: string | null
 }
@@ -127,6 +170,7 @@ export interface TodoPatch {
   notes?: string
   priority?: TodoPriority
   tagIds?: string[]
+  link?: string | null
   dueStartDate?: string | null
   dueDate?: string | null
 }
@@ -139,6 +183,62 @@ export function isTodoGroup(node: TodoNode): node is TodoGroup {
   return node.type === 'group'
 }
 
+export interface TodoGroupOption {
+  id: string
+  title: string
+  /** Flattened display path, e.g. "A/A1". */
+  path: string
+  depth: number
+}
+
+/**
+ * Flatten one project's group tree for a select control. Groups whose parent
+ * belongs to another project (or is not a group) are treated as roots; cycles
+ * are guarded so a malformed document can never hang the picker.
+ */
+export function buildTodoGroupOptions(
+  nodes: readonly TodoNode[],
+  projectId: string
+): TodoGroupOption[] {
+  const groups = nodes.filter(
+    (node): node is TodoGroup => isTodoGroup(node) && node.projectId === projectId
+  )
+  const groupIds = new Set(groups.map((group) => group.id))
+  const byParent = new Map<string | null, TodoGroup[]>()
+
+  for (const group of groups) {
+    const parentId = group.parentId && groupIds.has(group.parentId) ? group.parentId : null
+    const bucket = byParent.get(parentId)
+    if (bucket) bucket.push(group)
+    else byParent.set(parentId, [group])
+  }
+
+  const options: TodoGroupOption[] = []
+  const visited = new Set<string>()
+  const walk = (parentId: string | null, prefix: string, depth: number): void => {
+    for (const group of byParent.get(parentId) ?? []) {
+      if (visited.has(group.id)) continue
+      visited.add(group.id)
+      const path = prefix ? `${prefix}/${group.title}` : group.title
+      options.push({ id: group.id, title: group.title, path, depth })
+      walk(group.id, path, depth + 1)
+    }
+  }
+
+  walk(null, '', 0)
+
+  // Defensive fallback for cycles or orphaned parent links: still expose the
+  // remaining groups rather than hiding them from the picker.
+  for (const group of groups) {
+    if (visited.has(group.id)) continue
+    visited.add(group.id)
+    options.push({ id: group.id, title: group.title, path: group.title, depth: 0 })
+    walk(group.id, group.title, 1)
+  }
+
+  return options
+}
+
 /**
  * Legacy project used by the v3 → v4 and v5 → v6 migration steps. New documents
  * never contain it; v9 → v10 retires it (see migration.ts).
@@ -148,6 +248,7 @@ export function createLegacyDefaultProject(now = new Date().toISOString()): Todo
     id: LEGACY_TODO_PROJECT_ID,
     title: 'Default Project',
     description: 'Permanent project for this workspace.',
+    collectionId: null,
     tagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     tagSingle: false,
     archivedAt: null,
@@ -161,17 +262,21 @@ export function defaultTodoFilterState(): TodoFilterState {
   return {
     status: 'all',
     priority: 'all',
-    query: ''
+    query: '',
+    tags: [],
+    tagMatch: 'any'
   }
 }
 
 export function createEmptyTodoDocument(): TodoDocument {
   return {
     projects: [],
+    collections: [],
     items: [],
     filter: defaultTodoFilterState(),
     tagTemplates: [],
-    lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID
+    lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
+    trash: []
   }
 }
 
@@ -250,9 +355,40 @@ export function createTodoId(): string {
   return `todo-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
 
+export function sanitizeTodoCollection(raw: unknown): TodoCollection | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const title = typeof value.title === 'string' ? value.title.trim() : ''
+  if (!title) return null
+  return {
+    id:
+      typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTodoId(),
+    title: title.slice(0, 80)
+  }
+}
+
+export function sanitizeTodoCollections(raw: unknown): TodoCollection[] {
+  const list = Array.isArray(raw) ? raw : []
+  const result: TodoCollection[] = []
+  const ids = new Set<string>()
+  const titles = new Set<string>()
+  for (const entry of list) {
+    const collection = sanitizeTodoCollection(entry)
+    if (!collection || ids.has(collection.id)) continue
+    const titleKey = collection.title.toLocaleLowerCase()
+    if (titles.has(titleKey)) continue
+    ids.add(collection.id)
+    titles.add(titleKey)
+    result.push(collection)
+    if (result.length >= 100) break
+  }
+  return result
+}
+
 export function sanitizeTodoProject(
   raw: unknown,
-  templateIds?: ReadonlySet<string>
+  templateIds?: ReadonlySet<string>,
+  collectionIds?: ReadonlySet<string>
 ): TodoProject | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
@@ -271,11 +407,20 @@ export function sanitizeTodoProject(
           : null
         : value.tagTemplateId.slice(0, 120)
       : null
+  const collectionId =
+    typeof value.collectionId === 'string' && value.collectionId.length > 0
+      ? collectionIds
+        ? collectionIds.has(value.collectionId)
+          ? value.collectionId
+          : null
+        : value.collectionId.slice(0, 120)
+      : null
 
   return {
     id,
     title: title.slice(0, 120),
     description: typeof value.description === 'string' ? value.description.slice(0, 2000) : '',
+    collectionId,
     tagTemplateId,
     tagSingle: value.tagSingle === true,
     archivedAt,
@@ -346,18 +491,112 @@ export function sanitizeTodoTagTemplates(raw: unknown): TodoTagTemplate[] {
   return result
 }
 
-export function sanitizeTodoFilter(raw: unknown): TodoFilterState {
+export function sanitizeTodoFilter(
+  raw: unknown,
+  validTagIds?: ReadonlySet<string>
+): TodoFilterState {
   if (!raw || typeof raw !== 'object') return defaultTodoFilterState()
   const value = raw as Record<string, unknown>
   const status: TodoStatusFilter = value.status === 'open' || value.status === 'done' ? value.status : 'all'
   const priority: TodoPriorityFilter = isTodoPriority(value.priority) ? value.priority : 'all'
   const query = typeof value.query === 'string' ? value.query.slice(0, 200) : ''
-  return { status, priority, query }
+  const tags = sanitizeTagIds(value.tags, validTagIds)
+  const tagMatch: TodoTagMatch = value.tagMatch === 'all' ? 'all' : 'any'
+  return { status, priority, query, tags, tagMatch }
+}
+
+/**
+ * Rebuilds a trash snapshot. Entries whose project has disappeared are dropped:
+ * restoring them would recreate orphan nodes, and project deletion purges its
+ * trash on purpose. Node ids are also deduplicated against the live document so
+ * a hand-edited file cannot shadow an active task.
+ */
+export function sanitizeTodoTrash(
+  raw: unknown,
+  projects: readonly TodoProject[],
+  validTagIds: ReadonlySet<string>,
+  activeNodeIds: ReadonlySet<string> = new Set()
+): TodoTrashEntry[] {
+  const list = Array.isArray(raw) ? raw : []
+  const projectById = new Map(projects.map((project) => [project.id, project]))
+  const entryIds = new Set<string>()
+  const seenNodeIds = new Set<string>(activeNodeIds)
+  const result: TodoTrashEntry[] = []
+
+  for (const candidate of list) {
+    if (result.length >= TODO_TRASH_MAX_ENTRIES) break
+    if (!candidate || typeof candidate !== 'object') continue
+    const value = candidate as Record<string, unknown>
+    const projectId = typeof value.projectId === 'string' ? value.projectId : ''
+    const project = projectById.get(projectId)
+    if (!project) continue
+
+    const entryId =
+      typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTodoId()
+    if (entryIds.has(entryId)) continue
+
+    const deletedAt = validTimestamp(value.deletedAt)
+    if (!deletedAt) continue
+
+    const rawNodes = Array.isArray(value.nodes) ? value.nodes : []
+    const nodes: TodoNode[] = []
+    const snapshotIds = new Set<string>()
+    for (const rawNode of rawNodes) {
+      const node = sanitizeTodoNode(rawNode, validTagIds)
+      // A trash entry is scoped to one project; mixed or orphan nodes are dropped.
+      if (!node || node.projectId !== projectId) continue
+      if (seenNodeIds.has(node.id) || snapshotIds.has(node.id)) continue
+      snapshotIds.add(node.id)
+      nodes.push(node)
+    }
+    if (nodes.length === 0) continue
+
+    const requestedRoot = typeof value.rootId === 'string' ? value.rootId : null
+    const root = requestedRoot ? (nodes.find((node) => node.id === requestedRoot) ?? null) : null
+    // A node entry without its subtree root is unusable; a batch legitimately
+    // has no root. Anything else is treated as a completed-task batch.
+    if (requestedRoot && !root) continue
+    const kind: TodoTrashEntry['kind'] = root ? 'node' : 'clear-completed'
+    const storedTitle = typeof value.title === 'string' ? value.title.trim() : ''
+    const title = (root?.title ?? storedTitle).slice(0, 200)
+    const projectTitle =
+      (typeof value.projectTitle === 'string' ? value.projectTitle.trim() : '').slice(0, 120) ||
+      project.title
+
+    entryIds.add(entryId)
+    result.push({
+      id: entryId,
+      projectId,
+      projectTitle,
+      kind,
+      title: title || `${nodes.length} deleted items`,
+      rootId: root?.id ?? null,
+      deletedAt,
+      nodes
+    })
+  }
+
+  return result
+}
+
+/** Drops entries older than the retention window. */
+export function pruneTodoTrash(
+  entries: readonly TodoTrashEntry[],
+  now = Date.now(),
+  retentionDays = TODO_TRASH_RETENTION_DAYS
+): TodoTrashEntry[] {
+  const cutoff = now - retentionDays * 24 * 60 * 60 * 1000
+  return entries.filter((entry) => {
+    const deletedAt = Date.parse(entry.deletedAt)
+    return !Number.isNaN(deletedAt) && deletedAt >= cutoff
+  })
 }
 
 export function sanitizeTodoDocument(input: unknown): TodoDocument {
   const source = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
   const rawProjects = Array.isArray(source.projects) ? source.projects : []
+  const collections = sanitizeTodoCollections(source.collections)
+  const collectionIds = new Set(collections.map((collection) => collection.id))
   const tagTemplates = sanitizeTodoTagTemplates(source.tagTemplates)
   const templateIds = new Set<string>([
     ...BUILTIN_TAG_TEMPLATES.map((template) => template.id),
@@ -372,7 +611,7 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   const projects: TodoProject[] = []
   const projectIds = new Set<string>()
   for (const raw of rawProjects) {
-    const project = sanitizeTodoProject(raw, templateIds)
+    const project = sanitizeTodoProject(raw, templateIds, collectionIds)
     if (!project || projectIds.has(project.id)) continue
     projectIds.add(project.id)
     projects.push(project)
@@ -430,10 +669,12 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
 
   return {
     projects,
+    collections,
     items: nodes,
-    filter: sanitizeTodoFilter(source.filter),
+    filter: sanitizeTodoFilter(source.filter, knownTagIds),
     tagTemplates,
-    lastTagTemplateId
+    lastTagTemplateId,
+    trash: sanitizeTodoTrash(source.trash, projects, knownTagIds, nodeIds)
   }
 }
 
@@ -505,6 +746,7 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     status,
     priority: isTodoPriority(value.priority) ? value.priority : 'normal',
     tagIds: sanitizeTagIds(value.tagIds, validTagIds),
+    link: sanitizeExternalUrl(value.link),
     dueStartDate: isValidDueDate(value.dueStartDate) ? value.dueStartDate : null,
     dueDate: isValidDueDate(value.dueDate) ? value.dueDate : null,
     createdDate,

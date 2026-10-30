@@ -1,6 +1,8 @@
 import type { Component } from 'vue'
 import type { ThemeId } from '@shared/theme'
 import BusinessDashboard from '@renderer/views/dashboards/BusinessDashboard.vue'
+import HangarDashboard from '@renderer/views/dashboards/HangarDashboard.vue'
+import LedgerDashboard from '@renderer/views/dashboards/LedgerDashboard.vue'
 import SciFiDashboard from '@renderer/views/dashboards/SciFiDashboard.vue'
 import SciFiModuleLibrary from '@renderer/views/scifi/SciFiModuleLibrary.vue'
 import SciFiSettings from '@renderer/views/scifi/SciFiSettings.vue'
@@ -40,11 +42,23 @@ const SCIFI_EXPERIENCE: ThemeExperience = {
   moduleShell: SciFiModuleShell
 }
 
+const HANGAR_EXPERIENCE: ThemeExperience = {
+  dashboard: HangarDashboard,
+  homeLabel: 'Hangar'
+}
+
+const LEDGER_EXPERIENCE: ThemeExperience = {
+  dashboard: LedgerDashboard,
+  homeLabel: 'Briefing'
+}
+
 const FALLBACK_EXPERIENCE = BUSINESS_EXPERIENCE
 
 const THEME_EXPERIENCES: Partial<Record<ThemeId, ThemeExperience>> = {
   business: BUSINESS_EXPERIENCE,
-  scifi: SCIFI_EXPERIENCE
+  scifi: SCIFI_EXPERIENCE,
+  hangar: HANGAR_EXPERIENCE,
+  ledger: LEDGER_EXPERIENCE
 }
 
 export function themeExperience(themeId: ThemeId): ThemeExperience {

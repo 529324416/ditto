@@ -9,7 +9,9 @@ import {
   Menu,
   nativeImage,
   nativeTheme,
+  powerMonitor,
   protocol,
+  screen,
   session,
   shell,
   Tray
@@ -18,6 +20,7 @@ import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
 import trayIconPath from '../../build/tray.png?asset'
 import { APP_ID, APP_NAME } from '../shared/app'
 import { IPC_CHANNELS } from '../shared/ipc'
+import { sanitizeExternalUrl } from '../shared/links'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import {
   MODULE_EXPORT_FORMAT,
@@ -32,8 +35,19 @@ import {
   type WorkspaceImportPickResult
 } from '../shared/workspace'
 import { getSettings, initSettings, updateSettings } from './settings'
+import {
+  flushWindowState,
+  getInitialWindowSize,
+  getWindowState,
+  initWindowState,
+  trackWindowState
+} from './window-state'
 import { IconLibrary } from './tools/icon-library'
+import { AiService } from './tools/ai/service'
+import { NoticeBus } from './notices'
+import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
+import { isWorkerId, type WorkerId } from '../shared/workers'
 import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
 
 app.setName(APP_NAME)
@@ -59,6 +73,7 @@ if (!app.isPackaged) {
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
+let workerService: WorkerService | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -107,7 +122,9 @@ const THEME_BACKGROUNDS: Record<string, string> = {
   'thermal.dark': '#050505',
   'glass.dark': '#101617',
   'scifi.dark': '#050505',
-  'scifi.light': '#f4f3ef'
+  'scifi.light': '#f4f3ef',
+  'hangar.light': '#f6f6f6',
+  'ledger.dark': '#16171c'
 }
 
 function windowBackground(settings: AppSettings): string {
@@ -169,7 +186,9 @@ function registerRendererProtocol(): void {
 
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
-  icons: IconLibrary
+  icons: IconLibrary,
+  ai: AiService,
+  workers: WorkerService
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
@@ -624,6 +643,48 @@ function registerIpc(
   )
   ipcMain.handle(IPC_CHANNELS.iconsRemove, (_event, id: string) => icons.remove(id))
 
+  ipcMain.handle(IPC_CHANNELS.aiGetConfig, () => ai.getConfig())
+  ipcMain.handle(IPC_CHANNELS.aiUpdateConfig, (_event, config: unknown) => ai.updateConfig(config))
+  ipcMain.handle(IPC_CHANNELS.aiListModels, (_event, providerId: unknown) =>
+    ai.listModels(providerId)
+  )
+  ipcMain.handle(IPC_CHANNELS.aiTest, (_event, providerId: unknown) => ai.test(providerId))
+  ipcMain.handle(IPC_CHANNELS.aiChat, async (event, request: unknown) => {
+    const sender = event.sender
+    return ai.chat(request, (streamEvent) => {
+      if (!sender.isDestroyed()) sender.send(IPC_CHANNELS.aiStreamEvent, streamEvent)
+    })
+  })
+  ipcMain.handle(IPC_CHANNELS.aiAbort, (_event, requestId: unknown) => ai.abort(requestId))
+  ipcMain.handle(IPC_CHANNELS.aiStatus, () => ai.getStatus())
+
+  ipcMain.handle(IPC_CHANNELS.workersGetSnapshot, () => workers.getSnapshot())
+  ipcMain.handle(
+    IPC_CHANNELS.workersUpdateConfig,
+    (_event, workerId: unknown, config: unknown) => {
+      if (!isWorkerId(workerId)) throw new Error('Unknown worker')
+      return workers.updateConfig(workerId, config)
+    }
+  )
+  ipcMain.handle(IPC_CHANNELS.workersAttach, (event) => {
+    workers.attach(event.sender)
+  })
+  ipcMain.handle(IPC_CHANNELS.workersReport, (_event, report: unknown) => {
+    workers.report(report)
+  })
+  ipcMain.handle(IPC_CHANNELS.workersRunNow, (_event, workerId: unknown) => {
+    return isWorkerId(workerId) ? workers.runNow(workerId) : false
+  })
+  ipcMain.handle(
+    IPC_CHANNELS.workersLogs,
+    (_event, workerId: unknown, limit: unknown) => {
+      const id: WorkerId | undefined = isWorkerId(workerId) ? workerId : undefined
+      const count =
+        typeof limit === 'number' && Number.isFinite(limit) ? Math.round(limit) : 100
+      return workers.listLogs(id, count)
+    }
+  )
+
   ipcMain.on(IPC_CHANNELS.windowMinimize, (event) => {
     BrowserWindow.fromWebContents(event.sender)?.minimize()
   })
@@ -643,14 +704,51 @@ function registerIpc(
   ipcMain.on(IPC_CHANNELS.windowClose, (event) => {
     BrowserWindow.fromWebContents(event.sender)?.close()
   })
+
+  ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: unknown) => {
+    // The renderer validates too, but this boundary must never trust it.
+    const safeUrl = sanitizeExternalUrl(url)
+    if (!safeUrl) return false
+    try {
+      await shell.openExternal(safeUrl)
+      return true
+    } catch {
+      return false
+    }
+  })
+}
+
+/**
+ * QA-only window placement. `DITTO_QA_DISPLAY_INDEX` lets the automated
+ * screenshot/flow harness open on a secondary monitor without covering the
+ * user's primary workspace. Normal launches never set the variable.
+ */
+function qaWindowPlacement(width: number, height: number): { x?: number; y?: number } {
+  const raw = process.env.DITTO_QA_DISPLAY_INDEX
+  if (!raw) return {}
+  const index = Number.parseInt(raw, 10)
+  if (!Number.isInteger(index) || index < 0) return {}
+  try {
+    const display = screen.getAllDisplays()[index]
+    if (!display) return {}
+    const { workArea } = display
+    return {
+      x: workArea.x + Math.max(0, Math.floor((workArea.width - width) / 2)),
+      y: workArea.y + Math.max(0, Math.floor((workArea.height - height) / 2))
+    }
+  } catch {
+    return {}
+  }
 }
 
 function createWindow(): void {
   const settings = getSettings()
+  const { width, height } = getInitialWindowSize()
 
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
+    width,
+    height,
+    ...qaWindowPlacement(width, height),
     minWidth: 1120,
     minHeight: 720,
     show: false,
@@ -667,9 +765,20 @@ function createWindow(): void {
     }
   })
 
+  trackWindowState(mainWindow)
+  if (getWindowState().maximized) mainWindow.maximize()
+
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show()
+    // QA runs on a secondary monitor so it never covers the user's primary
+    // workspace; showInactive keeps the harness from stealing keyboard focus.
+    if (process.env.DITTO_QA_DISPLAY_INDEX) mainWindow?.showInactive()
+    else mainWindow?.show()
   })
+
+  mainWindow.on('show', () => workerService?.handleVisibilityChange())
+  mainWindow.on('hide', () => workerService?.handleVisibilityChange())
+  mainWindow.on('minimize', () => workerService?.handleVisibilityChange())
+  mainWindow.on('restore', () => workerService?.handleVisibilityChange())
 
   mainWindow.on('maximize', () => {
     if (mainWindow) sendMaximizedState(mainWindow)
@@ -687,11 +796,13 @@ function createWindow(): void {
     isQuitting = true
   })
   mainWindow.on('closed', () => {
+    workerService?.detach()
     mainWindow = null
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    const safeUrl = sanitizeExternalUrl(url)
+    if (safeUrl) void shell.openExternal(safeUrl)
     return { action: 'deny' }
   })
 
@@ -726,6 +837,8 @@ if (!singleInstance) {
 
   app.on('before-quit', () => {
     isQuitting = true
+    workerService?.dispose()
+    flushWindowState()
   })
 
   app.on('will-quit', () => {
@@ -737,6 +850,7 @@ if (!singleInstance) {
     Menu.setApplicationMenu(null)
     app.setAppUserModelId(APP_ID)
     initSettings()
+    initWindowState()
     const workspace: WorkspaceRepository & CloudSyncAdapter = new WorkspaceManager({
       userDataPath: app.getPath('userData'),
       appId: APP_ID,
@@ -744,7 +858,18 @@ if (!singleInstance) {
     })
     await workspace.initialize()
     const iconLibrary = new IconLibrary({ userDataPath: app.getPath('userData') })
-    registerIpc(workspace, iconLibrary)
+    const ai = new AiService(app.getPath('userData'))
+    const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
+    const workers = new WorkerService({
+      userDataPath: app.getPath('userData'),
+      isWindowHidden: () =>
+        !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized(),
+      notices
+    })
+    workerService = workers
+    ai.setUsageGuard((consumerId) => workers.consumeAiCall(consumerId))
+    registerIpc(workspace, iconLibrary, ai, workers)
+    powerMonitor.on('resume', () => workerService?.handlePowerResume())
 
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
       callback(false)

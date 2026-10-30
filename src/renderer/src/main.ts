@@ -5,13 +5,24 @@ import '@fontsource/space-grotesk/600.css'
 import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource/michroma/400.css'
+import '@fontsource/chakra-petch/400.css'
+import '@fontsource/chakra-petch/500.css'
+import '@fontsource/chakra-petch/600.css'
+import '@fontsource/chakra-petch/700.css'
 import '@renderer/styles/base.css'
 import '@renderer/themes/business.css'
 import '@renderer/themes/scifi.css'
+import '@renderer/themes/hangar.css'
+import '@renderer/themes/hangar-ui.css'
+import '@renderer/themes/hangar-pages.css'
+import '@renderer/themes/ledger.css'
+import '@renderer/themes/ledger-ui.css'
 import App from './App.vue'
 import router from './router'
 import { hydrateAppearance } from './stores/appearance'
 import { hydrateTodoStore, flushTodoStore, reloadTodoStore } from './features/todo/store'
+import { startWorkerRuntime } from './workers/runtime'
+import { startNoticeBridge } from './stores/notices'
 import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
 import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
@@ -33,11 +44,13 @@ async function bootstrap(): Promise<void> {
   })
   await hydrateWorkspaceStore()
   await hydrateTodoStore()
+  startNoticeBridge()
 
   const app = createApp(App)
   app.use(router)
   await router.isReady()
   app.mount('#app')
+  void startWorkerRuntime()
 }
 
 void bootstrap().catch((error: unknown) => {

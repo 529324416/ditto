@@ -1,0 +1,1395 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ArrowUpRight } from '@lucide/vue'
+import { formatTodoDue, localDateISO } from '@renderer/features/todo/model'
+import { useTodoFocus } from '@renderer/features/todo/useTodoFocus'
+import { useTodoStore } from '@renderer/features/todo/store'
+import type { TodoBriefContent } from '@renderer/features/todo/brief/model'
+import {
+  useWorkers,
+  workerOutput,
+  workerStatus
+} from '@renderer/workers/runtime'
+
+type BriefWidgetVariant = 'business' | 'scifi' | 'hangar' | 'ledger'
+type BriefLayout = 'full' | 'compact' | 'narrow' | 'tiny'
+
+const props = defineProps<{
+  variant: BriefWidgetVariant
+}>()
+
+const todo = useTodoStore()
+const workers = useWorkers()
+const { data: focus } = useTodoFocus()
+const brief = computed(() => workerOutput<TodoBriefContent>('todo-ai-helper'))
+const status = computed(() => workerStatus('todo-ai-helper'))
+const config = computed(() => workers.config.workers['todo-ai-helper'])
+const root = ref<HTMLElement | null>(null)
+const layout = ref<BriefLayout>('full')
+let resizeObserver: ResizeObserver | null = null
+
+const today = computed(() => localDateISO())
+const briefDate = computed(() => brief.value?.briefDate ?? today.value)
+const issueDate = computed(() => briefDate.value.replaceAll('-', '.'))
+const stats = computed(() => todo.stats.value)
+const generating = computed(() => Boolean(status.value?.running))
+const edition = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'MORNING'
+  if (hour < 18) return 'AFTERNOON'
+  return 'EVENING'
+})
+
+const headline = computed(() => {
+  if (brief.value?.headline) return brief.value.headline
+  if (stats.value.overdue > 0) return '先清理逾期，再推进今天的关键事项'
+  if (stats.value.dueToday > 0) return '先完成今天到期的事项'
+  if (stats.value.open > 0) return '从看板里挑一件最重要的事开始'
+  return '今天没有未完成任务'
+})
+
+const deck = computed(() => {
+  if (brief.value?.summary?.trim()) return brief.value.summary.trim()
+  if (stats.value.overdue > 0) {
+    return `今天有 ${stats.value.overdue} 条逾期、${stats.value.dueToday} 条今日到期。先推进最紧的一件，让清单重新流动起来。`
+  }
+  if (stats.value.open > 0) {
+    return `当前有 ${stats.value.open} 条未完成事项。不必一次做完，先选定今天真正要推进的一件。`
+  }
+  return ''
+})
+
+interface BriefGroup {
+  id: string
+  title: string
+  reason: string
+  tasks: string[]
+}
+
+const groups = computed<BriefGroup[]>(() => {
+  const recommendations = brief.value?.recommendations ?? []
+  const aiGroups: BriefGroup[] = []
+  for (const [index, recommendation] of recommendations.entries()) {
+    if (aiGroups.length >= 3) break
+    const taskTitles: string[] = []
+    for (const taskId of recommendation.taskIds) {
+      const node = todo.nodeById.value.get(taskId)
+      if (node && node.type === 'task') taskTitles.push(node.title)
+      if (taskTitles.length >= 2) break
+    }
+    aiGroups.push({
+      id: `ai-${index}-${recommendation.title}`,
+      title: recommendation.title,
+      reason: recommendation.reason,
+      tasks: taskTitles
+    })
+  }
+  if (aiGroups.length) return aiGroups
+
+  return focus.value.items.slice(0, 3).map((item) => ({
+    id: item.id,
+    title: item.title,
+    reason: item.dueDate
+      ? `${item.projectTitle} · 到期 ${formatTodoDue(item.dueDate)}`
+      : `${item.projectTitle} · ${item.startedToday ? '今天开始' : `计划 ${formatTodoDue(item.effectiveStart)} 开始`}`,
+    tasks: []
+  }))
+})
+
+const lead = computed(() => groups.value[0] ?? null)
+const rest = computed(() => groups.value.slice(1, 3))
+const matrixCells = computed(() => Math.min(24, Math.max(8, stats.value.open)))
+
+const statusLabel = computed(() => {
+  if (generating.value) return 'GENERATING'
+  if (config.value && !config.value.enabled) return 'BRIEF OFF'
+  if (brief.value?.parseFailed) return 'PARTIAL'
+  if (status.value?.lastStatus === 'error' || (!brief.value && status.value?.lastError)) {
+    return 'AI UNAVAILABLE'
+  }
+  if (!config.value?.ai.providerId || !config.value?.ai.model) return 'NOT CONFIGURED'
+  return 'AI BRIEF'
+})
+const statusError = computed(
+  () =>
+    status.value?.lastStatus === 'error' ||
+    Boolean(!brief.value && status.value?.lastError) ||
+    (!config.value?.ai.providerId || !config.value?.ai.model)
+)
+const generatedLabel = computed(() => {
+  const generatedAt = brief.value?.generatedAt
+  if (!generatedAt) return '等待首次生成'
+  const date = new Date(generatedAt)
+  if (Number.isNaN(date.getTime())) return '生成时间未知'
+  const time = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  return localDateISO(date) === today.value
+    ? `今天 ${time}`
+    : `${date.getMonth() + 1}.${date.getDate()} ${time}`
+})
+const errorTitle = computed(
+  () => status.value?.lastError ?? workers.error ?? undefined
+)
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
+
+function updateLayout(width: number, height: number): void {
+  if (width < 220 || height < 240) {
+    layout.value = 'tiny'
+    return
+  }
+  if (width < 380 && height >= 400) {
+    layout.value = 'narrow'
+    return
+  }
+  if (width < 420 || height < 420) {
+    layout.value = 'compact'
+    return
+  }
+  layout.value = 'full'
+}
+
+onMounted(() => {
+  if (!root.value) return
+  resizeObserver = new ResizeObserver(() => {
+    if (!root.value) return
+    const rect = root.value.getBoundingClientRect()
+    updateLayout(rect.width, rect.height)
+  })
+  resizeObserver.observe(root.value)
+  updateLayout(root.value.clientWidth, root.value.clientHeight)
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
+</script>
+
+<template>
+  <article
+    ref="root"
+    class="dashboard-brief"
+    :class="[
+      `is-${props.variant}`,
+      `is-layout-${layout}`,
+      { 'is-hangar-poster': props.variant === 'hangar' }
+    ]"
+    :title="errorTitle"
+  >
+    <template v-if="props.variant === 'hangar'">
+      <span class="hg-brief__corner hg-brief__corner--tl" aria-hidden="true" />
+      <span class="hg-brief__corner hg-brief__corner--tr" aria-hidden="true" />
+      <span class="hg-brief__corner hg-brief__corner--bl" aria-hidden="true" />
+      <span class="hg-brief__corner hg-brief__corner--br" aria-hidden="true" />
+      <span class="hg-brief__watermark" aria-hidden="true">01</span>
+      <span class="hg-brief__scan" aria-hidden="true" />
+
+      <header class="hg-brief__header">
+        <div class="hg-brief__meta">
+          <span>[00.00_ALPHA]</span>
+          <span>{{ issueDate }} / {{ edition }}</span>
+          <span class="hg-brief__status" :class="{ 'is-error': statusError }">
+            {{ statusLabel }}
+          </span>
+        </div>
+
+        <div class="hg-brief__title-row">
+          <h3 class="hg-brief__title">WORKLOG</h3>
+          <span class="hg-brief__mark">HG<br />01</span>
+        </div>
+
+        <div class="hg-brief__bars" aria-hidden="true">
+          <i /><i />
+        </div>
+        <p class="hg-brief__subtitle">PRIORITY TO COMPLETION PROGRESSION</p>
+      </header>
+
+      <p v-if="deck" class="hg-brief__deck">{{ deck }}</p>
+
+      <div class="hg-brief__telemetry">
+        <div><span>OVERDUE</span><strong>{{ pad(stats.overdue) }}</strong></div>
+        <div><span>DUE TODAY</span><strong>{{ pad(stats.dueToday) }}</strong></div>
+        <div><span>OPEN</span><strong>{{ pad(stats.open) }}</strong></div>
+      </div>
+
+      <div v-if="rest.length" class="hg-brief__blocks">
+        <article
+          v-for="(group, index) in rest"
+          :key="group.id"
+          class="hg-brief__block"
+        >
+          <span class="hg-brief__block-label">
+            [{{ index === 0 ? 'ALPHA' : 'BETA' }}_{{ pad(index + 2) }}]
+          </span>
+          <strong>{{ group.title }}</strong>
+          <p>{{ group.reason }}</p>
+        </article>
+      </div>
+
+      <div v-if="lead" class="hg-brief__climax-row">
+        <article class="hg-brief__climax">
+          <span class="hg-brief__climax-label">[NEXT_ACTION]</span>
+          <strong>{{ lead.title }}</strong>
+          <p>{{ lead.reason }}</p>
+          <span v-if="lead.tasks.length" class="hg-brief__climax-tasks">
+            {{ lead.tasks.join(' / ') }}
+          </span>
+        </article>
+        <div class="hg-brief__chevrons" aria-hidden="true">
+          <i v-for="chevron in 5" :key="chevron" />
+        </div>
+      </div>
+      <div v-else class="hg-brief__empty">NO PRIORITY SIGNAL</div>
+
+      <div class="hg-brief__ledger">
+        <span>[AI]</span>
+        <i aria-hidden="true" />
+        <span class="hg-brief__ledger-value">
+          {{ config?.ai.providerId ?? 'NOT_SET' }}<template v-if="config?.ai.model"> / {{ config.ai.model }}</template>
+        </span>
+      </div>
+      <div class="hg-brief__ledger">
+        <span>[CALLS]</span>
+        <i aria-hidden="true" />
+        <span class="hg-brief__ledger-value">
+          {{ pad(status?.callsToday ?? 0) }} / {{ pad(config?.maxCallsPerDay ?? 0) }}
+        </span>
+      </div>
+      <div class="hg-brief__ledger">
+        <span>[UPDATED]</span>
+        <i aria-hidden="true" />
+        <span class="hg-brief__ledger-value">{{ generatedLabel }}</span>
+      </div>
+
+      <div class="hg-brief__matrix">
+        <div class="hg-brief__matrix-head">
+          <span>[TASK_MATRIX]</span>
+          <span>{{ pad(stats.open) }} OPEN</span>
+        </div>
+        <div class="hg-brief__matrix-grid" aria-hidden="true">
+          <i
+            v-for="cell in matrixCells"
+            :key="cell"
+            :class="{ 'is-hot': cell <= stats.overdue }"
+          />
+        </div>
+        <div class="hg-brief__barcode" aria-hidden="true" />
+      </div>
+    </template>
+
+    <template v-else>
+    <header class="dashboard-brief__masthead">
+      <div class="dashboard-brief__brand">
+        <span class="dashboard-brief__wordmark">THE DAILY DITTO</span>
+        <span class="dashboard-brief__wordmark-zh">今日工作日报</span>
+      </div>
+      <span
+        class="dashboard-brief__status"
+        :class="{ 'is-error': statusError }"
+      >
+        {{ statusLabel }}
+      </span>
+    </header>
+
+    <div class="dashboard-brief__dateline">
+      <span>{{ issueDate }}</span>
+      <span>{{ edition }} EDITION</span>
+    </div>
+
+    <h3 class="dashboard-brief__headline">{{ headline }}</h3>
+    <p v-if="deck" class="dashboard-brief__deck">{{ deck }}</p>
+
+    <div class="dashboard-brief__stats" role="group" aria-label="Today metrics">
+      <div>
+        <strong>{{ stats.overdue }}</strong>
+        <span>OVERDUE</span>
+      </div>
+      <div>
+        <strong>{{ stats.dueToday }}</strong>
+        <span>DUE TODAY</span>
+      </div>
+      <div>
+        <strong>{{ stats.open }}</strong>
+        <span>OPEN</span>
+      </div>
+    </div>
+
+    <div v-if="groups.length" class="dashboard-brief__section">
+      <span>ON THE DESK</span>
+    </div>
+
+    <div v-if="groups.length" class="dashboard-brief__stories">
+      <div v-if="lead" class="dashboard-brief__lead">
+        <span class="dashboard-brief__number">{{ pad(1) }}</span>
+        <div class="dashboard-brief__copy">
+          <strong>{{ lead.title }}</strong>
+          <p v-if="lead.reason">{{ lead.reason }}</p>
+          <span v-if="lead.tasks.length" class="dashboard-brief__tasks">
+            {{ lead.tasks.join(' · ') }}
+          </span>
+        </div>
+      </div>
+
+      <div v-if="rest.length" class="dashboard-brief__columns">
+        <div
+          v-for="(group, index) in rest"
+          :key="group.id"
+          class="dashboard-brief__story"
+        >
+          <span class="dashboard-brief__number">{{ pad(index + 2) }}</span>
+          <div class="dashboard-brief__copy">
+            <strong>{{ group.title }}</strong>
+            <p>{{ group.reason }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else class="dashboard-brief__empty">
+      <strong>暂无重点</strong>
+      <span>打开看板，先挑一件今天要做的事。</span>
+    </div>
+
+    <footer class="dashboard-brief__foot">
+      <span class="dashboard-brief__updated">
+        <i aria-hidden="true" />
+        {{ generatedLabel }}
+      </span>
+      <span class="dashboard-brief__action">
+        OPEN KANBAN
+        <ArrowUpRight :size="12" :stroke-width="1.7" />
+      </span>
+    </footer>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+.dashboard-brief {
+  --db-fg: var(--text);
+  --db-soft: var(--text-soft);
+  --db-muted: var(--text-muted);
+  --db-faint: var(--text-faint);
+  --db-accent: var(--accent);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px 18px;
+  color: var(--db-fg);
+}
+
+.dashboard-brief__masthead {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0;
+}
+
+.dashboard-brief__brand {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.dashboard-brief__wordmark {
+  overflow: hidden;
+  color: var(--db-fg);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief__wordmark-zh {
+  flex: 0 0 auto;
+  color: var(--db-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+
+.dashboard-brief__status {
+  flex: 0 0 auto;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.dashboard-brief__status.is-error {
+  color: var(--danger);
+}
+
+.dashboard-brief__dateline {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: center;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.dashboard-brief__dateline span + span {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.dashboard-brief__headline {
+  display: -webkit-box;
+  flex: 0 0 auto;
+  margin: 0;
+  overflow: hidden;
+  color: var(--db-fg);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 2.35vw, 36px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.dashboard-brief__deck {
+  display: -webkit-box;
+  flex: 0 0 auto;
+  margin: 0;
+  overflow: hidden;
+  color: var(--db-muted);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief__stats {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-brief__stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-brief__stats div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.dashboard-brief__stats strong {
+  overflow: hidden;
+  color: var(--db-fg);
+  font-family: var(--font-display);
+  font-size: clamp(26px, 2.2vw, 32px);
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+  text-overflow: ellipsis;
+}
+
+.dashboard-brief__stats span {
+  overflow: hidden;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.09em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief__section {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.dashboard-brief__stories {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dashboard-brief__lead {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+}
+
+.dashboard-brief__number {
+  flex: 0 0 auto;
+  color: var(--db-accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.dashboard-brief__lead .dashboard-brief__number {
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: -0.045em;
+  line-height: 0.9;
+}
+
+.dashboard-brief__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dashboard-brief__lead .dashboard-brief__copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--db-fg);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief__lead p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--db-muted);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief__tasks {
+  overflow: hidden;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief__columns {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-height: 0;
+  padding: 0;
+}
+
+.dashboard-brief__story {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+}
+
+.dashboard-brief__story + .dashboard-brief__story {
+  padding-left: 0;
+  border: 0;
+}
+
+.dashboard-brief__story .dashboard-brief__copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--db-soft);
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief__story p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--db-muted);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief__empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  justify-content: center;
+  min-height: 0;
+  border: 0;
+  color: var(--db-muted);
+}
+
+.dashboard-brief__empty strong {
+  color: var(--db-soft);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dashboard-brief__empty span {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+}
+
+.dashboard-brief__foot {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  border: 0;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.dashboard-brief__updated {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief__updated i {
+  flex: 0 0 auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--db-accent);
+}
+
+.dashboard-brief__action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 5px;
+  align-items: center;
+  color: var(--db-accent);
+  white-space: nowrap;
+}
+
+/* Narrow but tall surfaces keep a readable single-column edition. */
+.dashboard-brief.is-layout-narrow {
+  gap: 7px;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__dateline {
+  display: none;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__headline {
+  font-size: 23px;
+  -webkit-line-clamp: 3;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__deck {
+  font-size: 11.5px;
+  -webkit-line-clamp: 3;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__stats {
+  padding: 0;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__stats strong {
+  font-size: 21px;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__section {
+  display: flex;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__lead .dashboard-brief__copy strong {
+  font-size: 15px;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__lead p {
+  font-size: 11px;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__columns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 0;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__story {
+  padding: 0;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__story + .dashboard-brief__story {
+  padding-left: 0;
+  border: 0;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__story .dashboard-brief__copy strong {
+  font-size: 12px;
+}
+
+.dashboard-brief.is-layout-narrow .dashboard-brief__story p {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+}
+
+/* Compact / narrow variants keep the editorial masthead but drop the deck. */
+.dashboard-brief.is-layout-compact {
+  gap: 7px;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__wordmark {
+  font-size: 13px;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__wordmark-zh {
+  display: none;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__dateline {
+  display: none;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__headline {
+  font-size: clamp(20px, 1.9vw, 26px);
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__stats {
+  padding: 0;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__stats strong {
+  font-size: 20px;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__section {
+  display: none;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__lead .dashboard-brief__copy strong {
+  font-size: 14px;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__lead p {
+  font-size: 10.5px;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__columns {
+  padding-top: 0;
+}
+
+.dashboard-brief.is-layout-compact .dashboard-brief__story p {
+  display: none;
+}
+
+/* Tiny surfaces (for example Ledger's low log strip) keep the lead + index. */
+.dashboard-brief.is-layout-tiny {
+  gap: 5px;
+  padding: 10px 12px;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__masthead {
+  padding-bottom: 5px;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__wordmark {
+  font-size: 12px;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__wordmark-zh,
+.dashboard-brief.is-layout-tiny .dashboard-brief__dateline,
+.dashboard-brief.is-layout-tiny .dashboard-brief__deck,
+.dashboard-brief.is-layout-tiny .dashboard-brief__section {
+  display: none;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__headline {
+  font-size: 17px;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__stats {
+  padding: 0;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__stats strong {
+  font-size: 16px;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__stats span {
+  font-size: 7px;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__lead {
+  padding-bottom: 0;
+  border: 0;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__lead .dashboard-brief__number {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__lead .dashboard-brief__copy strong {
+  font-size: 12px;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__lead p,
+.dashboard-brief.is-layout-tiny .dashboard-brief__tasks {
+  display: none;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__columns {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 0;
+  border: 0;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__story {
+  padding: 0;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__story + .dashboard-brief__story {
+  padding-left: 0;
+  border: 0;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__story .dashboard-brief__copy strong {
+  font-size: 11px;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__story p {
+  display: none;
+}
+
+.dashboard-brief.is-layout-tiny .dashboard-brief__foot {
+  font-size: 7px;
+}
+
+/* Hangar edition: a monochrome technical poster, not an editorial column. */
+.dashboard-brief.is-hangar-poster {
+  --hg-poster-ink: var(--hg-ink, #1a1a21);
+  --hg-poster-paper: var(--hg-paper, #ffffff);
+  --hg-poster-accent: var(--hg-accent, #0066ec);
+  position: relative;
+  gap: 0;
+  padding: 12px 11px 9px;
+  overflow: hidden;
+  background: var(--hg-poster-paper);
+  color: var(--hg-poster-ink);
+  font-family: var(--font-body);
+}
+
+.dashboard-brief.is-hangar-poster > :not(.hg-brief__scan):not(.hg-brief__watermark):not(.hg-brief__corner) {
+  position: relative;
+  z-index: 1;
+}
+
+.hg-brief__scan {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0,
+    transparent 3px,
+    rgb(26 26 33 / 2.2%) 3px,
+    rgb(26 26 33 / 2.2%) 4px
+  );
+  pointer-events: none;
+}
+
+.hg-brief__corner {
+  position: absolute;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  color: var(--hg-poster-ink);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.hg-brief__corner--tl {
+  top: 5px;
+  left: 5px;
+  border-top: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+}
+
+.hg-brief__corner--tr {
+  top: 5px;
+  right: 5px;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+}
+
+.hg-brief__corner--bl {
+  bottom: 5px;
+  left: 5px;
+  border-bottom: 1px solid currentColor;
+  border-left: 1px solid currentColor;
+}
+
+.hg-brief__corner--br {
+  right: 5px;
+  bottom: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+}
+
+.hg-brief__watermark {
+  position: absolute;
+  right: -9px;
+  bottom: 30px;
+  z-index: 0;
+  color: transparent;
+  font-family: var(--font-display);
+  font-size: 108px;
+  font-weight: 700;
+  letter-spacing: -0.1em;
+  line-height: 0.72;
+  opacity: 0.12;
+  pointer-events: none;
+  -webkit-text-stroke: 1px var(--hg-poster-ink);
+}
+
+.hg-brief__header {
+  flex: 0 0 auto;
+}
+
+.hg-brief__meta {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: color-mix(in srgb, var(--hg-poster-ink) 62%, transparent);
+  font-family: var(--font-mono);
+  font-size: 6.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.hg-brief__status {
+  margin-left: auto;
+  color: var(--hg-poster-accent);
+  font-weight: 600;
+}
+
+.hg-brief__status.is-error {
+  color: #b13c45;
+}
+
+.hg-brief__title-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+
+.hg-brief__title {
+  margin: 0;
+  color: var(--hg-poster-ink);
+  font-family: var(--font-display);
+  font-size: 48px;
+  font-weight: 700;
+  letter-spacing: -0.09em;
+  line-height: 0.82;
+  white-space: nowrap;
+}
+
+.hg-brief__mark {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 30px;
+  margin-bottom: 2px;
+  border: 1px solid color-mix(in srgb, var(--hg-poster-ink) 55%, transparent);
+  color: color-mix(in srgb, var(--hg-poster-ink) 70%, transparent);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-align: center;
+  place-content: center;
+}
+
+.hg-brief__bars {
+  display: flex;
+  gap: 6px;
+  height: 6px;
+  margin-top: 7px;
+}
+
+.hg-brief__bars i {
+  display: block;
+  height: 100%;
+  background: var(--hg-poster-ink);
+}
+
+.hg-brief__bars i:first-child {
+  flex: 4;
+}
+
+.hg-brief__bars i:last-child {
+  flex: 1;
+}
+
+.hg-brief__subtitle {
+  margin: 6px 0 0;
+  color: color-mix(in srgb, var(--hg-poster-ink) 82%, transparent);
+  font-family: var(--font-display);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+
+.hg-brief__deck {
+  display: -webkit-box;
+  flex: 0 0 auto;
+  margin: 9px 0 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--hg-poster-ink) 68%, transparent);
+  font-family: var(--font-body);
+  font-size: 8px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.hg-brief__telemetry {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 16px;
+  align-items: flex-end;
+  margin-top: 9px;
+}
+
+.hg-brief__telemetry div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hg-brief__telemetry span {
+  color: color-mix(in srgb, var(--hg-poster-ink) 58%, transparent);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.08em;
+}
+
+.hg-brief__telemetry strong {
+  color: var(--hg-poster-ink);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.hg-brief__blocks {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hg-brief__block {
+  min-width: 0;
+}
+
+.hg-brief__block-label {
+  display: block;
+  color: var(--hg-poster-accent);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.hg-brief__block strong {
+  display: block;
+  margin-top: 2px;
+  color: var(--hg-poster-ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+
+.hg-brief__block p {
+  display: -webkit-box;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--hg-poster-ink) 68%, transparent);
+  font-family: var(--font-body);
+  font-size: 7.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hg-brief__climax-row {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: stretch;
+  margin-top: 9px;
+}
+
+.hg-brief__climax {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 7px 8px 7px;
+  background: var(--hg-poster-ink);
+  color: var(--hg-poster-paper);
+}
+
+.hg-brief__climax-label {
+  color: color-mix(in srgb, var(--hg-poster-paper) 58%, transparent);
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  letter-spacing: 0.08em;
+}
+
+.hg-brief__climax strong {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  color: var(--hg-poster-paper);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.hg-brief__climax p {
+  display: -webkit-box;
+  margin: 3px 0 0;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--hg-poster-paper) 76%, transparent);
+  font-family: var(--font-body);
+  font-size: 7.5px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hg-brief__climax-tasks {
+  overflow: hidden;
+  margin-top: 4px;
+  color: color-mix(in srgb, var(--hg-poster-paper) 52%, transparent);
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-brief__chevrons {
+  display: flex;
+  flex: 0 0 46px;
+  gap: 3px;
+  align-items: stretch;
+  min-height: 42px;
+}
+
+.hg-brief__chevrons i {
+  display: block;
+  flex: 1;
+  background: var(--hg-poster-ink);
+  clip-path: polygon(0 0, 68% 50%, 0 100%, 34% 100%, 100% 50%, 34% 0);
+}
+
+.hg-brief__empty {
+  margin-top: 9px;
+  padding: 8px;
+  background: var(--hg-poster-ink);
+  color: var(--hg-poster-paper);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+
+.hg-brief__ledger {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: baseline;
+  margin-top: 6px;
+  color: color-mix(in srgb, var(--hg-poster-ink) 52%, transparent);
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+
+.hg-brief__ledger i {
+  flex: 1;
+  min-width: 8px;
+  border-bottom: 1px dotted color-mix(in srgb, var(--hg-poster-ink) 25%, transparent);
+}
+
+.hg-brief__ledger-value {
+  max-width: 62%;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--hg-poster-ink) 74%, transparent);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hg-brief__matrix {
+  flex: 0 0 auto;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.hg-brief__matrix-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: color-mix(in srgb, var(--hg-poster-ink) 50%, transparent);
+  font-family: var(--font-mono);
+  font-size: 5.5px;
+  letter-spacing: 0.06em;
+}
+
+.hg-brief__matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.hg-brief__matrix-grid i {
+  height: 6px;
+  background: color-mix(in srgb, var(--hg-poster-ink) 14%, transparent);
+}
+
+.hg-brief__matrix-grid i.is-hot {
+  background: var(--hg-poster-ink);
+}
+
+.hg-brief__barcode {
+  height: 15px;
+  margin-top: 7px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--hg-poster-ink) 0,
+    var(--hg-poster-ink) 1px,
+    transparent 1px,
+    transparent 3px,
+    var(--hg-poster-ink) 3px,
+    var(--hg-poster-ink) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+  opacity: 0.55;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact {
+  padding: 10px 11px 8px;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__title {
+  font-size: 36px;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__blocks .hg-brief__block:nth-child(2) {
+  display: none;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__blocks {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__climax-row {
+  margin-top: 7px;
+}
+
+.dashboard-brief.is-hangar-poster.is-layout-compact .hg-brief__matrix {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .dashboard-brief:not(.is-layout-tiny) {
+    padding: 11px 12px;
+  }
+}
+</style>

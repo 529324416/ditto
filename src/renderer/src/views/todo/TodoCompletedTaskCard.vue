@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { todoPriorityLabel, type TodoTask, type TodoTag } from '@renderer/features/todo/model'
 import { findTag } from '@renderer/features/todo/tag-templates'
 import { useTodoStore } from '@renderer/features/todo/store'
+import TodoLinkChip from './TodoLinkChip.vue'
 import TodoTagStrip from './TodoTagStrip.vue'
 
 const props = defineProps<{
@@ -47,6 +48,11 @@ const tags = computed<TodoTag[]>(() =>
     <div v-if="tags.length" class="completed-task__tags">
       <span>TAGS</span>
       <TodoTagStrip :tags="tags" :max="12" />
+    </div>
+
+    <div v-if="props.task.link" class="completed-task__link">
+      <span>LINK</span>
+      <TodoLinkChip :url="props.task.link" :variant="props.variant" />
     </div>
 
     <footer class="completed-task__foot">
@@ -102,6 +108,21 @@ const tags = computed<TodoTag[]>(() =>
 }
 
 .completed-task__tags > span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.completed-task__link {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.completed-task__link > span {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;

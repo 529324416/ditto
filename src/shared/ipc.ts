@@ -1,6 +1,9 @@
 import type { AppMeta, AppSettings } from './settings'
+import type { AiTool } from './ai'
 import type { DocumentTool } from './documents'
 import type { IconLibraryTool } from './icons'
+import type { NoticeBridge } from './notices'
+import type { WorkerBridge } from './workers'
 import type { CloudSyncBridge, ModuleBridge, WorkspaceBridge } from './workspace'
 
 export const IPC_CHANNELS = {
@@ -38,6 +41,24 @@ export const IPC_CHANNELS = {
   iconsImportSvg: 'ditto:icons:import-svg',
   iconsRename: 'ditto:icons:rename',
   iconsRemove: 'ditto:icons:remove',
+  aiGetConfig: 'ditto:ai:get-config',
+  aiUpdateConfig: 'ditto:ai:update-config',
+  aiListModels: 'ditto:ai:list-models',
+  aiTest: 'ditto:ai:test',
+  aiChat: 'ditto:ai:chat',
+  aiAbort: 'ditto:ai:abort',
+  aiStreamEvent: 'ditto:ai:stream-event',
+  aiStatus: 'ditto:ai:status',
+  workersGetSnapshot: 'ditto:workers:get-snapshot',
+  workersUpdateConfig: 'ditto:workers:update-config',
+  workersAttach: 'ditto:workers:attach',
+  workersReport: 'ditto:workers:report',
+  workersRunNow: 'ditto:workers:run-now',
+  workersLogs: 'ditto:workers:logs',
+  workerTick: 'ditto:workers:tick',
+  workerConfigChanged: 'ditto:workers:config-changed',
+  workerStatusChanged: 'ditto:workers:status-changed',
+  noticePush: 'ditto:notice:push',
   wallpaperGet: 'ditto:wallpaper:get',
   wallpaperChoose: 'ditto:wallpaper:choose',
   wallpaperClear: 'ditto:wallpaper:clear',
@@ -45,7 +66,8 @@ export const IPC_CHANNELS = {
   windowToggleMaximize: 'ditto:window:toggle-maximize',
   windowIsMaximized: 'ditto:window:is-maximized',
   windowClose: 'ditto:window:close',
-  windowMaximizedChanged: 'ditto:window:maximized-changed'
+  windowMaximizedChanged: 'ditto:window:maximized-changed',
+  shellOpenExternal: 'ditto:shell:open-external'
 } as const
 
 export interface WallpaperState {
@@ -67,6 +89,9 @@ export interface DittoBridge {
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge
   icons: IconLibraryTool
+  ai: AiTool
+  workers: WorkerBridge
+  notices: NoticeBridge
   wallpaper: {
     get(): Promise<WallpaperState>
     choose(): Promise<WallpaperState>
@@ -78,5 +103,8 @@ export interface DittoBridge {
     isMaximized(): Promise<boolean>
     close(): void
     onMaximizedChange(callback: (maximized: boolean) => void): () => void
+  }
+  shell: {
+    openExternal(url: string): Promise<boolean>
   }
 }

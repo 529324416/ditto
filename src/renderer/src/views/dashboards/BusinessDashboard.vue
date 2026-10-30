@@ -39,10 +39,11 @@ const recentFiles = ['Q4_STRATEGY.MD', 'DITTO_UI.FIG', 'INBOX_05.TXT']
       <RouterLink
         class="tile tile--task-focus"
         :to="modulePath('tasks')"
-        aria-label="Open Task Focus in Kanban"
+        aria-label="Open Today Brief in Kanban"
         @click="setMode('kanban')"
       >
-        <DashboardSummaryWidget id="tasks-focus" variant="business" />
+        <OrbitArt class="focus-orbit" variant="quadrant" />
+        <DashboardSummaryWidget id="tasks-brief" variant="business" />
       </RouterLink>
 
       <RouterLink class="tile tile--tasks" :to="modulePath('tasks')">
@@ -429,14 +430,111 @@ a.tile:hover .tile-arrow {
   grid-column: 1 / 5;
   grid-row: 1 / 3;
   padding: 0;
-  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
-  background:
-    linear-gradient(
-      155deg,
-      color-mix(in srgb, var(--accent) 8%, transparent),
-      transparent 42%
-    ),
-    var(--surface);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+a.tile--task-focus:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+
+.tile--task-focus .focus-orbit {
+  z-index: 0;
+  opacity: 0.12;
+}
+
+.tile--task-focus :deep(.dashboard-brief) {
+  --db-fg: var(--on-accent);
+  --db-soft: color-mix(in srgb, var(--on-accent) 88%, transparent);
+  --db-muted: color-mix(in srgb, var(--on-accent) 68%, transparent);
+  --db-faint: color-mix(in srgb, var(--on-accent) 48%, transparent);
+  --db-accent: var(--on-accent);
+  padding: 16px;
+}
+
+.tile--task-focus :deep(.task-focus-widget) {
+  position: relative;
+  z-index: 1;
+}
+
+.tile--task-focus :deep(.task-focus-widget__kicker) {
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__zh),
+.tile--task-focus :deep(.task-focus-widget__open) {
+  color: color-mix(in srgb, var(--on-accent) 62%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__metrics div) {
+  border-color: color-mix(in srgb, var(--on-accent) 18%, transparent);
+  background: color-mix(in srgb, var(--on-accent) 8%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__metrics span) {
+  color: color-mix(in srgb, var(--on-accent) 60%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__metrics strong),
+.tile--task-focus :deep(.task-focus-widget__metrics .is-overdue strong),
+.tile--task-focus :deep(.task-focus-widget__metrics .is-today strong),
+.tile--task-focus :deep(.task-focus-widget__metrics .is-start strong),
+.tile--task-focus :deep(.task-focus-widget__metrics .is-done strong) {
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__list) {
+  border-top-color: color-mix(in srgb, var(--on-accent) 18%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__item) {
+  border-bottom-color: color-mix(in srgb, var(--on-accent) 12%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__priority) {
+  border-color: color-mix(in srgb, var(--on-accent) 32%, transparent);
+  color: color-mix(in srgb, var(--on-accent) 68%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__priority.is-high) {
+  border-color: color-mix(in srgb, var(--on-accent) 56%, transparent);
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__priority.is-low) {
+  color: color-mix(in srgb, var(--on-accent) 52%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__copy strong) {
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__copy span) {
+  color: color-mix(in srgb, var(--on-accent) 58%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__empty) {
+  border-top-color: color-mix(in srgb, var(--on-accent) 18%, transparent);
+  color: color-mix(in srgb, var(--on-accent) 60%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__empty strong) {
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__action) {
+  color: var(--on-accent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__foot > span),
+.tile--task-focus :deep(.task-focus-widget__foot .task-focus-widget__action) {
+  color: color-mix(in srgb, var(--on-accent) 56%, transparent);
+}
+
+.tile--task-focus :deep(.task-focus-widget__foot .task-focus-widget__action) {
+  color: var(--on-accent);
 }
 
 .tile--focus {

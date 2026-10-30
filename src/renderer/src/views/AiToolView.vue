@@ -1,0 +1,1207 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { Check, Cpu, Loader2, Play, RefreshCw, Square, Zap } from '@lucide/vue'
+import {
+  AI_PROVIDERS,
+  aiProviderDefinition,
+  isAiBaseUrlValid,
+  sanitizeAiConfig,
+  type AiChatResult,
+  type AiConfig,
+  type AiErrorInfo,
+  type AiModelInfo,
+  type AiProviderId,
+  type AiProviderStatus,
+  type AiStatusResponse,
+  type AiStreamEvent
+} from '@shared/ai'
+import { aiBridge } from '@renderer/tools/ai'
+
+interface Status {
+  ok: boolean
+  message: string
+}
+
+const draft = reactive<AiConfig>(sanitizeAiConfig(null))
+const models = reactive<Record<AiProviderId, AiModelInfo[]>>({
+  ollama: [],
+  deepseek: [],
+  custom: []
+})
+
+const hydrated = ref(false)
+const loadError = ref('')
+const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
+const saveError = ref('')
+const showKey = ref(false)
+
+const loadingModels = ref(false)
+const modelError = ref('')
+const testStatus = ref<Status | null>(null)
+const testing = ref(false)
+const aiStatuses = ref<AiProviderStatus[]>([])
+
+const prompt = ref('用一句中文确认 Ditto 的 AI 工具层已经连接成功。')
+const running = ref(false)
+const streamed = ref('')
+const thinking = ref('')
+const chatResult = ref<AiChatResult | null>(null)
+const chatError = ref('')
+const elapsedMs = ref(0)
+const requestId = ref('')
+
+const provider = computed(() => aiProviderDefinition(draft.activeProvider))
+const providerConfig = computed(() => draft.providers[draft.activeProvider])
+const currentModels = computed(() => models[draft.activeProvider])
+const baseUrlInvalid = computed(
+  () => providerConfig.value.baseUrl.trim() !== '' && !isAiBaseUrlValid(providerConfig.value.baseUrl)
+)
+const keyMissing = computed(
+  () => provider.value.requiresApiKey && providerConfig.value.apiKey.trim() === ''
+)
+const providerHealth = computed(
+  () => aiStatuses.value.find((status) => status.providerId === draft.activeProvider) ?? null
+)
+const healthLabel = computed(() => {
+  if (!providerHealth.value) return 'UNCHECKED'
+  const checkedAt = providerHealth.value.checkedAt
+    ? new Date(providerHealth.value.checkedAt).toLocaleTimeString('zh-CN', {
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : ''
+  return `${providerHealth.value.ok ? 'AVAILABLE' : 'UNAVAILABLE'}${checkedAt ? ` · ${checkedAt}` : ''}`
+})
+const saveLabel = computed(() => {
+  if (saveState.value === 'saving') return 'SAVING…'
+  if (saveState.value === 'saved') return 'SAVED'
+  if (saveState.value === 'error') return 'SAVE FAILED'
+  return 'LOCAL CONFIG'
+})
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null
+let savedTimer: ReturnType<typeof setTimeout> | null = null
+
+function applyConfig(next: AiConfig): void {
+  draft.schemaVersion = next.schemaVersion
+  draft.activeProvider = next.activeProvider
+  draft.providers = next.providers
+}
+
+function scheduleSave(): void {
+  if (!hydrated.value) return
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    void saveNow()
+  }, 500)
+}
+
+async function saveNow(): Promise<void> {
+  if (!hydrated.value) return
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+  saveState.value = 'saving'
+  try {
+    const saved = await aiBridge().updateConfig(JSON.parse(JSON.stringify(draft)) as AiConfig)
+    draft.schemaVersion = saved.schemaVersion
+    saveState.value = 'saved'
+    saveError.value = ''
+    if (savedTimer) clearTimeout(savedTimer)
+    savedTimer = setTimeout(() => {
+      if (saveState.value === 'saved') saveState.value = 'idle'
+    }, 1600)
+  } catch (error) {
+    saveState.value = 'error'
+    saveError.value = error instanceof Error ? error.message : 'Could not save AI config'
+  }
+}
+
+function describeError(error: AiErrorInfo): string {
+  return `${error.kind.toUpperCase()} — ${error.message}`
+}
+
+async function fetchModels(): Promise<void> {
+  if (loadingModels.value) return
+  loadingModels.value = true
+  modelError.value = ''
+  try {
+    await saveNow()
+    const response = await aiBridge().listModels(draft.activeProvider)
+    if (!response.ok) {
+      modelError.value = describeError(response.error)
+      return
+    }
+    models[draft.activeProvider] = response.models
+    autoPickModel(response.models)
+  } catch (error) {
+    modelError.value = error instanceof Error ? error.message : 'Could not list models'
+  } finally {
+    loadingModels.value = false
+    void refreshAiStatus()
+  }
+}
+
+async function refreshAiStatus(): Promise<void> {
+  try {
+    const response: AiStatusResponse = await aiBridge().getStatus()
+    aiStatuses.value = response.statuses
+  } catch {
+    aiStatuses.value = []
+  }
+}
+
+async function testConnection(): Promise<void> {
+  if (testing.value) return
+  testing.value = true
+  testStatus.value = null
+  modelError.value = ''
+  try {
+    await saveNow()
+    const response = await aiBridge().test(draft.activeProvider)
+    if (response.ok) {
+      models[draft.activeProvider] = response.models
+      autoPickModel(response.models)
+      testStatus.value = {
+        ok: true,
+        message: `Connected · ${response.models.length} models · ${response.latencyMs} ms`
+      }
+    } else {
+      testStatus.value = { ok: false, message: describeError(response.error) }
+    }
+  } catch (error) {
+    testStatus.value = {
+      ok: false,
+      message: error instanceof Error ? error.message : 'Connection test failed'
+    }
+  } finally {
+    testing.value = false
+    void refreshAiStatus()
+  }
+}
+
+function autoPickModel(list: readonly AiModelInfo[]): void {
+  if (providerConfig.value.model.trim()) return
+  const usable = list.find(isChatModel)
+  if (usable) providerConfig.value.model = usable.id
+}
+
+function isChatModel(model: AiModelInfo): boolean {
+  return !model.capabilities || model.capabilities.includes('completion')
+}
+
+function selectModel(model: AiModelInfo): void {
+  if (!isChatModel(model)) return
+  providerConfig.value.model = model.id
+}
+
+function modelMeta(model: AiModelInfo): string {
+  if (model.capabilities?.includes('embedding')) return 'EMBEDDING'
+  if (model.capabilities && !model.capabilities.includes('completion')) return 'NON-CHAT'
+  if (model.parameterSize) return model.parameterSize
+  if (model.family) return model.family.toUpperCase()
+  if (model.size) return `${Math.round(model.size / 1024 / 1024 / 1024)} GB`
+  return 'MODEL'
+}
+
+function onStream(event: AiStreamEvent): void {
+  if (event.type === 'thinking') thinking.value += event.content
+  else if (event.type === 'token') streamed.value += event.content
+}
+
+async function runTest(): Promise<void> {
+  if (running.value || !prompt.value.trim()) return
+  const startedAt = performance.now()
+  running.value = true
+  streamed.value = ''
+  thinking.value = ''
+  chatResult.value = null
+  chatError.value = ''
+  testStatus.value = null
+  await saveNow()
+
+  const id = crypto.randomUUID()
+  requestId.value = id
+  try {
+    const response = await aiBridge().chat(
+      {
+        requestId: id,
+        providerId: draft.activeProvider,
+        messages: [{ role: 'user', content: prompt.value.trim() }],
+        options: providerConfig.value.model.trim()
+          ? { model: providerConfig.value.model.trim() }
+          : undefined
+      },
+      onStream
+    )
+    if (response.ok) {
+      chatResult.value = response.result
+      streamed.value = response.result.content
+      thinking.value = response.result.thinking
+    } else if (response.error.kind !== 'aborted') {
+      chatError.value = describeError(response.error)
+    }
+  } catch (error) {
+    chatError.value = error instanceof Error ? error.message : 'AI request failed'
+  } finally {
+    elapsedMs.value = Math.round(performance.now() - startedAt)
+    running.value = false
+    requestId.value = ''
+    void refreshAiStatus()
+  }
+}
+
+async function abortRun(): Promise<void> {
+  if (!requestId.value) return
+  await aiBridge().abort(requestId.value)
+}
+
+watch(draft, scheduleSave, { deep: true })
+
+watch(
+  () => draft.activeProvider,
+  () => {
+    // Provider-scoped connection feedback must not leak into the next provider.
+    testStatus.value = null
+    modelError.value = ''
+    if (requestId.value) void aiBridge().abort(requestId.value)
+  }
+)
+
+onMounted(async () => {
+  try {
+    applyConfig(await aiBridge().getConfig())
+    hydrated.value = true
+    void refreshAiStatus()
+    const active = aiProviderDefinition(draft.activeProvider)
+    const activeConfig = draft.providers[draft.activeProvider]
+    const missingKey = active.requiresApiKey && !activeConfig.apiKey.trim()
+    if (!models[draft.activeProvider].length && isAiBaseUrlValid(activeConfig.baseUrl) && !missingKey) {
+      // Warm the model list for the active provider; failures stay quiet until
+      // the user asks for a connection test.
+      void fetchModels()
+    }
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : 'Could not load AI config'
+  }
+})
+
+onBeforeUnmount(() => {
+  if (saveTimer) clearTimeout(saveTimer)
+  if (savedTimer) clearTimeout(savedTimer)
+  if (requestId.value) void aiBridge().abort(requestId.value)
+  if (hydrated.value) void saveNow()
+})
+</script>
+
+<template>
+  <section class="ai-page">
+    <div class="ai-page__inner">
+      <header class="ai-page__head">
+        <div class="ai-page__kicker">
+          <span class="ai-page__index">02</span>
+          <span>TOOL LAYER</span>
+          <span class="ai-page__sep">/</span>
+          <span class="ai-page__muted">AI</span>
+        </div>
+        <div class="ai-page__row">
+          <div class="ai-page__copy">
+            <h1>AI 工具层<span>AI PROVIDERS</span></h1>
+            <p>
+              A stateless provider layer: message array in, one completion out, tokens streamed
+              back through typed IPC. Keys and network calls stay in the main process; features
+              such as Hot or TODO reminders talk to this layer without knowing its providers.
+            </p>
+          </div>
+          <div class="ai-page__stats">
+            <div class="ai-page__stat">
+              <span>PROVIDERS</span>
+              <strong>{{ String(AI_PROVIDERS.length).padStart(2, '0') }}</strong>
+            </div>
+            <div class="ai-page__stat">
+              <span>ACTIVE</span>
+              <strong class="is-small">{{ provider.label }}</strong>
+            </div>
+            <div class="ai-page__stat">
+              <span>MODELS</span>
+              <strong>{{ currentModels.length }}</strong>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <p v-if="loadError" class="ai-banner ai-banner--error">{{ loadError }}</p>
+
+      <div class="ai-layout">
+        <aside class="ai-providers">
+          <header class="ai-panel__head">
+            <span>PROVIDERS</span>
+            <span class="ai-panel__head-meta">{{ String(AI_PROVIDERS.length).padStart(2, '0') }}</span>
+          </header>
+          <button
+            v-for="item in AI_PROVIDERS"
+            :key="item.id"
+            type="button"
+            class="provider-card"
+            :class="{ 'is-active': draft.activeProvider === item.id }"
+            @click="draft.activeProvider = item.id"
+          >
+            <span class="provider-card__top">
+              <span class="provider-card__label">{{ item.label }}</span>
+              <span v-if="draft.activeProvider === item.id" class="provider-card__dot"></span>
+            </span>
+            <span class="provider-card__caption">{{ item.caption }}</span>
+            <span class="provider-card__model">
+              {{ draft.providers[item.id].model || 'NO MODEL SELECTED' }}
+            </span>
+          </button>
+
+          <div class="ai-providers__note">
+            <Cpu :size="13" :stroke-width="1.5" />
+            <span>
+              The key is stored as plain text in <code>userData/ai/config.json</code> and never
+              enters a Workspace export.
+            </span>
+          </div>
+        </aside>
+
+        <div class="ai-main">
+          <section class="ai-panel">
+            <header class="ai-panel__head">
+              <span>{{ provider.label }}</span>
+              <span class="ai-panel__head-meta">{{ provider.caption }} / {{ provider.adapter.toUpperCase() }}</span>
+            </header>
+
+            <div class="ai-form">
+              <label class="ai-field">
+                <span class="ai-field__label">BASE URL</span>
+                <input
+                  v-model="providerConfig.baseUrl"
+                  type="text"
+                  spellcheck="false"
+                  autocomplete="off"
+                  placeholder="http://127.0.0.1:11434"
+                  :class="{ 'is-invalid': baseUrlInvalid }"
+                />
+                <span v-if="baseUrlInvalid" class="ai-field__hint is-error">
+                  Must be an absolute http(s) URL.
+                </span>
+                <span v-else class="ai-field__hint">{{ provider.hint }}</span>
+              </label>
+
+              <label class="ai-field">
+                <span class="ai-field__label">{{ provider.apiKeyLabel }}</span>
+                <span class="ai-field__with-button">
+                  <input
+                    v-model="providerConfig.apiKey"
+                    :type="showKey ? 'text' : 'password'"
+                    spellcheck="false"
+                    autocomplete="off"
+                    :placeholder="provider.requiresApiKey ? 'sk-…' : 'not required'"
+                    :disabled="provider.id === 'ollama'"
+                  />
+                  <button type="button" class="ai-mini" @click="showKey = !showKey">
+                    {{ showKey ? 'HIDE' : 'SHOW' }}
+                  </button>
+                </span>
+                <span v-if="keyMissing" class="ai-field__hint is-error">
+                  This provider requires an API key before it can be tested.
+                </span>
+              </label>
+
+              <label class="ai-field">
+                <span class="ai-field__label">MODEL</span>
+                <span class="ai-field__with-button">
+                  <input
+                    v-model="providerConfig.model"
+                    type="text"
+                    spellcheck="false"
+                    autocomplete="off"
+                    placeholder="model id"
+                  />
+                  <button
+                    type="button"
+                    class="ai-mini ai-mini--wide"
+                    :disabled="loadingModels"
+                    @click="fetchModels"
+                  >
+                    <Loader2 v-if="loadingModels" :size="12" class="is-spinning" />
+                    <RefreshCw v-else :size="12" />
+                    FETCH
+                  </button>
+                </span>
+              </label>
+            </div>
+
+            <div class="ai-actions">
+              <button
+                type="button"
+                class="ai-button ai-button--primary"
+                :disabled="testing"
+                @click="testConnection"
+              >
+                <Loader2 v-if="testing" :size="13" class="is-spinning" />
+                <Zap v-else :size="13" />
+                {{ testing ? 'TESTING' : 'TEST CONNECTION' }}
+              </button>
+              <span class="ai-save" :class="`is-${saveState}`">{{ saveLabel }}</span>
+              <span v-if="saveError" class="ai-save is-error">{{ saveError }}</span>
+            </div>
+
+            <p
+              class="ai-status ai-status--health"
+              :class="providerHealth ? (providerHealth.ok ? 'is-ok' : 'is-error') : ''"
+            >
+              AI STATUS — {{ healthLabel }}
+              <span v-if="providerHealth?.error"> · {{ providerHealth.error.message }}</span>
+            </p>
+
+            <p v-if="testStatus" class="ai-status" :class="testStatus.ok ? 'is-ok' : 'is-error'">
+              {{ testStatus.message }}
+            </p>
+            <p v-if="modelError" class="ai-status is-error">{{ modelError }}</p>
+
+            <div v-if="currentModels.length" class="ai-models">
+              <div class="ai-models__head">
+                <span>AVAILABLE MODELS</span>
+                <span>{{ currentModels.length }}</span>
+              </div>
+              <div class="ai-models__list">
+                <button
+                  v-for="model in currentModels"
+                  :key="model.id"
+                  type="button"
+                  class="model-row"
+                  :class="{
+                    'is-selected': providerConfig.model === model.id,
+                    'is-disabled': !isChatModel(model)
+                  }"
+                  @click="selectModel(model)"
+                >
+                  <span class="model-row__name">{{ model.id }}</span>
+                  <span class="model-row__meta">{{ modelMeta(model) }}</span>
+                  <Check
+                    v-if="providerConfig.model === model.id"
+                    :size="12"
+                    class="model-row__check"
+                  />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="ai-panel ai-run">
+            <header class="ai-panel__head">
+              <span>TEST RUN</span>
+              <span class="ai-panel__head-meta">ONE SHOT / STREAM</span>
+            </header>
+            <div class="ai-run__body">
+              <label class="ai-field">
+                <span class="ai-field__label">PROMPT</span>
+                <textarea v-model="prompt" rows="3" spellcheck="false"></textarea>
+              </label>
+
+              <div class="ai-actions">
+                <button
+                  type="button"
+                  class="ai-button ai-button--primary"
+                  :disabled="running || !prompt.trim()"
+                  @click="runTest"
+                >
+                  <Loader2 v-if="running" :size="13" class="is-spinning" />
+                  <Play v-else :size="13" />
+                  {{ running ? 'STREAMING' : 'RUN' }}
+                </button>
+                <button
+                  v-if="running"
+                  type="button"
+                  class="ai-button"
+                  @click="abortRun"
+                >
+                  <Square :size="12" />
+                  ABORT
+                </button>
+                <span class="ai-run__meta">
+                  {{ running ? 'LIVE' : chatResult ? `${elapsedMs} ms` : 'IDLE' }}
+                </span>
+              </div>
+
+              <div v-if="thinking" class="ai-run__block">
+                <span class="ai-run__label">THINKING</span>
+                <pre class="ai-run__thinking">{{ thinking }}</pre>
+              </div>
+
+              <div class="ai-run__block">
+                <span class="ai-run__label">RESPONSE</span>
+                <pre v-if="streamed" class="ai-run__output">{{ streamed }}</pre>
+                <p v-else class="ai-run__placeholder">
+                  {{ running ? 'Waiting for the first token…' : 'Run a prompt to verify the provider.' }}
+                </p>
+              </div>
+
+              <p v-if="chatError" class="ai-status is-error">{{ chatError }}</p>
+
+              <div v-if="chatResult" class="ai-run__usage">
+                <span>MODEL {{ chatResult.model ?? providerConfig.model }}</span>
+                <span>
+                  PROMPT {{ chatResult.usage?.promptTokens ?? '—' }} · COMPLETION
+                  {{ chatResult.usage?.completionTokens ?? '—' }}
+                </span>
+                <span>FINISH {{ (chatResult.finishReason ?? 'stop').toUpperCase() }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer class="ai-page__foot">
+        <span>TOOL LAYER / AI · PROVIDER CONFIG IN USERDATA</span>
+        <span>OPEN VIA CTRL K → AI CONSOLE</span>
+      </footer>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.ai-page {
+  width: 100%;
+  height: 100%;
+  padding: 24px var(--page-pad) 48px;
+  overflow-y: auto;
+}
+
+.ai-page__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(1180px, 100%);
+  margin: 0 auto;
+}
+
+.ai-page__kicker {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.ai-page__index {
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  color: var(--accent);
+}
+
+.ai-page__sep {
+  color: var(--line-strong);
+}
+
+.ai-page__muted {
+  color: var(--text-faint);
+}
+
+.ai-page__row {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.ai-page__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-page h1 {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ai-page h1 span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+
+.ai-page p {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.ai-page code {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ai-page__stats {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 24px;
+  align-items: flex-end;
+}
+
+.ai-page__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.ai-page__stat span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.ai-page__stat strong {
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ai-page__stat strong.is-small {
+  font-size: 18px;
+}
+
+.ai-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.ai-banner--error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.ai-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ai-providers,
+.ai-panel {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.ai-panel__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.ai-panel__head-meta {
+  color: var(--text-faint);
+  font-size: 10px;
+}
+
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+
+.provider-card:hover {
+  background: var(--surface-hover);
+}
+
+.provider-card.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.provider-card__top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.provider-card__label {
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.provider-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.provider-card__caption {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.provider-card__model {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.provider-card.is-active .provider-card__model {
+  color: var(--text-soft);
+}
+
+.ai-providers__note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.ai-providers__note code {
+  font-size: 10px;
+}
+
+.ai-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ai-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ai-field__label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.ai-field input,
+.ai-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  outline: 0;
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.ai-field textarea {
+  min-height: 88px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.ai-field input:focus,
+.ai-field textarea:focus {
+  border-color: var(--accent);
+}
+
+.ai-field input.is-invalid {
+  border-color: var(--danger);
+}
+
+.ai-field input:disabled {
+  color: var(--text-faint);
+  opacity: 0.7;
+}
+
+.ai-field__hint {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.ai-field__hint.is-error {
+  color: var(--danger);
+}
+
+.ai-field__with-button {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.ai-field__with-button input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-mini {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ai-mini--wide {
+  min-width: 92px;
+}
+
+.ai-mini:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ai-mini:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 0 16px 16px;
+}
+
+.ai-button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.ai-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.ai-button--primary {
+  border-color: var(--accent);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+.ai-button--primary:hover:not(:disabled) {
+  color: var(--on-accent);
+  filter: brightness(1.05);
+}
+
+.ai-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.ai-save {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.ai-save.is-saved {
+  color: var(--success);
+}
+
+.ai-save.is-error {
+  color: var(--danger);
+}
+
+.ai-status {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.ai-status.is-ok {
+  color: var(--success);
+}
+
+.ai-status.is-error {
+  color: var(--danger);
+}
+
+.ai-models {
+  border-top: 1px solid var(--line);
+}
+
+.ai-models__head {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px 7px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.ai-models__list {
+  max-height: 190px;
+  padding: 0 6px 6px;
+  overflow-y: auto;
+}
+
+.model-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-row:hover {
+  background: var(--surface-hover);
+}
+
+.model-row.is-selected {
+  border-color: var(--line-strong);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.model-row.is-disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.model-row__name {
+  flex: 1;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-row__meta {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.model-row__check {
+  color: var(--accent);
+}
+
+.ai-run__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.ai-run__body .ai-field {
+  padding: 0 16px;
+}
+
+.ai-run__body .ai-actions {
+  padding: 0 16px;
+}
+
+.ai-run__meta {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.ai-run__block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 16px 16px;
+}
+
+.ai-run__label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.ai-run__output,
+.ai-run__thinking {
+  max-height: 300px;
+  margin: 0;
+  padding: 13px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-run__thinking {
+  max-height: 180px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ai-run__placeholder {
+  margin: 0;
+  padding: 18px 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-control);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.ai-run__usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 0 16px 16px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.ai-page__foot {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.is-spinning {
+  animation: ai-spin 900ms linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-spinning {
+    animation: none;
+  }
+}
+
+@media (max-width: 1040px) {
+  .ai-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-page__row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ai-page__stats {
+    align-items: flex-start;
+  }
+}
+</style>

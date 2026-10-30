@@ -5,12 +5,23 @@ export const THEME_IDS = [
   'blackline',
   'thermal',
   'glass',
-  'scifi'
+  'scifi',
+  'hangar',
+  'ledger'
 ] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
+/**
+ * Rollback switch for the experimental Hangar skin.
+ *
+ * Flip this to `false` (or delete the theme entry plus its renderer files) to
+ * hide the theme again; `sanitizeSettings` then falls back to Business and a
+ * stored `hangar` selection is discarded on next launch.
+ */
+export const HANGAR_THEME_ENABLED = true
+
 export type ColorMode = 'light' | 'dark'
-export type ThemeGeneration = 1 | 2 | 3
+export type ThemeGeneration = 1 | 2 | 3 | 4
 
 export interface ThemeDefinition {
   id: ThemeId
@@ -77,6 +88,22 @@ export const THEMES: readonly ThemeDefinition[] = [
     status: 'available',
     modes: ['dark', 'light'],
     generation: 3
+  },
+  {
+    id: 'hangar',
+    label: 'Hangar',
+    caption: 'Armor / Sortie',
+    status: HANGAR_THEME_ENABLED ? 'available' : 'reserved',
+    modes: ['light'],
+    generation: 3
+  },
+  {
+    id: 'ledger',
+    label: 'Ledger',
+    caption: 'Mono / Briefing',
+    status: 'available',
+    modes: ['dark'],
+    generation: 4
   }
 ]
 

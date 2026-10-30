@@ -8,43 +8,21 @@
 
 ## P0 — 下一批
 
-### 0. 扫描发现，尚未处理
+### 1. 每日自动备份
 
-- 行内删除与 `CLEAR COMPLETED` 都没有确认（暂不单独处理，并入第 1 项回收站 + Undo 一起解决）
-
-### 1. 任务回收站 + Undo
-
-- 删除 Task / TaskGroup 后进入回收站
-- 删除后出现 Undo toast
-- 回收站支持恢复和彻底删除
-- 自动清理超过 N 天的内容
-- 批量删除、Clear Completed 也支持 Undo
 - 每日自动备份，保留最近 7–14 份
 - 设置页提供备份恢复
 
-### 2. 全局搜索 / Command Palette
+### 2. 全局搜索
+
+> Command Palette 已有打开入口（`Ctrl/Cmd K`），也已有导航 / 工具 / 主题命令；跨任务搜索尚未实现。
 
 - 跨所有 Project 搜索 title、notes
 - 包含归档 Project，并标记 ARCHIVED
 - 结果直接跳到 Task 或 Project
-- `Ctrl/Cmd K` 打开
 - 命令动作：New Task、Go to Project、Switch Mode、Today、Complete / Reopen
 
-### 3. 剩余跨模式跳转
-
-- 待完成：
-  - 热力图某天 → 该日完成任务的筛选结果
-  - 统计页 Project 排名 → 该 Project
-  - 甘特图 bar → 对应 Task
-  - 日历任务卡片 → 对应 Task
-
-### 4. Tasks tag 筛选
-
-- tag 模板、任务 tag 与 SINGLE/MULTIPLE 模式已完成（schema 13）
-- 剩余：按 tag 筛选任务（可多选 / 任意或全部命中）
-- tag 颜色 / 图标 / 标题的修改已经实时生效，不存快照
-
-### 5. Dashboard 有限配置框架
+### 3. Dashboard 有限配置框架
 
 - 显示 / 隐藏区块
 - 紧凑 / 舒适密度
@@ -52,7 +30,7 @@
 - `BRIEFING` / `FOCUS` / `BALANCED` 布局 preset
 - 暂不做自由拖拽、任意尺寸、任意网格
 
-### 6. Hot 今日资讯区域
+### 4. Hot 今日资讯区域
 
 - 由独立会话推进
 - 通过 Dashboard Summary Widget 契约接入
@@ -62,7 +40,7 @@
 
 ## P1 — 实用增强
 
-### 7. 日期筛选与保存筛选
+### 5. 日期筛选与保存筛选
 
 - Due Today
 - Overdue
@@ -73,7 +51,7 @@
 - Created This Week
 - 保存为 Filter Preset：`MY WEEK`、`DEEP WORK`、`OVERDUE`、`SOMEDAY`
 
-### 8. 到期提醒 / 系统通知
+### 6. 到期提醒 / 系统通知
 
 - 今天到期
 - 已逾期
@@ -82,14 +60,14 @@
 - 托盘显示 due / overdue 数量
 - 点击通知打开对应 Task
 
-### 9. 重复任务
+### 7. 重复任务
 
 - 每天 / 每周 / 每月 / 每 N 天
 - 完成后自动生成下一条 open Task
 - 原完成记录保留
 - 新任务继承 title、notes、priority 和日期偏移
 
-### 10. 批量操作
+### 8. 批量操作
 
 - 多选 Task
 - 批量完成 / reopen
@@ -97,26 +75,11 @@
 - 批量移动 Project
 - 批量改 priority / dueDate
 
-### 11. Task 归档 / Someday
-
-- 单任务归档，不删除
-- `SOMEDAY` 状态或过滤条件
-- 归档任务不进入活跃列表与活跃统计
-- 可恢复
-
-### 12. Project 健康度
-
-- 最近 14 / 30 天没有活动的 Project
-- 有 open Task 但长期没有完成的 Project
-- 逾期任务最多的 Project
-- 本周预计到期量
-- 完成速度趋势
-
 ---
 
 ## P2 — 更大或更晚
 
-### 13. 任务依赖 / 里程碑
+### 9. 任务依赖 / 里程碑
 
 - `blockedBy` / `blocks`
 - 甘特图依赖线
@@ -124,14 +87,14 @@
 - 依赖未完成提示
 - 暂不做拖拽改期
 
-### 14. Markdown 笔记 / 链接 / 附件
+### 10. Markdown 笔记 / 链接 / 附件
 
 - 链接自动识别
 - 轻量 Markdown
 - 本地文件 / 附件
 - 不扩展成完整文档编辑器
 
-### 15. 快捷键与可访问性
+### 11. 快捷键与可访问性
 
 - `N` 新建
 - `E` 编辑
@@ -143,7 +106,7 @@
 - 弹层焦点返回
 - 模式切换支持键盘
 
-### 16. 性能与工程收尾
+### 12. 性能与工程收尾
 
 - Task 列表虚拟滚动
 - 甘特图行虚拟化
@@ -157,13 +120,11 @@
 
 ## 后续实现顺序
 
-1. 任务回收站 + Undo
-2. 全局搜索 / Command Palette
-3. 剩余跨模式跳转
-4. 每日自动备份
-5. 通知 / 重复任务
-6. Dashboard 有限配置框架
-7. Hot 今日资讯（独立会话）
+1. 每日自动备份
+2. 全局搜索
+3. 通知 / 重复任务
+4. Dashboard 有限配置框架
+5. Hot 今日资讯（独立会话）
 
 ---
 
@@ -172,7 +133,7 @@
 - Dashboard 是只做显示/隐藏，还是允许固定槽位重排？
 - 模式切换保持当前 5 个按钮，还是改成下拉 / 图标菜单？
 - 重复任务生成的新任务是否默认继承原任务的 expected start / due date 偏移？
-- 回收站保留天数与每日备份数量
+- 每日备份数量与保留天数（回收站已定为 30 天）
 - 全局搜索是否需要搜索已归档 Project 的 notes
 
 ---

@@ -7,10 +7,12 @@ import {
   createEmptyTodoDocument,
   sanitizeTodoDocument,
   type TodoDocument,
+  type TodoCollection,
   type TodoFilterState,
   type TodoNode,
   type TodoProject,
-  type TodoTagTemplate
+  type TodoTagTemplate,
+  type TodoTrashEntry
 } from './model'
 
 export async function loadTodos(): Promise<TodoDocument> {
@@ -19,10 +21,12 @@ export async function loadTodos(): Promise<TodoDocument> {
     const fresh = createEmptyTodoDocument()
     await saveTodos(
       fresh.projects,
+      fresh.collections,
       fresh.items,
       fresh.filter,
       fresh.tagTemplates,
-      fresh.lastTagTemplateId
+      fresh.lastTagTemplateId,
+      fresh.trash
     )
     return fresh
   }
@@ -45,20 +49,27 @@ export async function loadTodos(): Promise<TodoDocument> {
 
 export async function saveTodos(
   projects: readonly TodoProject[],
+  collections: readonly TodoCollection[],
   items: readonly TodoNode[],
   filter: TodoFilterState,
   tagTemplates: readonly TodoTagTemplate[],
-  lastTagTemplateId: string
+  lastTagTemplateId: string,
+  trash: readonly TodoTrashEntry[]
 ): Promise<string> {
   const payload: TodoDocument = {
     projects: projects.map((project) => ({ ...project })),
+    collections: collections.map((collection) => ({ ...collection })),
     items: items.map((item) => ({ ...item })),
     filter: { ...filter },
     tagTemplates: tagTemplates.map((template) => ({
       ...template,
       items: template.items.map((tag) => ({ ...tag }))
     })),
-    lastTagTemplateId
+    lastTagTemplateId,
+    trash: trash.map((entry) => ({
+      ...entry,
+      nodes: entry.nodes.map((node) => ({ ...node }))
+    }))
   }
   // IPC uses structured clone, which rejects Vue's reactive Proxy objects
   // (nested arrays such as task tagIds are proxies too). Normalize to plain JSON.
@@ -78,6 +89,10 @@ function sameDocumentShape(original: unknown, sanitized: TodoDocument): boolean 
   if (!Array.isArray(source.items) || source.items.length !== sanitized.items.length) return false
   if (!Array.isArray(source.tagTemplates)) return false
   if (source.tagTemplates.length !== sanitized.tagTemplates.length) return false
+  if (!Array.isArray(source.collections) || source.collections.length !== sanitized.collections.length) {
+    return false
+  }
   if (source.lastTagTemplateId !== sanitized.lastTagTemplateId) return false
+  if (!Array.isArray(source.trash) || source.trash.length !== sanitized.trash.length) return false
   return true
 }

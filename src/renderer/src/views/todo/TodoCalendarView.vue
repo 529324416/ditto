@@ -8,6 +8,10 @@ const props = defineProps<{
   variant: 'business' | 'scifi'
 }>()
 
+const emit = defineEmits<{
+  openTask: [id: string]
+}>()
+
 const { data, goMonth, goToday, selectDate } = useTodoCalendar()
 const weekdays = ['MON', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 
@@ -118,6 +122,12 @@ function tagLabel(tag: CalendarTag): string {
             v-for="task in selectedDay?.tasks ?? []"
             :key="task.id"
             class="calendar-card"
+            role="button"
+            tabindex="0"
+            :aria-label="`Open ${task.title}`"
+            @click="emit('openTask', task.id)"
+            @keydown.enter.prevent="emit('openTask', task.id)"
+            @keydown.space.prevent="emit('openTask', task.id)"
           >
             <header class="calendar-card__head">
               <h3>{{ task.title }}</h3>
@@ -570,6 +580,16 @@ function tagLabel(tag: CalendarTag): string {
   border: 1px solid var(--line);
   border-radius: 2px;
   background: color-mix(in srgb, var(--surface) 80%, var(--surface-hover));
+  cursor: pointer;
+}
+
+.calendar-card:hover {
+  border-color: var(--accent);
+}
+
+.calendar-card:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .todo-calendar.is-scifi .calendar-card {

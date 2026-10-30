@@ -18,7 +18,12 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
   tasks: {
     views: {
       business: TodoBusinessView,
-      scifi: TodoSciFiView
+      scifi: TodoSciFiView,
+      // Hangar reuses the Business Tasks page under its own token contract
+      // instead of maintaining a third copy of the task workflow.
+      hangar: TodoBusinessView,
+      // Ledger also runs the shared Business workflow under its own tokens.
+      ledger: TodoBusinessView
     }
   }
 }

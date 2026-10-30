@@ -9,6 +9,10 @@ const props = defineProps<{
   variant: 'business' | 'scifi'
 }>()
 
+const emit = defineEmits<{
+  openTask: [id: string]
+}>()
+
 const {
   lengthMode,
   scope,
@@ -72,7 +76,7 @@ function barTooltip(bar: GanttBar): string {
   const modeLabel = lengthMode.value === 'planned' ? 'PLANNED' : 'ACTUAL'
   return `${modeLabel} · ${bar.title} · ${bar.startDate} → ${bar.endDate}${
     bar.archived ? ' · ARCHIVED PROJECT' : ''
-  }`
+  } · CLICK TO OPEN`
 }
 
 function barTextVisible(bar: GanttBar): boolean {
@@ -231,7 +235,8 @@ function onEndChange(value: string): void {
               <small>{{ barLabel(bar) }}</small>
             </div>
             <div class="gantt-lane" :style="{ width: `${timelineWidth}px` }">
-              <div
+              <button
+                type="button"
                 class="gantt-bar"
                 :class="{
                   'is-open': lengthMode === 'planned' && bar.status === 'open',
@@ -240,9 +245,10 @@ function onEndChange(value: string): void {
                 }"
                 :style="barStyle(bar)"
                 :title="barTooltip(bar)"
+                @click="emit('openTask', bar.id)"
               >
                 <span v-if="barTextVisible(bar)">{{ bar.title }}</span>
-              </div>
+              </button>
             </div>
           </div>
         </div>
@@ -261,13 +267,16 @@ function onEndChange(value: string): void {
 <style scoped>
 .todo-gantt {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  min-height: 0;
 }
 
 .gantt-head {
   display: flex;
+  flex: none;
   gap: 22px;
   align-items: flex-end;
   justify-content: space-between;
@@ -353,7 +362,11 @@ function onEndChange(value: string): void {
 
 .gantt-card {
   position: relative;
-  overflow: visible;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
@@ -368,6 +381,7 @@ function onEndChange(value: string): void {
   position: relative;
   z-index: 8;
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 12px 18px;
   align-items: flex-end;
@@ -446,7 +460,9 @@ function onEndChange(value: string): void {
 }
 
 .gantt-chart {
-  max-height: min(66vh, 680px);
+  flex: 1;
+  min-height: 0;
+  max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -619,15 +635,24 @@ function onEndChange(value: string): void {
   top: 8px;
   height: 18px;
   min-width: 2px;
+  padding: 0;
   overflow: hidden;
+  border: 0;
   border-radius: 2px;
   background: var(--accent-fill);
   color: var(--on-accent);
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 18px;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.gantt-bar:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
 }
 
 .gantt-bar span {
@@ -690,6 +715,7 @@ function onEndChange(value: string): void {
 
 .gantt-legend {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 14px;
   align-items: center;

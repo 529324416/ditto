@@ -65,8 +65,9 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>SYSTEM <em>SETTINGS</em></h1>
         <p>
-          初期只开放 Business 与 Sci-Fi。Sci-Fi 的 Dark / Light 是同一套 HUD 的反色版本，
-          暗红信号保持不变；其他主题作为 checkpoint 保留在代码里。
+          当前开放 Business、Sci-Fi、实验性的 Hangar 与暗色单模式的 Ledger。Sci-Fi 的 Dark / Light 是
+          同一套 HUD 的反色版本，暗红信号保持不变；Hangar 是亮色单模式；Ledger 是文字驱动的暗色单模式；
+          其他主题作为 checkpoint 保留在代码里。
         </p>
       </div>
       <div class="sf-settings__stats">
@@ -86,8 +87,8 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
 
           <div class="sf-panel__body">
             <div class="sf-section-copy">
-              <span class="sf-section-copy__code">ACTIVE SET / 02</span>
-              <p>只保留两套体验：默认 Business，以及当前参考还原的 Sci-Fi。</p>
+              <span class="sf-section-copy__code">ACTIVE SET / 04</span>
+              <p>当前可用四套体验：默认 Business、参考还原的 Sci-Fi、亮色单模式的 Hangar，以及暗色单模式的 Ledger。</p>
             </div>
 
             <div class="sf-theme-select">
@@ -530,6 +531,26 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
 
 .sf-theme-card__preview--scifi i {
   background: #ad1723;
+}
+
+.sf-theme-card__preview--hangar {
+  background:
+    linear-gradient(90deg, transparent 0 49%, rgb(26 26 33 / 14%) 50%, transparent 51%),
+    #ffffff;
+  color: #1a1a21;
+}
+
+.sf-theme-card__preview--hangar i {
+  background: #1a1a21;
+}
+
+.sf-theme-card__preview--ledger {
+  background: #16171c;
+  color: #fffde3;
+}
+
+.sf-theme-card__preview--ledger i {
+  background: #b13c45;
 }
 
 .sf-theme-card__copy {

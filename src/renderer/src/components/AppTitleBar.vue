@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Copy, Minus, Search, Square, X } from '@lucide/vue'
+import { Boxes, Copy, Minus, Search, Square, X } from '@lucide/vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import { useClock } from '@renderer/composables/useClock'
@@ -90,6 +90,16 @@ onBeforeUnmount(() => {
         <span class="command-trigger__label">COMMAND</span>
         <kbd>CTRL K</kbd>
       </button>
+
+      <RouterLink
+        class="worker-trigger"
+        to="/workers"
+        title="Worker Hub"
+        aria-label="Worker Hub"
+      >
+        <Boxes :size="13" :stroke-width="1.6" />
+        <span class="worker-trigger__label">WORKERS</span>
+      </RouterLink>
 
       <ThemeSwitcher />
 
@@ -284,6 +294,34 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
+.worker-trigger {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  transition:
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+
+.worker-trigger:hover,
+.worker-trigger.router-link-active {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.worker-trigger__label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
 .command-trigger__label {
   font-family: var(--font-mono);
   font-size: 9px;
@@ -405,7 +443,8 @@ onBeforeUnmount(() => {
 @media (max-width: 1160px) {
   .ticker__focus,
   .command-trigger__label,
-  .command-trigger kbd {
+  .command-trigger kbd,
+  .worker-trigger__label {
     display: none;
   }
 
@@ -413,10 +452,12 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .command-trigger {
+  .command-trigger,
+  .worker-trigger {
     width: 30px;
     justify-content: center;
     border-color: var(--line);
+    padding: 0;
   }
 
   .ticker__item {

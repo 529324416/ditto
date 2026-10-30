@@ -1,17 +1,26 @@
-# Architecture / Stages 1–4
+# Architecture / Stages 1–7
 
 Stage 1 established the theme/page contract, module data split and minimal tool
 layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
 the Workspace data layer, module migration/backups and full workspace
 export/import. Stage 4 added module import/export, workspace relocation and the
-Folder cloud-sync adapter; the test and QA harness came in afterwards.
+Folder cloud-sync adapter; the test and QA harness came in afterwards. Stage 5
+added a stateless AI provider tool layer and its console. Stage 6 adds the first
+AI consumer: a TODO-owned today brief. Stage 7 turns that consumer into the first
+Worker and adds WorkerHub: a main-process scheduler plus an app-level renderer
+runtime for implicit background services. Stage 7 also completes the base Notice
+util/MessageBox and its four-theme presentation.
 
 ## Active surface
 
-Only two theme experiences are exposed:
+Four theme experiences are exposed:
 
 - Business — default; shared Library / Settings / Module Shell, plus its TODO page.
 - Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
+- Hangar — experimental light-only Dashboard, Library / Settings surfaces,
+  Module Shell fallback, and the Business TODO page under Hangar tokens.
+- Ledger — dark-only type-led Dashboard, shared Library / Settings / Module
+  Shell, and the Business TODO page under Ledger tokens.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
@@ -31,6 +40,40 @@ are not part of the active bundle and cannot be selected at runtime.
 - `before-quit` and the window's Windows `session-end` event both set
   `isQuitting`, so system quit/shutdown is not blocked by the hide-to-tray handler.
 
+Window state:
+
+- `src/shared/window-state.ts` owns the pure `WindowState` shape and sanitizer
+  (`width`, `height`, `maximized`, defaults `1440×920`, minimum `1120×720`)
+- `src/main/window-state.ts` persists it to `<userData>/window-state.json`; the file is
+  application-global and is not part of a Workspace or a `.ditto` export
+- `resize`, `maximize`, `unmaximize`, close-to-tray and `before-quit` update the record; writes are
+  debounced and flushed on close/quit
+- startup restores the last normal size (clamped to the primary display work area) and calls
+  `maximize()` before showing when the last session was maximized
+- only size and maximized state are stored, not window position; the QA-only
+  `DITTO_QA_DISPLAY_INDEX` placement still controls where the automated window opens
+
+## Global notice / MessageBox
+
+- contract: `src/shared/notices.ts` (`NoticeLevel`, `NoticeMessage`, `NoticeInput`, `NoticeBridge`)
+- main bus: `src/main/notices.ts`; `WorkerService` publishes after repeated Worker failures.
+  The bus keeps a 50-entry in-memory recent list, but the renderer queue is ephemeral
+- renderer util: `src/renderer/src/stores/notices.ts`
+  - `notify(string | NotifyOptions)` is importable from any renderer module
+  - one active message at a time; further messages queue (bounded to six)
+  - each active message is dismissed after `NOTICE_DURATION_MS = 2000`; the close button
+    dismisses early
+  - `startNoticeBridge()` subscribes to `window.ditto.notices` at bootstrap, so main-process Worker
+    warnings use exactly the same UI/queue without the Worker knowing the renderer
+- host: `src/renderer/src/components/NoticeMessageBox.vue`, mounted once in `App.vue` and teleported
+  to `body`; fixed top-right below the header, `z-index: 300`, `role="status"` (`alert` for errors),
+  `aria-live="polite"`, and a 2-second progress line
+- theme contract: the box uses semantic tokens only — `surface-raised`, `line-strong`, `text`,
+  `accent` / `success` / `warm` / `danger`, `radius-card`, `shadow-popover`, and the display / body /
+  mono font stack. Business gets sharp corners, SciFi gets its square HUD surface, Hangar gets its
+  white plate + hairline, Ledger gets the 18px panel radius; there are only tiny per-theme border /
+  letter-spacing corrections. The Notice is never persisted or exported
+
 ## Layers
 
 ```text
@@ -38,14 +81,62 @@ Renderer shell + Theme Experience
         ↓
 Feature layer
   Tasks / TODO (implemented)
+    ├─ todos.json
+    ├─ completion history → todo-health.json
+    │    └─ project health calculation → in-memory snapshots
+    └─ today brief (AI) → todo-brief.json
   reminders / notes / focus (next)
+        ↓ uses narrow contracts
+Worker layer (implicit background services)
+  WorkerScheduler (main; clock / power / quota / logs / notices)
+  WorkerRuntime (renderer; executes registered Workers against feature data)
         ↓ uses narrow contracts
 Tool layer
   WorkspaceManager (implemented)
-  JsonDocumentStore (implemented)
-  File / AI / Notifier / Timer (later)
+  JsonDocumentStore (implemented; todos + todo-health + todo-brief)
+  IconLibrary (implemented)
+  AI provider (implemented; stateless chat + streaming + provider queue)
+  File / Notifier / Timer (later)
         ↓ implemented by
 Main process adapters + typed preload IPC
+```
+
+Health flow:
+
+```text
+Task open → done / done → open
+        ↓
+completion history (local date + Project)
+        ↓
+absolute six-dimension calculation (weights + coverage)
+        ↓
+EDIT PROJECT HEALTH / STATS Health Ranking
+```
+
+AI provider flow (stateless):
+
+```text
+Future consumer (Hot / TODO reminder / chat)
+        ↓ window.ditto.ai.chat({ requestId, messages, options })
+main AiService → provider config → adapter (Ollama native / OpenAI-compatible)
+        ↓ stream events keyed by requestId
+renderer tool page today; future feature surfaces
+```
+
+Worker flow (today brief is the first Worker):
+
+```text
+app bootstrap → renderer WorkerRuntime attach
+        ↓
+main WorkerScheduler ticks (eco/realtime, visibility, resume)
+        ↓ workers:tick
+renderer WorkerRuntime reads TODO store + health → bounded snapshot
+        ↓ fingerprint / interval / manual
+window.ditto.ai.chat (consumerId, JSON mode, Ollama think=false)
+        ↓
+renderer writes todo-brief.json → main logs mechanical report
+        ↓
+DashboardTodoBriefWidget reads Worker output
 ```
 
 Rules:
@@ -57,7 +148,7 @@ Rules:
 - Main-process tools own filesystem access, path validation and atomic writes.
 - Modules are always workspace-scoped; app settings and appearance stay application-global.
 - UI never receives arbitrary filesystem paths from a feature.
-- Shared theme stores are single instances; Business/Sci-Fi render the same data.
+- Shared theme stores are single instances; Business/Sci-Fi/Hangar/Ledger render the same data.
 
 ## Workspace data layer
 
@@ -79,17 +170,29 @@ Local layout:
 
 ```text
 <userData>/
+  settings.json            # theme / mode
+  window-state.json        # size + maximized
+  ai/
+    config.json            # AI base URLs / keys / models (plain text)
+  workers/
+    workers.json           # Worker config: enabled / interval / power / binding / quota
+    state.json             # daily AI-call counters + last run / failures / next run
+    logs.json              # bounded mechanical Worker logs (no AI output)
+  icons/                   # user icon pool (index.json + SVGs)
   workspaces/
     registry.json
+    sync.json
     Local Workspace/       # automatic default only
   documents/               # legacy pre-workspace documents, imported once
 
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # module-owned layout; TODO currently uses one file
+    todos.json             # TODO domain document (schema 17)
+    todo-health.json       # completion history + health weights / last date
+    todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
-    todos-3-<timestamp>.json
+    todos-17-<timestamp>.json
 ```
 
 Lifecycle:
@@ -142,7 +245,7 @@ Workspace bundle:
   "exportedAt": "...",
   "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
   "modules": [
-    { "id": "todos", "schemaVersion": 3, "updatedAt": "...", "data": {} }
+    { "id": "todos", "schemaVersion": 17, "updatedAt": "...", "data": {} }
   ]
 }
 ```
@@ -170,7 +273,7 @@ Module data bundle:
   "appVersion": "0.1.0",
   "exportedAt": "...",
   "workspaceName": "Client Work",
-  "module": { "id": "todos", "schemaVersion": 3, "updatedAt": "...", "data": {} }
+  "module": { "id": "todos", "schemaVersion": 17, "updatedAt": "...", "data": {} }
 }
 ```
 
@@ -237,9 +340,149 @@ implementation.
 Adding a theme now means:
 
 1. Register `available` metadata and modes in `src/shared/theme.ts`.
-2. Add token CSS and import it in `main.ts`.
+2. Add token CSS and import it in `main.ts`; add an optional `<id>-ui.css` for a
+   themed Tasks workflow.
 3. Add a `ThemeExperience`; provide a dashboard and optionally page overrides.
 4. Add visual preview styles if the theme switcher needs a custom thumbnail.
+5. For a single-mode theme, keep the switcher/settings/status-bar copy honest
+   (`LIGHT ONLY` / `DARK ONLY`) and let `sanitizeSettings` resolve the mode.
+6. Add the main-process window background and the QA capture allow-list.
+
+### Hangar (experimental)
+
+- `src/shared/theme.ts` exposes `hangar` behind `HANGAR_THEME_ENABLED`. Setting
+  the flag to `false` removes it from `AVAILABLE_THEMES`; a stored Hangar
+  selection is then sanitized back to Business. Full removal also deletes
+  `themes/hangar.css`, `themes/hangar-ui.css`, `themes/hangar-pages.css`,
+  `HangarDashboard.vue`, `HangarPlate.vue`, `HangarSchematic.vue` and the
+  registration lines in `main.ts`, `experiences.ts` and `features/index.ts`.
+- Modes are `['light']`. The switcher disables the dark card with a lock and
+  reports `LIGHT ONLY`; `AppStatusBar` does the same instead of pretending the
+  theme is dark-only.
+- `themes/hangar.css` owns the semantic token block and base shared-surface
+  overrides. `themes/hangar-ui.css` extends the material language to HeaderBar
+  buttons/popovers, the full Business Tasks workflow (EDIT / KANBAN / STATS /
+  GANTT / CALENDAR), project rail, detail panels and task modals. It is not a
+  third Tasks implementation; the workflow and state stay in the Business view.
+- `themes/hangar-pages.css` moves the shared Module Library and Settings pages
+  onto the same material language: black page-stat chips, black module-card
+  headers and icon blocks, white 6px plates with hairline + soft shadows, black
+  Settings panel headers, black token specimen / About card, four-up theme slots
+  and Hangar-styled Workspace Data / Cloud Sync controls. It keeps the shared
+  DOM and state; no Library / Settings page component is forked.
+- The vivid accent is a single variable layer:
+  `--hg-accent: #0066ec`, `--hg-accent-hover`, `--hg-accent-soft` and
+  `--hg-accent-soft-strong`. The semantic `--accent`, `--accent-fill`,
+  `--accent-soft` and `--accent-focus` map to it, so controls inherit the
+  accent without hardcoding blue. It is reserved for selection, focus rings,
+  primary actions, active filters/modes and key data. Selected task/group rows
+  use a light accent tint + 3px accent left bar + normal dark text; a black
+  selected row was rejected because nested labels, notes and badges stayed
+  low-contrast.
+- `views/dashboards/HangarDashboard.vue` is the bespoke experience: bay rail,
+  spec sheet, real TODO focus/stat data, module telemetry and a `SORTIE` action.
+  `components/HangarSchematic.vue` is a low-contrast technical field built only
+  from circles, an empty dimension frame, rings, ticks, barcode, dot matrix,
+  diagonal hatching and orthogonal leader lines. It has no object, no central
+  module stack, no data and is `aria-hidden`. Random multi-sided plates and the
+  earlier eye-catching stack were explicitly removed in review.
+- The Dashboard has a CSS-only entry sequence: backdrop fades, Header drops in,
+  rail enters from the left, Stage enters from below with a slight scale, then
+  spec bar / content / stage footer / stats / focus / signal / menu rows follow
+  with staggered delays. It uses `transform` and `opacity` only, leaves the final
+  layout unchanged and is disabled by `prefers-reduced-motion`.
+- The same quiet-detail language appears outside the schematic: the Dashboard
+  has small barcode strips, dot matrices, 45° hatch blocks, chevrons, segmented
+  bars, QR-like blocks, crosshair ticks and a vertical ruler in the stage, focus
+  card, signal card and stat cards. They sit below content in the stacking order
+  and are kept small or low-opacity so they never compete with the data.
+- Dashboard also has a heavy-mass layer: `--hg-gray-85: #d9d9d9` flat backdrop
+  blocks behind the rail / focus columns, two outer flat panels and coarse 45°
+  arrays at the outer edges. The arrays use 11/22px stripe spacing and appear as
+  gray-on-white, black-on-gray and white-on-black. The stage-level black/white
+  square was removed; the bold stripe band now sits at the bottom of the left
+  Project rail, widened with a short inset on both sides. It uses a 50% gray
+  ground (`#808080`) with white stripes. The large gray stage surface and the
+  focus flat pad were also removed.
+- Stripe arrays are flat: one ink colour and the panel colour it sits on. A
+  black/white strip that happened to sit under a panel's ambient shadow was
+  removed because the shadow introduced a third gray. The left edge band is
+  kept away from the rail shadow; the rail stripe band sits inside the rail
+  padding; no external stripe is placed in a panel's shadow path.
+- The same language is extended into Tasks: a white stripe block on the black
+  Project header, a flat gray side pad with a black stripe square (hidden below
+  760px height), and 5px white stripe bands inside the black Kanban column,
+  Stats board and Calendar detail headers. All are flat, one ink + panel colour,
+  and sit inside existing surfaces rather than changing layout.
+- Dot matrices are anchored, never free-floating: they live at a panel top
+  (stage top line, focus and signal tops) or are partially covered by content.
+  Background-level dot matrices and the rail graph were removed for this reason.
+  The stage top also carries a measurement line, tick group and compact barcode;
+  the three white stats carry dot / hatch / barcode details respectively.
+- `components/HangarPlate.vue` owns the panel silhouette. It measures its own
+  box with `ResizeObserver`, builds a clockwise SVG path, and renders it behind
+  the slot content. The four corners use 45° chamfers; each edge can additionally
+  carry an inward trapezoid notch or an outward trapezoid, both with 120° side
+  walls. Vertical rectangular tabs were explicitly removed in review. Events are
+  positioned and sized in fixed pixels, then clamped so they cannot overlap
+  corners or each other. Every vertex uses a true 6px fillet radius; a large
+  rounded corner flowing into a sharp diagonal was also rejected.
+- A 1px stroke follows the same path, and an SVG filter combines a tight contact
+  shadow with a wide ambient shadow. This is the reason `border-image` was not
+  used: nine-slice geometry does not adapt cleanly to responsive panels, while
+  the generated path follows the real measured box. It also beats `clip-path`,
+  which would clip shadows away and prevent a stroke along the chamfer.
+- The SVG is deliberately expanded by 84px on each side inside the component so
+  the filter region and soft shadow are not clipped by the SVG viewport; the
+  visible path remains aligned to the plate's real box.
+- The Dashboard is composed as layers: background field, white armor plates,
+  floating black specification/action bars, and detached stat/signal modules.
+  The spec bar overlaps the stage's top edge, but the stage footer now sits
+  inside the stage and the four stat chips form a strict equal-width,
+  equal-height row below it. The stage uses a 45px/58px content inset so the
+  floating bars never cover copy.
+- Tasks still uses its previous hard-edge treatment; it currently inherits only
+  the two-tone tokens. Migrating it to soft shadows and generated plate
+  silhouettes is the next pass. Containers with anchored menus must continue to
+  avoid ancestor clipping.
+- Chakra Petch is already an installed `@fontsource` package and is the closest
+  available substitute for the reference's angular stencil display face;
+  Michroma remains the technical label face.
+
+### Ledger (dark-only)
+
+- `src/shared/theme.ts` registers `ledger` as available with `modes: ['dark']`
+  and `generation: 4`. A requested light mode is sanitized to dark. There is no
+  rollback flag: removing the registry entry plus its files is the rollback.
+- The palette is four values: background `#16171c`, quiet text / panel `#3e3b44`,
+  text `#fffde3`, signal `#b13c45`. `themes/ledger.css` defines the semantic
+  block and `--ld-*` material tokens; `themes/ledger-ui.css` restyles the shared
+  Tasks workflow, modals and popovers. `views/dashboards/LedgerDashboard.vue`
+  is the bespoke Dashboard.
+- The visual rule is composition without wireframes: panels are not outlines.
+  Dashboard sections are separated by large type, mono labels, whitespace and
+  1px rules. Only buttons and inputs carry a 1px border. A few heavy modules
+  (`PROFILE`, project rail, task list, detail panels) use a `#3e3b44`-derived
+  grey surface with an 18px radius.
+- The Dashboard is data-driven: completion percentage and the 7-day bar strip
+  come from `useTodoStore().stats`, the task log is the active project's open
+  tasks, portfolio rows come from `projectStats`, and workspace / trash values
+  come from the workspace and TODO stores. The dot matrix and the code-style
+  system report are decorative or metadata only.
+- Ledger reuses `TodoBusinessView` rather than forking the workflow:
+  `features/index.ts` maps `ledger → TodoBusinessView`. `ledger-ui.css` removes
+  panel outlines, flattens cards, converts tags to bracketed mono text and
+  keeps the red signal for selection, overdue values, primary actions and
+  completed Gantt bars. `TodoTagStrip` colours are intentionally suppressed to
+  avoid a fifth palette.
+- Layout guard: the base Dashboard grid is `flex: 1 1 0` with `minmax(0, fr)`
+  rows so 1440×920 fits without internal scrolling. `@media (max-height: 880px)`
+  switches to fixed rows and lets the page scroll; at 1120×720 the bottom band
+  scrolls instead of overlapping the page footer.
+- The theme switcher preview and the Settings mode canvases / slot swatches add
+  Ledger-specific static previews. `scripts/qa/capture.mjs` accepts `ledger`
+  and uses `.ld-dashboard` / `.todo-biz` as selectors; it also accepts
+  `--width` / `--height` for minimum-window captures.
 
 ## Module registry
 
@@ -276,8 +519,14 @@ the theme's Module Shell or the shared placeholder. Tasks currently provides:
 
 - business → `views/todo/TodoBusinessView.vue`
 - scifi → `views/todo/TodoSciFiView.vue`
+- hangar → the Business view again, restyled by `themes/hangar.css` +
+  `themes/hangar-ui.css`; Module Library / Settings use
+  `themes/hangar-pages.css` over the shared pages; no third
+  copy of the task workflow exists
+- ledger → the Business view again, restyled by `themes/ledger.css` +
+  `themes/ledger-ui.css`; same workflow, different surface contract
 
-Both consume `useTodoView()`, which exposes the same shared store and actions.
+All consume `useTodoView()`, which exposes the same shared store and actions.
 
 ## Feature: Tasks / TODO
 
@@ -293,11 +542,21 @@ Files:
 - Gantt builder / adapter: `gantt.ts`, `useTodoGantt.ts`
 - Calendar builder / adapter: `calendar.ts`, `useTodoCalendar.ts`
 - Focus / Kanban builders: `focus.ts`, `kanban.ts`; adapters: `useTodoFocus.ts`, `useTodoKanban.ts`
+- completion history + project health: `health/model.ts`, `health/repository.ts`, `health/store.ts`
+- health presentation: `TodoProjectHealthPanel.vue`, `TodoProjectHealthRanking.vue`
+- today brief: `brief/model.ts`, `brief/snapshot.ts`, `brief/fingerprint.ts`, `brief/prompt.ts`,
+  `workers/runtime.ts`, `workers/definitions/todo-ai-helper.ts`
+- today brief presentation: `DashboardTodoBriefWidget.vue`
 - pages: `renderer/src/views/todo/`
 - shared project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`
+- project collection manager: `TodoCollectionModal.vue`
 - shared filter menu: `TodoFilterSelect.vue`
+- multi-select tag filter: `TodoTagFilter.vue`
 - shared browse switch: `TodoModeSwitch.vue`
 - shared themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`
+- recycle bin: `TodoTrashModal.vue`, `TodoUndoToast.vue`
+- date focus: `TodoDateFocusBanner.vue`
+- external links: `TodoLinkChip.vue`, `shared/links.ts`, `tools/external.ts`
 - completed-task read-only card: `TodoCompletedTaskCard.vue`
 - stats presentation: `TodoStatsView.vue`, `TodoProjectActivityChart.vue`,
   `TodoProjectRanking.vue`
@@ -309,11 +568,19 @@ Files:
 
 Data model:
 
-- outer unit: `TodoProject` with `id`, `title`, `description`, `tagTemplateId`, `tagSingle`, `archivedAt`, `lastActivityAt`, timestamps
+- outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `archivedAt`, `lastActivityAt`, timestamps
+- `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores
+  `collections` in display order and each Project has an optional `collectionId`
+- Collection is a classification, not a container: it has no tasks, no nesting, no completion state
+  and no independent archive state
 - projects are user-owned: there is no built-in or protected project, and the stored array order is the rail order
 - a workspace may legitimately have zero projects; nodes always require an existing project and are dropped otherwise
 - `TodoTagTemplate` groups `TodoTag` items (`id`, `title`, `iconId`, `color`) and carries `singleTag`; built-in templates live in code, custom templates persist in the document
 - the document carries `tagTemplates` (custom templates only) and `lastTagTemplateId`, the default for the next new project
+- the document carries `trash`: a bounded list of soft-deleted subtree snapshots (added in schema 14)
+- a `TodoTrashEntry` stores `id`, `projectId`, the `projectTitle` at deletion time, `kind`
+  (`node` / `clear-completed`), `title`, the deleted subtree `rootId`, `deletedAt` and a flat
+  `nodes` snapshot with the original ids and parent links
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`; implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
 - `Task` adds `status`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`
@@ -327,14 +594,151 @@ Data model:
 - `createdDate` is assigned when the Task is created; completing writes `completedDate`, reopening clears both `completedDate` and `completedAt`
 - `dueStartDate` is optional and edited manually; Gantt falls back to `createdDate` when absent
 - `dueDate` is optional; Gantt falls back to `completedDate` when absent and excludes open tasks with neither end date
+- `link` is an optional absolute http(s) URL; it is Task-only and renders as a host chip in the row
 - `TaskGroup` adds no task fields; it is a container and derives progress from leaf tasks
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root)
 - the renderer builds `childrenByParent` and group progress maps from that list
 - the current project scopes the visible roots, stats and task mutations
 
+Today brief (Worker output):
+
+- output document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not
+  part of `todos.json` and does not change TODO schema 17
+- shape: `schemaVersion`, `content`, `lastGeneratedAt`, `lastFingerprint`; old schema-1 settings /
+  documents are intentionally discarded and regenerated
+- `content` carries `headline`, `summary`, bounded `recommendations` / `reminders` (task ids validated
+  against the exact input), `generatedAt`, `briefDate`, provider / model, prompt version, included /
+  omitted task counts, `parseFailed` and source (`ai` / `local`)
+- configuration (enabled / interval / power mode / daily quota / provider + model) lives in the Worker
+  config, not in this output document. Credentials and base URLs stay in the application-global AI
+  tool config. Notes are never sent
+- `brief/snapshot.ts` builds a bounded, deterministic view: active Projects only, global metrics,
+  per-project stats + health, up to 40 open leaf tasks sorted by urgency, up to 10 recent completions,
+  resolved tag titles and group paths. Notes, links, archived tasks, filters and UI selection are excluded
+- `brief/fingerprint.ts` hashes exactly what the model sees plus `promptVersion`, local date and
+  resolved provider/model. UI-only state cannot trigger a regeneration
+- `brief/prompt.ts` owns the Chinese system prompt, JSON schema and data rendering; task ids are the
+  only way recommendations reference tasks
+- `brief/model.ts` sanitizes content, parses model output (tolerates code fences), filters
+  hallucinated task ids and due dates, and owns the pure refresh rule
+  `shouldGenerateTodoBrief` (force, no brief, day rollover, or interval + changed fingerprint)
+- `workers/definitions/todo-ai-helper.ts` is the executable Worker definition: it reads the TODO
+  store / health snapshots, builds the snapshot, calls `window.ditto.ai.chat` with
+  `consumerId: 'todo-ai-helper'`, validates the result and writes the output document. Manual runs
+  force a refresh; interval / data-change / startup runs respect the fingerprint rule
+- generation is app-level, independent of whether Dashboard is open. The main-process
+  `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime` executes and reports
+  mechanics back. Dashboard only renders the persisted output and falls back to local focus data
+- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Ledger. Business,
+  Sci-Fi and Ledger use the editorial "work daily" layout: masthead, issue line, large headline,
+  standfirst, three-stat strip, `ON THE DESK` lead story and secondary columns. A `ResizeObserver`
+  chooses `full` / `compact` / `narrow` / `tiny` presentation from the actual container box, so
+  wide Business, narrow Sci-Fi, tall Hangar and low Ledger surfaces all read without clipping.
+  Hangar has a dedicated monochrome poster branch (`is-hangar-poster`): `WORKLOG` masthead, black
+  bars, `ALPHA` / `BETA` blocks, black `NEXT_ACTION` block with chevrons, task matrix, barcode,
+  scanlines, corner marks and watermark. It collapses the deck and secondary block on compact
+  surfaces. The host tile remains the KANBAN entry (RouterLink in Business / Sci-Fi, focusable
+  section in Hangar / Ledger)
+- workspace switch aborts the active Worker AI call and reloads the output document from the new
+  workspace; `tasks-focus` remains registered as a widget but is no longer mounted
+
+Worker Hub (implicit background services):
+
+- contracts: `src/shared/workers.ts` (definitions, config, report, status, log, bridge)
+- main: `src/main/workers/config-store.ts`, `state-store.ts`, `log-store.ts`, `service.ts`;
+  `src/main/notices.ts`
+- renderer: `src/renderer/src/workers/runtime.ts`, `definitions/todo-ai-helper.ts`,
+  `views/WorkersView.vue`, `views/workers/WorkerConfigModal.vue`
+- page/route: `#/workers`, same level as Settings; HeaderBar `WORKERS` entry; command palette places
+  it directly below Settings instead of inside the `TOOLS` group
+- config is application-global `<userData>/workers/workers.json`: `enabled`, `intervalMinutes`,
+  `powerMode` (`eco` / `realtime`), `maxCallsPerDay`, `ai.providerId` / `ai.model`, `options`.
+  Provider connections and keys remain in AI Console's `ai/config.json`
+- runtime split:
+  - main `WorkerScheduler` owns reliable time, window visibility / power policy, daily quota,
+    mechanical logs, retry backoff and NoticeBus. It never reads TODO data
+  - renderer `WorkerRuntime` is started once at app bootstrap (not inside Dashboard), listens for
+    ticks, performs the actual work, reports status, and reacts to TODO `lastSavedAt` for
+    data-change triggers
+  - `attach` after bootstrap; renderer reload/destroy clears the main attachment; startup ticks run
+    once per attach
+- `eco` pauses scheduled wake-ups while the window is hidden or minimized and catches up on show;
+  `realtime` keeps ticking in the tray. `powerMonitor.resume` sends catch-up ticks. If a realtime
+  Worker is ever throttled by Chromium, the fallback is to disable background throttling only for
+  windows with realtime Workers
+- quota: every AI call from a Worker carries `consumerId`; main's AI service reserves a daily call
+  against the Worker config before queueing. Exhausted quota is reported as
+  `quota-exceeded` and schedules the next attempt after local midnight
+- provider queue: AI service has per-adapter FIFO queues (Ollama 1, OpenAI-compatible 2). Worker and
+  AI Console requests share these queues, so a local model cannot be overloaded
+- failure policy: consecutive errors never auto-pause a Worker. The scheduler doubles the retry
+  delay (cap 12 h), records a mechanical log and publishes a NoticeBus warning after repeated
+  failures; the user can change config, run manually or disable the Worker
+- logs: `<userData>/workers/logs.json`, bounded to 500 entries / 30 days. Entries carry trigger,
+  status, AI call count, provider / model, duration, prompt / completion tokens, HTTP status and
+  error summary. AI output text is never stored
+- state: `<userData>/workers/state.json` carries daily call counters (reset at local midnight),
+  last run / status / error, consecutive failures and next run time
+- config and logs are machine-local and are not part of a `.ditto` Workspace export; a future
+  Worker-config export is a separate feature
+- first Worker is `todo-ai-helper`; a future Worker with its own module view must keep config in
+  WorkerHub and use the module page only as a read-only presentation surface
+
+Completion history and project health:
+
+- completion history is a separate document: `<workspace>/modules/todo-health.json`,
+  key `todo-health`, not part of `todos.json` and not governed by its schema
+- data: `seeded`, `completionDays` (local `YYYY-MM-DD` + per-Project counts), `weights`,
+  `lastCalculatedOn`; history is retained for 400 days
+- when the document is first created, history is seeded from the currently retained Tasks whose
+  `status` is `done` (using `completedDate`, then `completedAt`). Later “clear completed” actions
+  intentionally do not remove history
+- open → done records +1 on the local completion date; done → open records -1 on the original
+  completion date. Counts never go below zero and empty days are removed
+- the two document writes are independent: workspace switch / module reload / cloud pull flush and
+  reload `todos.json` and `todo-health.json` together
+- pure calculation lives in `features/todo/health/model.ts`. The primary API is
+  `calculateProjectHealth(project, nodes, completionDays, today, weights)`; the batch helper
+  `calculateWorkspaceHealth` maps active projects only
+- all dimensions are absolute, so adding or improving another Project never changes this Project's
+  score:
+  - **activity**: latest of Project `lastActivityAt/createdAt/updatedAt` and all node
+    `createdAt/updatedAt/completedAt`; 14 days = 1, 30 days = .5, 60 days = 0, linear between
+  - **stale open**: average age score of open Tasks since `createdAt` using the same 14/30/60 decay
+  - **overdue**: `1 - overdueOpen / open`
+  - **due week**: `1 - dueThisWeek / open`, with the week running from today through local Sunday
+  - **scheduling**: `scheduledOpen / open`; an open Task is scheduled only when `dueDate` is set. A
+    project with no open Tasks is 100 (nothing left to schedule)
+  - **completion trend**: `(recent7 + 1) / (recent7 + previous7 + 2)`; no completion history → N/A
+- default weights: activity .22, staleOpen .18, overdue .23, dueWeek .14, scheduling .1,
+  completionTrend .13. Overall = weighted average over available dimensions only, rounded once to
+  0–100; `coverage` reports the available weight share. An empty Project with no history returns
+  `insufficient` and `overall: null` instead of a misleading 100
+- `features/todo/health/store.ts` hydrates after the TODO store, recalculates snapshots on launch,
+  stores `lastCalculatedOn`, and refreshes in-memory snapshots on every TODO mutation. Snapshots are
+  derived memory state; the persisted source is completion history
+- workspace export/import already includes every document under `modules/`, so `todo-health.json`
+  travels with the workspace bundle
+- presentation: `TodoProjectHealthPanel.vue` sits directly below `LOCAL PROGRESS` in the EDIT right
+  rail (no selected Task); the old empty `TASK DETAIL / NO SELECTION` placeholder was removed, while
+  a selected Task or Group still opens its editor. The panel leads with the large overall score and
+  bar, then the six dimension rows and coverage
+- color is a per-theme interpolation from `--health-low` to `--health-high` by the 0–100 score;
+  `color-mix(in srgb, ...)` is applied per overall score and per dimension row so low scores read red
+  and high scores read green
+- STATS renders completion ranking and `TodoProjectHealthRanking.vue` in a two-column
+  `.project-rankings` grid (stacked under 980px). The health ranking defaults to descending and
+  exposes a `HIGH → LOW` / `LOW → HIGH` toggle; both lists emit `openProject`
+
 Project lifecycle:
 
 - the vertical project rail selects, creates, edits, deletes, archives and restores projects
+- the rail header has a session-only Collection filter: `ALL COLLECTIONS` plus one entry per
+  collection with a count. `ALL` includes unfiled Projects; filtering affects only the rail list
+- the Project editor selects a Collection, can create one inline, and opens `TodoCollectionModal`
+  for rename/delete. New Projects default to the active Collection filter
+- deleting a Collection clears `collectionId` on its Projects (they become unfiled) and the rail
+  filter falls back to `ALL`; the Projects themselves are never deleted
 - project cards are draggable: dropping one before/after another reorders the rail and persists the order in `todos.json`
 - project name and description are edited through `TodoProjectModal`; deletion asks for confirmation
 - archive moves a project out of the active list into the archived view; its tasks become read-only
@@ -343,7 +747,7 @@ Project lifecycle:
 - with no active project the rail keeps the archived toggle and the main panel asks for a project; creating one activates it
 - dashboard/ticker metrics count only non-archived projects
 
-Tag system (schema 11–13):
+Tag system (schema 11–16):
 
 - built-in templates live in `features/todo/tag-templates.ts` with stable ids: `builtin-dev`
   ("程序开发": 新增/修复/移除/优化/调整), `builtin-writing`, `builtin-design`, `builtin-meeting`,
@@ -375,15 +779,24 @@ Tag system (schema 11–13):
   known tag, so older tags survive a template switch; the editor also shows task tags that are not
   part of the current template so they can still be removed
 - removing a tag item (or deleting its template) shows the task usage count, then strips the tag id
-  from every task that references it
+  from every task that references it, and also removes it from the active tag filter
+- the filter bar has a multi-select `TAGS` popover: it lists every built-in and custom template's
+  tags, supports `ANY` (at least one) / `ALL` (every selected tag), and persists `filter.tags` +
+  `filter.tagMatch`. TaskGroups are kept only when a descendant Task matches; deleting a tag also
+  drops it from the saved filter so the list cannot become permanently empty
 - merge remaps custom template ids, item ids and the tasks' `tagIds` together with the imported
   projects' bindings; built-in ids are stable across workspaces
+- merge reuses an existing Collection with the same title (case-insensitive); otherwise the incoming
+  Collection gets a fresh id and imported Projects are rebound to it
 
 TaskGroup behavior:
 
 - any TaskGroup can contain Tasks and other TaskGroups; nesting is unbounded
 - clicking a group row selects it and toggles expansion; the chevron toggles without changing selection
 - a group property panel exposes `ADD SUBTASK`, which opens the shared modal with `parentId`
+- the shared modal also exposes a `TASK GROUP` picker; `buildTodoGroupOptions` flattens one project's
+  tree into `A/A1/A1a` paths, keeps sibling insertion order and treats cross-project/orphan parent
+  links as roots so the picker never loses a group
 - group rows carry no folder icon: they use a stronger accent tint across the whole row, an
   accent-tinted title and the `GROUP` badge right after the title; the chevron still collapses them
 - groups are structure only: they have no independent completion state or completion checkbox
@@ -410,6 +823,30 @@ Moving and ordering:
 - the moved node becomes a root of the target Project and its whole subtree receives the target `projectId`
 - source/target Project `updatedAt` values are refreshed; archived Projects reject the move
 
+Task recycle bin:
+
+- deleting a Task or TaskGroup snapshots the whole subtree (flat nodes with their original ids and
+  parent links) into `todos.json.trash`; nothing is dropped immediately
+- the delete also sets an ephemeral `lastUndo` state. `TodoUndoToast.vue` renders it as a fixed
+  `UNDO` toast for nine seconds; the toast is never persisted and auto-dismisses without touching
+  the trash
+- `CLEAR COMPLETED` becomes one `clear-completed` trash entry containing every removed completed
+  Task, so the batch is restored together
+- `TodoTrashModal.vue` lists trash entries across the workspace, shows the current Project title,
+  the node/batch kind, node count and deletion time, and offers `RESTORE`, `DELETE` (two-step
+  confirmation) and `EMPTY TRASH` (two-step confirmation)
+- restore reinserts the snapshot after validating the parent: a parent inside the snapshot or a
+  live Group in the same Project is kept, otherwise the node becomes a root. Live ids win, so a
+  hand-edited duplicate id is skipped rather than overwriting an active node
+- entries older than 30 days are pruned on hydrate and the pruned document is saved back; the list
+  is also capped at 200 entries, dropping the oldest
+- deleting a Project purges its trash entries: their project no longer exists, so they could never
+  be restored
+- merge keeps the current workspace's trash and never imports another workspace's deleted snapshots;
+  Replace imports the incoming document as-is
+- the trash is left out of every derived view: stats, heatmap, Kanban, Focus, Gantt and Calendar all
+  read `items` only
+
 Task editing:
 
 - the property panel has no explicit Save button
@@ -419,6 +856,9 @@ Task editing:
 - task expected start / due date use the themed `TodoDatePicker.vue`; both are clearable, and the
   due field opens its popover right-aligned inside the detail column
 - `EXPECTED START` is editable per Task; empty means "use created date" in the Gantt
+- `LINK` accepts a pasted hostname or URL, normalizes it to https when no scheme is present, and
+  saves on Enter or blur; an invalid value is rejected, the draft reverts and the panel shows an error
+- a clear button removes the link immediately; an open button appears only for a valid draft URL
 - a completed Task renders a read-only detail card instead of the edit form; the card shows title,
   notes, priority, Project and all four dates
 - editing a completed Task requires `REOPEN TO EDIT`; `updateNode` also rejects patches while the
@@ -426,6 +866,24 @@ Task editing:
 - completed TaskGroups are not covered by this rule; they remain editable and continue to derive
   completion from descendants
 - archived Projects keep the panel read-only and expose only the restore action
+
+External links:
+
+- validation/normalization lives in `src/shared/links.ts`: absolute http(s) only, max 2048 chars,
+  no URL credentials; `normalizeExternalUrl` adds `https://` when a pasted value has no scheme
+- the Task row renders `TodoLinkChip.vue` after the title when `link` is set. The chip shows the
+  hostname without `www.` and keeps the full URL in `title`; clicking it opens the system browser
+  without selecting the row (`@click.stop`)
+- the property panel uses a bordered `LINK` input with an open button and a clear button; the
+  completed Task card shows the same chip in its read-only details
+- `TodoTaskModal.vue` also exposes an optional `LINK` input for new Tasks; it normalizes the pasted
+  value, validates on submit and keeps the modal open with an error when the value is invalid
+- the renderer calls `window.ditto.shell.openExternal`, a typed preload bridge; the main process
+  validates the URL again before `shell.openExternal`
+- the existing `setWindowOpenHandler` also uses the same sanitizer, so any future target=_blank
+  link goes through one rule set
+- links are plain data: Gantt, Calendar, stats, Kanban and Focus ignore them, and deleting a Task
+  keeps its link in the trash snapshot
 
 Task list rows:
 
@@ -435,6 +893,8 @@ Task list rows:
   leaf-task count in place of the priority tag
 - priority and due keep their right-aligned column so the eye can scan dates without reading the
   whole row; the list no longer stacks title / notes / meta as three separate lines
+- a linked Task shows a compact host chip after its title, ahead of the priority column; the chip is
+  the only one-click action in the list besides completion and selection
 
 Completion heatmap:
 
@@ -459,6 +919,13 @@ Completion heatmap:
   without wrapping at the default window width
 - the composable refreshes the window once a minute so midnight / month rollover is picked up
   without a reload
+- clicking a day with completions emits `selectDay(date)`. The Task page and Stats page both open
+  EDIT and set an ephemeral `completedOn` date filter; the filter prefers the active Project when
+  it has completions that day, otherwise jumps to the first Project that does. A `COMPLETED ON`
+  banner shows the date, Project and visible Task count, with an explicit clear action. Future days
+  and days with no completions are disabled.
+- the completed-day filter is session-only; it is not written to `todos.json`. Clearing the date
+  (banner, `CLEAR` or resetting the view) restores the normal filter state.
 - the component only consumes data; Dashboard or future surfaces can reuse the builder + component
 
 Browse modes:
@@ -471,7 +938,21 @@ Browse modes:
   `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders
   `TodoCalendarView`, and `kanban` renders `TodoKanbanView` with the active theme variant
 - switching modes resets the Task page scroll container to the top
+- `TodoTaskModal` is mounted once outside the mode branches so EDIT and KANBAN share the same modal;
+  the caller supplies `initialProjectId` / `initialGroupId` / `initialDueDate` and optional
+  `lockProject` / `lockGroup` / `taskOnly` flags:
+  - EDIT root add: Project locked, TaskGroup editable
+  - EDIT `ADD SUBTASK`: both Project and TaskGroup locked to the selected group
+  - KANBAN column add: Project and TaskGroup editable, task-only, due date prefilled by column
 - mode is a UI preference and never enters the Workspace document
+- cross-mode jumps use three shared helpers in `useTodoView`:
+  - `focusTask(id)` sets the owning Project (archived view included), selects the Task and resets
+    filters only when they would hide it
+  - `focusProject(id)` activates a Project for the ranking jump
+  - `focusCompletedDay(date)` applies the ephemeral completed-date filter and picks a Project with
+    completions that day
+  Both theme pages pass these helpers to Stats / Gantt / Calendar through events, then switch to
+  EDIT; the read-only modes never mutate Task data themselves.
 
 Global stats:
 
@@ -498,6 +979,8 @@ Global stats:
 - completion ranking covers active Projects with at least one Task, sorted by completion percentage;
   the list shows the first 10 and expands to all active Projects
 - Project completion is `round(done / total * 100)`; archived Projects are excluded from ranking
+- ranking rows are clickable: the row emits `openProject(id)`, the Task page switches the active
+  Project (including the archived view when needed), clears any completed-day focus, and opens EDIT
 
 Gantt:
 
@@ -524,7 +1007,14 @@ Gantt:
 - rows: leaf Tasks only, grouped by Project in global mode; sorted by effective start date
 - timeline: day-accurate, month headers, horizontal scrolling, sticky left label column and sticky
   header; day width is bucketed from the range length
+- layout: the Gantt view is a flex column that fills the remaining Tasks-page height; the page header
+  and toolbar stay fixed, the card is `flex: 1` with `min-height: 0`, and only `.gantt-chart` scrolls.
+  The page itself must not gain a vertical scrollbar when there are many rows; the legend stays
+  visible below the chart
 - read-only: no drag, resize, dependency editing or date mutation
+- bars are buttons: clicking one emits `openTask(id)`; the Task page selects that Task, switches to
+  its Project (archived included) and opens EDIT. Existing filters are kept unless they would hide
+  the Task, in which case the view resets.
 - theme variants share the page; Business uses the accent fill, Sci-Fi uses the red fill with a
   restrained bloom
 - range/scope/length state survives switching EDIT / STATS / GANTT but resets when the app restarts
@@ -552,6 +1042,8 @@ Calendar:
 - right column: fixed selected-day header and three-metric status, followed by an internally scrolling
   card list. The page itself must not scroll because of card volume.
 - cards: title, notes, Project title, archived marker and metric tags
+- cards are keyboard-focusable buttons: clicking/Enter/Space emits `openTask(id)` and jumps to the
+  Task in EDIT, switching Project when necessary
 - ephemeral state: month and selected day survive browse-mode switches but reset when the app restarts
 
 Kanban / Focus:
@@ -566,19 +1058,31 @@ Kanban / Focus:
   - urgency: overdue 10, today 7, next3 4, next7 2, later 1, none 0
 - columns are ordered by due bucket; cards within a column are sorted by score, due date, priority,
   created date and title
-- `TodoKanbanView.vue` is read-only: clicking a card opens the Task in EDIT and switches to its
-  Project; the saved EDIT filters are kept unless they would hide that Task, in which case they are
-  reset so the clicked Task is selected and visible
-- Dashboard `TASK FOCUS` uses the same focus builder but only shows coarse counts and up to
-  three items; the whole block is a single link to Tasks → KANBAN, with no nested action
-- the board and Dashboard Focus intentionally exclude archived Projects
+- `TodoKanbanView.vue` card clicks are read-only: clicking a card opens the Task in EDIT and switches
+  to its Project; the saved EDIT filters are kept unless they would hide that Task, in which case they
+  are reset so the clicked Task is selected and visible
+- TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER also render a `+` add tile after their cards (or at the
+  start of an empty column). It opens the shared task modal with both Project and TaskGroup
+  editable; `dueDate` is prefilled with `localDateOffset(0 | 3 | 7 | 15)`. OVERDUE and NO DATE stay
+  add-free because they have no meaningful default due date
+- `NewTodoInput.projectId` lets the KANBAN modal create into a Project other than the active one;
+  `createNode` resolves that Project, validates the parent Group against it and updates its activity
+  timestamp without switching the active Project
+- Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the
+  output is missing or unavailable. Business / Sci-Fi / Ledger use the editorial layout; Hangar uses
+  its own technical-poster branch. The whole surface is a single link to Tasks → KANBAN, with no
+  nested action. Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` /
+  OrbitArt), while Sci-Fi, Hangar and Ledger reuse their existing focus / log slots. The widget's
+  tokens are overridden from the host tile via `:deep()`
+- the board and Dashboard Today Brief intentionally exclude archived Projects
 
 Dashboard summary widgets:
 
 - contract / registry: `features/dashboard/summary.ts`
 - host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
 - a module owns its widget component and receives only `variant`; Dashboard owns placement
-- current widget: `DashboardTaskFocusWidget.vue` (`tasks-focus`)
+- current default widget: `DashboardTodoBriefWidget.vue` (`tasks-brief`); the older
+  `DashboardTaskFocusWidget.vue` (`tasks-focus`) remains registered but is no longer mounted
 - Hot is intentionally not registered yet; adding it later should only add a registry entry and a
   Dashboard slot, not import Hot internals into the Dashboard
 - Dashboard remains a coarse overview; detailed task work stays in Tasks
@@ -589,16 +1093,17 @@ TODO module contract:
   surface at a time; shared mode state is the only switch between them
 - EDIT reads/writes through `useTodoView` + the store; STATS, GANTT, CALENDAR and KANBAN are
   read-only consumers (KANBAN can navigate into EDIT but does not mutate Task data)
-- Dashboard Focus is a dashboard summary consumer; it never becomes a second task editor
+- Dashboard Today Brief is a dashboard summary consumer; it never becomes a second task editor
 - completed Tasks are read-only at both the view and store layer; `toggleTask` is the only way back
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 13 Tasks with `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`;
-  `filter` at document root; Project `lastActivityAt`, `tagTemplateId` and `tagSingle`; custom
-  `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
+- persisted data: schema 17 Tasks with `tagIds`, `link`, `dueStartDate`, `dueDate`, `createdDate`,
+  `completedDate`; `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`);
+  Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`; `collections`; custom
+  `tagTemplates` (with `singleTag`) and `lastTagTemplateId`; `trash` snapshots
 - ephemeral UI: browse mode in localStorage; Gantt range/scope/length in a session composable;
-  Calendar month/selected day in a session composable
+  Calendar month/selected day in a session composable; the Undo toast in the store session
 - archived Projects: editable views are read-only; stats totals include them but ranking omits them;
   Gantt and Calendar include them with an `ARCHIVED` marker
 - adding a new browse mode requires: extend `TODO_BROWSE_MODES`, add the switch option, add a branch
@@ -606,20 +1111,33 @@ TODO module contract:
 - further detail for any surface should be documented here first; the large theme views remain a
   layout shell rather than the source of truth for data behavior
 
-Collection (removed in schema 9):
+Task collection (removed in schema 9; unrelated to Project Collection):
 
 - schemas 2–8 stored a root-only `collection` string on nodes and filtered on it
 - `Project` + `TaskGroup` already express the same grouping, so schema 9 drops the field from
   nodes and from the document filter; there is no replacement field
 - the v8 → v9 migration deletes the key, and `sanitizeTodoFilter` / `sanitizeTodoNode` ignore it,
   so a hand-edited schema 8 document cannot reintroduce it
+- schema 17's `collections` / `Project.collectionId` is a different, Project-level classification
+  added much later; it is not the old Task `collection` field
 
 Persistence:
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace
-- schema version `13`: `{ projects, items, filter, tagTemplates, lastTagTemplateId }`; items carry
-  `projectId`, Tasks carry `tagIds`, `dueStartDate`, `createdDate` and `completedDate`, Projects
-  carry `lastActivityAt`, `tagTemplateId` and `tagSingle`
+- schema version `17`: `{ projects, collections, items, filter, tagTemplates, lastTagTemplateId,
+  trash }`; items carry `projectId`, Tasks carry `tagIds`, `link`, `dueStartDate`, `createdDate` and
+  `completedDate`, Projects carry `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`,
+  and `trash` carries soft-deleted subtree snapshots
+- Today brief uses a separate key `todo-brief`, schema 2. Its own sanitizer validates timestamps,
+  arrays, task refs, due dates and lengths. It is a regenerable Worker output and is intentionally
+  outside the TODO migration chain; a corrupt or schema-1 document falls back to empty output and
+  never affects `todos.json`. Refresh settings and provider binding live in the app-level Worker
+  config, not here
+- Workspace export/import includes `todo-brief.json` because it lives under `modules/`; module import
+  of `todos` does not touch it, and the next Worker fingerprint check regenerates a now-stale brief
+- v16 data receives `collections: []` and `collectionId: null` on every Project; v15 data receives
+  `filter.tags: []` / `filter.tagMatch: 'any'`; v14 data receives `link: null` on every Task; v13
+  data receives `trash: []`; the older chain follows the migration list below
 - v12 data keeps every existing task tag (projects and custom templates default to `MULTIPLE`) and
   gains `tagSingle: false` / `singleTag: false`; v11 data receives `tagIds: []` on every Task; v10
   data receives an empty `tagTemplates` list,
@@ -636,7 +1154,9 @@ Persistence:
   timestamps, v7 → v8 adds the optional Task expected start date, v8 → v9 drops collection,
   v9 → v10 removes the automatic default project, v10 → v11 adds tag templates,
   v11 → v12 adds Task tag ids, v12 → v13 adds the template reference default and per-project
-  tag mode
+  tag mode, v13 → v14 adds the empty task recycle bin, v14 → v15 adds the optional Task link,
+  v15 → v16 adds the persisted tag filter (`tags: []`, `tagMatch: any`), v16 → v17 adds Project
+  collections (`collections: []`, `collectionId: null`)
 - writes serialize the whole document to plain JSON before crossing IPC: nested Vue reactive
   proxies (such as `tagIds`) are not structured-cloneable, and an unnormalized payload makes the
   debounced save fail silently in the status bar
@@ -644,6 +1164,15 @@ Persistence:
 - migration writes create a versioned backup in the Workspace `backups/` directory
 - sanitize on load; 120 character project title, 2000 character description, 200 character node title, 4000 character notes
 - sanitize keeps the stored project order, creates no project, and drops nodes whose project is missing
+- collections are sanitized to unique ids and case-insensitive unique titles (80 chars); a Project
+  `collectionId` that does not resolve is cleared to `null`
+- trash sanitize drops entries whose Project is gone, entries without their subtree root, duplicate
+  entry ids, and snapshot nodes that collide with live ids; `pruneTodoTrash` applies the 30-day
+  window on hydrate
+- sanitize validates Task `link` through `sanitizeExternalUrl`; a value that is not absolute
+  http(s), contains credentials, or exceeds 2048 characters becomes `null`
+- filter tag ids are deduplicated, capped and validated against the workspace's known tags;
+  `tagMatch` falls back to `any` for unknown values
 - custom tag templates are sanitized (80-character names, 60-character tag titles, hex colours,
   icon ids) and project bindings to unknown templates are cleared; task `tagIds` are deduplicated
   and filtered against the workspace's known tag ids (max 12 per task); template `singleTag` and
@@ -658,13 +1187,16 @@ Filtering:
 - string search across title and notes
 - status: ALL / OPEN / DONE
 - priority: ALL / HIGH / NORMAL / LOW
+- tags: multi-select across all templates; `ANY` matches at least one selected tag and `ALL` requires
+  every selected tag. The selected ids and match mode live in the persisted document filter. Groups
+  are pruned when no descendant Task matches, exactly like the priority filter.
 - TaskGroups are never hidden by the status filter: an empty group, a group with open tasks and a
-  fully completed group all stay in the list. Only the task-level filters (priority, text search)
-  prune a group, and only when neither the group itself nor a descendant matches.
+  fully completed group all stay in the list. Only the task-level filters (priority, tags, text
+  search) prune a group, and only when neither the group itself nor a descendant matches.
 - a group whose leaf tasks are all done keeps its row and shows the solid check marker
 - changing a filter expands every Group once (`expandAllGroups`), so matches are visible immediately;
   after that a Group can still be collapsed manually while the filter stays active
-- filter state lives at the document root as `filter: { status, priority, query }`
+- filter state lives at the document root as `filter: { status, priority, query, tags, tagMatch }`
 - the store is the single source of truth for filters; `useTodoView` exposes computed bindings and writes changes back through `updateFilter`
 - the document filter is restored on app start and when switching Workspace
 - the right-side `FILTER STATE` panel displays the current filters and a `REFRESH` button resets them
@@ -718,8 +1250,74 @@ Constraints and guarantees:
 - storage stays inside the active workspace folder
 
 This is intentionally not a general file editor. It is a small persistence tool
-for feature state. File-editing and AI tools will be added only when a feature
-needs them.
+for feature state. File-editing tools will be added only when a feature needs
+them; the AI provider is a separate, stateless tool contract.
+
+### External links
+
+- Contract/validator: `src/shared/links.ts`; renderer client: `src/renderer/src/tools/external.ts`
+- IPC bridge: `window.ditto.shell.openExternal(url)` → `ditto:shell:open-external`
+- Main adapter validates again with `sanitizeExternalUrl` before calling Electron `shell.openExternal`
+- This is intentionally narrow: the renderer cannot launch arbitrary protocols, executables or
+  files; a feature that needs a new URL kind must extend the shared allow-list explicitly
+
+### AI provider
+
+- contracts: `src/shared/ai.ts` (`AiConfig`, `AiMessage`, `AiChatOptions`, `AiChatResult`,
+  `AiStreamEvent`, sanitizers, URL / endpoint helpers, model-list parsers)
+- pure stream parsers: `src/shared/ai-stream.ts` (OpenAI SSE and Ollama NDJSON)
+- main config store: `src/main/tools/ai/config-store.ts` → `<userData>/ai/config.json`
+- main adapters: `src/main/tools/ai/adapters.ts`; provider selection / timeout / abort registry:
+  `src/main/tools/ai/service.ts`
+- IPC bridge: `window.ditto.ai` (`ditto:ai:*`); stream events use `ditto:ai:stream-event`
+- renderer client: `src/renderer/src/tools/ai.ts`; tool page:
+  `src/renderer/src/views/AiToolView.vue` at `#/tools/ai`, also reachable from the command palette
+  (`Ctrl K` → `AI Console`)
+
+Design:
+
+- this is a stateless provider layer, not a session: callers pass
+  `AiMessage[]` and receive one `AiChatResult`. Conversation persistence, context compression and
+  tool-call loops are deliberately out of scope
+- three providers share two adapters:
+  - `ollama`: native `GET /api/tags` and `POST /api/chat` (NDJSON stream)
+  - `openai`: `GET /v1/models` and `POST /v1/chat/completions` (SSE stream); used by DeepSeek and
+    Custom Relay
+- a configured base URL may be a service root or a pasted endpoint; normalisation strips
+  `/api/tags`, `/api`, `/v1/models` and `/chat/completions`. A bare host gets `/v1` before the
+  OpenAI path; any other non-empty base path (for example `/v1` or `/api/openai`) is used as-is
+- `AiConfig` contains `activeProvider` plus one `{ baseUrl, apiKey, model }` per known provider;
+  unknown provider ids are ignored rather than persisted
+- config is application-global, never workspace data, and therefore never travels in a `.ditto`
+  workspace or module export
+- API keys are stored as plain text by explicit product decision; the file lives under userData
+- all provider network traffic happens in the main process. The renderer cannot fetch a provider
+  directly, which also avoids CORS for a local Ollama server
+- chat always streams internally: the main process parses the wire format, forwards `thinking` /
+  `token` events keyed by `requestId`, and returns the final result through the invoke response.
+  `usage` and `finishReason` are included when the provider supplies them
+- abort is a `requestId → AbortController` registry; an aborted request resolves as an `aborted`
+  error that UI code can ignore
+- provider requests pass through `AiRequestQueue`: a per-adapter FIFO (Ollama 1 concurrent,
+  OpenAI-compatible 2). Worker and AI Console calls share capacity; an aborted queued request is
+  removed immediately
+- `AiChatRequest.consumerId` is optional; Worker calls provide their Worker id. A usage guard
+  installed by the main process reserves a daily AI call against the Worker config and returns a
+  `quota` error when the limit is reached. Console test calls have no consumer id and are not counted
+- `AiService` caches a per-provider health snapshot (`ok`, `checkedAt`, `latency`, error) from the
+  last model listing / test / chat and exposes it through `ai:status`; AI Console and WorkerHub read
+  this cache instead of polling providers
+- timeouts: 15 s for model listing, 5 min for chat. Network, HTTP, parse, config and missing-model
+  failures are normalised into `AiErrorInfo`
+- Ollama model listing is capability-aware: embedding and non-chat models remain visible but are
+  disabled, so a model that cannot complete is never sent to `/api/chat`
+- `AiChatOptions` supports temperature, max tokens, JSON mode, an Ollama `think` toggle and a
+  per-request model override. The today brief uses JSON mode with `think: false` to keep structured
+  output short and deterministic
+- no session history, summarisation, session store or tool execution exists in this layer. A future
+  chat / desktop-pet feature should add a session state machine and persistence on top of the same
+  provider contract
+- boundaries: no provider SDK, arbitrary proxy or custom headers yet; no automatic retries
 
 ### IconLibrary
 
@@ -734,8 +1332,8 @@ needs them.
   id/name/keywords, 120 results per page, arrow keys + Enter, Esc / outside click close, and a
   `MANAGE ICONS` link to the tool page. `z-index: 160` keeps it above modal overlays (130) so it can
   be used inside the tag-template editor later.
-- Tool surfaces are one route per tool (`/tools/icons` now, `/tools/ai` later); `/tools` redirects
-  to the icon pool. `AppIcon` stays the shared renderer for every tool.
+- Tool surfaces are one route per tool (`/tools/icons`, `/tools/ai`); `/tools` redirects to the icon
+  pool. WorkerHub is `/workers`, at the same level as Settings, not under `/tools` `AppIcon` stays the shared renderer for every tool.
 - IPC bridge: `window.ditto.icons`
 - Scope: application assets, not workspace data, so every module and workspace shares them
 
@@ -802,13 +1400,16 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 Unit tests:
 
 - config: `tsconfig.test.json` (CommonJS, `rootDir: "."`, `outDir: .test-build`)
-- tests: `tests/*.test.ts`, fixtures in `tests/helpers/fixtures.ts`
+- tests: `tests/*.test.ts`, fixtures in `tests/helpers/fixtures.ts`; `tests/links.test.ts` and
+  `tests/window-state.test.ts` cover the two non-TODO pure modules
 - alias resolution: `tests/helpers/setup.ts` patches `Module._resolveFilename` for
   `@shared/*` and `@renderer/*`, because `tsc` keeps those specifiers verbatim
-- covered today: `model` sanitizers and date helpers, tag template/tag sanitization, task tag
-  sanitization, completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping,
-  calendar month grids and counts, the v1→v13 migration chain, the SVG icon sanitizer (scripts,
-  event handlers, external refs, malformed markup, size limits) and TODO module merge
+- covered today: `model` sanitizers and date helpers, external link sanitization/normalization,
+  window-state sanitization/clamping, Collection sanitization/bindings, tag filter validation, tag
+  template/tag sanitization, task tag sanitization, trash entry sanitization and retention pruning,
+  completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar
+  month grids and counts, the v1→v17 migration chain, the SVG icon sanitizer (scripts, event
+  handlers, external refs, malformed markup, size limits) and TODO module merge
 - `--test-isolation=none` keeps the run in one process: the default per-file
   child process needs piped stdio, which restricted Windows sandboxes reject
 - invariants this protects: pure builders stay free of Vue and the store, and
@@ -818,7 +1419,7 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 13 `todos.json` with three user projects
+  `workspace.json` manifest, and a schema 17 `todos.json` with three user projects
   (two active, one archived), groups, every due-date bucket and a year of
   completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness
@@ -827,13 +1428,21 @@ Screenshot harness:
 - `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global
   `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard plus the five
   Tasks modes, pins the viewport to 1440x920, captures PNGs and fails on any
-  renderer console error, uncaught exception, or surface that never appears
+  renderer console error, uncaught exception, or surface that never appears. It
+  accepts `business`, `scifi`, `hangar` and `ledger`; Hangar defaults to `light`,
+  Ledger to `dark`, and they use `.hg-dashboard` / `.ld-dashboard` plus
+  `.todo-biz` as surface selectors. `--width` / `--height` override the default
+  1440×920 viewport for minimum-window captures.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
   `<theme>-<mode>-report.json`), so re-running and diffing the images is a usable
   local visual-regression check; they live under `devlog/screenshots/`, which is
   git-ignored because the title-bar clock changes on every capture
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
   in a normal user session
+- `DITTO_QA_DISPLAY_INDEX=<n>` is a QA-only window placement hook: the main process centers the
+  window on `screen.getAllDisplays()[n]` and shows it with `showInactive`, so automated runs can
+  live on a secondary monitor without covering or focusing the user's primary workspace. Unset in
+  normal launches
 
 Behavioural flows:
 
@@ -851,6 +1460,24 @@ Behavioural flows:
   - dragging a project card reorders the rail
   - every project can be deleted, the resulting empty workspace asks for a
     project, and creating one activates it
+  - the recycle bin: deleting a task and a group shows the Undo toast and restores
+    both subtrees; clearing completed is one undoable batch; the bin restores a
+    task, permanently deletes one behind a confirmation, empties itself behind a
+    confirmation, and both the deleted tasks and the empty bin survive a reload
+  - task links: the fixture already has one; the property panel saves a normalized
+    URL, rejects `javascript:` and reverts the draft, renders the host chip, and the
+    main-process openExternal boundary rejects the same unsafe value; the link
+    survives a reload; the NEW TASK modal also creates a task with a link
+  - Gantt height: with the fixture's task count the Tasks page has no vertical
+    overflow, while `.gantt-chart` itself has a scrollable overflow and stays inside
+    the viewport
+  - cross-mode jumps: a heatmap day opens the completed-date filter, a ranking row
+    opens that Project, a Gantt bar and a Calendar card each select their Task in EDIT
+  - tag filter: selecting 修复 narrows the list, adding 新增 switches to ANY with
+    two matches, ALL becomes empty, the filter survives a reload and CLEAR restores
+    the full list
+  - project collections: ALL / Work filtering, inline Collection creation with a new
+    Project, rename/delete in the manager, and Projects surviving deletion as unfiled
   - the icon pool opens from the command palette, accepts a pasted SVG, renders
     it at CSS-driven sizes (not the fallback), rejects a script-bearing SVG,
     survives a reload, renders the built-in catalog and keeps real icons after
@@ -877,13 +1504,34 @@ screenshots are ignored.
 - hosted cloud provider APIs (WebDAV/S3/custom) and background automatic sync
 - automatic conflict merge
 - automatic missing-path repair (manual locate is implemented)
-- AI provider or prompt pipeline
-- notification / alarm scheduler
+- AI session / conversation persistence and tool calls (the stateless provider layer, WorkerHub
+  scheduler and TODO today brief are implemented)
+- notification / alarm scheduler (the Worker scheduler and NoticeMessageBox are a foundation, not the
+  final reminder UI)
 - arbitrary filesystem browsing or editing
 - functional Reminders / Notes / Focus / Files / System modules
 - deletion of checkpoint themes
 
 ## Next stage
+
+Worker stage 2:
+
+1. Notice actions / deep-link from a Worker warning to the Worker config modal
+2. Worker config export / import (config and logs are currently machine-local)
+3. a second Worker to validate the registry/runtime contracts, likely Hot digest
+4. optional Worker with a read-only module view; config stays in WorkerHub
+5. finer per-provider scheduling / queue limits if real usage demands them
+
+AI stage 2:
+
+1. dynamic provider profiles and an Anthropic / Claude adapter; Worker bindings then reference any
+   profile instead of the current three fixed providers
+2. Hot digest: search sources, reading-interest profile and explicit feedback; reuse the snapshot /
+   fingerprint / refresh rule but keep Hot data out of the TODO feature
+3. Session store / state machine / context compression if and when a chat or desktop-pet surface
+   is approved
+4. provider options such as retries, proxies or custom headers, driven by real failures
+5. richer brief options: include-notes toggle, notification delivery, output history
 
 Data stage 2:
 

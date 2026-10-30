@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus, X } from '@lucide/vue'
-import type { NewTodoInput, TodoNodeType, TodoPriority } from '@renderer/features/todo/model'
+import { normalizeExternalUrl } from '@shared/links'
+import {
+  buildTodoGroupOptions,
+  type NewTodoInput,
+  type TodoNodeType,
+  type TodoPriority
+} from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoTagPicker from './TodoTagPicker.vue'
 
@@ -10,6 +16,12 @@ const props = defineProps<{
   variant: 'business' | 'scifi'
   parentId: string | null
   parentTitle: string | null
+  initialProjectId?: string | null
+  initialGroupId?: string | null
+  initialDueDate?: string | null
+  lockProject?: boolean
+  lockGroup?: boolean
+  taskOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -18,31 +30,104 @@ const emit = defineEmits<{
 }>()
 
 const store = useTodoStore()
-const tagOptions = computed(() => store.activeProjectTagTemplate.value?.items ?? [])
-const templateName = computed(() => store.activeProjectTagTemplate.value?.name ?? '')
-const tagSingle = computed(() => Boolean(store.activeProject.value?.tagSingle))
+
+const selectedProjectId = ref<string | null>(null)
+const selectedGroupId = ref<string | null>(null)
+
+const projectOptions = computed(() => store.activeProjects.value)
+const selectedProject = computed(() =>
+  selectedProjectId.value ? (store.projectById.value.get(selectedProjectId.value) ?? null) : null
+)
+const groupOptions = computed(() =>
+  selectedProjectId.value
+    ? buildTodoGroupOptions(store.state.items, selectedProjectId.value)
+    : []
+)
+const selectedGroup = computed(
+  () => groupOptions.value.find((option) => option.id === selectedGroupId.value) ?? null
+)
+const selectedGroupLabel = computed(
+  () => selectedGroup.value?.path || props.parentTitle || 'NO GROUP'
+)
+const selectedProjectLabel = computed(() => selectedProject.value?.title ?? 'NO PROJECT')
+
+const tagTemplate = computed(() => {
+  const project = selectedProject.value
+  return project?.tagTemplateId
+    ? (store.tagTemplateById.value.get(project.tagTemplateId) ?? null)
+    : null
+})
+const tagOptions = computed(() => tagTemplate.value?.items ?? [])
+const templateName = computed(() => tagTemplate.value?.name ?? '')
+const tagSingle = computed(() => Boolean(selectedProject.value?.tagSingle))
 
 const title = ref('')
 const notes = ref('')
+const link = ref('')
 const nodeType = ref<TodoNodeType>('task')
 const priority = ref<TodoPriority>('normal')
 const dueDate = ref('')
 const selectedTagIds = ref<string[]>([])
 const error = ref<string | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
+const linkInput = ref<HTMLInputElement | null>(null)
+
+const linkInvalid = computed(
+  () => nodeType.value === 'task' && Boolean(link.value.trim()) && !normalizeExternalUrl(link.value)
+)
+
+function resolveInitialProject(): string | null {
+  const active = store.activeProjects.value
+  const requested = props.initialProjectId
+  if (requested && active.some((project) => project.id === requested)) return requested
+  const current = store.activeProject.value
+  if (current && active.some((project) => project.id === current.id)) return current.id
+  return active[0]?.id ?? null
+}
 
 function reset(): void {
   title.value = ''
   notes.value = ''
+  link.value = ''
   nodeType.value = 'task'
   priority.value = 'normal'
-  dueDate.value = ''
+  dueDate.value = props.initialDueDate ?? ''
   selectedTagIds.value = []
+  selectedProjectId.value = resolveInitialProject()
+  const initialGroupId = props.initialGroupId ?? props.parentId ?? null
+  selectedGroupId.value = groupOptions.value.some((option) => option.id === initialGroupId)
+    ? initialGroupId
+    : null
   error.value = null
 }
 
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) return
+    reset()
+    void nextTick(() => titleInput.value?.focus())
+  },
+  { immediate: true }
+)
+
+watch(selectedProjectId, () => {
+  selectedTagIds.value = []
+  if (
+    selectedGroupId.value &&
+    !groupOptions.value.some((option) => option.id === selectedGroupId.value)
+  ) {
+    selectedGroupId.value = null
+  }
+})
+
 function requestClose(): void {
   emit('close')
+}
+
+function normalizeLinkInput(): void {
+  const normalized = normalizeExternalUrl(link.value)
+  if (normalized) link.value = normalized
 }
 
 function submit(): void {
@@ -53,15 +138,32 @@ function submit(): void {
     return
   }
 
+  if (!selectedProjectId.value || !selectedProject.value) {
+    error.value = 'Select a project.'
+    return
+  }
+
+  let normalizedLink: string | null = null
+  if (nodeType.value === 'task' && link.value.trim()) {
+    normalizedLink = normalizeExternalUrl(link.value)
+    if (!normalizedLink) {
+      error.value = 'LINK MUST BE A VALID HTTP(S) URL.'
+      linkInput.value?.focus()
+      return
+    }
+  }
+
   const input: NewTodoInput = {
     type: nodeType.value,
-    parentId: props.parentId,
+    projectId: selectedProjectId.value,
+    parentId: selectedGroupId.value,
     title: trimmedTitle,
     notes: notes.value.trim()
   }
 
   if (nodeType.value === 'task') {
     input.priority = priority.value
+    input.link = normalizedLink
     input.dueDate = dueDate.value || null
     input.tagIds = [...selectedTagIds.value]
   }
@@ -132,7 +234,7 @@ onBeforeUnmount(() => {
         </header>
 
         <form class="todo-modal__form" @submit.prevent="submit">
-          <div class="todo-modal__type">
+          <div v-if="!taskOnly" class="todo-modal__type">
             <span>CREATE AS</span>
             <div class="todo-modal__type-toggle" role="group" aria-label="Create as">
               <button
@@ -151,6 +253,32 @@ onBeforeUnmount(() => {
               >
                 TASK GROUP
               </button>
+            </div>
+          </div>
+
+          <div class="todo-modal__pair">
+            <div class="todo-modal__field">
+              <span>PROJECT</span>
+              <div v-if="lockProject" class="todo-modal__readonly">
+                {{ selectedProjectLabel }}
+              </div>
+              <select v-else v-model="selectedProjectId">
+                <option v-for="project in projectOptions" :key="project.id" :value="project.id">
+                  {{ project.title }}
+                </option>
+              </select>
+            </div>
+            <div class="todo-modal__field">
+              <span>TASK GROUP</span>
+              <div v-if="lockGroup" class="todo-modal__readonly">
+                {{ selectedGroupLabel }}
+              </div>
+              <select v-else v-model="selectedGroupId">
+                <option :value="null">NO GROUP</option>
+                <option v-for="group in groupOptions" :key="group.id" :value="group.id">
+                  {{ group.path }}
+                </option>
+              </select>
             </div>
           </div>
 
@@ -181,6 +309,24 @@ onBeforeUnmount(() => {
               placeholder="Optional detail, context or next step."
               @keydown.ctrl.enter.prevent="submit"
             />
+          </label>
+
+          <label v-if="nodeType === 'task'" class="todo-modal__field todo-modal__field--full">
+            <span>LINK <em>OPTIONAL · HTTP(S)</em></span>
+            <input
+              ref="linkInput"
+              v-model="link"
+              class="todo-modal__link-input"
+              type="text"
+              maxlength="2048"
+              spellcheck="false"
+              placeholder="https://example.com/page"
+              autocomplete="off"
+              @blur="normalizeLinkInput"
+            />
+            <p v-if="linkInvalid" class="todo-modal__link-hint">
+              Use an absolute http(s) URL.
+            </p>
           </label>
 
           <div v-if="nodeType === 'task'" class="todo-modal__pair">
@@ -398,6 +544,24 @@ onBeforeUnmount(() => {
   border-color: var(--accent);
 }
 
+.todo-modal__readonly {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+  padding: 0 11px;
+  overflow: hidden;
+  border: 1px dashed var(--line);
+  background: var(--bg);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .todo-modal__pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -409,6 +573,14 @@ onBeforeUnmount(() => {
   color: var(--danger);
   font-family: var(--font-mono);
   font-size: 7px;
+  letter-spacing: 0.03em;
+}
+
+.todo-modal__link-hint {
+  margin: 0;
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 6px;
   letter-spacing: 0.03em;
 }
 
@@ -511,6 +683,10 @@ onBeforeUnmount(() => {
   }
 }
 /* Readability pass: larger working controls, still compact at 1120x720. */
+.todo-modal__link-hint {
+  font-size: 7px;
+}
+
 .todo-modal {
   width: min(640px, 100%);
 }

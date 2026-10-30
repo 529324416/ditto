@@ -17,6 +17,10 @@ const props = withDefaults(
   }
 )
 
+const emit = defineEmits<{
+  selectDay: [date: string]
+}>()
+
 type HeatmapCell =
   | { kind: 'blank'; key: string }
   | { kind: 'day'; key: string; day: HeatmapDay }
@@ -32,6 +36,11 @@ function monthCells(month: HeatmapMonth): HeatmapCell[] {
     cells.push({ kind: 'blank', key: `${month.key}-tail-${index}` })
   }
   return cells
+}
+
+function selectDay(day: HeatmapDay): void {
+  if (day.future || day.count === 0) return
+  emit('selectDay', day.date)
 }
 </script>
 
@@ -54,22 +63,26 @@ function monthCells(month: HeatmapMonth): HeatmapCell[] {
         </header>
 
         <div class="heatmap__grid">
-          <span
-            v-for="cell in monthCells(month)"
-            :key="cell.key"
-            class="heatmap__day"
-            :class="{
-              'is-blank': cell.kind === 'blank',
-              'is-future': cell.kind === 'day' && cell.day.future
-            }"
-            :data-level="cell.kind === 'day' ? cell.day.level : undefined"
-            :aria-hidden="cell.kind === 'blank' ? 'true' : undefined"
-            :aria-label="
-              cell.kind === 'day'
-                ? `${cell.day.date}: ${cell.day.count} completed`
-                : undefined
-            "
-          />
+          <template v-for="cell in monthCells(month)" :key="cell.key">
+            <button
+              v-if="cell.kind === 'day'"
+              type="button"
+              class="heatmap__day"
+              :class="{ 'is-future': cell.day.future }"
+              :data-level="cell.day.level"
+              :disabled="cell.day.future || cell.day.count === 0"
+              :aria-label="`${cell.day.date}: ${cell.day.count} completed${
+                cell.day.count > 0 && !cell.day.future ? '. View completed tasks.' : ''
+              }`"
+              :title="
+                cell.day.count > 0 && !cell.day.future
+                  ? `${cell.day.date} · ${cell.day.count} completed · click to view`
+                  : `${cell.day.date} · ${cell.day.count} completed`
+              "
+              @click="selectDay(cell.day)"
+            />
+            <span v-else class="heatmap__day is-blank" aria-hidden="true" />
+          </template>
         </div>
       </div>
     </div>
@@ -206,8 +219,25 @@ function monthCells(month: HeatmapMonth): HeatmapCell[] {
   display: block;
   width: var(--heat-cell-w);
   height: var(--heat-cell-h);
+  padding: 0;
+  border: 0;
   border-radius: 1.5px;
   background: color-mix(in srgb, var(--line) 60%, transparent);
+  cursor: pointer;
+}
+
+.heatmap__day:disabled {
+  cursor: default;
+}
+
+.heatmap__day:not(:disabled):hover {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.heatmap__day:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .heatmap__day[data-level='1'] {

@@ -1,4 +1,5 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { normalizeExternalUrl } from '@shared/links'
 import {
   isTodoGroup,
   isTodoTask,
@@ -10,10 +11,12 @@ import {
   type TodoPriorityFilter as TodoPriorityFilterValue,
   type TodoStatusFilter,
   type TodoTag,
+  type TodoTagMatch,
   type TodoTask
 } from './model'
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
+import { openExternalUrl } from '@renderer/tools/external'
 
 export type TodoFilter = TodoStatusFilter
 export type TodoPriorityFilter = TodoPriorityFilterValue
@@ -63,27 +66,48 @@ export function useTodoView() {
     get: () => state.filter.query,
     set: (value) => store.updateFilter({ query: value })
   })
+  const tagFilter = computed<string[]>({
+    get: () => state.filter.tags,
+    set: (value) => store.updateFilter({ tags: value })
+  })
+  const tagMatch = computed<TodoTagMatch>({
+    get: () => state.filter.tagMatch,
+    set: (value) => store.updateFilter({ tagMatch: value })
+  })
 
   const selectedId = ref<string | null>(null)
   const listRef = ref<HTMLElement | null>(null)
   const formError = ref<string | null>(null)
   const draggingId = ref<string | null>(null)
   const dropTarget = ref<TodoDropTarget | null>(null)
+  /** Ephemeral completion-day filter set by the heatmap; never persisted. */
+  const completedOn = ref<string | null>(null)
   let draftNodeId: string | null = null
 
   const draft = reactive({
     title: '',
     notes: '',
     priority: 'normal' as TodoPriority,
+    link: '',
     dueStartDate: '',
     dueDate: ''
   })
+
+  const draftLinkValid = computed(() => Boolean(normalizeExternalUrl(draft.link)))
 
   const filtersActive = computed(
     () =>
       query.value.trim().length > 0 ||
       filter.value !== 'all' ||
-      priorityFilter.value !== 'all'
+      priorityFilter.value !== 'all' ||
+      tagFilter.value.length > 0 ||
+      completedOn.value !== null
+  )
+  const dateFocusActive = computed(() => completedOn.value !== null)
+  const tagFilterLabel = computed(() =>
+    tagFilter.value.length > 0
+      ? `${tagFilter.value.length} ${tagFilter.value.length === 1 ? 'TAG' : 'TAGS'} / ${tagMatch.value.toUpperCase()}`
+      : 'ALL'
   )
 
   const filterLabel = computed(() =>
@@ -97,7 +121,9 @@ export function useTodoView() {
     () =>
       (filter.value !== 'all' ? 1 : 0) +
       (priorityFilter.value !== 'all' ? 1 : 0) +
-      (query.value.trim() ? 1 : 0)
+      (query.value.trim() ? 1 : 0) +
+      (tagFilter.value.length > 0 ? 1 : 0) +
+      (completedOn.value ? 1 : 0)
   )
 
   function nodeMatchesText(node: TodoNode, ignoreQuery: boolean): boolean {
@@ -112,6 +138,9 @@ export function useTodoView() {
     const groupStats = store.groupStats.value
     const hasPriorityFilter = priorityFilter.value !== 'all'
     const hasTextFilter = query.value.trim().length > 0
+    const selectedTagIds = tagFilter.value
+    const hasTagFilter = selectedTagIds.length > 0
+    const tagMatchAll = tagMatch.value === 'all'
     const noStatusOrPriorityFilter = filter.value === 'all' && !hasPriorityFilter
 
     const build = (node: TodoNode, ignoreQuery: boolean): FilteredNode | null => {
@@ -122,6 +151,17 @@ export function useTodoView() {
         if (filter.value === 'open' && node.status !== 'open') return null
         if (filter.value === 'done' && node.status !== 'done') return null
         if (hasPriorityFilter && node.priority !== priorityFilter.value) return null
+        if (hasTagFilter) {
+          const matches = tagMatchAll
+            ? selectedTagIds.every((id) => node.tagIds.includes(id))
+            : selectedTagIds.some((id) => node.tagIds.includes(id))
+          if (!matches) return null
+        }
+        // The heatmap day view is a completed-date filter. It is workspace-wide
+        // at the click point, then applied inside the selected Project.
+        if (completedOn.value && (node.status !== 'done' || node.completedDate !== completedOn.value)) {
+          return null
+        }
         return { node, children: [] }
       }
 
@@ -135,7 +175,11 @@ export function useTodoView() {
         .filter((child): child is FilteredNode => Boolean(child))
 
       if (hasPriorityFilter && childResults.length === 0) return null
+      if (hasTagFilter && childResults.length === 0) return null
       if (hasTextFilter && !textMatch && childResults.length === 0) return null
+      // A completed-day filter is task-level: keep only groups that contain a
+      // matching completed Task, not the structural empty groups.
+      if (completedOn.value && childResults.length === 0) return null
       return { node, children: childResults }
     }
 
@@ -177,6 +221,11 @@ export function useTodoView() {
   const selected = computed(
     () => state.items.find((node) => node.id === selectedId.value) ?? null
   )
+  const dateFocusCount = computed(() =>
+    completedOn.value
+      ? visibleRows.value.filter((row) => isTodoTask(row.node)).length
+      : 0
+  )
   const selectedIsGroup = computed(() => Boolean(selected.value && isTodoGroup(selected.value)))
   const selectedGroupTotal = computed(() =>
     selected.value && isTodoGroup(selected.value)
@@ -201,6 +250,7 @@ export function useTodoView() {
         draft.title = ''
         draft.notes = ''
         draft.priority = 'normal'
+        draft.link = ''
         draft.dueStartDate = ''
         draft.dueDate = ''
         return
@@ -208,6 +258,7 @@ export function useTodoView() {
       draft.title = node.title
       draft.notes = node.notes
       draft.priority = isTodoTask(node) ? node.priority : 'normal'
+      draft.link = isTodoTask(node) ? (node.link ?? '') : ''
       draft.dueStartDate = isTodoTask(node) ? (node.dueStartDate ?? '') : ''
       draft.dueDate = isTodoTask(node) ? (node.dueDate ?? '') : ''
     },
@@ -252,7 +303,68 @@ export function useTodoView() {
   }
 
   function resetView(): void {
+    completedOn.value = null
     store.resetFilter()
+  }
+
+  function clearCompletedDay(): void {
+    completedOn.value = null
+  }
+
+  /**
+   * Focuses a Project for a cross-mode jump. Archived Projects switch the rail
+   * into the archived view so their read-only banner and tasks are visible.
+   */
+  function focusProject(id: string): boolean {
+    const project = store.projectById.value.get(id)
+    if (!project) return false
+    if (project.archivedAt) store.setArchivedView(true)
+    else store.setArchivedView(false)
+    if (!store.setActiveProject(id)) return false
+    selectedId.value = null
+    return true
+  }
+
+  /**
+   * Selects a Task from Kanban / Gantt / Calendar. Filters are preserved unless
+   * they would hide the target, in which case the view resets so the click always
+   * lands on a visible Task.
+   */
+  async function focusTask(id: string): Promise<boolean> {
+    const node = store.nodeById.value.get(id)
+    if (!node) return false
+    if (!focusProject(node.projectId)) return false
+    await nextTick()
+    selectNode(id)
+    if (!visibleRows.value.some((row) => row.node.id === id)) resetView()
+    return true
+  }
+
+  /**
+   * Shows the Task page filtered to Tasks completed on `date`. The heatmap is
+   * workspace-wide; this prefers the active Project when it has completions and
+   * otherwise jumps to the first Project that does.
+   */
+  function focusCompletedDay(date: string): boolean {
+    const completed = store.state.items.filter(
+      (node): node is TodoTask =>
+        isTodoTask(node) && node.status === 'done' && node.completedDate === date
+    )
+    if (completed.length === 0) return false
+
+    const projectIds = new Set(completed.map((task) => task.projectId))
+    const activeId = store.state.activeProjectId
+    const targetId =
+      activeId && projectIds.has(activeId)
+        ? activeId
+        : store.state.projects.find((project) => projectIds.has(project.id))?.id
+    if (!targetId) return false
+
+    focusProject(targetId)
+    completedOn.value = date
+    store.updateFilter({ status: 'all', priority: 'all', query: '', tags: [], tagMatch: 'any' })
+    selectedId.value = null
+    return true
   }
 
   function selectNode(id: string): void {
@@ -392,7 +504,14 @@ export function useTodoView() {
       formError.value = 'Local store is still loading.'
       return false
     }
-    if (store.activeProjectArchived.value) {
+    if (store.activeProjectArchived.value && !input.projectId) {
+      formError.value = 'This project is archived. Restore it before adding tasks.'
+      return false
+    }
+    const targetProject = input.projectId
+      ? store.projectById.value.get(input.projectId)
+      : store.activeProject.value
+    if (!targetProject || targetProject.archivedAt) {
       formError.value = 'This project is archived. Restore it before adding tasks.'
       return false
     }
@@ -401,6 +520,9 @@ export function useTodoView() {
       formError.value = 'Task title cannot be empty.'
       return false
     }
+    // A Kanban create may target another Project. Keep the active EDIT view
+    // untouched in that case; the shared board recomputes from the store.
+    if (node.projectId !== store.activeProject.value?.id) return true
     // The status filter never hides a group, so only a new Task can be invisible
     // here (priority / text filter). Groups keep the user's filter untouched; a
     // hidden Task clears the filter as a last resort.
@@ -456,6 +578,40 @@ export function useTodoView() {
     draft.notes = notes
     formError.value = null
     return true
+  }
+
+  function commitLink(): boolean {
+    const node = draftNode()
+    if (!canEditDraft(node) || !isTodoTask(node)) return false
+
+    const raw = draft.link.trim()
+    if (!raw) {
+      if (node.link !== null) store.updateNode(node.id, { link: null })
+      draft.link = ''
+      formError.value = null
+      return true
+    }
+
+    const link = normalizeExternalUrl(raw)
+    if (!link) {
+      draft.link = node.link ?? ''
+      formError.value = 'LINK MUST BE A VALID HTTP(S) URL.'
+      return false
+    }
+    if (link !== node.link) store.updateNode(node.id, { link })
+    draft.link = link
+    formError.value = null
+    return true
+  }
+
+  function clearLink(): void {
+    draft.link = ''
+    commitLink()
+  }
+
+  function openDraftLink(): void {
+    const link = normalizeExternalUrl(draft.link)
+    if (link) void openExternalUrl(link)
   }
 
   function commitPriority(): boolean {
@@ -518,7 +674,14 @@ export function useTodoView() {
     filter,
     priorityFilter,
     query,
+    tagFilter,
+    tagMatch,
+    tagFilterLabel,
+    tagTemplates: store.tagTemplates,
     filtersActive,
+    completedOn,
+    dateFocusActive,
+    dateFocusCount,
     filterLabel,
     priorityFilterLabel,
     queryFilterLabel,
@@ -534,6 +697,10 @@ export function useTodoView() {
     setFilter,
     setPriorityFilter,
     resetView,
+    clearCompletedDay,
+    focusProject,
+    focusTask,
+    focusCompletedDay,
     selectNode,
     toggleGroup,
     draggingId,
@@ -551,6 +718,10 @@ export function useTodoView() {
     clearFormError,
     commitTitle,
     commitNotes,
+    commitLink,
+    clearLink,
+    openDraftLink,
+    draftLinkValid,
     commitPriority,
     commitDueStartDate,
     commitDueDate,
@@ -558,6 +729,7 @@ export function useTodoView() {
     removeNode,
     clearCompleted,
     restoreActiveProject,
+    trashCount: store.trashCount,
     todoPriorityLabel,
     selectedTask: computed<TodoTask | null>(() =>
       selected.value && isTodoTask(selected.value) ? selected.value : null

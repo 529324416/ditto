@@ -7,6 +7,10 @@ const props = defineProps<{
   variant: 'business' | 'scifi'
 }>()
 
+const emit = defineEmits<{
+  openProject: [id: string]
+}>()
+
 const showAll = ref(false)
 const visible = computed(() =>
   showAll.value ? props.ranking : props.ranking.slice(0, 10)
@@ -32,7 +36,16 @@ function toggle(): void {
     </header>
 
     <ol v-if="props.ranking.length" class="ranking-list">
-      <li v-for="(project, index) in visible" :key="project.id">
+      <li
+        v-for="(project, index) in visible"
+        :key="project.id"
+        role="button"
+        tabindex="0"
+        :aria-label="`Open project ${project.title}`"
+        @click="emit('openProject', project.id)"
+        @keydown.enter.prevent="emit('openProject', project.id)"
+        @keydown.space.prevent="emit('openProject', project.id)"
+      >
         <span class="ranking-list__index">{{ String(index + 1).padStart(2, '0') }}</span>
         <div class="ranking-list__body">
           <div class="ranking-list__line">
@@ -128,6 +141,16 @@ function toggle(): void {
   align-items: center;
   padding: 10px 0;
   border-bottom: 1px solid var(--line-soft);
+  cursor: pointer;
+}
+
+.ranking-list li:hover {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.ranking-list li:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 .ranking-list li:last-child {

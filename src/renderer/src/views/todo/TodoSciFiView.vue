@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Plus,
   Search,
   Trash2,
@@ -19,11 +20,14 @@ import {
   todoPriorityLabel,
   type NewTodoInput
 } from '@renderer/features/todo/model'
+import type { TodoFocusBucket } from '@renderer/features/todo/focus'
+import { todoKanbanAddDueDate } from '@renderer/features/todo/kanban'
 import { useTodoView, type TodoRow } from '@renderer/features/todo/useTodoView'
 import { useTodoCompletionHeatmap } from '@renderer/features/todo/useTodoHeatmap'
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
-import { setActiveProject } from '@renderer/features/todo/store'
+import { useTodoHealth } from '@renderer/features/todo/health/store'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
+import TodoDateFocusBanner from './TodoDateFocusBanner.vue'
 import TodoFilterSelect from './TodoFilterSelect.vue'
 import TodoGanttView from './TodoGanttView.vue'
 import TodoCalendarView from './TodoCalendarView.vue'
@@ -32,10 +36,15 @@ import TodoTagEditor from './TodoTagEditor.vue'
 import TodoTagStrip from './TodoTagStrip.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoKanbanView from './TodoKanbanView.vue'
+import TodoLinkChip from './TodoLinkChip.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
 import TodoProjectRail from './TodoProjectRail.vue'
+import TodoProjectHealthPanel from './TodoProjectHealthPanel.vue'
 import TodoStatsView from './TodoStatsView.vue'
+import TodoTagFilter from './TodoTagFilter.vue'
 import TodoTaskModal from './TodoTaskModal.vue'
+import TodoTrashModal from './TodoTrashModal.vue'
+import TodoUndoToast from './TodoUndoToast.vue'
 
 const {
   state,
@@ -45,7 +54,14 @@ const {
   filter,
   priorityFilter,
   query,
+  tagFilter,
+  tagMatch,
+  tagFilterLabel,
+  tagTemplates,
   filtersActive,
+  completedOn,
+  dateFocusActive,
+  dateFocusCount,
   filterLabel,
   priorityFilterLabel,
   queryFilterLabel,
@@ -61,6 +77,10 @@ const {
   syncLabel,
   setFilter,
   resetView,
+  clearCompletedDay,
+  focusProject,
+  focusTask,
+  focusCompletedDay,
   selectNode,
   toggleGroup,
   draggingId,
@@ -78,13 +98,18 @@ const {
   clearFormError,
   commitTitle,
   commitNotes,
+  commitLink,
+  clearLink,
+  openDraftLink,
+  draftLinkValid,
   commitPriority,
   commitDueStartDate,
   commitDueDate,
   toggleTask,
   removeNode,
   clearCompleted,
-  restoreActiveProject
+  restoreActiveProject,
+  trashCount
 } = useTodoView()
 
 const priorityOptions = [
@@ -96,6 +121,10 @@ const priorityOptions = [
 
 const completionHeatmap = useTodoCompletionHeatmap()
 const { mode, setMode } = useTodoBrowseMode()
+const todoHealth = useTodoHealth()
+const activeHealth = computed(() =>
+  activeProject.value ? (todoHealth.snapshots[activeProject.value.id] ?? null) : null
+)
 const pageRef = ref<HTMLElement | null>(null)
 
 watch(mode, async () => {
@@ -106,11 +135,24 @@ watch(mode, async () => {
 const modalOpen = ref(false)
 const modalParentId = ref<string | null>(null)
 const modalParentTitle = ref<string | null>(null)
+const modalInitialProjectId = ref<string | null>(null)
+const modalInitialGroupId = ref<string | null>(null)
+const modalInitialDueDate = ref<string | null>(null)
+const modalLockProject = ref(false)
+const modalLockGroup = ref(false)
+const modalTaskOnly = ref(false)
+const trashOpen = ref(false)
 
 function openRootModal(): void {
   if (!activeProject.value || activeProjectArchived.value) return
   modalParentId.value = null
   modalParentTitle.value = null
+  modalInitialProjectId.value = activeProject.value.id
+  modalInitialGroupId.value = null
+  modalInitialDueDate.value = null
+  modalLockProject.value = true
+  modalLockGroup.value = false
+  modalTaskOnly.value = false
   modalOpen.value = true
 }
 
@@ -120,6 +162,26 @@ function openSubtaskModal(): void {
   if (!node || !isTodoGroup(node)) return
   modalParentId.value = node.id
   modalParentTitle.value = node.title
+  modalInitialProjectId.value = activeProject.value?.id ?? null
+  modalInitialGroupId.value = node.id
+  modalInitialDueDate.value = null
+  modalLockProject.value = true
+  modalLockGroup.value = true
+  modalTaskOnly.value = false
+  modalOpen.value = true
+}
+
+function openKanbanAdd(columnId: TodoFocusBucket): void {
+  const dueDate = todoKanbanAddDueDate(columnId)
+  if (!dueDate) return
+  modalParentId.value = null
+  modalParentTitle.value = null
+  modalInitialProjectId.value = activeProject.value?.id ?? null
+  modalInitialGroupId.value = null
+  modalInitialDueDate.value = dueDate
+  modalLockProject.value = false
+  modalLockGroup.value = false
+  modalTaskOnly.value = true
   modalOpen.value = true
 }
 
@@ -144,6 +206,10 @@ function taskDueLabel(row: TodoRow): string {
   return row.node.type === 'task' && row.node.dueDate ? formatTodoDue(row.node.dueDate) : ''
 }
 
+function taskLink(row: TodoRow): string {
+  return row.node.type === 'task' && row.node.link ? row.node.link : ''
+}
+
 function taskOverdue(row: TodoRow): boolean {
   return row.node.type === 'task' && isTodoOverdue(row.node)
 }
@@ -166,13 +232,18 @@ function reopenCompletedTask(): void {
   if (selectedTask.value) toggleTask(selectedTask.value.id)
 }
 
-async function openKanbanTask(id: string, projectId: string): Promise<void> {
-  if (!setActiveProject(projectId)) return
-  await nextTick()
-  selectNode(id)
-  // Jumping in from the board must not wipe the saved EDIT filters unless they
-  // would hide the task that was just clicked.
-  if (!visibleRows.value.some((row) => row.node.id === id)) resetView()
+async function openTaskFromMode(id: string): Promise<void> {
+  if (await focusTask(id)) setMode('edit')
+}
+
+function openProjectFromStats(id: string): void {
+  clearCompletedDay()
+  if (!focusProject(id)) return
+  setMode('edit')
+}
+
+function openCompletedDay(date: string): void {
+  if (!focusCompletedDay(date)) return
   setMode('edit')
 }
 </script>
@@ -208,6 +279,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
         variant="scifi"
         bare
         title="COMPLETION ACTIVITY / ALL PROJECTS / LAST 12 MONTHS"
+        @select-day="openCompletedDay"
       />
 
       <div class="tsf-stats">
@@ -273,6 +345,13 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             :options="priorityOptions"
           />
 
+          <TodoTagFilter
+            v-model="tagFilter"
+            v-model:match="tagMatch"
+            :templates="tagTemplates"
+            variant="scifi"
+          />
+
           <label class="tsf-search">
             <Search :size="12" :stroke-width="1.5" />
             <input v-model="query" type="search" placeholder="FILTER NODES" aria-label="Filter tasks by text" />
@@ -293,6 +372,17 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
           <button
             v-if="!activeProjectArchived"
             type="button"
+            class="tsf-trash-open"
+            :aria-label="`Open recycle bin, ${trashCount} entries`"
+            @click="trashOpen = true"
+          >
+            <Trash2 :size="11" :stroke-width="1.5" />
+            TRASH <span>{{ trashCount }}</span>
+          </button>
+
+          <button
+            v-if="!activeProjectArchived"
+            type="button"
             class="tsf-clear"
             :disabled="stats.done === 0"
             @click="clearCompleted"
@@ -305,6 +395,15 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             NEW NODE
           </button>
         </div>
+
+        <TodoDateFocusBanner
+          v-if="dateFocusActive"
+          :date="completedOn ?? ''"
+          :count="dateFocusCount"
+          :project-title="activeProject?.title ?? ''"
+          variant="scifi"
+          @clear="clearCompletedDay"
+        />
 
         <p v-if="state.error" class="tsf-error">LOCAL DOCUMENT / {{ state.error }}</p>
 
@@ -387,6 +486,11 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
                   <div class="tsf-row__line">
                     <TodoTagStrip v-if="row.tags.length" :tags="row.tags" />
                     <span class="tsf-row__title">{{ row.node.title }}</span>
+                    <TodoLinkChip
+                      v-if="taskLink(row)"
+                      :url="taskLink(row)"
+                      variant="scifi"
+                    />
                     <span class="tsf-priority" :class="`is-${taskPriority(row)}`">
                       {{ todoPriorityLabel(taskPriority(row)) }}
                     </span>
@@ -531,6 +635,50 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
               />
             </label>
 
+            <div v-if="!selectedIsGroup" class="tsf-field tsf-field--stacked">
+              <span>LINK <em>HTTP(S) / ENTER OR BLUR TO SAVE</em></span>
+              <div
+                class="tsf-link-field"
+                :class="{ 'is-invalid': draft.link.trim() && !draftLinkValid }"
+              >
+                <input
+                  v-model="draft.link"
+                  type="text"
+                  maxlength="2048"
+                  spellcheck="false"
+                  placeholder="https://example.com/page"
+                  :disabled="activeProjectArchived"
+                  @input="clearFormError"
+                  @keydown.enter.prevent="commitLink"
+                  @blur="commitLink"
+                />
+                <button
+                  v-if="draft.link.trim()"
+                  type="button"
+                  class="tsf-link-field__open"
+                  :disabled="!draftLinkValid"
+                  aria-label="Open link"
+                  title="Open link"
+                  @click="openDraftLink"
+                >
+                  <ExternalLink :size="11" :stroke-width="1.6" />
+                </button>
+                <button
+                  v-if="draft.link.trim()"
+                  type="button"
+                  class="tsf-link-field__clear"
+                  aria-label="Clear link"
+                  title="Clear link"
+                  @click="clearLink"
+                >
+                  <X :size="10" :stroke-width="1.7" />
+                </button>
+              </div>
+              <small v-if="draft.link.trim() && !draftLinkValid" class="tsf-link-field__hint">
+                USE AN ABSOLUTE HTTP(S) URL.
+              </small>
+            </div>
+
             <div v-if="selectedIsGroup" class="tsf-group-summary">
               <div><span>CHILDREN</span><strong>{{ selectedGroupTotal }}</strong></div>
               <button
@@ -602,7 +750,7 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 
             <p v-if="formError" class="tsf-error tsf-error--compact">{{ formError }}</p>
             <p v-if="!activeProjectArchived" class="tsf-autosave-hint">
-              AUTO-SAVE / TITLE ON ENTER OR BLUR · DETAIL ON CTRL+ENTER OR BLUR · PRIORITY + DATES ON CHANGE
+              AUTO-SAVE / TITLE ON ENTER OR BLUR · DETAIL ON CTRL+ENTER OR BLUR · LINK ON ENTER OR BLUR · PRIORITY + DATES ON CHANGE
             </p>
 
             <div v-if="!selectedIsGroup || activeProjectArchived" class="tsf-editor__actions">
@@ -627,20 +775,6 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
           </div>
         </section>
 
-        <section v-else class="tsf-panel tsf-editor tsf-editor--empty">
-          <div class="tsf-panel__head">
-            <span>TASK NODE</span>
-            <span>{{ activeProjectArchived ? 'ARCHIVED' : 'NO SELECTION' }}</span>
-          </div>
-          <p>
-            {{
-              activeProjectArchived
-                ? 'This project is archived. Restore it to add or edit tasks.'
-                : 'Select a task or group node to edit it. Groups can contain tasks and other groups.'
-            }}
-          </p>
-        </section>
-
         <section v-if="!selected" class="tsf-panel tsf-filter-state">
           <div class="tsf-panel__head">
             <span>FILTER STATE</span>
@@ -660,7 +794,9 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <dl>
               <div><dt>STATUS</dt><dd>{{ filterLabel }}</dd></div>
               <div><dt>PRIORITY</dt><dd>{{ priorityFilterLabel }}</dd></div>
+              <div><dt>TAGS</dt><dd>{{ tagFilterLabel }}</dd></div>
               <div><dt>SEARCH</dt><dd>{{ queryFilterLabel }}</dd></div>
+              <div><dt>DATE</dt><dd>{{ completedOn ?? 'ALL' }}</dd></div>
             </dl>
           </div>
         </section>
@@ -681,27 +817,60 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
             <p>{{ state.lastSavedAt ? `LAST WRITE ${state.lastSavedAt.slice(11, 19)}` : 'NO WRITE YET' }}</p>
           </div>
         </section>
+
+        <TodoProjectHealthPanel
+          v-if="!selected"
+          :health="activeHealth"
+          variant="scifi"
+        />
       </aside>
     </div>
+    </template>
+
+    <TodoStatsView
+      v-else-if="mode === 'stats'"
+      variant="scifi"
+      @select-day="openCompletedDay"
+      @open-project="openProjectFromStats"
+    />
+    <TodoGanttView
+      v-else-if="mode === 'gantt'"
+      variant="scifi"
+      @open-task="openTaskFromMode"
+    />
+    <TodoCalendarView
+      v-else-if="mode === 'calendar'"
+      variant="scifi"
+      @open-task="openTaskFromMode"
+    />
+    <TodoKanbanView
+      v-else-if="mode === 'kanban'"
+      variant="scifi"
+      @open-task="openTaskFromMode"
+      @add-task="openKanbanAdd"
+    />
 
     <TodoTaskModal
       :open="modalOpen"
       variant="scifi"
       :parent-id="modalParentId"
       :parent-title="modalParentTitle"
+      :initial-project-id="modalInitialProjectId"
+      :initial-group-id="modalInitialGroupId"
+      :initial-due-date="modalInitialDueDate"
+      :lock-project="modalLockProject"
+      :lock-group="modalLockGroup"
+      :task-only="modalTaskOnly"
       @close="modalOpen = false"
       @create="createFromModal"
     />
-    </template>
 
-    <TodoStatsView v-else-if="mode === 'stats'" variant="scifi" />
-    <TodoGanttView v-else-if="mode === 'gantt'" variant="scifi" />
-    <TodoCalendarView v-else-if="mode === 'calendar'" variant="scifi" />
-    <TodoKanbanView
-      v-else-if="mode === 'kanban'"
+    <TodoTrashModal
+      :open="trashOpen"
       variant="scifi"
-      @open-task="openKanbanTask"
+      @close="trashOpen = false"
     />
+    <TodoUndoToast variant="scifi" />
   </section>
 </template>
 
@@ -941,6 +1110,65 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
   opacity: 0.62;
 }
 
+.tsf-link-field {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  height: 28px;
+  padding: 0 4px 0 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.tsf-link-field:focus-within {
+  border-color: var(--accent);
+}
+
+.tsf-link-field.is-invalid {
+  border-color: var(--accent);
+}
+
+.tsf-link-field input {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 9px;
+}
+
+.tsf-link-field input:focus {
+  border: 0;
+}
+
+.tsf-link-field__open,
+.tsf-link-field__clear {
+  display: grid;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--text-faint);
+  place-items: center;
+}
+
+.tsf-link-field__open:hover:not(:disabled),
+.tsf-link-field__clear:hover {
+  color: var(--accent);
+}
+
+.tsf-link-field__open:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.tsf-link-field__hint {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.03em;
+}
+
 .tsf-check:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -1111,6 +1339,28 @@ async function openKanbanTask(id: string, projectId: string): Promise<void> {
 }
 
 .tsf-filter-reset:hover {
+  color: var(--text);
+}
+
+.tsf-trash-open {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 25px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 5px;
+  letter-spacing: 0.04em;
+}
+
+.tsf-trash-open span {
+  color: var(--accent);
+}
+
+.tsf-trash-open:hover {
+  border-color: var(--line-strong);
   color: var(--text);
 }
 

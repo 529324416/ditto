@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Archive, RotateCcw, Tags, Trash2, X } from '@lucide/vue'
+import { Archive, Folder, Plus, RotateCcw, Tags, Trash2, X } from '@lucide/vue'
 import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import TodoCollectionModal from './TodoCollectionModal.vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTagTemplateModal from './TodoTagTemplateModal.vue'
 
@@ -10,6 +11,7 @@ const props = defineProps<{
   open: boolean
   variant: 'business' | 'scifi'
   project: TodoProject | null
+  defaultCollectionId?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -24,6 +26,11 @@ const store = useTodoStore()
 
 const title = ref('')
 const description = ref('')
+const collectionId = ref('')
+const creatingCollection = ref(false)
+const newCollectionTitle = ref('')
+const collectionError = ref<string | null>(null)
+const collectionManagerOpen = ref(false)
 const tagTemplateId = ref('')
 const tagSingle = ref(false)
 const error = ref<string | null>(null)
@@ -33,6 +40,13 @@ const titleInput = ref<HTMLInputElement | null>(null)
 
 const isEditing = computed(() => Boolean(props.project))
 const isArchived = computed(() => Boolean(props.project?.archivedAt))
+const collectionOptions = computed(() => [
+  { value: '', label: 'NO COLLECTION' },
+  ...store.collections.value.map((collection) => ({
+    value: collection.id,
+    label: collection.title
+  }))
+])
 const tagTemplateOptions = computed(() => [
   { value: '', label: 'NO TEMPLATE' },
   ...store.tagTemplates.value.map((template) => ({ value: template.id, label: template.name }))
@@ -47,6 +61,14 @@ const templateDefaultLabel = computed(() =>
 function reset(): void {
   title.value = props.project?.title ?? ''
   description.value = props.project?.description ?? ''
+  const initialCollection = props.project
+    ? (props.project.collectionId ?? '')
+    : (props.defaultCollectionId ?? '')
+  collectionId.value = store.collectionById.value.has(initialCollection) ? initialCollection : ''
+  creatingCollection.value = false
+  newCollectionTitle.value = ''
+  collectionError.value = null
+  collectionManagerOpen.value = false
   tagTemplateId.value = props.project
     ? (props.project.tagTemplateId ?? '')
     : store.state.lastTagTemplateId
@@ -58,10 +80,38 @@ function reset(): void {
   tagManagerOpen.value = false
 }
 
+watch(
+  () => store.collections.value.map((collection) => collection.id).join('|'),
+  () => {
+    if (
+      collectionId.value &&
+      !store.collections.value.some((collection) => collection.id === collectionId.value)
+    ) {
+      collectionId.value = ''
+    }
+  }
+)
+
 watch(tagTemplateId, (id) => {
   if (isEditing.value) return
   tagSingle.value = Boolean(store.tagTemplateById.value.get(id)?.singleTag)
 })
+
+function createCollectionInline(): void {
+  const collection = store.createCollection(newCollectionTitle.value)
+  if (!collection) {
+    collectionError.value = 'COLLECTION NAME IS EMPTY OR ALREADY USED.'
+    return
+  }
+  collectionId.value = collection.id
+  newCollectionTitle.value = ''
+  creatingCollection.value = false
+  collectionError.value = null
+}
+
+function openCollectionManager(): void {
+  collectionManagerOpen.value = true
+}
 
 function requestClose(): void {
   emit('close')
@@ -77,6 +127,7 @@ function submit(): void {
   emit('save', {
     title: trimmedTitle,
     description: description.value.trim(),
+    collectionId: collectionId.value || null,
     tagTemplateId: tagTemplateId.value || null,
     tagSingle: tagSingle.value
   })
@@ -109,9 +160,14 @@ function requestDelete(): void {
 
 function onDocumentKeydown(event: KeyboardEvent): void {
   if (!props.open || event.key !== 'Escape') return
-  // The tag-template manager is a modal on top of this one; let it handle Esc.
-  if (tagManagerOpen.value) return
+  // Nested manager modals handle their own Escape first.
+  if (collectionManagerOpen.value || tagManagerOpen.value) return
   event.preventDefault()
+  if (creatingCollection.value) {
+    creatingCollection.value = false
+    collectionError.value = null
+    return
+  }
   if (confirmingDelete.value) {
     confirmingDelete.value = false
     return
@@ -197,8 +253,53 @@ onBeforeUnmount(() => {
           </label>
 
           <label class="todo-project-modal__field">
-            <span>TAG TEMPLATE <em>OPTIONAL</em></span>
+            <span>COLLECTION <em>OPTIONAL / FLAT GROUPING</em></span>
             <div class="todo-project-modal__template-row">
+              <TodoSelect
+                v-model="collectionId"
+                :options="collectionOptions"
+                :variant="variant"
+                label="Project collection"
+              />
+              <button
+                type="button"
+                class="todo-project-modal__template-manage todo-project-modal__collection-new"
+                @click="creatingCollection = !creatingCollection"
+              >
+                <Plus :size="12" :stroke-width="1.8" />
+                NEW
+              </button>
+              <button
+                type="button"
+                class="todo-project-modal__template-manage todo-project-modal__collection-manage"
+                @click="openCollectionManager"
+              >
+                <Folder :size="12" :stroke-width="1.6" />
+                MANAGE
+              </button>
+            </div>
+            <div v-if="creatingCollection" class="todo-project-modal__collection-create">
+              <input
+                v-model="newCollectionTitle"
+                type="text"
+                maxlength="80"
+                spellcheck="false"
+                placeholder="New collection name"
+                autocomplete="off"
+                @keydown.enter.prevent="createCollectionInline"
+                @input="collectionError = null"
+              />
+              <button type="button" @click="createCollectionInline">CREATE</button>
+              <button type="button" @click="creatingCollection = false">CANCEL</button>
+            </div>
+            <p v-if="collectionError" class="todo-project-modal__field-hint is-error">
+              {{ collectionError }}
+            </p>
+          </label>
+
+          <label class="todo-project-modal__field">
+            <span>TAG TEMPLATE <em>OPTIONAL</em></span>
+            <div class="todo-project-modal__template-row todo-project-modal__tag-template-row">
               <TodoSelect
                 v-model="tagTemplateId"
                 :options="tagTemplateOptions"
@@ -207,7 +308,7 @@ onBeforeUnmount(() => {
               />
               <button
                 type="button"
-                class="todo-project-modal__template-manage"
+                class="todo-project-modal__template-manage todo-project-modal__tag-template-manage"
                 @click="openTagManager"
               >
                 <Tags :size="12" :stroke-width="1.6" />
@@ -319,6 +420,12 @@ onBeforeUnmount(() => {
         :initial-template-id="tagTemplateId || null"
         @close="tagManagerOpen = false"
         @select="handleTemplateSelected"
+      />
+
+      <TodoCollectionModal
+        :open="collectionManagerOpen"
+        :variant="variant"
+        @close="collectionManagerOpen = false"
       />
     </div>
   </Teleport>
@@ -519,6 +626,49 @@ onBeforeUnmount(() => {
   color: var(--accent);
 }
 
+.todo-project-modal__collection-create {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.todo-project-modal__collection-create input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.todo-project-modal__collection-create input:focus {
+  border-color: var(--accent);
+}
+
+.todo-project-modal__collection-create button {
+  flex: none;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.todo-project-modal__collection-create button:first-of-type {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.todo-project-modal__collection-create button:hover {
+  border-color: var(--text);
+  color: var(--text);
+}
+
 .todo-project-modal__segmented {
   display: inline-flex;
   align-self: flex-start;
@@ -548,6 +698,13 @@ onBeforeUnmount(() => {
   color: var(--text-faint);
   font-size: 11px;
   line-height: 1.5;
+}
+
+.todo-project-modal__field-hint.is-error {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.03em;
 }
 
 .todo-project-modal__error {

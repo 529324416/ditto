@@ -4,7 +4,7 @@ import {
   type TodoFocusBucket,
   type TodoFocusItem
 } from './focus'
-import { localDateISO } from './model'
+import { localDateISO, localDateOffset } from './model'
 import type { TodoProject, TodoTask } from './model'
 
 export interface TodoKanbanColumn {
@@ -40,6 +40,24 @@ const COLUMN_ORDER: TodoFocusBucket[] = [
   'later',
   'none'
 ]
+
+export type TodoKanbanAddBucket = 'today' | 'next3' | 'next7' | 'later'
+
+const ADD_DUE_OFFSETS: Record<TodoKanbanAddBucket, number> = {
+  today: 0,
+  next3: 3,
+  next7: 7,
+  later: 15
+}
+
+export function isTodoKanbanAddBucket(id: TodoFocusBucket): id is TodoKanbanAddBucket {
+  return id === 'today' || id === 'next3' || id === 'next7' || id === 'later'
+}
+
+/** Default due date for a new Task created from a Kanban column. */
+export function todoKanbanAddDueDate(id: TodoFocusBucket): string | null {
+  return isTodoKanbanAddBucket(id) ? localDateOffset(ADD_DUE_OFFSETS[id]) : null
+}
 
 export function buildTodoKanban(
   projects: readonly TodoProject[],

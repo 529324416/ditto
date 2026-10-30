@@ -6,12 +6,14 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Only two themes are available in the UI:
+Four themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
 | Business | Default | Dark / Light | Dashboard + shared Library / Settings / Module Shell |
 | Sci-Fi | Reference | Dark / Light | Dashboard + dedicated Library / Settings / Module Shell |
+| Hangar | Experimental | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and Hangar Library / Settings surfaces; Module Shell uses the shared page |
+| Ledger | New | Dark | Dedicated Dashboard; themed HeaderBar and full Tasks workflow; shared Library / Settings / Module Shell under base tokens |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -38,18 +40,44 @@ All three are reserved.
 
 ## Generation 03 / Reference
 
-Sci-Fi is the current reference reconstruction and the only theme with dedicated
-pages beyond the Dashboard.
+Sci-Fi is the reference HUD reconstruction. Hangar is the light-only armor
+experiment added later in the same generation slot.
 
 | Theme | Reference language | What was integrated |
 | --- | --- | --- |
 | Sci-Fi | Black/white HUD, outlined type, angled access menu, boot panel, fingerprint, halftone meters, wireframe terrain, single dark-red signal | Dashboard + Module Library + Settings + Module Shell |
+| Hangar | Two-tone structure `#ffffff / #1a1a21` plus one semantic accent `#0066ec` (`--hg-accent`) and an 85% gray mass `#d9d9d9`, white armor plates, flat gray panels, coarse 45° gray/black/white stripe arrays, soft gray contact/ambient shadows, generated SVG plates with a fixed 6px fillet radius and 120° mid-edge notch / trapezoid routes, drafting grid, dense but quiet barcodes / hatching / dot matrices / HUD glyphs / dimension lines | Dedicated layered Dashboard with module-bay switching, floating black bars, a subject-less technical field instead of an object illustration and real task focus; HeaderBar and the full Tasks workflow (EDIT / KANBAN / STATS / GANTT / CALENDAR, modals) share the 6px white-plate + black-bar + soft-shadow system. Module Library and Settings use the same language through `hangar-pages.css`: black card heads / panel bars / stat chips, white plates, black icon blocks and token specimen, four-up theme slots and Hangar Workspace Data / Cloud Sync controls. Accent is limited to selection/focus/primary actions; gray masses and coarse stripes provide weight without moving layout. |
 
 - Dark: `#050505` flat background, white linework, `#ad1723` signal.
 - Light: `#f4f3ef` paper background, black linework, same `#ad1723` signal.
 - No global vignette, no sweeping scanline, no chroma outside `#ad1723`.
 - Typography: Michroma for display, IBM Plex Mono for technical labels, as
   open-source substitutes for the reference type.
+- Hangar: Chakra Petch (already installed via `@fontsource`) as the closest
+  angular display substitute; Space Grotesk for body and IBM Plex Mono for
+  spec labels. Light-only, no dark inversion.
+
+## Generation 04 / Type-led
+
+Ledger is the first dark-only, type-led theme. It deliberately removes the
+panel-outline system used by prior generations: order comes from display type,
+monospace metadata, whitespace and 1px rules; only controls keep borders.
+
+| Theme | Palette | What was integrated |
+| --- | --- | --- |
+| Ledger | Background `#16171c`, quiet text / panel `#3e3b44`, text `#fffde3`, signal `#b13c45` | Dedicated Dashboard (completion %, 7-day bars, task log, portfolio, workspace/system report); themed HeaderBar, Settings / Library shared surfaces and the full Tasks workflow plus its modals. Only a few heavy modules use a `#3e3b44`-derived grey rounded panel. Tags become bracketed mono text so their data colours cannot add a fifth tone. |
+
+- Typography: Space Grotesk for display and body, IBM Plex Mono for indexes,
+  labels, dates, the system report and control text.
+- Dark-only: `sanitizeSettings` resolves a light request to dark; the switcher
+  shows a locked LIGHT card and `DARK ONLY` status copy.
+- The Dashboard grid fits 1440×920; below 880px height it switches to fixed
+  rows and scrolls, so the 1120×720 layout never overlaps its footer.
+- Screenshots: `docs/screenshots/dashboard-ledger.png`,
+  `todo-ledger.png`, `tasks-kanban-ledger.png`, `tasks-stats-ledger.png`,
+  `tasks-gantt-ledger.png`, `tasks-calendar-ledger.png`,
+  `settings-ledger.png`, `theme-switcher-ledger.png`,
+  `task-modal-ledger.png`, `task-selected-ledger.png`.
 
 Screenshots:
 
@@ -57,6 +85,14 @@ Screenshots:
 - Library: `docs/screenshots/module-library-scifi.png` / `module-library-scifi-light.png`
 - Settings: `docs/screenshots/settings-scifi.png` / `settings-scifi-light.png`
 - Module Shell: `docs/screenshots/module-shell-scifi.png` / `module-shell-scifi-light.png`
+
+Hangar screenshots:
+
+- Dashboard: `docs/screenshots/dashboard-hangar.png`
+- Tasks: `docs/screenshots/todo-hangar.png`
+- Library: `docs/screenshots/module-library-hangar.png`
+- Settings: `docs/screenshots/settings-hangar.png`
+- Switcher: `docs/screenshots/theme-switcher-hangar.png`
 
 ### Page implementation
 
@@ -74,12 +110,61 @@ Screenshots:
    vignette or full-screen scanline.
 4. Light mode should invert the value system, not just tint the background.
 5. Preserve the shared data and capability layer; duplicate composition, not state.
+6. For an experimental theme, add a one-line rollback switch and reuse an
+   existing feature page instead of forking a third workflow.
+7. If the identity depends on silhouette, change the panel outline itself:
+   use layered clipped frames and popover-safe background plates. Recoloring
+   rectangles cannot carry a mecha / armor language.
+8. Hard 0-blur offset shadows and 2px black outlines read as print/sticker.
+   Soft contact + ambient shadows, hairlines and mixed rounded/chamfered edges
+   read as modern industrial design.
+9. `corner-shape` can mix a rounded corner with a blunt chamfer, but it leaves
+   the chamfer vertices sharp. When the reference requires *filleted* chamfer
+   vertices, generate an SVG path from the measured panel box. This also gives
+   an exact 1px stroke and a shadow filter that follows the same outline.
+10. `border-image` is a poor fit for responsive panels: nine-slice geometry is
+   fixed, and it does not solve the soft halo. A measured path component is
+   easier to keep correct across 1440 / 1120 layouts.
+11. Edge personality belongs on the route, not in the layout: allow controlled
+   mid-edge notches / trapezoids / tabs, but keep the information modules on one
+   strict grid. Random multi-sided artwork reads as noise; regular circles,
+   rectangles, rings and ticks read as a technical drawing. Avoid a large round
+   flowing into a sharp diagonal break; use a fixed 6px radius at every vertex.
+12. Quiet detail must be anchored: put dot matrices at a panel top or let content
+   cover them, never leave them floating between panels. Prefer several small or
+   low-opacity details (barcode, hatch, dots, measurement line) over one loud
+   decorative object.
+13. Keep a vivid accent as its own variable layer. A black selected row is a
+   trap once child labels, notes and badges are involved: use an accent tint +
+   left bar + dark text instead. Bind semantic focus/primary tokens to the same
+   accent so future colour changes are one variable, not a search-and-replace.
+14. Weight can come from underlays, not from layout changes: 85% gray flat
+   blocks, coarse stripes and flat panels should sit behind content (or in a
+   dedicated content-underlay) and use z-order, not new margins. Use a height
+   media query to drop underlays that would collide with dense lists at 1120×720.
+15. A stripe array must be flat: one ink plus the panel colour. Never place a
+   black/white stripe behind a panel's ambient shadow; the shadow adds a third
+   gray and breaks the two-colour rule. Prefer stripes inside black headers or
+   on flat gray pads, and keep external bands clear of panel shadows.
+16. A theme can be strong without any outline language. Let type scale, mono
+   metadata, whitespace and 1px rules define regions, reserve a grey rounded
+   panel for modules that need weight, and keep borders for controls. This was
+   the design constraint for Ledger and is a useful counterweight to the
+   plate/chamfer approach.
 
 ## Known boundaries
 
-- Only Business and Sci-Fi are exposed and imported.
+- Business, Sci-Fi, Hangar and Ledger are exposed and imported; Hangar is gated
+  by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by both themes; the other module
-  shells remain placeholders.
-- Sci-Fi is an integration of a reference set, not a 1:1 copy of one image.
+- Tasks is now a real feature module shared by all four themes; Hangar and
+  Ledger reuse the Business page, and the other module shells remain placeholders.
+- Hangar's Module Library and Settings are restyled shared pages via
+  `hangar-pages.css` (no forked page components); Module Shell still uses the
+  shared layout.
+- Sci-Fi, Hangar and Ledger are integrations of a reference / brief, not 1:1
+  copies of one image. Hangar deliberately avoids a literal object: its art is
+  an abstract armored-plate assembly diagram, not a suit or character. Ledger
+  derives its own brief rather than reproducing the reference's boot log or
+  financial table data.

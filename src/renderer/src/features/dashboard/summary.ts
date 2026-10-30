@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
 import DashboardTaskFocusWidget from '@renderer/views/dashboards/widgets/DashboardTaskFocusWidget.vue'
+import DashboardTodoBriefWidget from '@renderer/views/dashboards/widgets/DashboardTodoBriefWidget.vue'
 
 export type DashboardWidgetVariant = 'business' | 'scifi'
 
@@ -25,6 +26,12 @@ export const DASHBOARD_SUMMARY_WIDGETS: DashboardSummaryWidgetDefinition[] = [
     moduleId: 'tasks',
     label: 'TASK FOCUS',
     component: DashboardTaskFocusWidget
+  },
+  {
+    id: 'tasks-brief',
+    moduleId: 'tasks',
+    label: 'TODAY BRIEF',
+    component: DashboardTodoBriefWidget
   }
 ]
 

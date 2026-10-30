@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowUpRight } from '@lucide/vue'
-import type { TodoFocusItem } from '@renderer/features/todo/focus'
+import { ArrowUpRight, Plus } from '@lucide/vue'
+import type { TodoFocusBucket, TodoFocusItem } from '@renderer/features/todo/focus'
+import { isTodoKanbanAddBucket } from '@renderer/features/todo/kanban'
 import { formatTodoDue, todoNotesPreview, todoPriorityLabel } from '@renderer/features/todo/model'
 import { useTodoKanban } from '@renderer/features/todo/useTodoKanban'
 
@@ -11,7 +12,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openTask: [id: string, projectId: string]
+  addTask: [columnId: TodoFocusBucket]
 }>()
+
+function canAdd(columnId: TodoFocusBucket): boolean {
+  return isTodoKanbanAddBucket(columnId)
+}
 
 const { data } = useTodoKanban()
 
@@ -92,9 +98,20 @@ function openTask(item: TodoFocusItem): void {
             </span>
           </button>
 
-          <div v-if="!column.items.length" class="kanban-column__empty">
+          <div v-if="!column.items.length && !canAdd(column.id)" class="kanban-column__empty">
             NO TASKS
           </div>
+
+          <button
+            v-if="canAdd(column.id)"
+            type="button"
+            class="kanban-add"
+            :aria-label="`Add task to ${column.label}`"
+            :title="`Add task to ${column.label}`"
+            @click="emit('addTask', column.id)"
+          >
+            <Plus :size="22" :stroke-width="1.8" />
+          </button>
         </div>
       </section>
     </div>
@@ -408,6 +425,36 @@ function openTask(item: TodoFocusItem): void {
   font-size: 10px;
   letter-spacing: 0.04em;
   place-items: center;
+}
+
+.kanban-add {
+  display: grid;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 88px;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--accent);
+  place-items: center;
+  transition:
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+.kanban-add:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.kanban-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.todo-kanban.is-scifi .kanban-add {
+  border-radius: 0;
 }
 
 .todo-kanban.is-scifi .kanban-head h1 {

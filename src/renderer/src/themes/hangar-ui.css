@@ -1,0 +1,1646 @@
+/*
+ * Hangar UI extension.
+ *
+ * Brings the HeaderBar controls, the Tasks workflow (EDIT / KANBAN / STATS /
+ * GANTT / CALENDAR), shared popovers and task modals onto the same material
+ * rules as the Dashboard: white plates, 6px radii, hairline borders, soft
+ * contact/ambient shadows, black section bars and restrained HUD greys.
+ */
+
+/* HeaderBar ---------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .titlebar {
+  border-bottom: 1px solid var(--hg-hair-strong);
+  background: var(--hg-paper);
+  box-shadow:
+    0 1px 2px rgb(var(--hg-shadow-rgb) / 5%),
+    0 10px 24px rgb(var(--hg-shadow-rgb) / 6%);
+}
+
+:root[data-theme='hangar'] .titlebar::after {
+  display: none;
+}
+
+:root[data-theme='hangar'] .brand-word {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='hangar'] .brand-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .ticker__item {
+  border-left-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .ticker__key {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .ticker__value {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .titlebar-actions {
+  gap: 7px;
+}
+
+:root[data-theme='hangar'] .command-trigger,
+:root[data-theme='hangar'] .theme-trigger,
+:root[data-theme='hangar'] .workspace-trigger {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--text-muted);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+}
+
+:root[data-theme='hangar'] .command-trigger:hover,
+:root[data-theme='hangar'] .theme-trigger:hover,
+:root[data-theme='hangar'] .workspace-trigger:hover,
+:root[data-theme='hangar'] .workspace-trigger.is-open {
+  border-color: var(--hg-hair-strong);
+  background: var(--hg-soft-hover);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+:root[data-theme='hangar'] .command-trigger kbd {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  padding: 2px 5px;
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .theme-trigger__mode {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .theme-trigger__slash,
+:root[data-theme='hangar'] .theme-trigger__chevron,
+:root[data-theme='hangar'] .workspace-trigger__chevron {
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .workspace-trigger > svg:first-child {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .user__avatar {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='hangar'] .user__status {
+  border: 2px solid var(--hg-paper);
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .user__name {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .user__role {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .window-controls {
+  gap: 2px;
+  margin-left: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .window-control {
+  width: 38px;
+  height: 30px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  transition:
+    background-color 130ms var(--ease-out),
+    color 130ms var(--ease-out);
+}
+
+:root[data-theme='hangar'] .window-control:hover {
+  background: var(--hg-soft-2);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .window-control--close:hover {
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+/* Header popovers ---------------------------------------------------------- */
+
+:root[data-theme='hangar'] .theme-panel,
+:root[data-theme='hangar'] .workspace-panel {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .theme-panel__head,
+:root[data-theme='hangar'] .workspace-panel__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .theme-panel__head span,
+:root[data-theme='hangar'] .workspace-panel__head span {
+  color: rgb(var(--hg-plate-rgb) / 58%);
+}
+
+:root[data-theme='hangar'] .workspace-panel__head strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .theme-row {
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .theme-row.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .workspace-row {
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .workspace-row:hover:not(:disabled) {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .workspace-row.is-active {
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .workspace-row__mark {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .workspace-row.is-active .workspace-row__mark {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .workspace-row__state,
+:root[data-theme='hangar'] .workspace-row.is-active .workspace-row__state {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .statusbar {
+  border-top-width: 1px;
+  box-shadow: 0 -1px 2px rgb(var(--hg-shadow-rgb) / 12%);
+}
+
+/* Tasks page --------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-biz {
+  background:
+    linear-gradient(90deg, transparent 0 49.94%, rgb(var(--hg-ink-rgb) / 3.5%) 50%, transparent 50.06%)
+      0 0 / 72px 72px;
+}
+
+:root[data-theme='hangar'] .todo-biz__top {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-biz__head {
+  border-bottom: 1px solid var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .todo-biz h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='hangar'] .todo-biz h1 em {
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+:root[data-theme='hangar'] .todo-biz__stats div {
+  padding-left: 15px;
+  border-left: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-biz__stats strong {
+  font-weight: 700;
+}
+
+:root[data-theme='hangar'] .todo-kicker span:first-child {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .mode-switch {
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .mode-switch button {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='hangar'] .mode-switch button:hover {
+  color: var(--text);
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .mode-switch button.is-active {
+  border-color: transparent;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .todo-sync i {
+  border-radius: 50%;
+  background: var(--hg-ink);
+}
+
+/* Project rail ------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .project-rail {
+  --text: var(--hg-ink);
+  --text-soft: color-mix(in srgb, var(--hg-ink) 78%, var(--hg-paper));
+  --text-muted: color-mix(in srgb, var(--hg-ink) 60%, var(--hg-paper));
+  --text-faint: color-mix(in srgb, var(--hg-ink) 44%, var(--hg-paper));
+  --line: rgb(var(--hg-ink-rgb) / 11%);
+  --line-soft: rgb(var(--hg-ink-rgb) / 8%);
+  --line-strong: rgb(var(--hg-ink-rgb) / 18%);
+  --surface: var(--hg-paper);
+  --surface-hover: var(--hg-soft-hover);
+  --surface-raised: var(--hg-paper);
+  --surface-sunken: var(--hg-soft-hover);
+  --accent: var(--hg-ink);
+  --accent-fill: var(--hg-ink);
+  --accent-focus: var(--hg-ink);
+  --on-accent: var(--hg-paper);
+
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: visible;
+}
+
+:root[data-theme='hangar'] .project-rail::before {
+  display: none;
+}
+
+:root[data-theme='hangar'] .project-rail__head {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  font-size: 8px;
+  letter-spacing: 0.09em;
+}
+
+:root[data-theme='hangar'] .project-rail__head span:first-child {
+  color: var(--hg-paper);
+  font-weight: 500;
+}
+
+:root[data-theme='hangar'] .project-rail__head span:last-child {
+  color: rgb(var(--hg-plate-rgb) / 48%);
+}
+
+:root[data-theme='hangar'] .project-rail__head {
+  position: relative;
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .project-rail__head::after {
+  position: absolute;
+  top: 9px;
+  right: 46px;
+  width: 32px;
+  height: 20px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 6px,
+    var(--hg-paper) 6px 12px
+  );
+  opacity: 0.52;
+  content: '';
+  pointer-events: none;
+}
+
+:root[data-theme='hangar'] .project-rail__filter {
+  padding: 9px 9px 0;
+}
+
+:root[data-theme='hangar'] .project-rail__list {
+  gap: 4px;
+  padding: 7px;
+}
+
+:root[data-theme='hangar'] .project-card {
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .project-entry:hover .project-card:not(.is-active) {
+  border-color: var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .project-entry:hover .project-card.is-active {
+  border-color: var(--hg-ink);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  box-shadow:
+    inset 3px 0 0 var(--hg-accent),
+    0 4px 12px rgb(var(--hg-shadow-rgb) / 12%);
+}
+
+:root[data-theme='hangar']
+  .project-entry:hover
+  .project-card.is-active
+  .project-card__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar']
+  .project-entry:hover
+  .project-card.is-active
+  .project-card__meta {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .project-card.is-active {
+  border-color: var(--hg-ink);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .project-card__title {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .project-card.is-active .project-card__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .project-card__meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .project-card.is-active .project-card__meta {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .project-card__tag {
+  border-radius: 4px;
+  border-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .project-card.is-active .project-card__tag {
+  border-color: rgb(var(--hg-plate-rgb) / 24%);
+  color: rgb(var(--hg-plate-rgb) / 70%);
+}
+
+:root[data-theme='hangar'] .project-card__bar {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .project-card__bar i {
+  border-radius: inherit;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .project-card.is-active .project-card__bar {
+  background: rgb(var(--hg-plate-rgb) / 18%);
+}
+
+:root[data-theme='hangar'] .project-card.is-active .project-card__bar i {
+  background: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .project-card__edit {
+  border-radius: 4px;
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .project-entry:hover .project-card__edit {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .project-card.is-active + .project-card__edit {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .project-rail__foot {
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .project-rail__new {
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .project-rail__new:hover {
+  background: var(--hg-accent-hover);
+}
+
+:root[data-theme='hangar'] .project-rail__toggle {
+  height: 30px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .project-rail__toggle:hover {
+  background: var(--hg-soft-hover);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .project-rail__empty {
+  color: var(--text-faint);
+}
+
+/* Toolbar and controls ----------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-toolbar {
+  gap: 8px;
+}
+
+:root[data-theme='hangar'] .todo-filters {
+  gap: 4px;
+}
+
+:root[data-theme='hangar'] .todo-filters button {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-filters button:hover {
+  background: var(--hg-soft-hover);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .todo-filters button.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-new,
+:root[data-theme='hangar'] .todo-trash-open,
+:root[data-theme='hangar'] .todo-filter-reset {
+  height: 32px;
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .todo-new {
+  border: 0;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-new:hover {
+  background: var(--hg-accent-hover);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-trash-open,
+:root[data-theme='hangar'] .todo-filter-reset {
+  border: 1px solid var(--hg-hair);
+  background: var(--hg-paper);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-trash-open:hover,
+:root[data-theme='hangar'] .todo-filter-reset:hover {
+  background: var(--hg-soft-hover);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .todo-search {
+  height: 32px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-search input {
+  background: transparent;
+}
+
+:root[data-theme='hangar'] .todo-search:focus-within {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .todo-filter,
+:root[data-theme='hangar'] .filter-select__button,
+:root[data-theme='hangar'] .tag-filter__button,
+:root[data-theme='hangar'] .todo-select__button,
+:root[data-theme='hangar'] .todo-date-picker__button {
+  min-height: 32px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .filter-select__button:hover,
+:root[data-theme='hangar'] .tag-filter__button:hover,
+:root[data-theme='hangar'] .todo-select__button:hover,
+:root[data-theme='hangar'] .todo-date-picker__button:hover,
+:root[data-theme='hangar'] .filter-select__button.is-open,
+:root[data-theme='hangar'] .tag-filter__button.is-open,
+:root[data-theme='hangar'] .todo-select__button.is-open,
+:root[data-theme='hangar'] .todo-date-picker__button.is-open {
+  border-color: var(--hg-hair-strong);
+  background: var(--hg-soft);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .filter-select__menu,
+:root[data-theme='hangar'] .tag-filter__menu,
+:root[data-theme='hangar'] .todo-select__menu,
+:root[data-theme='hangar'] .todo-date-picker__popover {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .filter-select__menu button,
+:root[data-theme='hangar'] .todo-select__menu button {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .filter-select__menu button:hover,
+:root[data-theme='hangar'] .todo-select__menu button:hover {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .filter-select__menu button.is-selected,
+:root[data-theme='hangar'] .todo-select__menu button.is-selected {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+/* Task list ---------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-list {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  filter: none;
+  clip-path: none;
+}
+
+:root[data-theme='hangar'] .todo-row {
+  min-height: 52px;
+  padding: 7px 13px;
+  border-bottom: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-row:hover {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected,
+:root[data-theme='hangar'] .todo-row.is-selected.is-group {
+  background: var(--hg-accent-soft);
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-title,
+:root[data-theme='hangar'] .todo-row.is-selected.is-done .todo-title {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-note-preview {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-index {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-group-badge {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-row.is-group {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-row.is-group .todo-title {
+  color: var(--text);
+  font-weight: 600;
+}
+
+:root[data-theme='hangar'] .todo-row.is-selected .todo-check {
+  border-color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-check {
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--hg-hair-strong);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-check.is-checked {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-title {
+  font-size: 14px;
+}
+
+:root[data-theme='hangar'] .todo-row.is-done .todo-title {
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .todo-meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-list-foot {
+  padding: 8px 12px;
+  border-top: 1px solid var(--hg-hair);
+  background: var(--hg-soft);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .todo-tag,
+:root[data-theme='hangar'] .tag-strip__item,
+:root[data-theme='hangar'] .tag-pill {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .tag-strip__more {
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .todo-root-drop {
+  border: 1px dashed var(--hg-hair-strong);
+  border-radius: 6px;
+  background: rgb(var(--hg-plate-rgb) / 72%);
+}
+
+/* Side panels -------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-editor,
+:root[data-theme='hangar'] .todo-progress,
+:root[data-theme='hangar'] .todo-filter-state,
+:root[data-theme='hangar'] .project-health,
+:root[data-theme='hangar'] .completed-task {
+  position: relative;
+  isolation: auto;
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  filter: none;
+  clip-path: none;
+}
+
+:root[data-theme='hangar'] .todo-editor::before,
+:root[data-theme='hangar'] .todo-editor::after,
+:root[data-theme='hangar'] .todo-progress::before,
+:root[data-theme='hangar'] .todo-progress::after {
+  display: none;
+}
+
+:root[data-theme='hangar'] .todo-panel-head {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: rgb(var(--hg-plate-rgb) / 56%);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='hangar'] .todo-panel-head span:first-child {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .project-health__head {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: rgb(var(--hg-plate-rgb) / 56%);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='hangar'] .project-health__head span:first-child {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .project-health__body {
+  padding: 12px;
+}
+
+:root[data-theme='hangar'] .project-health__bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .project-health__dim-track {
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .completed-task {
+  padding: 12px;
+}
+
+:root[data-theme='hangar'] .completed-task__head {
+  border-bottom: 0;
+}
+
+:root[data-theme='hangar'] .completed-task__badge {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .todo-editor__body {
+  gap: 12px;
+  padding: 13px;
+}
+
+:root[data-theme='hangar'] .todo-field input,
+:root[data-theme='hangar'] .todo-field select,
+:root[data-theme='hangar'] .todo-field textarea,
+:root[data-theme='hangar'] .todo-link-field {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-field input:focus,
+:root[data-theme='hangar'] .todo-field select:focus,
+:root[data-theme='hangar'] .todo-field textarea:focus,
+:root[data-theme='hangar'] .todo-link-field:focus-within {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .todo-save {
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-save:hover {
+  background: var(--hg-accent-hover);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-icon-button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-progress__bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .todo-progress__bar span {
+  border-radius: inherit;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-autosave-hint {
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .todo-archive-banner {
+  border: 1px solid var(--hg-hair-strong);
+  border-radius: 6px;
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .todo-archive-banner button {
+  border-radius: 6px;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-date-focus-banner {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+/* Undo toast --------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .undo-toast {
+  border-radius: 6px;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+/* Tag strips and tag filters stay monochrome in Hangar --------------------- */
+
+:root[data-theme='hangar'] .tag-strip__item,
+:root[data-theme='hangar'] .tag-pill,
+:root[data-theme='hangar'] .calendar-card__tags > span,
+:root[data-theme='hangar'] .calendar-card__tags > button {
+  --tag-color: var(--hg-ink) !important;
+}
+
+:root[data-theme='hangar'] .tag-strip__item,
+:root[data-theme='hangar'] .tag-pill,
+:root[data-theme='hangar'] .calendar-card__tags > span {
+  border-color: var(--hg-hair) !important;
+  background: var(--hg-paper) !important;
+  color: var(--text) !important;
+}
+
+:root[data-theme='hangar'] .tag-filter__swatch {
+  background: var(--hg-ink) !important;
+}
+
+:root[data-theme='hangar'] .tag-filter__menu svg {
+  color: var(--hg-ink) !important;
+}
+
+:root[data-theme='hangar'] .tag-pill.is-active {
+  border-color: var(--hg-accent) !important;
+  background: var(--hg-accent) !important;
+  color: var(--hg-paper) !important;
+}
+
+/* Heatmap panels ----------------------------------------------------------- */
+
+:root[data-theme='hangar'] .heatmap:not(.is-bare) {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .heatmap:not(.is-bare) .heatmap__head {
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .heatmap:not(.is-bare) .heatmap__head span,
+:root[data-theme='hangar'] .heatmap:not(.is-bare) .heatmap__head strong {
+  color: rgb(var(--hg-plate-rgb) / 62%);
+}
+
+:root[data-theme='hangar'] .heatmap:not(.is-bare) .heatmap__head strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .heatmap__day {
+  border-radius: 2px;
+}
+
+/* Kanban ------------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .kanban-head,
+:root[data-theme='hangar'] .stats-head,
+:root[data-theme='hangar'] .gantt-head,
+:root[data-theme='hangar'] .calendar-head {
+  border-bottom: 1px solid var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .kanban-board {
+  gap: 12px;
+}
+
+:root[data-theme='hangar'] .kanban-column {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .kanban-column__head {
+  position: relative;
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .kanban-column__head::after,
+:root[data-theme='hangar'] .stats-board__head::after,
+:root[data-theme='hangar'] .calendar-detail__head::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 5px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 7px,
+    var(--hg-paper) 7px 14px
+  );
+  opacity: 0.34;
+  content: '';
+  pointer-events: none;
+}
+
+:root[data-theme='hangar'] .kanban-column__head span,
+:root[data-theme='hangar'] .kanban-column__head strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .kanban-column__count {
+  min-width: 22px;
+  border: 1px solid rgb(var(--hg-plate-rgb) / 22%);
+  border-radius: 4px;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .kanban-column__list {
+  gap: 8px;
+  padding: 9px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .kanban-card {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  padding: 11px;
+}
+
+:root[data-theme='hangar'] .kanban-card:hover {
+  border-color: var(--hg-hair-strong);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .kanban-card__priority {
+  border-radius: 4px;
+  border-color: var(--hg-hair);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .kanban-card__priority.is-high {
+  border-color: transparent;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .kanban-card__title {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .kanban-card__open {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .kanban-column__empty {
+  border: 1px dashed var(--hg-hair-strong);
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .kanban-add {
+  border: 1px dashed var(--hg-hair-strong);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .kanban-add:hover {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .kanban-summary div {
+  border-left: 1px solid var(--hg-hair);
+}
+
+/* Stats -------------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .stats-board {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .stats-board__head {
+  position: relative;
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .stats-board__head span {
+  color: rgb(var(--hg-plate-rgb) / 60%);
+}
+
+:root[data-theme='hangar'] .stats-board__head span:first-child {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .stats-board__main strong {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .stats-board__meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .stats-board__meter i {
+  border-radius: inherit;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .stats-board__list div {
+  border-top: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent {
+  border-color: var(--hg-ink);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__head {
+  background: transparent;
+  border-bottom: 1px solid rgb(var(--hg-plate-rgb) / 14%);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__main strong,
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__main span,
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__list dt,
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__list dd {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__meter {
+  background: rgb(var(--hg-plate-rgb) / 18%);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__meter i {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .stats-board.is-accent .stats-board__list div {
+  border-top-color: rgb(var(--hg-plate-rgb) / 14%);
+}
+
+:root[data-theme='hangar'] .activity-chart,
+:root[data-theme='hangar'] .project-ranking {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .activity-chart__head,
+:root[data-theme='hangar'] .project-ranking__head {
+  padding: 11px 14px 10px;
+  border-bottom: 1px solid rgb(var(--hg-plate-rgb) / 14%);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .activity-chart__title,
+:root[data-theme='hangar'] .project-ranking__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .activity-chart__head small,
+:root[data-theme='hangar'] .project-ranking__head small,
+:root[data-theme='hangar'] .activity-chart__count,
+:root[data-theme='hangar'] .project-ranking__count {
+  color: rgb(var(--hg-plate-rgb) / 58%);
+}
+
+:root[data-theme='hangar'] .activity-chart__legend {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .activity-bar__track {
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .project-ranking__head button {
+  border-color: rgb(var(--hg-plate-rgb) / 26%);
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(var(--hg-plate-rgb) / 78%);
+}
+
+:root[data-theme='hangar'] .project-ranking__head button:hover {
+  border-color: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ranking-list li {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .ranking-list li:hover {
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .ranking-list__bar {
+  background: var(--hg-soft-fill);
+}
+
+:root[data-theme='hangar'] .health-ranking {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .health-ranking__head {
+  padding: 11px 14px 10px;
+  border-bottom: 1px solid rgb(var(--hg-plate-rgb) / 14%);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .health-ranking__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .health-ranking__head small {
+  color: rgb(var(--hg-plate-rgb) / 58%);
+}
+
+:root[data-theme='hangar'] .health-ranking__sort {
+  border-color: rgb(var(--hg-plate-rgb) / 26%);
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(var(--hg-plate-rgb) / 78%);
+}
+
+:root[data-theme='hangar'] .health-ranking__sort:hover {
+  border-color: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .health-ranking__list li {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .health-ranking__list li:hover {
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .health-ranking__bar {
+  background: var(--hg-soft-fill);
+}
+
+/* Gantt -------------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .gantt-card {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .gantt-toolbar {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .gantt-toolbar button,
+:root[data-theme='hangar'] .gantt-segment button,
+:root[data-theme='hangar'] .gantt-presets button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .gantt-segment button.is-active,
+:root[data-theme='hangar'] .gantt-presets button.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .gantt-header {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .gantt-label {
+  border-right: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .gantt-label--head {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .gantt-row {
+  border-bottom: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .gantt-row--group {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .gantt-bar {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .gantt-bar.is-done {
+  border-color: var(--hg-ink);
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .gantt-legend {
+  border-top: 1px solid var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+/* Calendar ----------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .calendar-panel,
+:root[data-theme='hangar'] .calendar-detail {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .calendar-toolbar {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .calendar-toolbar button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-weekdays {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .calendar-day {
+  border-right: 1px solid var(--hg-hair);
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-day:hover:not(:disabled) {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .calendar-day.is-selected {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-day.is-selected:hover:not(:disabled) {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-day.is-selected .calendar-day__number,
+:root[data-theme='hangar'] .calendar-day.is-selected .calendar-day__stats,
+:root[data-theme='hangar'] .calendar-day.is-selected .calendar-day__stats em,
+:root[data-theme='hangar'] .calendar-day.is-selected .calendar-day__stats strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-day.is-today .calendar-day__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  line-height: 1;
+}
+
+:root[data-theme='hangar'] .calendar-detail__head {
+  position: relative;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .calendar-detail__head h2,
+:root[data-theme='hangar'] .calendar-detail__head span,
+:root[data-theme='hangar'] .calendar-detail__head strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .calendar-detail__scroll {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .calendar-card {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .calendar-summary div {
+  border-left: 1px solid var(--hg-hair);
+}
+
+/* Modals ------------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-modal__overlay,
+:root[data-theme='hangar'] .todo-project-modal__overlay,
+:root[data-theme='hangar'] .tag-template-modal__overlay,
+:root[data-theme='hangar'] .todo-trash-modal__overlay,
+:root[data-theme='hangar'] .collection-modal__overlay {
+  background: var(--hg-overlay);
+  backdrop-filter: blur(2px);
+}
+
+:root[data-theme='hangar'] .todo-modal,
+:root[data-theme='hangar'] .todo-project-modal,
+:root[data-theme='hangar'] .tag-template-modal,
+:root[data-theme='hangar'] .todo-trash-modal,
+:root[data-theme='hangar'] .collection-modal {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .todo-modal__head,
+:root[data-theme='hangar'] .todo-project-modal__head,
+:root[data-theme='hangar'] .tag-template-modal__head,
+:root[data-theme='hangar'] .todo-trash-modal__head,
+:root[data-theme='hangar'] .collection-modal__head {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-modal__kicker,
+:root[data-theme='hangar'] .todo-project-modal__kicker,
+:root[data-theme='hangar'] .tag-template-modal__kicker,
+:root[data-theme='hangar'] .todo-trash-modal__kicker,
+:root[data-theme='hangar'] .collection-modal__kicker {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .todo-modal__head h2,
+:root[data-theme='hangar'] .todo-project-modal__head h2,
+:root[data-theme='hangar'] .tag-template-modal__head h2,
+:root[data-theme='hangar'] .todo-trash-modal__head h2,
+:root[data-theme='hangar'] .collection-modal__head h2 {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-modal__close,
+:root[data-theme='hangar'] .todo-project-modal__close,
+:root[data-theme='hangar'] .tag-template-modal__close,
+:root[data-theme='hangar'] .todo-trash-modal__close,
+:root[data-theme='hangar'] .collection-modal__close {
+  border: 1px solid rgb(var(--hg-plate-rgb) / 18%);
+  border-radius: 6px;
+  color: var(--hg-paper);
+  background: transparent;
+}
+
+:root[data-theme='hangar'] .todo-modal__close:hover,
+:root[data-theme='hangar'] .todo-project-modal__close:hover,
+:root[data-theme='hangar'] .tag-template-modal__close:hover,
+:root[data-theme='hangar'] .todo-trash-modal__close:hover,
+:root[data-theme='hangar'] .collection-modal__close:hover {
+  background: rgb(var(--hg-plate-rgb) / 10%);
+}
+
+:root[data-theme='hangar'] .todo-modal__form,
+:root[data-theme='hangar'] .todo-project-modal__form,
+:root[data-theme='hangar'] .tag-template-modal__body,
+:root[data-theme='hangar'] .todo-trash-modal__body,
+:root[data-theme='hangar'] .collection-modal__body {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-modal__field input,
+:root[data-theme='hangar'] .todo-modal__field select,
+:root[data-theme='hangar'] .todo-modal__field textarea,
+:root[data-theme='hangar'] .todo-project-modal__field input,
+:root[data-theme='hangar'] .todo-project-modal__field textarea,
+:root[data-theme='hangar'] .collection-modal__create input,
+:root[data-theme='hangar'] .collection-list__edit-input {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-modal__field input:focus,
+:root[data-theme='hangar'] .todo-modal__field select:focus,
+:root[data-theme='hangar'] .todo-modal__field textarea:focus,
+:root[data-theme='hangar'] .todo-project-modal__field input:focus,
+:root[data-theme='hangar'] .todo-project-modal__field textarea:focus {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .todo-modal__readonly {
+  border: 1px dashed var(--hg-hair-strong);
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .todo-modal__type-toggle,
+:root[data-theme='hangar'] .todo-modal__type {
+  border-color: var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .todo-modal__type-toggle button {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .todo-modal__type-toggle button.is-active {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-modal__actions button,
+:root[data-theme='hangar'] .todo-project-modal__actions button,
+:root[data-theme='hangar'] .collection-modal__create button,
+:root[data-theme='hangar'] .collection-list__actions button,
+:root[data-theme='hangar'] .todo-trash-entry__actions button {
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .tag-template-modal__list {
+  border-right: 1px solid var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .tag-template-modal__entry {
+  border-radius: 6px;
+}
+
+:root[data-theme='hangar'] .tag-template-modal__entry.is-active {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-trash-entry,
+:root[data-theme='hangar'] .collection-list__item {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+/* Focus card / signal-like surfaces in Tasks ------------------------------- */
+
+:root[data-theme='hangar'] .todo-date-focus-banner,
+:root[data-theme='hangar'] .todo-filter-state {
+  box-shadow: var(--hg-shadow-control);
+}
+
+/* Dashboard accent punctuation -------------------------------------------- */
+
+:root[data-theme='hangar'] .hg-menu__item.is-active {
+  box-shadow:
+    inset 3px 0 0 var(--hg-accent),
+    var(--hg-shadow-1);
+}
+
+:root[data-theme='hangar'] .hg-menu__item.is-active .hg-menu__node {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .hg-sortie,
+:root[data-theme='hangar'] .hg-focus__cta {
+  --hp-fill: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .hg-sortie:hover,
+:root[data-theme='hangar'] .hg-focus__cta:hover {
+  --hp-fill: var(--hg-accent-hover);
+}
+
+:root[data-theme='hangar'] .hg-meter__track i {
+  background: var(--hg-accent);
+}
+
+/* Legacy shape cleanup: the old Hangar Tasks rules used clipped plates and
+ * dark rail colours. They are explicitly neutralised here. */
+:root[data-theme='hangar'] .project-rail::before,
+:root[data-theme='hangar'] .todo-editor::before,
+:root[data-theme='hangar'] .todo-editor::after,
+:root[data-theme='hangar'] .todo-progress::before,
+:root[data-theme='hangar'] .todo-progress::after {
+  display: none;
+}

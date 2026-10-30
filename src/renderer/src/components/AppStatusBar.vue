@@ -6,6 +6,9 @@ import { openCommandPalette } from '@renderer/stores/ui'
 const { state, isLight, activeTheme, toggleMode } = useAppearance()
 const themeLabel = computed(() => `${state.themeId.toUpperCase()}.${isLight.value ? 'LIGHT' : 'DARK'}`)
 const canToggle = computed(() => activeTheme.value.modes.length > 1)
+const singleModeLabel = computed(() =>
+  activeTheme.value.modes[0] === 'light' ? 'LIGHT ONLY' : 'DARK ONLY'
+)
 
 function toggleTheme(event: MouseEvent): void {
   if (!canToggle.value) return
@@ -35,7 +38,7 @@ function toggleTheme(event: MouseEvent): void {
         :class="{ 'is-disabled': !canToggle }"
         @click="toggleTheme"
       >
-        <span>{{ canToggle ? 'CTRL SHIFT L' : 'DARK ONLY' }}</span>
+        <span>{{ canToggle ? 'CTRL SHIFT L' : singleModeLabel }}</span>
         <span class="statusbar__dim">{{ canToggle ? 'THEME' : 'MONO' }}</span>
       </button>
     </div>

@@ -1,5 +1,7 @@
 import { computed, reactive } from 'vue'
+import { sanitizeExternalUrl } from '@shared/links'
 import {
+  TODO_TRASH_MAX_ENTRIES,
   createTodoId,
   defaultTodoFilterState,
   isTodoDueToday,
@@ -10,6 +12,7 @@ import {
   isValidDueDate,
   localDateISO,
   localDateOffset,
+  pruneTodoTrash,
   sanitizeTagIds,
   sanitizeTodoFilter,
   sanitizeTodoTagTemplate,
@@ -20,8 +23,10 @@ import {
   type TodoPatch,
   type TodoProject,
   type TodoProjectPatch,
+  type TodoCollection,
   type TodoTagTemplate,
-  type TodoTask
+  type TodoTask,
+  type TodoTrashEntry
 } from './model'
 import {
   BUILTIN_TAG_TEMPLATE_ID,
@@ -30,13 +35,23 @@ import {
   createTagTemplateId
 } from './tag-templates'
 import { loadTodos, saveTodos } from './repository'
+import {
+  flushTodoHealth,
+  hydrateTodoHealth,
+  notifyTodoHealthDataChanged,
+  recordTodoCompletion,
+  recordTodoReopen,
+  resetTodoHealth
+} from './health/store'
 
 export interface TodoState {
   projects: TodoProject[]
+  collections: TodoCollection[]
   items: TodoNode[]
   filter: TodoFilterState
   tagTemplates: TodoTagTemplate[]
   lastTagTemplateId: string
+  trash: TodoTrashEntry[]
   activeProjectId: string | null
   showArchivedProjects: boolean
   loaded: boolean
@@ -44,6 +59,13 @@ export interface TodoState {
   saving: boolean
   error: string | null
   lastSavedAt: string | null
+}
+
+/** Ephemeral "last delete" state behind the Undo toast; never persisted. */
+export interface TodoUndoState {
+  token: number
+  entryIds: string[]
+  message: string
 }
 
 export interface GroupStats {
@@ -64,10 +86,12 @@ export interface TodoStats {
 
 const state = reactive<TodoState>({
   projects: [],
+  collections: [],
   items: [],
   filter: defaultTodoFilterState(),
   tagTemplates: [],
   lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
+  trash: [],
   activeProjectId: null,
   showArchivedProjects: false,
   loaded: false,
@@ -78,6 +102,8 @@ const state = reactive<TodoState>({
 })
 
 const collapsedIds = reactive(new Set<string>())
+const undoState = reactive<{ value: TodoUndoState | null }>({ value: null })
+let undoToken = 0
 
 const projects = computed(() => state.projects)
 
@@ -109,15 +135,26 @@ function stripTagReferences(tagIds: ReadonlySet<string>): void {
     node.tagIds = next
     node.updatedAt = now
   }
+  const nextFilterTags = state.filter.tags.filter((id) => !tagIds.has(id))
+  if (nextFilterTags.length !== state.filter.tags.length) {
+    state.filter = { ...state.filter, tags: nextFilterTags }
+  }
 }
 
 const projectById = computed(() => new Map(state.projects.map((project) => [project.id, project])))
+const collections = computed(() => state.collections)
+const collectionById = computed(
+  () => new Map(state.collections.map((collection) => [collection.id, collection]))
+)
 
 const activeProjects = computed(() => state.projects.filter((project) => !project.archivedAt))
 
 const archivedProjects = computed(() =>
   state.projects.filter((project) => Boolean(project.archivedAt))
 )
+
+const trashCount = computed(() => state.trash.length)
+const lastUndo = computed(() => undoState.value)
 
 const activeProject = computed(() => {
   const byId = state.activeProjectId ? projectById.value.get(state.activeProjectId) : undefined
@@ -250,6 +287,7 @@ function errorMessage(error: unknown): string {
 
 function scheduleSave(): void {
   if (!state.loaded) return
+  notifyTodoHealthDataChanged(state.projects, state.items)
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
     saveTimer = null
@@ -268,10 +306,12 @@ async function persist(): Promise<void> {
   try {
     const updatedAt = await saveTodos(
       state.projects,
+      state.collections,
       state.items,
       state.filter,
       state.tagTemplates,
-      state.lastTagTemplateId
+      state.lastTagTemplateId,
+      state.trash
     )
     state.lastSavedAt = updatedAt
     state.error = null
@@ -292,13 +332,19 @@ export function hydrateTodoStore(): Promise<void> {
   hydrated = true
   hydration = (async () => {
     state.loading = true
+    let trashPruned = false
     try {
       const document = await loadTodos()
       state.projects = document.projects
+      state.collections = document.collections
       state.items = document.items
       state.filter = document.filter
       state.tagTemplates = document.tagTemplates
       state.lastTagTemplateId = document.lastTagTemplateId
+      const nextTrash = pruneTodoTrash(document.trash)
+      trashPruned = nextTrash.length !== document.trash.length
+      state.trash = nextTrash
+      undoState.value = null
       const hasActiveProject = document.projects.some((project) => !project.archivedAt)
       const hasArchivedProject = document.projects.some((project) => Boolean(project.archivedAt))
       state.activeProjectId = hasActiveProject
@@ -307,18 +353,23 @@ export function hydrateTodoStore(): Promise<void> {
       // A workspace with only archived projects opens straight into that view.
       state.showArchivedProjects = !hasActiveProject && hasArchivedProject
       state.error = null
+      await hydrateTodoHealth(state.projects, state.items)
     } catch (error) {
       state.projects = []
+      state.collections = []
       state.items = []
       state.filter = defaultTodoFilterState()
       state.tagTemplates = []
       state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
+      state.trash = []
+      undoState.value = null
       state.activeProjectId = null
       state.showArchivedProjects = false
       state.error = errorMessage(error)
     } finally {
       state.loading = false
       state.loaded = true
+      if (trashPruned) scheduleSave()
     }
   })()
   return hydration
@@ -335,6 +386,7 @@ export async function flushTodoStore(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
   if (state.error) throw new Error(state.error)
+  await flushTodoHealth()
 }
 
 export async function reloadTodoStore(): Promise<void> {
@@ -345,15 +397,19 @@ export async function reloadTodoStore(): Promise<void> {
   while (saving) {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
+  resetTodoHealth()
   hydrated = false
   hydration = null
   saveQueued = false
   collapsedIds.clear()
   state.projects = []
+  state.collections = []
   state.items = []
   state.filter = defaultTodoFilterState()
   state.tagTemplates = []
   state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
+  state.trash = []
+  undoState.value = null
   state.activeProjectId = null
   state.showArchivedProjects = false
   state.loaded = false
@@ -382,7 +438,7 @@ function touchProjectActivity(projectId: string, at = new Date().toISOString()):
 }
 
 export function updateFilter(patch: Partial<TodoFilterState>): void {
-  state.filter = sanitizeTodoFilter({ ...state.filter, ...patch })
+  state.filter = sanitizeTodoFilter({ ...state.filter, ...patch }, knownTagIds.value)
   scheduleSave()
 }
 
@@ -428,10 +484,13 @@ export function createProject(input: NewProjectInput): TodoProject | null {
   const template = tagTemplateId ? tagTemplateById.value.get(tagTemplateId) : null
   const tagSingle =
     input.tagSingle === undefined ? Boolean(template?.singleTag) : input.tagSingle
+  const collectionId =
+    input.collectionId && collectionById.value.has(input.collectionId) ? input.collectionId : null
   const project: TodoProject = {
     id: createTodoId(),
     title: title.slice(0, 120),
     description: input.description?.trim().slice(0, 2000) ?? '',
+    collectionId,
     tagTemplateId,
     tagSingle,
     archivedAt: null,
@@ -483,6 +542,12 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   if (patch.description !== undefined) {
     project.description = patch.description.slice(0, 2000)
   }
+  if (patch.collectionId !== undefined) {
+    project.collectionId =
+      patch.collectionId && collectionById.value.has(patch.collectionId)
+        ? patch.collectionId
+        : null
+  }
   if (patch.tagTemplateId !== undefined) {
     const tagTemplateId = patch.tagTemplateId === null ? null : resolveTagTemplateId(patch.tagTemplateId)
     project.tagTemplateId = tagTemplateId
@@ -496,6 +561,56 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   project.updatedAt = new Date().toISOString()
   scheduleSave()
   return true
+}
+
+/* ---- project collections ---- */
+
+function collectionTitleTaken(title: string, exceptId: string | null = null): boolean {
+  const key = title.trim().toLocaleLowerCase()
+  return state.collections.some(
+    (collection) =>
+      collection.id !== exceptId && collection.title.toLocaleLowerCase() === key
+  )
+}
+
+export function createCollection(title: string): TodoCollection | null {
+  if (!state.loaded) return null
+  const trimmed = title.trim()
+  if (!trimmed || collectionTitleTaken(trimmed)) return null
+  const collection: TodoCollection = {
+    id: createTodoId(),
+    title: trimmed.slice(0, 80)
+  }
+  state.collections.push(collection)
+  scheduleSave()
+  return collection
+}
+
+export function renameCollection(id: string, title: string): boolean {
+  const collection = collectionById.value.get(id)
+  const trimmed = title.trim()
+  if (!collection || !trimmed || collectionTitleTaken(trimmed, id)) return false
+  collection.title = trimmed.slice(0, 80)
+  scheduleSave()
+  return true
+}
+
+export function deleteCollection(id: string): boolean {
+  const index = state.collections.findIndex((collection) => collection.id === id)
+  if (index < 0) return false
+  state.collections.splice(index, 1)
+  const now = new Date().toISOString()
+  for (const project of state.projects) {
+    if (project.collectionId !== id) continue
+    project.collectionId = null
+    project.updatedAt = now
+  }
+  scheduleSave()
+  return true
+}
+
+export function collectionUsage(id: string): number {
+  return state.projects.filter((project) => project.collectionId === id).length
 }
 
 /* ---- tag templates ---- */
@@ -601,6 +716,15 @@ export function removeProject(id: string): boolean {
   )
   state.projects = state.projects.filter((candidate) => candidate.id !== id)
   state.items = state.items.filter((node) => node.projectId !== id)
+  // The trash belongs to the project: removing the project would make every
+  // snapshot unrestorable, so its entries are dropped with it.
+  state.trash = state.trash.filter((entry) => entry.projectId !== id)
+  if (
+    undoState.value &&
+    undoState.value.entryIds.some((entryId) => !state.trash.some((entry) => entry.id === entryId))
+  ) {
+    undoState.value = null
+  }
   for (const nodeId of removedNodeIds) collapsedIds.delete(nodeId)
   if (state.activeProjectId === id) {
     state.activeProjectId = fallbackProjectId()
@@ -634,7 +758,9 @@ export function setArchivedView(showArchived: boolean): void {
 
 export function createNode(input: NewTodoInput): TodoNode | null {
   if (!state.loaded) return null
-  const project = activeProject.value
+  const project = input.projectId
+    ? (projectById.value.get(input.projectId) ?? null)
+    : activeProject.value
   if (!project || project.archivedAt) return null
   const title = input.title.trim()
   if (!title) return null
@@ -677,6 +803,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       status: 'open',
       priority: isTodoPriority(input.priority) ? input.priority : 'normal',
       tagIds: project.tagSingle ? tagIds.slice(0, 1) : tagIds,
+      link: sanitizeExternalUrl(input.link),
       dueStartDate: isValidDueDate(input.dueStartDate) ? input.dueStartDate : null,
       dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
       createdDate: localDateISO(nowDate),
@@ -706,6 +833,15 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   if (patch.notes !== undefined) node.notes = patch.notes.slice(0, 4000)
   if (isTodoTask(node)) {
     if (patch.priority !== undefined) node.priority = patch.priority
+    if (patch.link !== undefined) {
+      if (patch.link === null || patch.link.trim() === '') {
+        node.link = null
+      } else {
+        const link = sanitizeExternalUrl(patch.link)
+        if (!link) return false
+        node.link = link
+      }
+    }
     if (patch.tagIds !== undefined) {
       const next = sanitizeTagIds(patch.tagIds, knownTagIds.value)
       node.tagIds = projectTagSingle(node.projectId) ? next.slice(0, 1) : next
@@ -745,13 +881,142 @@ export function toggleTask(id: string): boolean {
   if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
   const nowDate = new Date()
   const now = nowDate.toISOString()
+  const wasDone = node.status === 'done'
+  const previousCompletedAt = node.completedAt
   node.status = node.status === 'open' ? 'done' : 'open'
   node.completedAt = node.status === 'done' ? now : null
   node.completedDate = node.status === 'done' ? localDateISO(nowDate) : null
   node.updatedAt = now
+  if (wasDone) {
+    recordTodoReopen(node.projectId, previousCompletedAt)
+  } else {
+    recordTodoCompletion(node.projectId, localDateISO(nowDate))
+  }
   touchProjectActivity(node.projectId, now)
   scheduleSave()
   return true
+}
+
+function cloneNode(node: TodoNode): TodoNode {
+  return JSON.parse(JSON.stringify(node)) as TodoNode
+}
+
+function pushTrashEntry(entry: TodoTrashEntry): void {
+  state.trash = [entry, ...state.trash].slice(0, TODO_TRASH_MAX_ENTRIES)
+}
+
+function setUndo(entryIds: string[], message: string): void {
+  undoToken += 1
+  undoState.value = { token: undoToken, entryIds: [...entryIds], message }
+}
+
+export function dismissUndo(): void {
+  undoState.value = null
+}
+
+/**
+ * Reinserts trash snapshots. A restored node keeps its parent when that group is
+ * part of the same snapshot or still exists in the project; otherwise the node
+ * becomes a root, so a deleted parent can never leave an unreachable subtree.
+ * Live ids win: colliding snapshot nodes are skipped instead of overwriting.
+ */
+function restoreTrashEntries(ids: readonly string[]): number {
+  if (!state.loaded || ids.length === 0) return 0
+  const wanted = new Set(ids)
+  const entries = state.trash.filter((entry) => wanted.has(entry.id))
+  if (entries.length === 0) return 0
+
+  const now = new Date().toISOString()
+  const restoredEntryIds = new Set<string>()
+  const touchedProjects = new Set<string>()
+  let restored = 0
+
+  for (const entry of entries) {
+    if (!projectById.value.has(entry.projectId)) continue
+    const snapshotIds = new Set(entry.nodes.map((node) => node.id))
+    const copies = new Map<string, TodoNode>()
+    for (const node of entry.nodes) {
+      if (nodeById.value.has(node.id) || copies.has(node.id)) continue
+      copies.set(node.id, cloneNode(node))
+    }
+    if (copies.size === 0) continue
+
+    for (const node of copies.values()) {
+      const parentId = node.parentId
+      if (!parentId) continue
+      const parent =
+        snapshotIds.has(parentId) && copies.has(parentId)
+          ? copies.get(parentId)
+          : nodeById.value.get(parentId)
+      if (!parent || !isTodoGroup(parent) || parent.projectId !== node.projectId) {
+        node.parentId = null
+      }
+    }
+
+    // A hand-edited snapshot must not introduce a parent cycle.
+    for (const node of copies.values()) {
+      const seen = new Set<string>([node.id])
+      let parentId = node.parentId
+      while (parentId) {
+        if (seen.has(parentId)) {
+          node.parentId = null
+          break
+        }
+        seen.add(parentId)
+        const parent = copies.get(parentId) ?? nodeById.value.get(parentId)
+        parentId = parent?.parentId ?? null
+      }
+    }
+
+    state.items.push(...Array.from(copies.values()))
+    restored += copies.size
+    restoredEntryIds.add(entry.id)
+    touchedProjects.add(entry.projectId)
+  }
+
+  if (restored === 0) return 0
+
+  state.trash = state.trash.filter((entry) => !restoredEntryIds.has(entry.id))
+  for (const projectId of touchedProjects) touchProjectActivity(projectId, now)
+  if (
+    undoState.value &&
+    !undoState.value.entryIds.some((entryId) =>
+      state.trash.some((entry) => entry.id === entryId)
+    )
+  ) {
+    undoState.value = null
+  }
+  scheduleSave()
+  return restored
+}
+
+export function undoLastDelete(): boolean {
+  if (!state.loaded || !undoState.value) return false
+  const entryIds = [...undoState.value.entryIds]
+  undoState.value = null
+  return restoreTrashEntries(entryIds) > 0
+}
+
+export function restoreTrashEntry(id: string): boolean {
+  return restoreTrashEntries([id]) > 0
+}
+
+export function deleteTrashEntry(id: string): boolean {
+  const index = state.trash.findIndex((entry) => entry.id === id)
+  if (index < 0) return false
+  state.trash.splice(index, 1)
+  if (undoState.value?.entryIds.includes(id)) undoState.value = null
+  scheduleSave()
+  return true
+}
+
+export function emptyTrash(): number {
+  const removed = state.trash.length
+  if (removed === 0) return 0
+  state.trash = []
+  undoState.value = null
+  scheduleSave()
+  return removed
 }
 
 export function removeNode(id: string): boolean {
@@ -770,9 +1035,25 @@ export function removeNode(id: string): boolean {
     }
   }
 
+  const snapshot = state.items
+    .filter((candidate) => doomed.has(candidate.id))
+    .map(cloneNode)
+  const entry: TodoTrashEntry = {
+    id: createTodoId(),
+    projectId: node.projectId,
+    projectTitle: projectById.value.get(node.projectId)?.title ?? 'Unknown project',
+    kind: 'node',
+    title: node.title,
+    rootId: node.id,
+    deletedAt: new Date().toISOString(),
+    nodes: snapshot
+  }
+
   state.items = state.items.filter((candidate) => !doomed.has(candidate.id))
   for (const removedId of doomed) collapsedIds.delete(removedId)
+  pushTrashEntry(entry)
   touchProjectActivity(node.projectId)
+  setUndo([entry.id], `MOVED TO TRASH · ${node.title}`)
   scheduleSave()
   return true
 }
@@ -783,13 +1064,30 @@ export function clearCompletedTasks(): number {
 
   const isDoomed = (node: TodoNode): boolean =>
     node.projectId === project.id && isTodoTask(node) && node.status === 'done'
-  const removed = state.items.filter(isDoomed).length
+  const doomedNodes = state.items.filter(isDoomed)
+  const removed = doomedNodes.length
   if (removed === 0) return 0
 
-  const doomedIds = new Set(state.items.filter(isDoomed).map((node) => node.id))
+  const entry: TodoTrashEntry = {
+    id: createTodoId(),
+    projectId: project.id,
+    projectTitle: project.title,
+    kind: 'clear-completed',
+    title: `${removed} completed ${removed === 1 ? 'task' : 'tasks'}`,
+    rootId: null,
+    deletedAt: new Date().toISOString(),
+    nodes: doomedNodes.map(cloneNode)
+  }
+
+  const doomedIds = new Set(doomedNodes.map((node) => node.id))
   state.items = state.items.filter((node) => !doomedIds.has(node.id))
   for (const removedId of doomedIds) collapsedIds.delete(removedId)
+  pushTrashEntry(entry)
   touchProjectActivity(project.id)
+  setUndo(
+    [entry.id],
+    `${removed} COMPLETED ${removed === 1 ? 'TASK' : 'TASKS'} MOVED TO TRASH`
+  )
   scheduleSave()
   return removed
 }
@@ -920,12 +1218,21 @@ export function useTodoStore(): {
   activeProject: typeof activeProject
   activeProjectArchived: typeof activeProjectArchived
   projectById: typeof projectById
+  collections: typeof collections
+  collectionById: typeof collectionById
+  trashCount: typeof trashCount
+  lastUndo: typeof lastUndo
   taskNodes: typeof taskNodes
   createNode: typeof createNode
   updateNode: typeof updateNode
   toggleTask: typeof toggleTask
   removeNode: typeof removeNode
   clearCompletedTasks: typeof clearCompletedTasks
+  undoLastDelete: typeof undoLastDelete
+  dismissUndo: typeof dismissUndo
+  restoreTrashEntry: typeof restoreTrashEntry
+  deleteTrashEntry: typeof deleteTrashEntry
+  emptyTrash: typeof emptyTrash
   canMoveNode: typeof canMoveNode
   moveNode: typeof moveNode
   moveNodeToProject: typeof moveNodeToProject
@@ -939,6 +1246,10 @@ export function useTodoStore(): {
   archiveProject: typeof archiveProject
   restoreProject: typeof restoreProject
   removeProject: typeof removeProject
+  createCollection: typeof createCollection
+  renameCollection: typeof renameCollection
+  deleteCollection: typeof deleteCollection
+  collectionUsage: typeof collectionUsage
   createTagTemplate: typeof createTagTemplate
   saveTagTemplate: typeof saveTagTemplate
   duplicateTagTemplate: typeof duplicateTagTemplate
@@ -969,12 +1280,25 @@ export function useTodoStore(): {
     activeProject,
     activeProjectArchived,
     projectById,
+    collections,
+    collectionById,
+    createCollection,
+    renameCollection,
+    deleteCollection,
+    collectionUsage,
+    trashCount,
+    lastUndo,
     taskNodes,
     createNode,
     updateNode,
     toggleTask,
     removeNode,
     clearCompletedTasks,
+    undoLastDelete,
+    dismissUndo,
+    restoreTrashEntry,
+    deleteTrashEntry,
+    emptyTrash,
     canMoveNode,
     moveNode,
     moveNodeToProject,

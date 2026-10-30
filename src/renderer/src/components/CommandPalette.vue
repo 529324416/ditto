@@ -3,6 +3,8 @@ import { computed, nextTick, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   ArrowUpRight,
+  Bot,
+  Boxes,
   Cpu,
   Crosshair,
   Image as ImageIcon,
@@ -15,6 +17,7 @@ import {
   Scan,
   Search,
   Settings,
+  Shield,
   Sun,
   Terminal
 } from '@lucide/vue'
@@ -40,7 +43,8 @@ const themeIcons: Record<string, Component> = {
   blackline: Crosshair,
   thermal: Printer,
   glass: Layers,
-  scifi: Scan
+  scifi: Scan,
+  hangar: Shield
 }
 
 const router = useRouter()
@@ -76,6 +80,15 @@ const commands = computed<PaletteCommand[]>(() => {
       icon: Settings,
       keywords: 'settings preferences config 设置 偏好',
       run: () => void router.push('/settings')
+    },
+    {
+      id: 'system-workers',
+      label: 'Worker Hub',
+      meta: 'SYSTEM / WORKERS',
+      group: 'GO',
+      icon: Boxes,
+      keywords: 'worker hub background service todo brief 后台 服务 工作者',
+      run: () => void router.push('/workers')
     }
   ]
 
@@ -88,6 +101,15 @@ const commands = computed<PaletteCommand[]>(() => {
       icon: ImageIcon,
       keywords: 'icons icon pool svg upload library 图标 图标池',
       run: () => void router.push('/tools/icons')
+    },
+    {
+      id: 'tools-ai',
+      label: 'AI Console',
+      meta: 'TOOL LAYER / AI',
+      group: 'TOOLS',
+      icon: Bot,
+      keywords: 'ai llm provider ollama deepseek openai model api key 模型 工具 提供商',
+      run: () => void router.push('/tools/ai')
     }
   ]
 
@@ -108,7 +130,9 @@ const commands = computed<PaletteCommand[]>(() => {
       theme.id === state.themeId
         ? 'CURRENT THEME'
         : theme.modes.length === 1
-          ? 'DARK ONLY'
+          ? theme.modes[0] === 'light'
+            ? 'LIGHT ONLY'
+            : 'DARK ONLY'
           : 'DARK / LIGHT',
     group: 'THEMES',
     icon: themeIcons[theme.id] ?? Palette,

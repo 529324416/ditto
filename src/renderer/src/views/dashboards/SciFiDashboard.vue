@@ -269,10 +269,10 @@ function openModule(id: string): void {
         <RouterLink
           class="sf-task-focus"
           :to="modulePath('tasks')"
-          aria-label="Open Task Focus in Kanban"
+          aria-label="Open Today Brief in Kanban"
           @click="setMode('kanban')"
         >
-          <DashboardSummaryWidget id="tasks-focus" variant="scifi" />
+          <DashboardSummaryWidget id="tasks-brief" variant="scifi" />
         </RouterLink>
       </aside>
     </div>
@@ -1066,6 +1066,17 @@ function openModule(id: string): void {
 .sf-task-focus:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--surface) 74%, transparent);
+}
+
+.sf-task-focus :deep(.dashboard-brief) {
+  flex: 1;
+  gap: 7px;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.sf-task-focus :deep(.dashboard-brief__headline) {
+  font-size: clamp(15px, 1.2vw, 19px);
 }
 
 .sf-task-focus :deep(.task-focus-widget) {
