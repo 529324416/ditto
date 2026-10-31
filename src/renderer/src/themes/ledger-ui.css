@@ -1018,6 +1018,105 @@
   border-radius: 12px;
 }
 
+/* LOOP ------------------------------------------------------------------- */
+
+:root[data-theme='ledger'] .todo-loop .loop-list,
+:root[data-theme='ledger'] .todo-loop .loop-editor {
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-list__head,
+:root[data-theme='ledger'] .todo-loop .loop-editor__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card {
+  border: 0;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 80%, var(--bg));
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card.is-active {
+  background: color-mix(in srgb, var(--ld-signal) 9%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card__schedule {
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card__open {
+  border: 0;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-card__open.is-open {
+  background: var(--ld-signal);
+  color: var(--ld-ink);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-field input,
+:root[data-theme='ledger'] .todo-loop .loop-field select,
+:root[data-theme='ledger'] .todo-loop .loop-field textarea {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-interval {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-preview {
+  border: 1px dashed var(--line);
+  border-radius: 9px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-frequency button,
+:root[data-theme='ledger'] .todo-loop .loop-weekdays button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-frequency button.is-active,
+:root[data-theme='ledger'] .todo-loop .loop-weekdays button.is-active {
+  border-color: var(--ld-signal);
+  color: var(--ld-signal);
+  background: color-mix(in srgb, var(--ld-signal) 9%, transparent);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-save {
+  border: 1px solid var(--ld-signal);
+  border-radius: 9px;
+  background: var(--ld-signal);
+  color: var(--ld-ink);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-delete,
+:root[data-theme='ledger'] .todo-loop .loop-cancel {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-editor__foot {
+  border-top: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-loop .loop-list__scroll {
+  background: transparent;
+}
+
 /* Toasts / completed card ------------------------------------------------ */
 
 :root[data-theme='ledger'] .todo-biz .completed-task,

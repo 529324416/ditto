@@ -337,6 +337,11 @@ Hosts use `themePage(themeId, page)`. There are no host-level `if (themeId ===
 'scifi')` branches. A page with no override falls back to the shared Business
 implementation.
 
+The per-theme material rules, the surface coverage matrix and the mandatory new
+surface checklist live in `docs/THEME-DESIGN.md`. Any UI change must read it and
+run the four-theme gate (`npm run qa:themes`); token correctness alone does not
+mean a Hangar / Ledger surface is finished.
+
 Adding a theme now means:
 
 1. Register `available` metadata and modes in `src/shared/theme.ts`.
@@ -1499,6 +1504,10 @@ Screenshot harness:
   `<theme>-<mode>-report.json`), so re-running and diffing the images is a usable
   local visual-regression check; they live under `devlog/screenshots/`, which is
   git-ignored because the title-bar clock changes on every capture
+- `npm run qa:themes` (`scripts/qa/theme-matrix.mjs`) is the theme gate: it runs
+  the same capture for Business / Sci-Fi / Hangar / Ledger sequentially and fails
+  if any theme reports a renderer error. UI changes must use it together with the
+  checklist in `docs/THEME-DESIGN.md`
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
   in a normal user session
 - `DITTO_QA_DISPLAY_INDEX=<n>` is a QA-only window placement hook: the main process centers the

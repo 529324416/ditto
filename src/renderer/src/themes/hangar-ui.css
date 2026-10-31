@@ -1649,6 +1649,182 @@
   background: var(--hg-accent);
 }
 
+/* LOOP --------------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .loop-head {
+  border-bottom: 1px solid var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .loop-list,
+:root[data-theme='hangar'] .loop-editor {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .loop-list__head,
+:root[data-theme='hangar'] .loop-editor__head {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-list__head > span,
+:root[data-theme='hangar'] .loop-editor__head h2 {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-editor__head span {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .loop-editor__head h2 {
+  font-family: var(--font-display);
+}
+
+:root[data-theme='hangar'] .loop-editor__id {
+  color: rgb(var(--hg-plate-rgb) / 46%) !important;
+}
+
+:root[data-theme='hangar'] .loop-new {
+  border: 1px solid rgb(var(--hg-plate-rgb) / 22%);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-new:hover {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-list__scroll {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .loop-card {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .loop-card:hover {
+  border-color: var(--hg-hair-strong);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .loop-card.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  box-shadow:
+    inset 3px 0 0 var(--hg-accent),
+    var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .loop-card__title {
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .loop-card__open {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .loop-card__open.is-open {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-editor__body {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-section {
+  border-bottom: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .loop-field input,
+:root[data-theme='hangar'] .loop-field select,
+:root[data-theme='hangar'] .loop-field textarea {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .loop-field input:focus,
+:root[data-theme='hangar'] .loop-field select:focus,
+:root[data-theme='hangar'] .loop-field textarea:focus {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .loop-interval {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-preview {
+  border: 1px dashed var(--hg-hair-strong);
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .loop-frequency button,
+:root[data-theme='hangar'] .loop-weekdays button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .loop-frequency button.is-active,
+:root[data-theme='hangar'] .loop-weekdays button.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-editor__foot {
+  border-top: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .loop-save {
+  border: 1px solid var(--hg-accent);
+  border-radius: 6px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-save:hover {
+  border-color: var(--hg-accent-hover);
+  background: var(--hg-accent-hover);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .loop-delete,
+:root[data-theme='hangar'] .loop-cancel {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .loop-delete:hover,
+:root[data-theme='hangar'] .loop-cancel:hover,
+:root[data-theme='hangar'] .loop-delete.is-armed {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent);
+}
+
 /* Legacy shape cleanup: the old Hangar Tasks rules used clipped plates and
  * dark rail colours. They are explicitly neutralised here. */
 :root[data-theme='hangar'] .project-rail::before,

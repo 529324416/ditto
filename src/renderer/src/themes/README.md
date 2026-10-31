@@ -3,6 +3,10 @@
 Token-level components consume semantic tokens only. Page hosts may choose a
 theme-specific composition at the route level; shared data and state stay common.
 
+> 新页面 / 新视图的强制检查表和每个主题的材质规则见
+> [docs/THEME-DESIGN.md](../../../../docs/THEME-DESIGN.md)。改完 UI 后运行
+> `npm run qa:themes`，不要只凭 Business 一张截图交付。
+
 ## Current exposure
 
 | Generation | Theme | Status | Modes | Pages |
@@ -50,8 +54,9 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - `hangar.css` is intentionally light-only: it has no dark block, and requesting
   dark resolves to the first supported mode (`light`). `hangar-ui.css` extends
   the surface language to HeaderBar controls/popovers, the complete Tasks
-  workflow, its five browse modes and task modals; `hangar-pages.css` migrates
-  the shared Module Library / Settings pages. Neither file forks a workflow.
+  workflow, its six browse modes (including LOOP) and task modals;
+  `hangar-pages.css` migrates the shared Module Library / Settings pages.
+  Neither file forks a workflow.
 
 ## Hangar experiment
 

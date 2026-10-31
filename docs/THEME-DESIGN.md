@@ -1,0 +1,112 @@
+# 主题设计逻辑 / Theme Design Logic
+
+> 这份文档是 UI 改动的强制检查表，不是可选的背景资料。
+> 任何新增页面、面板、卡片、表单、弹层或列表行，都必须在这里找到对应主题的处理方式。
+
+## 先看哪里
+
+1. `README.md` — 当前主题能力与入口。
+2. `docs/ARCHITECTURE.md` — `Theme` / `ThemeExperience` 契约与页面归属。
+3. 本文件 — 每个主题的材质、边界、排版与覆盖位置。
+4. `src/renderer/src/themes/README.md` — token 清单与主题注册步骤。
+
+## 分层：先 token，再覆盖
+
+```
+shared/theme.ts                 主题 id / 模式 / generation / available
+themes/<theme>.css              语义 token、基础 chrome（HeaderBar / StatusBar / 共享页）
+themes/<theme>-ui.css           Tasks 工作流、Modal、新视图的材质覆盖（Hangar / Ledger）
+views/**                        只消费语义 token；不写死主题色
+themes/<theme>-pages.css        Hangar 的 Library / Settings 表面迁移
+```
+
+**只有 Business 与 Sci-Fi 的默认表面由组件 scoped 样式 + 语义 token 直接承担。**
+Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
+圆角、边框、阴影、标题条、控件高度与选中态通常仍然不对，必须显式检查。
+
+## 四个主题的设计逻辑
+
+### Business（默认）
+
+- 编辑式卡片、低对比中性表面、细边框、2px 小圆角。
+- 强调色用于状态与主操作；列表与面板可带轻微背景层级。
+- 新视图先在这里成立：语义 token 正确、信息层级清楚、1440 / 1120 都能用。
+- 共享页面（Library / Settings / Module Shell）默认即为 Business。
+
+### Sci-Fi（参考 HUD）
+
+- 黑白灰 + `#ad1723` 单支红色信号；Light 是同一骨架的反色。
+- 方角、细线、点阵、切角与 HUD 微缩标注；不使用圆角投影。
+- 红色只用于选中、关键标签、异常与少量强调；大面积保持黑白。
+- Light / Dark 两套都要看；不要把白色或黑色写死。
+- 新视图要检查：方角是否被 `border-radius` 破坏、红色是否过量、Light 下文字是否丢失对比。
+
+### Hangar（白色装甲 / 黑色结构）
+
+- 结构色：`#ffffff` 纸面 + `#1a1a21` 墨线；灰面 `--hg-gray-85: #d9d9d9`。
+- 唯一强调色：`--hg-accent: #0066ec`（含 hover / soft / soft-strong）；强调只做状态，不做大面积底色。
+- 材质规则：
+  - 面板：白纸面 + 1px `--hg-hair` + **6px** 圆角 + `--hg-shadow-panel` 软阴影。
+  - 标题条：黑底 `--hg-ink` + 白字；Modal / 面板头部优先用这个结构。
+  - 控件：白底、6px 以内圆角、hairline；focus 用蓝色 `box-shadow: 0 0 0 3px var(--hg-accent-soft-strong)`。
+  - 选中态：浅蓝 `--hg-accent-soft` 底 + 3px 左侧蓝线 + 深色文字；不要黑底反白。
+  - 卡片 / 列表行：6px 圆角、hairline、`--hg-shadow-control`；hover 提升到 panel shadow。
+  - 空状态 / 说明：白底或 `--hg-soft-2`、dashed hairline。
+- 常见错误：
+  - 只用 token 后仍是 1px 黑框、0 圆角、无阴影 —— 这是 Business 的骨架，不是 Hangar。
+  - 用 `--success` / `--danger` 表达绿 / 红：Hangar 把这两个 token 映射成墨色，健康箭头之类必须改用 `--health-high` / `--health-low`。
+  - 把蓝色用于大面积背景，或把黑色结构条误当普通边框。
+  - 面向菜单的容器被 `overflow: hidden` 裁掉锚定弹层。
+- 覆盖位置：`themes/hangar.css`（token / chrome）、`themes/hangar-ui.css`（Tasks 与共享组件）、`themes/hangar-pages.css`（Library / Settings）。
+
+### Ledger（暗色商务 / 代码报告）
+
+- 四色封顶：背景 `#16171c`、静默 / 面板 `#3e3b44`、正文 `#fffde3`、信号 `#b13c45`。
+- 规则：**内容无边框，控件有边框**。
+  - 内容面板（列表、编辑区、任务详情）用 `--surface` 灰面 + 18px 圆角承担重量，不画 outline。
+  - 按钮 / 输入 / 下拉 / 日期控件：1px `--line` 边框 + 9–10px 圆角。
+  - 标题 / 正文用 Space Grotesk，序号 / 字段名 / 日期用 IBM Plex Mono。
+  - 红色只做信号：当前日期、选中左侧线、主按钮、超期、完成 bar。
+- 常见错误：
+  - 把 Business 的 1px 卡片边框带进来（Ledger 内容卡片应无边框）。
+  - 给内容面板加阴影或高光；Ledger 用明度层级而不是阴影。
+  - 使用第五种灰 / 彩色 tag；tag 在 Ledger 下应压成 `[标签]` 等宽文字。
+- 覆盖位置：`themes/ledger.css`（token / chrome）、`themes/ledger-ui.css`（Tasks、Modal、新视图）。
+
+## 新页面 / 新视图检查表（强制）
+
+1. **先定 surface**：它是内容面板、控件、行、卡片、弹层还是装饰？分别对应不同的材质规则。
+2. **Business 先成立**：只使用 `--bg` / `--surface*` / `--line*` / `--text*` / `--accent*` / `--radius*` / `--font*`；不写死颜色。
+3. **Sci-Fi**：检查方角、红色信号、Light / Dark 反色是否都成立。
+4. **Hangar**：在 `hangar-ui.css` 中为新 class 补白板 / 黑头条 / 6px / hairline / 软阴影 / 蓝色选中态。不要假设 token 会自动完成材质。
+5. **Ledger**：在 `ledger-ui.css` 中补灰面 18px 面板、无边框内容、9px 控件、红色信号。不要继承 Business 的卡片边框。
+6. **状态全覆盖**：默认、hover、active / selected、focus-visible、disabled、empty、error、loading、长文本、窄容器。
+7. **两种窗口**：1440×920 与 1120×720。新增视图还要看内部滚动 / footer 是否被裁切。
+8. **四主题截图**：`npm run qa:themes`，并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
+9. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
+
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Ledger 的 Dashboard 与 Tasks 六种浏览模式，并在渲染层出现 console error 时非 0 退出。
+
+## 当前覆盖矩阵（新增 surface 时更新）
+
+| Surface | Business | Sci-Fi | Hangar | Ledger |
+| --- | --- | --- | --- | --- |
+| Dashboard | 共享 | 专属 | 专属 | 专属 |
+| Header / Status / Command Palette | 共享 | 共享 | 专属 chrome | 专属 chrome |
+| Tasks EDIT / KANBAN / STATS / GANTT / CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business | `ledger-ui.css` 覆盖 Business |
+| Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `ledger-ui.css`（灰面 18px / 红信号） |
+| Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css` | `ledger-ui.css` |
+| Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | 共享 token，未逐项定制 |
+| Module Shell | 共享 | 专属 | 共享 token | 共享 token |
+| WorkerHub / AI Console / Notice | 共享 | 共享 | 共享 token + 少量 chrome 修正 | 共享 token + 少量 chrome 修正 |
+
+已知边界：Hangar / Ledger 的 Module Shell 仍复用共享页面；Ledger 的 Library / Settings 只接基础 token。
+新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
+
+## 给 AI 的阅读约定
+
+根目录 `AGENTS.md` 已把本文件列为 UI 改动的必读项。每次让 AI 做 UI 任务时，建议在需求开头加一句：
+
+> 先读 `AGENTS.md`、`docs/THEME-DESIGN.md` 和对应主题 CSS，再改代码；完成后跑 `npm run qa:themes` 并说明四个主题的处理。
+
+如果新的 AI 工具不自动读取 `AGENTS.md`，就把这句作为固定前置指令；本文件是项目内的单一事实来源，不依赖某一次会话的记忆。
