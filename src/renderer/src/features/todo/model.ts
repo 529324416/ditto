@@ -12,7 +12,8 @@ import {
 export const TODO_DOCUMENT_KEY = 'todos'
 // Schema 18 adds recurring-task templates (`loops`) and the Task → template
 // reference used to keep at most one open generated instance per template.
-export const TODO_SCHEMA_VERSION = 18
+// Schema 19 adds the per-template enabled switch.
+export const TODO_SCHEMA_VERSION = 19
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -91,6 +92,8 @@ export interface TodoLoop {
   projectId: string
   /** Target TaskGroup; `null` creates at the Project root. */
   parentId: string | null
+  /** Paused templates keep their history but generate no Tasks. */
+  enabled: boolean
   frequency: TodoLoopFrequency
   /** Every N days / weeks / months; always >= 1. */
   interval: number
@@ -115,6 +118,7 @@ export interface NewTodoLoopInput {
   tagIds?: string[]
   projectId: string
   parentId?: string | null
+  enabled?: boolean
   frequency: TodoLoopFrequency
   interval?: number
   weekdays?: number[]
@@ -129,6 +133,7 @@ export interface TodoLoopPatch {
   tagIds?: string[]
   projectId?: string
   parentId?: string | null
+  enabled?: boolean
   frequency?: TodoLoopFrequency
   interval?: number
   weekdays?: number[]
@@ -637,6 +642,7 @@ export function sanitizeTodoLoop(
       typeof value.parentId === 'string' && value.parentId.length > 0
         ? value.parentId.slice(0, 120)
         : null,
+    enabled: value.enabled !== false,
     frequency,
     interval,
     weekdays: frequency === 'weekly' ? sanitizeLoopWeekdays(value.weekdays, startDate) : [],

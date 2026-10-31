@@ -922,6 +922,7 @@ export function refreshTodoLoops(today = localDateISO()): number {
   const now = new Date().toISOString()
 
   for (const loop of state.loops) {
+    if (!loop.enabled) continue
     if (loop.lastCheckedOn === today) continue
     changed = true
 
@@ -969,7 +970,7 @@ export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
   loop.parentId = resolveLoopParentId(loop.projectId, loop.parentId)
   loop.tagIds = sanitizeTagIds(loop.tagIds, knownTagIds.value)
   state.loops.push(loop)
-  refreshTodoLoops()
+  if (loop.enabled) refreshTodoLoops()
   scheduleSave()
   return loop
 }
@@ -977,13 +978,25 @@ export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
 export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
   const index = state.loops.findIndex((loop) => loop.id === id)
   if (index < 0) return false
-  const next = patchTodoLoop(state.loops[index], patch)
+  const previous = state.loops[index]
+  const wasEnabled = previous.enabled
+  const next = patchTodoLoop(previous, patch)
   if (!next) return false
   // Editing a paused template whose Project is archived stays allowed; the
   // generator itself skips archived targets.
   if (!projectById.value.has(next.projectId)) return false
   next.parentId = resolveLoopParentId(next.projectId, next.parentId)
   next.tagIds = sanitizeTagIds(next.tagIds, knownTagIds.value)
+
+  if (!next.enabled) {
+    state.loops[index] = next
+    scheduleSave()
+    return true
+  }
+
+  // Re-enabling forces one fresh evaluation. lastGeneratedOn is preserved, so
+  // an occurrence that was already generated (or completed) is not repeated.
+  if (!wasEnabled) next.lastCheckedOn = null
   state.loops[index] = next
   refreshTodoLoops()
   scheduleSave()

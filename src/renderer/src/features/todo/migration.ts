@@ -339,6 +339,21 @@ function migrateV17ToV18(data: unknown): unknown {
   }
 }
 
+// Schema 19 adds the per-template enabled switch. Existing templates start
+// enabled so nothing that was generating before suddenly stops.
+function migrateV18ToV19(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const loops = Array.isArray(source.loops)
+    ? source.loops.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), enabled: true }
+          : raw
+      )
+    : []
+  return { ...source, loops }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -359,7 +374,8 @@ registerModuleMigration({
     { from: 14, to: 15, migrate: migrateV14ToV15 },
     { from: 15, to: 16, migrate: migrateV15ToV16 },
     { from: 16, to: 17, migrate: migrateV16ToV17 },
-    { from: 17, to: 18, migrate: migrateV17ToV18 }
+    { from: 17, to: 18, migrate: migrateV17ToV18 },
+    { from: 18, to: 19, migrate: migrateV18ToV19 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

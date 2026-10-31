@@ -1062,6 +1062,11 @@
   color: var(--ld-ink);
 }
 
+:root[data-theme='ledger'] .todo-loop .loop-card__open.is-off {
+  background: var(--bg);
+  color: var(--text-faint);
+}
+
 :root[data-theme='ledger'] .todo-loop .loop-field input,
 :root[data-theme='ledger'] .todo-loop .loop-field select,
 :root[data-theme='ledger'] .todo-loop .loop-field textarea {

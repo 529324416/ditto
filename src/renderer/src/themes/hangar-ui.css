@@ -1742,6 +1742,12 @@
   color: var(--hg-paper);
 }
 
+:root[data-theme='hangar'] .loop-card__open.is-off {
+  border-color: var(--hg-hair);
+  background: transparent;
+  color: var(--text-faint);
+}
+
 :root[data-theme='hangar'] .loop-editor__body {
   background: var(--hg-paper);
 }

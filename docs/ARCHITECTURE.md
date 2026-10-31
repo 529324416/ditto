@@ -188,7 +188,7 @@ Local layout:
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 18)
+    todos.json             # TODO domain document (schema 19)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
@@ -245,7 +245,7 @@ Workspace bundle:
   "exportedAt": "...",
   "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
   "modules": [
-    { "id": "todos", "schemaVersion": 18, "updatedAt": "...", "data": {} }
+    { "id": "todos", "schemaVersion": 19, "updatedAt": "...", "data": {} }
   ]
 }
 ```
@@ -273,7 +273,7 @@ Module data bundle:
   "appVersion": "0.1.0",
   "exportedAt": "...",
   "workspaceName": "Client Work",
-  "module": { "id": "todos", "schemaVersion": 18, "updatedAt": "...", "data": {} }
+  "module": { "id": "todos", "schemaVersion": 19, "updatedAt": "...", "data": {} }
 }
 ```
 
@@ -609,11 +609,11 @@ Data model:
 - the renderer builds `childrenByParent` and group progress maps from that list
 - the current project scopes the visible roots, stats and task mutations
 
-LOOP / recurring tasks (schema 18):
+LOOP / recurring tasks (schema 18, enabled switch in schema 19):
 
 - a `TodoLoop` stores `id`, `title`, `notes`, `priority`, `tagIds`, target `projectId` /
-  `parentId`, `frequency` (`daily` / `weekly` / `monthly`), `interval`, ISO `weekdays` (1 = Monday),
-  `monthDay`, `startDate`, `lastGeneratedOn`, `lastCheckedOn` and timestamps
+  `parentId`, `enabled`, `frequency` (`daily` / `weekly` / `monthly`), `interval`, ISO `weekdays`
+  (1 = Monday), `monthDay`, `startDate`, `lastGeneratedOn`, `lastCheckedOn` and timestamps
 - recurrence is anchored to `startDate`:
   - daily: every `interval` days from the start date
   - weekly: within active weeks counted from the Monday of the start week; `weekdays` may contain
@@ -623,29 +623,35 @@ LOOP / recurring tasks (schema 18):
 - `loop.ts` owns the pure date math: `latestTodoLoopOccurrence`, `nextTodoLoopOccurrence`,
   `matchesTodoLoopDate`, `describeTodoLoop` and `planTodoLoopRefresh`
 - refresh: `hydrateTodoStore` evaluates templates on launch; a one-minute renderer clock calls
-  `refreshTodoLoops()` so an app left open across midnight catches up. Each template is evaluated at
-  most once per local day and stores `lastCheckedOn`
-- generation: a Task is created only when the latest due occurrence is newer than
-  `lastGeneratedOn`, the target Project is live and not archived, and the template has no open
-  generated Task (`loopTemplateId`). The generated Task inherits title / notes / priority / tags,
-  gets `dueDate` = occurrence date, and is created at the target TaskGroup or Project root
+  `refreshTodoLoops()` so an app left open across midnight catches up. Each enabled template is
+  evaluated at most once per local day and stores `lastCheckedOn`; disabled templates are skipped
+  entirely and keep their existing history
+- generation: a Task is created only when the template is enabled, the latest due occurrence is
+  newer than `lastGeneratedOn`, the target Project is live and not archived, and the template has no
+  open generated Task (`loopTemplateId`). The generated Task inherits title / notes / priority /
+  tags, gets `dueDate` = occurrence date, and is created at the target TaskGroup or Project root
 - missed periods are not backfilled: a multi-day gap creates at most the latest occurrence. A
   template with an open instance stays blocked until that instance is completed; the next launch /
   midnight then creates the next occurrence
+- enabling / disabling is a template-level switch, not a delete: `updateLoop` persists
+  `enabled: false` and stops generation; re-enabling clears `lastCheckedOn` so the template is
+  evaluated immediately, but `lastGeneratedOn` is preserved. A completed occurrence that was already
+  generated is therefore not generated again when the template is paused and resumed on the same day
 - deleting a template only removes the template: generated Tasks keep their `loopTemplateId` and are
   never deleted. A stale TaskGroup reference falls back to the Project root on sanitize; deleting a
   Project removes its templates (their generated Tasks are removed with the Project)
 - `TodoLoopView.vue` is the sixth browse surface (`LOOP`): template list plus editor. It configures
-  content, target Project / TaskGroup, priority, tags, frequency / interval / weekdays / month day
-  and start date. The view calls `createLoop` / `updateLoop` / `deleteLoop`; the store owns
-  generation so the view never creates Tasks directly
+  content, status (enabled / paused), target Project / TaskGroup, priority, tags, frequency /
+  interval / weekdays / month day and start date. The view calls `createLoop` / `updateLoop` /
+  `deleteLoop`; the store owns generation so the view never creates Tasks directly. Disabled
+  templates show `OFF` in the list; a disabled target Project additionally shows the archived state
 - merge remaps template ids, target Project / TaskGroup ids, tag ids and each imported Task's
   `loopTemplateId`; Replace keeps the incoming document as-is
 
 Today brief (Worker output):
 
 - output document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not
-  part of `todos.json` and does not change TODO schema 18
+  part of `todos.json` and does not change TODO schema 19
 - shape: `schemaVersion`, `content`, `lastGeneratedAt`, `lastFingerprint`; old schema-1 settings /
   documents are intentionally discarded and regenerated
 - `content` carries `headline`, `summary`, bounded `recommendations` / `reminders` (task ids validated
@@ -1161,7 +1167,7 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 18 Tasks with `tagIds`, `link`, `dueStartDate`, `dueDate`, `createdDate`,
+- persisted data: schema 19 Tasks with `tagIds`, `link`, `dueStartDate`, `dueDate`, `createdDate`,
   `completedDate` and `loopTemplateId`; `filter` at document root (`status`, `priority`, `query`,
   `tags`, `tagMatch`); Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`;
   `collections`; custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`; `trash`
@@ -1188,11 +1194,11 @@ Task collection (removed in schema 9; unrelated to Project Collection):
 Persistence:
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace
-- schema version `18`: `{ projects, collections, items, filter, tagTemplates, lastTagTemplateId,
+- schema version `19`: `{ projects, collections, items, filter, tagTemplates, lastTagTemplateId,
   trash, loops }`; items carry `projectId`, Tasks carry `tagIds`, `link`, `dueStartDate`,
   `createdDate`, `completedDate` and `loopTemplateId`, Projects carry `collectionId`,
   `lastActivityAt`, `tagTemplateId` and `tagSingle`, `trash` carries soft-deleted subtree snapshots,
-  and `loops` carries recurring-task templates
+  and `loops` carries recurring-task templates (each with `enabled`)
 - Today brief uses a separate key `todo-brief`, schema 2. Its own sanitizer validates timestamps,
   arrays, task refs, due dates and lengths. It is a regenerable Worker output and is intentionally
   outside the TODO migration chain; a corrupt or schema-1 document falls back to empty output and
@@ -1222,7 +1228,8 @@ Persistence:
   tag mode, v13 → v14 adds the empty task recycle bin, v14 → v15 adds the optional Task link,
   v15 → v16 adds the persisted tag filter (`tags: []`, `tagMatch: any`), v16 → v17 adds Project
   collections (`collections: []`, `collectionId: null`), v17 → v18 adds recurring templates
-  (`loops: []`) and `loopTemplateId: null` on every Task
+  (`loops: []`) and `loopTemplateId: null` on every Task, v18 → v19 adds `enabled: true` to every
+  template
 - writes serialize the whole document to plain JSON before crossing IPC: nested Vue reactive
   proxies (such as `tagIds`) are not structured-cloneable, and an unnormalized payload makes the
   debounced save fail silently in the status bar
@@ -1474,7 +1481,8 @@ Unit tests:
   window-state sanitization/clamping, Collection sanitization/bindings, tag filter validation, tag
   template/tag sanitization, task tag sanitization, trash entry sanitization and retention pruning,
   completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar
-  month grids and counts, the v1→v18 migration chain, LOOP recurrence / refresh / sanitize rules, the
+  month grids and counts, the v1→v19 migration chain, LOOP recurrence / refresh / enabled / sanitize
+  rules, the
   SVG icon sanitizer (scripts, event
   handlers, external refs, malformed markup, size limits) and TODO module merge
 - `--test-isolation=none` keeps the run in one process: the default per-file
@@ -1486,7 +1494,7 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 18 `todos.json` with three user projects
+  `workspace.json` manifest, and a schema 19 `todos.json` with three user projects
   (two active, one archived), groups, every due-date bucket and a year of
   completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness

@@ -44,6 +44,7 @@ const openInstances = computed(() => {
 
 const nextDue = computed(() => {
   const dates = loops.value
+    .filter((loop) => loop.enabled)
     .map((loop) => nextTodoLoopOccurrence(loop, today.value))
     .filter((date): date is string => date !== null)
     .sort()
@@ -82,6 +83,7 @@ const projectId = ref('')
 const parentId = ref<string | null>(null)
 const priority = ref<TodoPriority>('normal')
 const selectedTagIds = ref<string[]>([])
+const draftEnabled = ref(true)
 const frequency = ref<TodoLoopFrequency>('daily')
 const interval = ref(1)
 const weekdays = ref<number[]>([])
@@ -156,6 +158,12 @@ function schedulePreviewFor(loop: TodoLoop): string {
   return describeTodoLoop(loop)
 }
 
+function loopNextLabel(loop: TodoLoop): string {
+  if (!loop.enabled) return 'PAUSED · NO GENERATION'
+  const next = loopNext(loop)
+  return next ? `NEXT ${formatTodoDue(next)}` : 'NO NEXT DATE'
+}
+
 function loadLoop(loop: TodoLoop): void {
   editingId.value = loop.id
   editorOpen.value = true
@@ -165,6 +173,7 @@ function loadLoop(loop: TodoLoop): void {
   parentId.value = loop.parentId
   priority.value = loop.priority
   selectedTagIds.value = [...loop.tagIds]
+  draftEnabled.value = loop.enabled
   frequency.value = loop.frequency
   interval.value = loop.interval
   weekdays.value = [...loop.weekdays]
@@ -185,6 +194,7 @@ function startNew(): void {
   parentId.value = null
   priority.value = 'normal'
   selectedTagIds.value = []
+  draftEnabled.value = true
   frequency.value = 'daily'
   interval.value = 1
   weekdays.value = []
@@ -250,6 +260,7 @@ function save(): void {
     tagIds: [...selectedTagIds.value],
     projectId: projectId.value,
     parentId: parentId.value,
+    enabled: draftEnabled.value,
     frequency: frequency.value,
     interval: interval.value,
     weekdays: frequency.value === 'weekly' ? [...weekdays.value] : [],
@@ -262,7 +273,7 @@ function save(): void {
       error.value = 'COULD NOT UPDATE THIS LOOP.'
       return
     }
-    status.value = 'SAVED.'
+    status.value = draftEnabled.value ? 'SAVED.' : 'SAVED · PAUSED · NO GENERATION.'
   } else {
     const created = store.createLoop(input)
     if (!created) {
@@ -270,9 +281,11 @@ function save(): void {
       return
     }
     editingId.value = created.id
-    status.value = created.lastGeneratedOn
-      ? `CREATED · FIRST TASK DUE ${formatTodoDue(created.lastGeneratedOn)}`
-      : 'CREATED · WAITING FOR THE NEXT DUE DATE.'
+    status.value = !created.enabled
+      ? 'CREATED · PAUSED · NO TASK WILL BE GENERATED.'
+      : created.lastGeneratedOn
+        ? `CREATED · FIRST TASK DUE ${formatTodoDue(created.lastGeneratedOn)}`
+        : 'CREATED · WAITING FOR THE NEXT DUE DATE.'
   }
 }
 
@@ -368,18 +381,29 @@ onBeforeUnmount(() => {
           >
             <span class="loop-card__top">
               <strong class="loop-card__title">{{ loop.title }}</strong>
-              <span class="loop-card__open" :class="{ 'is-open': store.loopOpenTaskCount(loop.id) > 0 }">
-                {{ store.loopOpenTaskCount(loop.id) > 0 ? 'OPEN' : 'IDLE' }}
+              <span
+                class="loop-card__open"
+                :class="{
+                  'is-open': store.loopOpenTaskCount(loop.id) > 0,
+                  'is-off': !loop.enabled
+                }"
+              >
+                {{
+                  !loop.enabled
+                    ? 'OFF'
+                    : store.loopOpenTaskCount(loop.id) > 0
+                      ? 'OPEN'
+                      : 'IDLE'
+                }}
               </span>
             </span>
             <span class="loop-card__schedule">{{ schedulePreviewFor(loop) }}</span>
             <span class="loop-card__meta">
               {{ projectName(loop) }} / {{ groupName(loop) }}
-              <em v-if="isLoopPaused(loop)">PAUSED</em>
+              <em v-if="!loop.enabled">OFF</em>
+              <em v-else-if="isLoopPaused(loop)">PAUSED</em>
             </span>
-            <span class="loop-card__next">
-              NEXT {{ loopNext(loop) ? formatTodoDue(loopNext(loop) as string) : '—' }}
-            </span>
+            <span class="loop-card__next">{{ loopNextLabel(loop) }}</span>
           </button>
 
           <p v-if="loops.length === 0" class="loop-empty">
@@ -400,6 +424,30 @@ onBeforeUnmount(() => {
         <div class="loop-editor__body">
           <div class="loop-section">
             <span class="loop-section__title">01 / CONTENT</span>
+            <div class="loop-field">
+              <span>
+                STATUS
+                <em>{{ draftEnabled ? 'GENERATES ON SCHEDULE' : 'NO GENERATION · TASKS KEPT' }}</em>
+              </span>
+              <div class="loop-frequency" role="group" aria-label="Loop status">
+                <button
+                  type="button"
+                  :class="{ 'is-active': draftEnabled }"
+                  :aria-pressed="draftEnabled"
+                  @click="draftEnabled = true"
+                >
+                  ENABLED
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': !draftEnabled }"
+                  :aria-pressed="!draftEnabled"
+                  @click="draftEnabled = false"
+                >
+                  PAUSED
+                </button>
+              </div>
+            </div>
             <label class="loop-field">
               <span>TITLE <em>REQUIRED</em></span>
               <input
@@ -787,6 +835,12 @@ onBeforeUnmount(() => {
 .loop-card__open.is-open {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   color: var(--accent);
+}
+
+.loop-card__open.is-off {
+  border-color: var(--line);
+  color: var(--text-faint);
+  background: transparent;
 }
 
 .loop-card__schedule {
