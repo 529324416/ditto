@@ -60,6 +60,7 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
   - 把蓝色用于大面积背景，或把黑色结构条误当普通边框。
   - 面向菜单的容器被 `overflow: hidden` 裁掉锚定弹层。
 - 覆盖位置：`themes/hangar.css`（token / chrome）、`themes/hangar-ui.css`（Tasks 与共享组件）、`themes/hangar-pages.css`（Library / Settings）。
+- 2026-10-31 全表面扫描：Task / Project / Tag / Collection / Trash Modal、Command Palette、Theme / Workspace popover、Settings、WorkerHub、Worker config、AI Console、Notice 已统一到“白纸面 / 黑标题条 / 6px / 软阴影 / 蓝色选中态”；表单 input / select / textarea 与次级按钮不再画 1px 外框，focus 使用 3px 蓝色软环。滚动条也改为浅色细条。
 
 ### Ledger（暗色商务 / 代码报告）
 
@@ -94,15 +95,16 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
 | Surface | Business | Sci-Fi | Hangar | Ledger |
 | --- | --- | --- | --- | --- |
 | Dashboard | 共享 | 专属 | 专属 | 专属 |
-| Header / Status / Command Palette | 共享 | 共享 | 专属 chrome | 专属 chrome |
+| Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | 专属 chrome |
+| Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | 专属 chrome |
 | Tasks EDIT / KANBAN / STATS / GANTT / CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business | `ledger-ui.css` 覆盖 Business |
 | Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `ledger-ui.css`（灰面 18px / 红信号） |
-| Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css` | `ledger-ui.css` |
+| Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `ledger-ui.css` |
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | 共享 token，未逐项定制 |
 | Module Shell | 共享 | 专属 | 共享 token | 共享 token |
-| WorkerHub / AI Console / Notice | 共享 | 共享 | 共享 token + 少量 chrome 修正 | 共享 token + 少量 chrome 修正 |
+| WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | 共享 token + 少量 chrome 修正 |
 
-已知边界：Hangar / Ledger 的 Module Shell 仍复用共享页面；Ledger 的 Library / Settings 只接基础 token。
+已知边界：Hangar / Ledger 的 Module Shell 仍复用共享页面；Ledger 的 Library / Settings 只接基础 token。Hangar 的 WorkerHub / AI Console 已做完整材质覆盖，不再依赖共享 token 的基础外观。
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定

@@ -77,6 +77,10 @@ TODO 的 AI 今日建议现在整合为 Dashboard 上的单一信息面板，替
 | --- | --- | --- |
 | ![Hangar task selected](docs/screenshots/task-selected-hangar.png) | ![Hangar group selected](docs/screenshots/task-group-hangar.png) | ![Hangar task modal](docs/screenshots/task-modal-hangar.png) |
 
+| Project modal | Worker Hub | Worker config | AI Console |
+| --- | --- | --- | --- |
+| ![Hangar project modal](docs/screenshots/project-modal-hangar.png) | ![Hangar Worker Hub](docs/screenshots/worker-hub-hangar.png) | ![Hangar Worker config](docs/screenshots/worker-config-hangar.png) | ![Hangar AI Console](docs/screenshots/ai-console-hangar.png) |
+
 | Kanban | Stats | Gantt | Calendar |
 | --- | --- | --- | --- |
 | ![Hangar Kanban](docs/screenshots/tasks-kanban-hangar.png) | ![Hangar Stats](docs/screenshots/tasks-stats-hangar.png) | ![Hangar Gantt](docs/screenshots/tasks-gantt-hangar.png) | ![Hangar Calendar](docs/screenshots/tasks-calendar-hangar.png) |
@@ -84,6 +88,8 @@ TODO 的 AI 今日建议现在整合为 Dashboard 上的单一信息面板，替
 Hangar 的当前方向不是“更锐利的赛博 HUD”，而是更接近工业设计样机：
 
 - **Library / Settings 已接入同一表面系统**：Module Library 的卡片是 6px 白板 + 黑色标题条 + 黑色图标块；Settings 的 Panel / Workspace Data / Cloud Sync 使用同款黑头条、白色板与软阴影。主题槽位、模式卡、Token 预览、Architecture、About 与 Modules 入口都按 Hangar 的黑白蓝规则重排；逻辑仍然是共享页面，不复制数据状态。
+
+- **全表面无边框收口**：Task / Project / Tag / Collection / Trash Modal 的输入框、选择器、分段控件、字段说明与次级按钮统一为白底 + 6px 圆角 + 软阴影，不再画 1px 外框；Command Palette、Theme / Workspace popover、WorkerHub、Worker config、AI Console 与 Notice 也使用黑标题条 + 白板材质。焦点态使用 3px 蓝色软环，而不是默认 outline。
 
 - **结构双色 + 一支强调色**：结构色为 `#ffffff` 与 `#1a1a21`，灰面为 `#d9d9d9`；`#0066ec` 是唯一的彩色强调，只服务状态，不作为大面积底色
 - **软灰阴影**：接触阴影 + 环境阴影，不再使用 0 模糊的黑色偏移影

@@ -602,3 +602,149 @@
   border-radius: 3px;
   background: var(--hg-soft);
 }
+
+/* Settings: 2026-10-31 borderless pass ---------------------------------- */
+
+:root[data-theme='hangar'] .settings-view .panel,
+:root[data-theme='hangar'] .settings-view .workspace-data,
+:root[data-theme='hangar'] .settings-view .cloud-sync,
+:root[data-theme='hangar'] .settings-view .mode-card,
+:root[data-theme='hangar'] .settings-view .slot,
+:root[data-theme='hangar'] .settings-view .layer,
+:root[data-theme='hangar'] .settings-view .token-preview {
+  border: 0;
+}
+
+:root[data-theme='hangar'] .settings-view .panel {
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .modules-link {
+  border: 0;
+}
+
+:root[data-theme='hangar'] .settings-view .panel--about {
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .settings-view .mode-card:hover:not(:disabled) {
+  border: 0;
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .settings-view .mode-card.is-active {
+  border: 0;
+  background: var(--hg-accent-soft);
+  box-shadow:
+    inset 3px 0 0 var(--hg-accent),
+    var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .mode-card.is-active .mode-card__foot {
+  border-top-color: var(--hg-hair);
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .settings-view .mode-card.is-active .mode-card__name,
+:root[data-theme='hangar'] .settings-view .mode-card.is-active .mode-card__state {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .settings-view .slot:hover {
+  border: 0;
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .settings-view .slot.is-active {
+  border: 0;
+  background: var(--hg-accent-soft);
+  box-shadow:
+    inset 3px 0 0 var(--hg-accent),
+    var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__row {
+  border: 0;
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__row:hover:not(:disabled) {
+  border: 0;
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__row.is-active {
+  border: 0;
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__create input {
+  border: 0;
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__create input:focus {
+  border: 0;
+  box-shadow:
+    var(--hg-shadow-control),
+    0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__new,
+:root[data-theme='hangar'] .settings-view .workspace-data__actions button,
+:root[data-theme='hangar'] .settings-view .workspace-data__create button,
+:root[data-theme='hangar'] .settings-view .workspace-data__module-row button,
+:root[data-theme='hangar'] .settings-view .workspace-data__backup-row button,
+:root[data-theme='hangar'] .settings-view .cloud-sync__actions button,
+:root[data-theme='hangar'] .settings-view .cloud-sync__head button {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .workspace-data__new:hover,
+:root[data-theme='hangar'] .settings-view .workspace-data__actions button:hover:not(:disabled),
+:root[data-theme='hangar'] .settings-view .workspace-data__create button:hover,
+:root[data-theme='hangar'] .settings-view .workspace-data__module-row button:hover:not(:disabled),
+:root[data-theme='hangar'] .settings-view .workspace-data__backup-row button:hover:not(:disabled),
+:root[data-theme='hangar'] .settings-view .cloud-sync__actions button:hover:not(:disabled),
+:root[data-theme='hangar'] .settings-view .cloud-sync__head button:hover {
+  border: 0;
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .settings-view .cloud-sync__status {
+  border: 0;
+  background: var(--hg-soft);
+  box-shadow: var(--hg-shadow-control);
+}
+
+/* Library: borderless search and cards ----------------------------------- */
+
+:root[data-theme='hangar'] .library-view .search {
+  border: 0;
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .library-view .search:focus-within {
+  border: 0;
+  box-shadow:
+    var(--hg-shadow-control),
+    0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .library-view .module-card {
+  border: 0;
+}
+
+:root[data-theme='hangar'] .library-view .module-card:hover {
+  border: 0;
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .library-view .reserved-slot,
+:root[data-theme='hangar'] .library-view .empty {
+  border: 0;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
+}
