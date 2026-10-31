@@ -9,6 +9,7 @@ import {
   type TodoDocument,
   type TodoCollection,
   type TodoFilterState,
+  type TodoLoop,
   type TodoNode,
   type TodoProject,
   type TodoTagTemplate,
@@ -26,7 +27,8 @@ export async function loadTodos(): Promise<TodoDocument> {
       fresh.filter,
       fresh.tagTemplates,
       fresh.lastTagTemplateId,
-      fresh.trash
+      fresh.trash,
+      fresh.loops
     )
     return fresh
   }
@@ -54,7 +56,8 @@ export async function saveTodos(
   filter: TodoFilterState,
   tagTemplates: readonly TodoTagTemplate[],
   lastTagTemplateId: string,
-  trash: readonly TodoTrashEntry[]
+  trash: readonly TodoTrashEntry[],
+  loops: readonly TodoLoop[]
 ): Promise<string> {
   const payload: TodoDocument = {
     projects: projects.map((project) => ({ ...project })),
@@ -69,7 +72,8 @@ export async function saveTodos(
     trash: trash.map((entry) => ({
       ...entry,
       nodes: entry.nodes.map((node) => ({ ...node }))
-    }))
+    })),
+    loops: loops.map((loop) => ({ ...loop, tagIds: [...loop.tagIds], weekdays: [...loop.weekdays] }))
   }
   // IPC uses structured clone, which rejects Vue's reactive Proxy objects
   // (nested arrays such as task tagIds are proxies too). Normalize to plain JSON.
@@ -94,5 +98,6 @@ function sameDocumentShape(original: unknown, sanitized: TodoDocument): boolean 
   }
   if (source.lastTagTemplateId !== sanitized.lastTagTemplateId) return false
   if (!Array.isArray(source.trash) || source.trash.length !== sanitized.trash.length) return false
+  if (!Array.isArray(source.loops) || source.loops.length !== sanitized.loops.length) return false
   return true
 }

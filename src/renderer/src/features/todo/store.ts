@@ -3,6 +3,7 @@ import { sanitizeExternalUrl } from '@shared/links'
 import {
   TODO_TRASH_MAX_ENTRIES,
   createTodoId,
+  createTodoLoop,
   defaultTodoFilterState,
   isTodoDueToday,
   isTodoGroup,
@@ -12,22 +13,27 @@ import {
   isValidDueDate,
   localDateISO,
   localDateOffset,
+  patchTodoLoop,
   pruneTodoTrash,
   sanitizeTagIds,
   sanitizeTodoFilter,
   sanitizeTodoTagTemplate,
   type NewProjectInput,
   type NewTodoInput,
+  type NewTodoLoopInput,
   type TodoFilterState,
   type TodoNode,
   type TodoPatch,
   type TodoProject,
   type TodoProjectPatch,
   type TodoCollection,
+  type TodoLoop,
+  type TodoLoopPatch,
   type TodoTagTemplate,
   type TodoTask,
   type TodoTrashEntry
 } from './model'
+import { planTodoLoopRefresh } from './loop'
 import {
   BUILTIN_TAG_TEMPLATE_ID,
   allTagTemplates as combineTagTemplates,
@@ -52,6 +58,7 @@ export interface TodoState {
   tagTemplates: TodoTagTemplate[]
   lastTagTemplateId: string
   trash: TodoTrashEntry[]
+  loops: TodoLoop[]
   activeProjectId: string | null
   showArchivedProjects: boolean
   loaded: boolean
@@ -92,6 +99,7 @@ const state = reactive<TodoState>({
   tagTemplates: [],
   lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
   trash: [],
+  loops: [],
   activeProjectId: null,
   showArchivedProjects: false,
   loaded: false,
@@ -280,6 +288,7 @@ let hydration: Promise<void> | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let saving = false
 let saveQueued = false
+let loopClock: ReturnType<typeof setInterval> | null = null
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown document error'
@@ -311,7 +320,8 @@ async function persist(): Promise<void> {
       state.filter,
       state.tagTemplates,
       state.lastTagTemplateId,
-      state.trash
+      state.trash,
+      state.loops
     )
     state.lastSavedAt = updatedAt
     state.error = null
@@ -344,6 +354,7 @@ export function hydrateTodoStore(): Promise<void> {
       const nextTrash = pruneTodoTrash(document.trash)
       trashPruned = nextTrash.length !== document.trash.length
       state.trash = nextTrash
+      state.loops = document.loops
       undoState.value = null
       const hasActiveProject = document.projects.some((project) => !project.archivedAt)
       const hasArchivedProject = document.projects.some((project) => Boolean(project.archivedAt))
@@ -362,6 +373,7 @@ export function hydrateTodoStore(): Promise<void> {
       state.tagTemplates = []
       state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
       state.trash = []
+      state.loops = []
       undoState.value = null
       state.activeProjectId = null
       state.showArchivedProjects = false
@@ -370,6 +382,7 @@ export function hydrateTodoStore(): Promise<void> {
       state.loading = false
       state.loaded = true
       if (trashPruned) scheduleSave()
+      refreshTodoLoops()
     }
   })()
   return hydration
@@ -409,6 +422,7 @@ export async function reloadTodoStore(): Promise<void> {
   state.tagTemplates = []
   state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
   state.trash = []
+  state.loops = []
   undoState.value = null
   state.activeProjectId = null
   state.showArchivedProjects = false
@@ -719,6 +733,9 @@ export function removeProject(id: string): boolean {
   // The trash belongs to the project: removing the project would make every
   // snapshot unrestorable, so its entries are dropped with it.
   state.trash = state.trash.filter((entry) => entry.projectId !== id)
+  // A LOOP must always point at a live Project; its generated Tasks are removed
+  // with the Project, but the template itself cannot survive without a target.
+  state.loops = state.loops.filter((loop) => loop.projectId !== id)
   if (
     undoState.value &&
     undoState.value.entryIds.some((entryId) => !state.trash.some((entry) => entry.id === entryId))
@@ -808,7 +825,8 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
       createdDate: localDateISO(nowDate),
       completedDate: null,
-      completedAt: null
+      completedAt: null,
+      loopTemplateId: input.loopTemplateId ? input.loopTemplateId.slice(0, 120) : null
     }
   }
 
@@ -874,6 +892,119 @@ export function setTaskTags(id: string, tagIds: readonly string[]): boolean {
   node.updatedAt = new Date().toISOString()
   scheduleSave()
   return true
+}
+
+function resolveLoopParentId(projectId: string, parentId: string | null): string | null {
+  if (!parentId) return null
+  const parent = nodeById.value.get(parentId)
+  return parent && isTodoGroup(parent) && parent.projectId === projectId ? parent.id : null
+}
+
+export function loopOpenTaskCount(loopId: string): number {
+  return state.items.reduce(
+    (count, node) =>
+      isTodoTask(node) && node.loopTemplateId === loopId && node.status === 'open'
+        ? count + 1
+        : count,
+    0
+  )
+}
+
+/**
+ * Evaluates every LOOP template once per local day. At most one Task is
+ * generated per template: it is skipped while an open generated instance
+ * exists, and a multi-day gap only backfills the latest occurrence.
+ */
+export function refreshTodoLoops(today = localDateISO()): number {
+  if (!state.loaded) return 0
+  let generated = 0
+  let changed = false
+  const now = new Date().toISOString()
+
+  for (const loop of state.loops) {
+    if (loop.lastCheckedOn === today) continue
+    changed = true
+
+    const project = projectById.value.get(loop.projectId)
+    if (!project || project.archivedAt) {
+      loop.lastCheckedOn = today
+      loop.updatedAt = now
+      continue
+    }
+
+    // Plan against the stored check date; only write today's stamp afterwards.
+    const hasOpen = loopOpenTaskCount(loop.id) > 0
+    const plan = planTodoLoopRefresh(loop, today, hasOpen)
+    loop.lastCheckedOn = plan.lastCheckedOn
+    loop.updatedAt = now
+    if (!plan.occurrence) continue
+
+    const created = createNode({
+      type: 'task',
+      projectId: loop.projectId,
+      parentId: resolveLoopParentId(loop.projectId, loop.parentId),
+      title: loop.title,
+      notes: loop.notes,
+      priority: loop.priority,
+      tagIds: [...loop.tagIds],
+      dueDate: plan.occurrence,
+      loopTemplateId: loop.id
+    })
+    if (!created) continue
+    loop.lastGeneratedOn = plan.lastGeneratedOn
+    generated += 1
+  }
+
+  if (changed) scheduleSave()
+  return generated
+}
+
+export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
+  if (!state.loaded) return null
+  const project = projectById.value.get(input.projectId)
+  if (!project || project.archivedAt) return null
+
+  const loop = createTodoLoop(input)
+  if (!loop) return null
+  loop.parentId = resolveLoopParentId(loop.projectId, loop.parentId)
+  loop.tagIds = sanitizeTagIds(loop.tagIds, knownTagIds.value)
+  state.loops.push(loop)
+  refreshTodoLoops()
+  scheduleSave()
+  return loop
+}
+
+export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
+  const index = state.loops.findIndex((loop) => loop.id === id)
+  if (index < 0) return false
+  const next = patchTodoLoop(state.loops[index], patch)
+  if (!next) return false
+  // Editing a paused template whose Project is archived stays allowed; the
+  // generator itself skips archived targets.
+  if (!projectById.value.has(next.projectId)) return false
+  next.parentId = resolveLoopParentId(next.projectId, next.parentId)
+  next.tagIds = sanitizeTagIds(next.tagIds, knownTagIds.value)
+  state.loops[index] = next
+  refreshTodoLoops()
+  scheduleSave()
+  return true
+}
+
+/** Removing a template never removes Tasks it already generated. */
+export function deleteLoop(id: string): boolean {
+  const index = state.loops.findIndex((loop) => loop.id === id)
+  if (index < 0) return false
+  state.loops.splice(index, 1)
+  scheduleSave()
+  return true
+}
+
+export function startTodoLoopClock(): void {
+  if (loopClock) return
+  loopClock = setInterval(() => {
+    if (!state.loaded) return
+    refreshTodoLoops()
+  }, 60_000)
 }
 
 export function toggleTask(id: string): boolean {
@@ -1225,6 +1356,11 @@ export function useTodoStore(): {
   taskNodes: typeof taskNodes
   createNode: typeof createNode
   updateNode: typeof updateNode
+  createLoop: typeof createLoop
+  updateLoop: typeof updateLoop
+  deleteLoop: typeof deleteLoop
+  refreshTodoLoops: typeof refreshTodoLoops
+  loopOpenTaskCount: typeof loopOpenTaskCount
   toggleTask: typeof toggleTask
   removeNode: typeof removeNode
   clearCompletedTasks: typeof clearCompletedTasks
@@ -1291,6 +1427,11 @@ export function useTodoStore(): {
     taskNodes,
     createNode,
     updateNode,
+    createLoop,
+    updateLoop,
+    deleteLoop,
+    refreshTodoLoops,
+    loopOpenTaskCount,
     toggleTask,
     removeNode,
     clearCompletedTasks,

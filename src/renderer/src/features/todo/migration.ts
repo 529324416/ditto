@@ -325,6 +325,20 @@ function migrateV16ToV17(data: unknown): unknown {
   }
 }
 
+// Schema 18 adds recurring-task templates and the Task → template reference used
+// by the LOOP view. Existing documents start with no templates and no source id.
+function migrateV17ToV18(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  return {
+    ...source,
+    loops: Array.isArray(source.loops) ? source.loops : [],
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, loopTemplateId: null }
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -344,7 +358,8 @@ registerModuleMigration({
     { from: 13, to: 14, migrate: migrateV13ToV14 },
     { from: 14, to: 15, migrate: migrateV14ToV15 },
     { from: 15, to: 16, migrate: migrateV15ToV16 },
-    { from: 16, to: 17, migrate: migrateV16ToV17 }
+    { from: 16, to: 17, migrate: migrateV16ToV17 },
+    { from: 17, to: 18, migrate: migrateV17ToV18 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

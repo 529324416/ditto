@@ -37,6 +37,7 @@ import TodoTagStrip from './TodoTagStrip.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoKanbanView from './TodoKanbanView.vue'
 import TodoLinkChip from './TodoLinkChip.vue'
+import TodoLoopView from './TodoLoopView.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
 import TodoProjectRail from './TodoProjectRail.vue'
 import TodoProjectHealthPanel from './TodoProjectHealthPanel.vue'
@@ -846,6 +847,7 @@ function openCompletedDay(date: string): void {
       @open-task="openTaskFromMode"
       @add-task="openKanbanAdd"
     />
+    <TodoLoopView v-else-if="mode === 'loop'" variant="business" />
 
     <TodoTaskModal
       :open="modalOpen"

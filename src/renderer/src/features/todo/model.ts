@@ -10,7 +10,9 @@ import {
 } from './tag-templates'
 
 export const TODO_DOCUMENT_KEY = 'todos'
-export const TODO_SCHEMA_VERSION = 17
+// Schema 18 adds recurring-task templates (`loops`) and the Task → template
+// reference used to keep at most one open generated instance per template.
+export const TODO_SCHEMA_VERSION = 18
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -76,6 +78,64 @@ export interface TodoTagTemplate {
   items: TodoTag[]
 }
 
+export type TodoLoopFrequency = 'daily' | 'weekly' | 'monthly'
+
+export const TODO_LOOP_WEEKDAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
+
+export interface TodoLoop {
+  id: string
+  title: string
+  notes: string
+  priority: TodoPriority
+  tagIds: string[]
+  projectId: string
+  /** Target TaskGroup; `null` creates at the Project root. */
+  parentId: string | null
+  frequency: TodoLoopFrequency
+  /** Every N days / weeks / months; always >= 1. */
+  interval: number
+  /** ISO weekdays (1 = Monday … 7 = Sunday) for weekly templates. */
+  weekdays: number[]
+  /** Day of month (1–31) for monthly templates; short months are skipped. */
+  monthDay: number | null
+  /** First local date that may generate an occurrence. */
+  startDate: string
+  /** Last occurrence date for which a Task was generated. */
+  lastGeneratedOn: string | null
+  /** Last local date this template was evaluated. */
+  lastCheckedOn: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface NewTodoLoopInput {
+  title: string
+  notes?: string
+  priority?: TodoPriority
+  tagIds?: string[]
+  projectId: string
+  parentId?: string | null
+  frequency: TodoLoopFrequency
+  interval?: number
+  weekdays?: number[]
+  monthDay?: number | null
+  startDate?: string
+}
+
+export interface TodoLoopPatch {
+  title?: string
+  notes?: string
+  priority?: TodoPriority
+  tagIds?: string[]
+  projectId?: string
+  parentId?: string | null
+  frequency?: TodoLoopFrequency
+  interval?: number
+  weekdays?: number[]
+  monthDay?: number | null
+  startDate?: string
+}
+
 export interface TodoNodeBase {
   id: string
   projectId: string
@@ -99,6 +159,8 @@ export interface TodoTask extends TodoNodeBase {
   createdDate: string
   completedDate: string | null
   completedAt: string | null
+  /** Source LOOP template for generated Tasks; stays after the template is deleted. */
+  loopTemplateId: string | null
 }
 
 export interface TodoGroup extends TodoNodeBase {
@@ -133,6 +195,8 @@ export interface TodoDocument {
   lastTagTemplateId: string
   /** Soft-deleted nodes, most recent first. */
   trash: TodoTrashEntry[]
+  /** Recurring-task templates, in creation order. */
+  loops: TodoLoop[]
 }
 
 export interface NewProjectInput {
@@ -163,6 +227,7 @@ export interface NewTodoInput {
   link?: string | null
   dueStartDate?: string | null
   dueDate?: string | null
+  loopTemplateId?: string | null
 }
 
 export interface TodoPatch {
@@ -276,7 +341,8 @@ export function createEmptyTodoDocument(): TodoDocument {
     filter: defaultTodoFilterState(),
     tagTemplates: [],
     lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
-    trash: []
+    trash: [],
+    loops: []
   }
 }
 
@@ -491,6 +557,135 @@ export function sanitizeTodoTagTemplates(raw: unknown): TodoTagTemplate[] {
   return result
 }
 
+const LOOP_INTERVAL_LIMITS: Record<TodoLoopFrequency, number> = {
+  daily: 365,
+  weekly: 52,
+  monthly: 24
+}
+
+export function isTodoLoopFrequency(value: unknown): value is TodoLoopFrequency {
+  return value === 'daily' || value === 'weekly' || value === 'monthly'
+}
+
+/** ISO weekday for a calendar date: Monday = 1 … Sunday = 7. */
+export function todoWeekday(date: string): number {
+  if (!isValidDueDate(date)) return 1
+  const [year, month, day] = date.split('-').map(Number)
+  const weekday = new Date(year, month - 1, day).getDay()
+  return weekday === 0 ? 7 : weekday
+}
+
+function sanitizeLoopWeekdays(raw: unknown, startDate: string): number[] {
+  const source = Array.isArray(raw) ? raw : []
+  const seen = new Set<number>()
+  const result: number[] = []
+  for (const value of source) {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 7) continue
+    if (seen.has(value)) continue
+    seen.add(value)
+    result.push(value)
+  }
+  result.sort((a, b) => a - b)
+  return result.length > 0 ? result : [todoWeekday(startDate)]
+}
+
+export function sanitizeTodoLoop(
+  raw: unknown,
+  validTagIds?: ReadonlySet<string>
+): TodoLoop | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const title = typeof value.title === 'string' ? value.title.trim() : ''
+  if (!title) return null
+  const projectId =
+    typeof value.projectId === 'string' && value.projectId.length > 0
+      ? value.projectId.slice(0, 120)
+      : ''
+  if (!projectId) return null
+
+  const frequency: TodoLoopFrequency = isTodoLoopFrequency(value.frequency)
+    ? value.frequency
+    : 'daily'
+  const startDate = isValidDueDate(value.startDate) ? value.startDate : localDateISO()
+  const rawInterval =
+    typeof value.interval === 'number' && Number.isFinite(value.interval)
+      ? Math.round(value.interval)
+      : 1
+  const interval = Math.max(1, Math.min(LOOP_INTERVAL_LIMITS[frequency], rawInterval))
+  const monthDay =
+    frequency === 'monthly'
+      ? typeof value.monthDay === 'number' &&
+        Number.isInteger(value.monthDay) &&
+        value.monthDay >= 1 &&
+        value.monthDay <= 31
+        ? value.monthDay
+        : Number(startDate.slice(8, 10))
+      : null
+  const now = new Date().toISOString()
+
+  return {
+    id:
+      typeof value.id === 'string' && value.id.length > 0
+        ? value.id.slice(0, 120)
+        : createTodoId(),
+    title: title.slice(0, 200),
+    notes: typeof value.notes === 'string' ? value.notes.slice(0, 4000) : '',
+    priority: isTodoPriority(value.priority) ? value.priority : 'normal',
+    tagIds: sanitizeTagIds(value.tagIds, validTagIds),
+    projectId,
+    parentId:
+      typeof value.parentId === 'string' && value.parentId.length > 0
+        ? value.parentId.slice(0, 120)
+        : null,
+    frequency,
+    interval,
+    weekdays: frequency === 'weekly' ? sanitizeLoopWeekdays(value.weekdays, startDate) : [],
+    monthDay,
+    startDate,
+    lastGeneratedOn: isValidDueDate(value.lastGeneratedOn) ? value.lastGeneratedOn : null,
+    lastCheckedOn: isValidDueDate(value.lastCheckedOn) ? value.lastCheckedOn : null,
+    createdAt: validTimestamp(value.createdAt) ?? now,
+    updatedAt: validTimestamp(value.updatedAt) ?? now
+  }
+}
+
+export function sanitizeTodoLoops(
+  raw: unknown,
+  validTagIds?: ReadonlySet<string>
+): TodoLoop[] {
+  const list = Array.isArray(raw) ? raw : []
+  const result: TodoLoop[] = []
+  const seen = new Set<string>()
+  for (const entry of list) {
+    const loop = sanitizeTodoLoop(entry, validTagIds)
+    if (!loop || seen.has(loop.id)) continue
+    seen.add(loop.id)
+    result.push(loop)
+    if (result.length >= 200) break
+  }
+  return result
+}
+
+export function createTodoLoop(input: NewTodoLoopInput): TodoLoop | null {
+  const now = new Date().toISOString()
+  return sanitizeTodoLoop({
+    ...input,
+    id: createTodoId(),
+    lastGeneratedOn: null,
+    lastCheckedOn: null,
+    createdAt: now,
+    updatedAt: now
+  })
+}
+
+export function patchTodoLoop(loop: TodoLoop, patch: TodoLoopPatch): TodoLoop | null {
+  return sanitizeTodoLoop({
+    ...loop,
+    ...patch,
+    updatedAt: new Date().toISOString()
+  })
+}
+
 export function sanitizeTodoFilter(
   raw: unknown,
   validTagIds?: ReadonlySet<string>
@@ -667,6 +862,20 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
       ? source.lastTagTemplateId
       : BUILTIN_TAG_TEMPLATE_ID
 
+  // LOOP templates may only target a live Project. A stale TaskGroup reference
+  // falls back to the Project root instead of dropping the template.
+  const loops: TodoLoop[] = []
+  for (const loop of sanitizeTodoLoops(source.loops, knownTagIds)) {
+    if (!projectIds.has(loop.projectId)) continue
+    if (loop.parentId) {
+      const parent = byId.get(loop.parentId)
+      if (!parent || parent.type !== 'group' || parent.projectId !== loop.projectId) {
+        loop.parentId = null
+      }
+    }
+    loops.push(loop)
+  }
+
   return {
     projects,
     collections,
@@ -674,7 +883,8 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     filter: sanitizeTodoFilter(source.filter, knownTagIds),
     tagTemplates,
     lastTagTemplateId,
-    trash: sanitizeTodoTrash(source.trash, projects, knownTagIds, nodeIds)
+    trash: sanitizeTodoTrash(source.trash, projects, knownTagIds, nodeIds),
+    loops
   }
 }
 
@@ -751,7 +961,11 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     dueDate: isValidDueDate(value.dueDate) ? value.dueDate : null,
     createdDate,
     completedDate,
-    completedAt
+    completedAt,
+    loopTemplateId:
+      typeof value.loopTemplateId === 'string' && value.loopTemplateId.length > 0
+        ? value.loopTemplateId.slice(0, 120)
+        : null
   }
 }
 

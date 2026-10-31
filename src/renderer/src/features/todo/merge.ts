@@ -65,6 +65,9 @@ export function mergeTodoDocuments(
   const idMap = new Map<string, string>()
   for (const node of incomingDoc.items) idMap.set(node.id, createTodoId())
 
+  const loopIdMap = new Map<string, string>()
+  for (const loop of incomingDoc.loops) loopIdMap.set(loop.id, createTodoId())
+
   const imported = incomingDoc.items.flatMap((node) => {
     const projectId = projectIdMap.get(node.projectId)
     if (!projectId) return []
@@ -75,8 +78,27 @@ export function mergeTodoDocuments(
         projectId,
         parentId: node.parentId ? (idMap.get(node.parentId) ?? null) : null,
         ...(node.type === 'task'
-          ? { tagIds: node.tagIds.map((tagId) => tagIdMap.get(tagId) ?? tagId) }
+          ? {
+              tagIds: node.tagIds.map((tagId) => tagIdMap.get(tagId) ?? tagId),
+              loopTemplateId: node.loopTemplateId
+                ? (loopIdMap.get(node.loopTemplateId) ?? null)
+                : null
+            }
           : {})
+      }
+    ]
+  })
+
+  const importedLoops = incomingDoc.loops.flatMap((loop) => {
+    const projectId = projectIdMap.get(loop.projectId)
+    if (!projectId) return []
+    return [
+      {
+        ...loop,
+        id: loopIdMap.get(loop.id) ?? createTodoId(),
+        projectId,
+        parentId: loop.parentId ? (idMap.get(loop.parentId) ?? null) : null,
+        tagIds: loop.tagIds.map((tagId) => tagIdMap.get(tagId) ?? tagId)
       }
     ]
   })
@@ -90,7 +112,8 @@ export function mergeTodoDocuments(
     lastTagTemplateId: currentDoc.lastTagTemplateId,
     // The recycle bin is local history, not module content: a merge keeps the
     // current workspace's trash and never imports another workspace's deletes.
-    trash: currentDoc.trash
+    trash: currentDoc.trash,
+    loops: [...currentDoc.loops, ...importedLoops]
   })
 }
 

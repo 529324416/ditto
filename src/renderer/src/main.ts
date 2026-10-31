@@ -20,7 +20,12 @@ import '@renderer/themes/ledger-ui.css'
 import App from './App.vue'
 import router from './router'
 import { hydrateAppearance } from './stores/appearance'
-import { hydrateTodoStore, flushTodoStore, reloadTodoStore } from './features/todo/store'
+import {
+  hydrateTodoStore,
+  flushTodoStore,
+  reloadTodoStore,
+  startTodoLoopClock
+} from './features/todo/store'
 import { startTodoHealthClock } from './features/todo/health/store'
 import { startWorkerRuntime } from './workers/runtime'
 import { startNoticeBridge } from './stores/notices'
@@ -46,6 +51,7 @@ async function bootstrap(): Promise<void> {
   await hydrateWorkspaceStore()
   await hydrateTodoStore()
   startTodoHealthClock()
+  startTodoLoopClock()
   startNoticeBridge()
 
   const app = createApp(App)

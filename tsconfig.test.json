@@ -24,6 +24,7 @@
     "src/renderer/src/features/todo/stats.ts",
     "src/renderer/src/features/todo/focus.ts",
     "src/renderer/src/features/todo/kanban.ts",
+    "src/renderer/src/features/todo/loop.ts",
     "src/renderer/src/features/todo/gantt.ts",
     "src/renderer/src/features/todo/calendar.ts",
     "src/renderer/src/features/todo/migration.ts",
