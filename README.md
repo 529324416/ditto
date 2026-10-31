@@ -215,18 +215,19 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 旧 schema 的 TODO 数据迁移后统一进入一个普通 Project（不承诺恢复旧结构）
 - 点击 `NEW TASK` / `NEW NODE` 打开 Modal；至少填写标题，Enter 添加，Esc 退出
 - Modal 顶部可在 `TASK` / `TASK GROUP` 之间切换；Task 有优先级与截止日期，TaskGroup 只有标题、备注和子节点
-- 新建 Task 若会被优先级 / 文本筛选隐藏，会自动清空筛选并滚动到新行；新建 TaskGroup 不受筛选影响，保持当前筛选
+- 新建 Task 若会被优先级 / 文本筛选隐藏，会自动清空筛选并滚动到新行；新建 TaskGroup 保持当前筛选，并自动打开 `SHOW FINISHED` 让空的 Group 立即可见
 - 从 Group 属性栏的 `ADD SUBTASK` 打开子级 Modal，type 仍可切换，因此 TaskGroup 可以继续嵌套 TaskGroup
 - Modal 新增 `PROJECT` 与 `TASK GROUP` 两个下拉：TaskGroup 按项目层级扁平为 `A/A1` 路径；EDIT 的 `NEW TASK` 固定 Project、TaskGroup 可选，`ADD SUBTASK` 两者固定，KANBAN 的新增入口两者都可编辑
 - 点击 Group 行会选中它并展开/折叠；折叠后子节点隐藏，Group 行保留类型标记和叶子任务总数；筛选生效时仍可手动折叠（改筛选会先统一展开一次）
 - Group 行不再显示文件夹图标，改用整行强调底色 + 主题色标题 + `GROUP` 标记来区分
-- Group 内的叶子任务全部完成时，Group 行显示实心圆 + `√` 的完成标记；空 Group 不显示
+- Group 内的叶子任务全部完成时，Group 行显示实心圆 + `√` 的完成标记；空 Group 在 `SHOW FINISHED` 打开时显示
+- 默认隐藏内部任务全部完成或为空的 TaskGroup；筛选栏 `SHOW FINISHED` / `HIDE FINISHED` 可以切换显示。`DONE` 筛选与完成日视图仍会显示已完成的 Group；新建空 TaskGroup 会自动打开该开关
 - Group 只负责结构，不写入也不派生完成状态；没有完成 checkbox，也没有 priority / dueDate
 - 拖拽行可排序；拖到 Group 中部进入该 Group，拖到行上/下边缘做前后排序，拖到根投放区移出 Group
 - 列表超过一屏时，把行拖到列表上下边缘会自动滚动，长列表可以一次拖到任意位置；根投放区是悬浮层，拖拽开始不会改变列表高度
 - Group 不能被拖进自己的后代；拖拽只改 `parentId` 和兄弟顺序，子树会跟随移动
 - 拖出 Group 后节点成为根任务；拖入 Group 后归入该 Group 的分支
-- 筛选栏：字符串、完成状态、优先级与 tag 可组合过滤；TaskGroup 不受 `ALL` / `OPEN` / `DONE` 状态筛选影响、始终显示，任务级筛选仍会修剪不匹配的 Group
+- 筛选栏：字符串、完成状态、优先级与 tag 可组合过滤；TaskGroup 不受 `ALL` / `OPEN` / `DONE` 的任务状态修剪，但默认隐藏空 Group 和全部完成的 Group，任务级筛选仍会修剪不匹配的 Group
 - Filter 下拉改为主题内自定义深色菜单，选项更大；筛选状态写入 `todos.json` 根部并在重启后恢复；右侧 `FILTER STATE` 面板提供 `REFRESH` 重置
 - 任务行在 NOTES 非空时显示一行灰色小字备注预览，最长 160 字符，超出显示省略号
 - 选中具体 Task / TaskGroup 时右侧只保留属性编辑器，隐藏 `FILTER STATE` 与 `LOCAL PROGRESS`，避免页面和右侧栏过长
@@ -442,7 +443,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v20 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、TaskGroup 空 / 全部完成隐藏与 SHOW FINISHED 规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v20 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
 - `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Ledger 的全量截图（Dashboard + 六种 Tasks 模式），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查四主题截图。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除。当前共 81 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。

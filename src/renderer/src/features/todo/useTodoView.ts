@@ -16,6 +16,7 @@ import {
 } from './model'
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
+import { todoGroupIsHidden } from './group-visibility'
 import { openExternalUrl } from '@renderer/tools/external'
 
 export type TodoFilter = TodoStatusFilter
@@ -82,6 +83,8 @@ export function useTodoView() {
   const dropTarget = ref<TodoDropTarget | null>(null)
   /** Ephemeral completion-day filter set by the heatmap; never persisted. */
   const completedOn = ref<string | null>(null)
+  /** Session-only visibility for empty / fully completed TaskGroups. */
+  const showFinishedGroups = ref(false)
   let draftNodeId: string | null = null
 
   const draft = reactive({
@@ -173,6 +176,20 @@ export function useTodoView() {
       const childResults = (children.get(node.id) ?? [])
         .map((child) => build(child, ignoreQueryForChildren))
         .filter((child): child is FilteredNode => Boolean(child))
+
+      // Finished and empty groups are structural noise by default. The DONE
+      // filter and the completed-day view are explicit requests to inspect
+      // completed work, so their groups stay visible even when all tasks are
+      // done; empty groups need the toggle in every view.
+      if (
+        todoGroupIsHidden(groupStats.get(node.id), {
+          status: filter.value,
+          showFinished: showFinishedGroups.value,
+          completedDay: completedOn.value
+        })
+      ) {
+        return null
+      }
 
       if (hasPriorityFilter && childResults.length === 0) return null
       if (hasTagFilter && childResults.length === 0) return null
@@ -305,6 +322,10 @@ export function useTodoView() {
   function resetView(): void {
     completedOn.value = null
     store.resetFilter()
+  }
+
+  function toggleShowFinishedGroups(): void {
+    showFinishedGroups.value = !showFinishedGroups.value
   }
 
   function clearCompletedDay(): void {
@@ -523,6 +544,9 @@ export function useTodoView() {
     // A Kanban create may target another Project. Keep the active EDIT view
     // untouched in that case; the shared board recomputes from the store.
     if (node.projectId !== store.activeProject.value?.id) return true
+    // A brand-new TaskGroup is empty, so it would be hidden by default. Turn
+    // the visibility switch on so the new group is immediately visible.
+    if (isTodoGroup(node)) showFinishedGroups.value = true
     // The status filter never hides a group, so only a new Task can be invisible
     // here (priority / text filter). Groups keep the user's filter untouched; a
     // hidden Task clears the filter as a last resort.
@@ -679,6 +703,8 @@ export function useTodoView() {
     tagFilterLabel,
     tagTemplates: store.tagTemplates,
     filtersActive,
+    showFinishedGroups,
+    toggleShowFinishedGroups,
     completedOn,
     dateFocusActive,
     dateFocusCount,

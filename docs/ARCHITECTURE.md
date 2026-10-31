@@ -1274,10 +1274,14 @@ Filtering:
 - tags: multi-select across all templates; `ANY` matches at least one selected tag and `ALL` requires
   every selected tag. The selected ids and match mode live in the persisted document filter. Groups
   are pruned when no descendant Task matches, exactly like the priority filter.
-- TaskGroups are never hidden by the status filter: an empty group, a group with open tasks and a
-  fully completed group all stay in the list. Only the task-level filters (priority, tags, text
-  search) prune a group, and only when neither the group itself nor a descendant matches.
-- a group whose leaf tasks are all done keeps its row and shows the solid check marker
+- TaskGroups are not pruned by task status, but empty groups and groups whose leaf Tasks are all
+  done are hidden by default (`features/todo/group-visibility.ts`). `SHOW FINISHED` / `HIDE FINISHED`
+  in the toolbar toggles them back in; the state is session-only.
+- the DONE filter and the completed-day view explicitly ask for completed work, so fully completed
+  groups stay visible there; empty groups still require the toggle in every view
+- task-level filters (priority, tags, text search) still prune a group when neither the group title
+  nor a descendant matches
+- a group whose leaf tasks are all done keeps its row and shows the solid check marker when visible
 - changing a filter expands every Group once (`expandAllGroups`), so matches are visible immediately;
   after that a Group can still be collapsed manually while the filter stays active
 - filter state lives at the document root as `filter: { status, priority, query, tags, tagMatch }`
@@ -1296,9 +1300,9 @@ Creation:
 - the modal can switch between `TASK` and `TASK GROUP`
 - `ADD SUBTASK` opens the same modal with the selected group as parent
 - Enter submits; Esc closes; title is required
-- a new TaskGroup is never hidden by a status filter, so it appears without touching the current
-  filter; a new Task that a priority / text filter would hide clears the filter and both kinds
-  scroll themselves into view, so creation never looks like a failure
+- a new empty TaskGroup turns `SHOW FINISHED` on so it appears without touching the current filter;
+  a new Task that a priority / text filter would hide clears the filter and both kinds scroll
+  themselves into view, so creation never looks like a failure
 - archived Projects hide the creation actions and reject node mutations in the store
 
 ## Tool layer
@@ -1492,7 +1496,8 @@ Unit tests:
   window-state sanitization/clamping, Collection sanitization/bindings, tag filter validation, tag
   template/tag sanitization, task tag sanitization, trash entry sanitization and retention pruning,
   completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar
-  month grids and counts, the v1→v20 migration chain, LOOP recurrence / refresh / enabled /
+  month grids and counts, TaskGroup empty / finished visibility, the v1→v20 migration chain,
+  LOOP recurrence / refresh / enabled /
   completion retirement / sanitize rules, the
   SVG icon sanitizer (scripts, event
   handlers, external refs, malformed markup, size limits) and TODO module merge

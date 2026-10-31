@@ -60,6 +60,8 @@ const {
   tagFilterLabel,
   tagTemplates,
   filtersActive,
+  showFinishedGroups,
+  toggleShowFinishedGroups,
   completedOn,
   dateFocusActive,
   dateFocusCount,
@@ -341,6 +343,21 @@ function openCompletedDay(date: string): void {
               DONE <span>{{ stats.done }}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            class="todo-filter-reset todo-groups-toggle"
+            :class="{ 'is-active': showFinishedGroups }"
+            :aria-pressed="showFinishedGroups"
+            :title="
+              showFinishedGroups
+                ? 'Hide empty and fully completed TaskGroups'
+                : 'Show empty and fully completed TaskGroups'
+            "
+            @click="toggleShowFinishedGroups"
+          >
+            {{ showFinishedGroups ? 'HIDE FINISHED' : 'SHOW FINISHED' }}
+          </button>
 
           <TodoFilterSelect
             v-model="priorityFilter"
@@ -1340,6 +1357,10 @@ function openCompletedDay(date: string): void {
 
 .todo-filter-reset:hover {
   color: var(--text);
+}
+
+.todo-groups-toggle.is-active {
+  color: var(--accent);
 }
 
 .todo-trash-open {

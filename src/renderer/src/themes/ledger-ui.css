@@ -248,6 +248,11 @@
   color: var(--text);
 }
 
+:root[data-theme='ledger'] .todo-biz .todo-groups-toggle.is-active {
+  border-color: var(--ld-signal);
+  color: var(--ld-signal);
+}
+
 :root[data-theme='ledger'] .todo-biz .todo-search {
   padding: 0 10px;
 }
