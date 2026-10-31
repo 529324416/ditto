@@ -566,6 +566,10 @@
   box-shadow: var(--hg-shadow-control);
 }
 
+:root[data-theme='hangar'] .todo-filter-reset {
+  padding: 0 12px;
+}
+
 :root[data-theme='hangar'] .todo-trash-open:hover,
 :root[data-theme='hangar'] .todo-filter-reset:hover {
   background: var(--hg-soft-hover);
@@ -592,8 +596,6 @@
 }
 
 :root[data-theme='hangar'] .todo-filter,
-:root[data-theme='hangar'] .filter-select__button,
-:root[data-theme='hangar'] .tag-filter__button,
 :root[data-theme='hangar'] .todo-select__button,
 :root[data-theme='hangar'] .todo-date-picker__button {
   min-height: 32px;
@@ -604,12 +606,31 @@
   box-shadow: var(--hg-shadow-control);
 }
 
-:root[data-theme='hangar'] .filter-select__button:hover,
-:root[data-theme='hangar'] .tag-filter__button:hover,
+:root[data-theme='hangar'] .filter-select,
+:root[data-theme='hangar'] .tag-filter {
+  min-height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .filter-select__button,
+:root[data-theme='hangar'] .tag-filter__button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .filter-select.is-open,
+:root[data-theme='hangar'] .tag-filter.is-open,
+:root[data-theme='hangar'] .filter-select:hover,
+:root[data-theme='hangar'] .tag-filter:hover {
+  box-shadow: var(--hg-shadow-panel);
+}
+
 :root[data-theme='hangar'] .todo-select__button:hover,
 :root[data-theme='hangar'] .todo-date-picker__button:hover,
-:root[data-theme='hangar'] .filter-select__button.is-open,
-:root[data-theme='hangar'] .tag-filter__button.is-open,
 :root[data-theme='hangar'] .todo-select__button.is-open,
 :root[data-theme='hangar'] .todo-date-picker__button.is-open {
   background: var(--hg-soft);
