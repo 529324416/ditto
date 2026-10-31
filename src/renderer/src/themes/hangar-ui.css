@@ -52,7 +52,7 @@
 :root[data-theme='hangar'] .workspace-trigger {
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
@@ -151,7 +151,7 @@
 
 :root[data-theme='hangar'] .theme-panel,
 :root[data-theme='hangar'] .workspace-panel {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-popover);
@@ -262,7 +262,7 @@
 :root[data-theme='hangar'] .mode-switch {
   height: 34px;
   padding: 3px;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
@@ -314,7 +314,7 @@
   --accent-focus: var(--hg-ink);
   --on-accent: var(--hg-paper);
 
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -378,18 +378,16 @@
 :root[data-theme='hangar'] .project-card {
   gap: 5px;
   padding: 9px 10px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: 6px;
   color: var(--text);
 }
 
 :root[data-theme='hangar'] .project-entry:hover .project-card:not(.is-active) {
-  border-color: var(--hg-hair);
   background: var(--hg-soft);
 }
 
 :root[data-theme='hangar'] .project-entry:hover .project-card.is-active {
-  border-color: var(--hg-ink);
   background: var(--hg-ink);
   color: var(--hg-paper);
   box-shadow:
@@ -412,7 +410,6 @@
 }
 
 :root[data-theme='hangar'] .project-card.is-active {
-  border-color: var(--hg-ink);
   background: var(--hg-ink);
   color: var(--hg-paper);
   box-shadow: inset 3px 0 0 var(--hg-accent);
@@ -497,10 +494,11 @@
 
 :root[data-theme='hangar'] .project-rail__toggle {
   height: 30px;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   color: var(--text-muted);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .project-rail__toggle:hover {
@@ -562,9 +560,10 @@
 
 :root[data-theme='hangar'] .todo-trash-open,
 :root[data-theme='hangar'] .todo-filter-reset {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   background: var(--hg-paper);
   color: var(--text-muted);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .todo-trash-open:hover,
@@ -575,10 +574,11 @@
 
 :root[data-theme='hangar'] .todo-search {
   height: 32px;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   color: var(--text-muted);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .todo-search input {
@@ -586,8 +586,9 @@
 }
 
 :root[data-theme='hangar'] .todo-search:focus-within {
-  border-color: var(--hg-accent);
-  box-shadow: 0 0 0 3px var(--hg-accent-soft-strong);
+  box-shadow:
+    0 0 0 3px var(--hg-accent-soft-strong),
+    var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .todo-filter,
@@ -596,10 +597,11 @@
 :root[data-theme='hangar'] .todo-select__button,
 :root[data-theme='hangar'] .todo-date-picker__button {
   min-height: 32px;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   color: var(--text-muted);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .filter-select__button:hover,
@@ -610,16 +612,16 @@
 :root[data-theme='hangar'] .tag-filter__button.is-open,
 :root[data-theme='hangar'] .todo-select__button.is-open,
 :root[data-theme='hangar'] .todo-date-picker__button.is-open {
-  border-color: var(--hg-hair-strong);
   background: var(--hg-soft);
   color: var(--text);
+  box-shadow: var(--hg-shadow-panel);
 }
 
 :root[data-theme='hangar'] .filter-select__menu,
 :root[data-theme='hangar'] .tag-filter__menu,
 :root[data-theme='hangar'] .todo-select__menu,
 :root[data-theme='hangar'] .todo-date-picker__popover {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-popover);
@@ -644,7 +646,7 @@
 /* Task list ---------------------------------------------------------------- */
 
 :root[data-theme='hangar'] .todo-list {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -750,9 +752,35 @@
 }
 
 :root[data-theme='hangar'] .todo-root-drop {
-  border: 1px dashed var(--hg-hair-strong);
+  border: 0;
   border-radius: 6px;
   background: rgb(var(--hg-plate-rgb) / 72%);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-task-dates {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-ghost {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-ghost:hover {
+  color: var(--hg-accent);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-save {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--hg-shadow-control);
 }
 
 /* Side panels -------------------------------------------------------------- */
@@ -764,7 +792,7 @@
 :root[data-theme='hangar'] .completed-task {
   position: relative;
   isolation: auto;
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -872,9 +900,10 @@
 }
 
 :root[data-theme='hangar'] .todo-icon-button {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .todo-progress__bar {
@@ -905,7 +934,7 @@
 }
 
 :root[data-theme='hangar'] .todo-date-focus-banner {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
@@ -954,7 +983,7 @@
 /* Heatmap panels ----------------------------------------------------------- */
 
 :root[data-theme='hangar'] .heatmap:not(.is-bare) {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -996,7 +1025,7 @@
 }
 
 :root[data-theme='hangar'] .kanban-column {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -1064,7 +1093,7 @@
 }
 
 :root[data-theme='hangar'] .kanban-card {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
@@ -1072,7 +1101,6 @@
 }
 
 :root[data-theme='hangar'] .kanban-card:hover {
-  border-color: var(--hg-hair-strong);
   box-shadow: var(--hg-shadow-panel);
 }
 
@@ -1120,7 +1148,7 @@
 /* Stats -------------------------------------------------------------------- */
 
 :root[data-theme='hangar'] .stats-board {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -1305,7 +1333,7 @@
 /* Gantt -------------------------------------------------------------------- */
 
 :root[data-theme='hangar'] .gantt-card {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -1317,19 +1345,34 @@
   background: var(--hg-soft);
 }
 
-:root[data-theme='hangar'] .gantt-toolbar button,
-:root[data-theme='hangar'] .gantt-segment button,
-:root[data-theme='hangar'] .gantt-presets button {
-  border: 1px solid var(--hg-hair);
+:root[data-theme='hangar'] .gantt-segment {
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .gantt-toolbar button,
+:root[data-theme='hangar'] .gantt-presets button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .gantt-segment button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
 }
 
 :root[data-theme='hangar'] .gantt-segment button.is-active,
 :root[data-theme='hangar'] .gantt-presets button.is-active {
-  border-color: var(--hg-accent);
+  border: 0;
   background: var(--hg-accent);
   color: var(--hg-paper);
+  box-shadow: none;
 }
 
 :root[data-theme='hangar'] .gantt-header {
@@ -1372,7 +1415,7 @@
 
 :root[data-theme='hangar'] .calendar-panel,
 :root[data-theme='hangar'] .calendar-detail {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -1385,9 +1428,10 @@
 }
 
 :root[data-theme='hangar'] .calendar-toolbar button {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .calendar-weekdays {
@@ -1455,7 +1499,7 @@
 }
 
 :root[data-theme='hangar'] .calendar-card {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
@@ -1481,7 +1525,7 @@
 :root[data-theme='hangar'] .tag-template-modal,
 :root[data-theme='hangar'] .todo-trash-modal,
 :root[data-theme='hangar'] .collection-modal {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-popover);
@@ -1610,9 +1654,10 @@
 
 :root[data-theme='hangar'] .todo-trash-entry,
 :root[data-theme='hangar'] .collection-list__item {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
 }
 
 /* Focus card / signal-like surfaces in Tasks ------------------------------- */
@@ -1657,7 +1702,7 @@
 
 :root[data-theme='hangar'] .loop-list,
 :root[data-theme='hangar'] .loop-editor {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-panel);
@@ -1690,7 +1735,7 @@
 }
 
 :root[data-theme='hangar'] .loop-new {
-  border: 1px solid rgb(var(--hg-plate-rgb) / 22%);
+  border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--hg-paper);
@@ -1707,19 +1752,17 @@
 }
 
 :root[data-theme='hangar'] .loop-card {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .loop-card:hover {
-  border-color: var(--hg-hair-strong);
   box-shadow: var(--hg-shadow-panel);
 }
 
 :root[data-theme='hangar'] .loop-card.is-active {
-  border-color: var(--hg-accent);
   background: var(--hg-accent-soft);
   box-shadow:
     inset 3px 0 0 var(--hg-accent),
@@ -1731,8 +1774,9 @@
 }
 
 :root[data-theme='hangar'] .loop-card__open {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 4px;
+  background: var(--hg-soft);
   color: var(--text-muted);
 }
 
@@ -1743,8 +1787,7 @@
 }
 
 :root[data-theme='hangar'] .loop-card__open.is-off {
-  border-color: var(--hg-hair);
-  background: transparent;
+  background: var(--hg-soft);
   color: var(--text-faint);
 }
 
@@ -1779,24 +1822,26 @@
 }
 
 :root[data-theme='hangar'] .loop-preview {
-  border: 1px dashed var(--hg-hair-strong);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .loop-frequency button,
 :root[data-theme='hangar'] .loop-weekdays button {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 4px;
   background: var(--hg-paper);
   color: var(--text-muted);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .loop-frequency button.is-active,
 :root[data-theme='hangar'] .loop-weekdays button.is-active {
-  border-color: var(--hg-accent);
   background: var(--hg-accent);
   color: var(--hg-paper);
+  box-shadow: none;
 }
 
 :root[data-theme='hangar'] .loop-editor__foot {
@@ -1804,31 +1849,33 @@
 }
 
 :root[data-theme='hangar'] .loop-save {
-  border: 1px solid var(--hg-accent);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-accent);
   color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .loop-save:hover {
-  border-color: var(--hg-accent-hover);
   background: var(--hg-accent-hover);
   color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
 }
 
 :root[data-theme='hangar'] .loop-delete,
 :root[data-theme='hangar'] .loop-cancel {
-  border: 1px solid var(--hg-hair);
+  border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   color: var(--text);
+  box-shadow: var(--hg-shadow-control);
 }
 
 :root[data-theme='hangar'] .loop-delete:hover,
 :root[data-theme='hangar'] .loop-cancel:hover,
 :root[data-theme='hangar'] .loop-delete.is-armed {
-  border-color: var(--hg-accent);
   color: var(--hg-accent);
+  box-shadow: var(--hg-shadow-panel);
 }
 
 /* Legacy shape cleanup: the old Hangar Tasks rules used clipped plates and

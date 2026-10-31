@@ -45,15 +45,17 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
 
 - 结构色：`#ffffff` 纸面 + `#1a1a21` 墨线；灰面 `--hg-gray-85: #d9d9d9`。
 - 唯一强调色：`--hg-accent: #0066ec`（含 hover / soft / soft-strong）；强调只做状态，不做大面积底色。
-- 材质规则：
-  - 面板：白纸面 + 1px `--hg-hair` + **6px** 圆角 + `--hg-shadow-panel` 软阴影。
+- 材质规则（2026-10-31 起明确为“无装饰边框 + 软阴影”）：
+  - 面板：白纸面 + **6px** 圆角 + `--hg-shadow-panel` 软阴影，**不画 1px 外框**；面板之间的层级靠阴影和留白，不靠 outline。
   - 标题条：黑底 `--hg-ink` + 白字；Modal / 面板头部优先用这个结构。
-  - 控件：白底、6px 以内圆角、hairline；focus 用蓝色 `box-shadow: 0 0 0 3px var(--hg-accent-soft-strong)`。
+  - 控件（筛选、分段、按钮、日期）：白底或透明 + 6px 以内圆角 + `--hg-shadow-control`，不画外框；focus 用蓝色 `box-shadow: 0 0 0 3px var(--hg-accent-soft-strong)`。
   - 选中态：浅蓝 `--hg-accent-soft` 底 + 3px 左侧蓝线 + 深色文字；不要黑底反白。
-  - 卡片 / 列表行：6px 圆角、hairline、`--hg-shadow-control`；hover 提升到 panel shadow。
-  - 空状态 / 说明：白底或 `--hg-soft-2`、dashed hairline。
+  - 卡片 / 列表行：6px 圆角 + `--hg-shadow-control`；hover 提升到 panel shadow。列表行之间、Gantt 网格、表格列可以保留结构分隔线，它们不是“面板边框”。
+  - 空状态 / 说明：白底或 `--hg-soft-2`；需要轮廓时用软阴影/浅底色，不用 dashed 或 1px outline。
+  - 例外：Dashboard 的 `HangarPlate` 是装甲板轮廓，1px 描边是它的结构语言；Tasks / Gantt / LOOP 等普通面板不画外框。
 - 常见错误：
   - 只用 token 后仍是 1px 黑框、0 圆角、无阴影 —— 这是 Business 的骨架，不是 Hangar。
+  - 给新面板/新控件加 1px `--hg-hair` 外框；Hangar 的面板与控件应以“白底 + 软阴影”成形。只有结构分隔线、头像/复选框、标签 chip 这类小语义元素可以保留线。
   - 用 `--success` / `--danger` 表达绿 / 红：Hangar 把这两个 token 映射成墨色，健康箭头之类必须改用 `--health-high` / `--health-low`。
   - 把蓝色用于大面积背景，或把黑色结构条误当普通边框。
   - 面向菜单的容器被 `overflow: hidden` 裁掉锚定弹层。
