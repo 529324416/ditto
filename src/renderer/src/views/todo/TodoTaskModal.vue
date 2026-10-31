@@ -10,6 +10,7 @@ import {
 } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoTagPicker from './TodoTagPicker.vue'
+import TodoDependencyPicker from './TodoDependencyPicker.vue'
 
 const props = defineProps<{
   open: boolean
@@ -68,6 +69,7 @@ const nodeType = ref<TodoNodeType>('task')
 const priority = ref<TodoPriority>('normal')
 const dueDate = ref('')
 const selectedTagIds = ref<string[]>([])
+const selectedDependencyIds = ref<string[]>([])
 const error = ref<string | null>(null)
 const titleInput = ref<HTMLInputElement | null>(null)
 const linkInput = ref<HTMLInputElement | null>(null)
@@ -93,6 +95,7 @@ function reset(): void {
   priority.value = 'normal'
   dueDate.value = props.initialDueDate ?? ''
   selectedTagIds.value = []
+  selectedDependencyIds.value = []
   selectedProjectId.value = resolveInitialProject()
   const initialGroupId = props.initialGroupId ?? props.parentId ?? null
   selectedGroupId.value = groupOptions.value.some((option) => option.id === initialGroupId)
@@ -113,6 +116,7 @@ watch(
 
 watch(selectedProjectId, () => {
   selectedTagIds.value = []
+  selectedDependencyIds.value = []
   if (
     selectedGroupId.value &&
     !groupOptions.value.some((option) => option.id === selectedGroupId.value)
@@ -166,6 +170,7 @@ function submit(): void {
     input.link = normalizedLink
     input.dueDate = dueDate.value || null
     input.tagIds = [...selectedTagIds.value]
+    input.dependsOn = [...selectedDependencyIds.value]
   }
 
   emit('create', input)
@@ -359,6 +364,19 @@ onBeforeUnmount(() => {
             <p v-if="!tagOptions.length" class="todo-modal__tag-hint">
               Assign a tag template to this project from the project editor.
             </p>
+          </div>
+
+          <div v-if="nodeType === 'task'" class="todo-modal__field todo-modal__field--full">
+            <span>
+              DEPENDS ON
+              <em>PREREQUISITES · SAME PROJECT · NO CYCLES</em>
+            </span>
+            <TodoDependencyPicker
+              :project-id="selectedProjectId"
+              :owner-task-id="null"
+              v-model="selectedDependencyIds"
+              :variant="variant"
+            />
           </div>
 
           <p v-if="error" class="todo-modal__error">{{ error }}</p>

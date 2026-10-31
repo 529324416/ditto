@@ -36,6 +36,8 @@ const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 const button = ref<HTMLButtonElement | null>(null)
+const popover = ref<HTMLElement | null>(null)
+const position = ref({ top: 0, left: 0 })
 const viewYear = ref(new Date().getFullYear())
 const viewMonth = ref(new Date().getMonth())
 const today = localDateISO()
@@ -94,6 +96,27 @@ function syncView(): void {
 function openPicker(): void {
   syncView()
   open.value = true
+  void nextTick(updatePosition)
+}
+
+function updatePosition(): void {
+  const trigger = button.value
+  if (!trigger) return
+  const rect = trigger.getBoundingClientRect()
+  const width = popover.value?.offsetWidth || 252
+  const height = popover.value?.offsetHeight || 330
+  const margin = 8
+  let left = props.align === 'right' ? rect.right - width : rect.left
+  left = Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - width - margin))
+  let top = rect.bottom + 5
+  if (top + height > window.innerHeight - margin) {
+    top = Math.max(margin, rect.top - height - 5)
+  }
+  position.value = { top, left }
+}
+
+function onViewportChange(): void {
+  if (open.value) updatePosition()
 }
 
 function close(focusTrigger = false): void {
@@ -139,7 +162,9 @@ function clearDate(): void {
 function onDocumentPointerDown(event: PointerEvent): void {
   if (!open.value) return
   const target = event.target
-  if (target instanceof Node && root.value?.contains(target)) return
+  if (target instanceof Node && (root.value?.contains(target) || popover.value?.contains(target))) {
+    return
+  }
   close()
 }
 
@@ -151,10 +176,14 @@ function onKeydown(event: KeyboardEvent): void {
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  window.addEventListener('resize', onViewportChange)
+  window.addEventListener('scroll', onViewportChange, true)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('resize', onViewportChange)
+  window.removeEventListener('scroll', onViewportChange, true)
 })
 </script>
 
@@ -184,12 +213,16 @@ onBeforeUnmount(() => {
       <ChevronDown :size="11" :stroke-width="1.7" />
     </button>
 
-    <div
-      v-if="open"
-      class="todo-date-picker__popover"
-      role="dialog"
-      :aria-label="`${props.label}: ${monthLabel}`"
-    >
+    <Teleport to="body">
+      <div
+        v-if="open"
+        ref="popover"
+        class="todo-date-picker__popover"
+        :style="{ top: `${position.top}px`, left: `${position.left}px` }"
+        role="dialog"
+        :aria-label="`${props.label}: ${monthLabel}`"
+        @keydown="onKeydown"
+      >
       <header class="todo-date-picker__head">
         <button type="button" aria-label="Previous year" @click="shiftYear(-1)">
           <ChevronsLeft :size="13" :stroke-width="1.6" />
@@ -235,7 +268,8 @@ onBeforeUnmount(() => {
           <button type="button" @click="chooseToday">TODAY</button>
         </div>
       </footer>
-    </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -248,11 +282,6 @@ onBeforeUnmount(() => {
 
 .todo-date-picker.is-wide {
   width: 100%;
-}
-
-.todo-date-picker.is-align-right .todo-date-picker__popover {
-  right: 0;
-  left: auto;
 }
 
 .todo-date-picker__button {
@@ -298,10 +327,8 @@ onBeforeUnmount(() => {
 }
 
 .todo-date-picker__popover {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  z-index: 130;
+  position: fixed;
+  z-index: 200;
   width: 252px;
   padding: 10px;
   border: 1px solid var(--line-strong);

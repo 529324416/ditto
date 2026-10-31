@@ -7,7 +7,7 @@ type PlateTag = 'div' | 'section' | 'article' | 'aside' | 'header' | 'footer' | 
 const props = withDefaults(
   defineProps<{
     tag?: PlateTag
-    /** Clockwise from top-left: TL, TR, BR, BL. */
+    /** Clockwise from top-left: TL, TR, BR, BL. 0 produces a normal 6px fillet. */
     cuts?: number[]
     /**
      * Mid-edge routing events. `at` is the fixed pixel center measured from
@@ -127,7 +127,7 @@ function buildPlatePath(
   if (width < 4 || height < 4) return ''
 
   const cuts = [0, 1, 2, 3].map((index) =>
-    Math.max(1, Number(cornerCuts[index] ?? 24))
+    Math.max(0, Number(cornerCuts[index] ?? 24))
   )
 
   // Keep two adjacent cuts from overlapping on the same edge.
@@ -139,7 +139,7 @@ function buildPlatePath(
   for (let index = 0; index < 4; index += 1) {
     if (sums[index] > limits[index]) scale = Math.min(scale, (limits[index] - 0.5) / sums[index])
   }
-  const c = cuts.map((value) => Math.max(0.5, value * scale))
+  const c = cuts.map((value) => Math.max(0, value * scale))
 
   // Clockwise vertices: top-left, top-right, right-top, right-bottom,
   // bottom-right, bottom-left, left-bottom, left-top.

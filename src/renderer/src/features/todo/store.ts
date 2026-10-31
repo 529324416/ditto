@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue'
 import { sanitizeExternalUrl } from '@shared/links'
+import { notify } from '@renderer/stores/notices'
 import {
   TODO_TRASH_MAX_ENTRIES,
   createTodoId,
@@ -34,6 +35,13 @@ import {
   type TodoTrashEntry
 } from './model'
 import { planTodoLoopRefresh } from './loop'
+import {
+  dropTodoDependencyReferences,
+  sanitizeTodoDependencies,
+  sanitizeTodoDependencySelection,
+  todoCompletedDependents,
+  todoIncompletePrerequisites
+} from './dependencies'
 import {
   BUILTIN_TAG_TEMPLATE_ID,
   allTagTemplates as combineTagTemplates,
@@ -826,7 +834,17 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       createdDate: localDateISO(nowDate),
       completedDate: null,
       completedAt: null,
-      loopTemplateId: input.loopTemplateId ? input.loopTemplateId.slice(0, 120) : null
+      loopTemplateId: input.loopTemplateId ? input.loopTemplateId.slice(0, 120) : null,
+      dependsOn: sanitizeTodoDependencySelection(
+        input.dependsOn,
+        null,
+        project.id,
+        nodeById.value
+      ),
+      isMilestone: input.isMilestone === true,
+      flowX: null,
+      flowY: null,
+      fixed: false
     }
   }
 
@@ -872,6 +890,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     if (patch.dueDate !== undefined) {
       node.dueDate = isValidDueDate(patch.dueDate) ? patch.dueDate : null
     }
+    if (patch.isMilestone !== undefined) {
+      node.isMilestone = patch.isMilestone === true
+    }
   }
   node.updatedAt = new Date().toISOString()
   scheduleSave()
@@ -898,6 +919,47 @@ function resolveLoopParentId(projectId: string, parentId: string | null): string
   if (!parentId) return null
   const parent = nodeById.value.get(parentId)
   return parent && isTodoGroup(parent) && parent.projectId === projectId ? parent.id : null
+}
+
+/**
+ * Replaces a Task's prerequisite list. The same-project, no-cycle and
+ * no-descendant rules are enforced in the pure dependency helper; completed
+ * Tasks and archived Projects stay read-only.
+ */
+export function setTaskDependencies(id: string, dependencyIds: readonly string[]): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
+  if (node.status === 'done') return false
+  const next = sanitizeTodoDependencySelection(
+    dependencyIds,
+    node,
+    node.projectId,
+    nodeById.value
+  )
+  node.dependsOn = next
+  node.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+/** Persists a FLOW node position without treating a layout move as activity. */
+export function setTaskFlowPosition(id: string, x: number, y: number): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node)) return false
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+  node.flowX = Math.round(Math.min(1_000_000, Math.max(-1_000_000, x)))
+  node.flowY = Math.round(Math.min(1_000_000, Math.max(-1_000_000, y)))
+  scheduleSave()
+  return true
+}
+
+/** FLOW-only lock. Layout state, so it does not touch `updatedAt`. */
+export function setTaskFixed(id: string, fixed: boolean): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node)) return false
+  node.fixed = fixed === true
+  scheduleSave()
+  return true
 }
 
 export function loopOpenTaskCount(loopId: string): number {
@@ -1020,6 +1082,21 @@ export function startTodoLoopClock(): void {
   }, 60_000)
 }
 
+function notifyBlockedCompletion(node: TodoTask, blockers: readonly TodoTask[]): void {
+  const names = blockers
+    .slice(0, 3)
+    .map((blocker) => `“${blocker.title}”`)
+    .join(', ')
+  const rest = blockers.length > 3 ? ` and ${blockers.length - 3} more` : ''
+  const verb = blockers.length === 1 ? 'is' : 'are'
+  notify({
+    level: 'warning',
+    title: 'TASK BLOCKED',
+    message: `“${node.title}” cannot be completed until ${names}${rest} ${verb} done.`,
+    source: 'tasks'
+  })
+}
+
 export function toggleTask(id: string): boolean {
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
@@ -1027,6 +1104,20 @@ export function toggleTask(id: string): boolean {
   const now = nowDate.toISOString()
   const wasDone = node.status === 'done'
   const previousCompletedAt = node.completedAt
+  const completedDependents = wasDone
+    ? todoCompletedDependents(node.id, state.items)
+    : []
+
+  // A Task cannot be finished before every direct prerequisite is finished.
+  // The rule lives in the store so row checkboxes, future surfaces and the LOOP
+  // retirement path all share the same gate.
+  if (!wasDone) {
+    const blockers = todoIncompletePrerequisites(node, nodeById.value)
+    if (blockers.length > 0) {
+      notifyBlockedCompletion(node, blockers)
+      return false
+    }
+  }
 
   // A completed recurring instance is retired: it is counted on the template
   // and removed from the live document instead of becoming a DONE Task. The
@@ -1040,6 +1131,7 @@ export function toggleTask(id: string): boolean {
     recordTodoCompletion(node.projectId, localDateISO(nowDate))
     touchProjectActivity(node.projectId, now)
     state.items = state.items.filter((item) => item.id !== node.id)
+    dropTodoDependencyReferences(state.items, new Set([node.id]))
     scheduleSave()
     return true
   }
@@ -1050,6 +1142,22 @@ export function toggleTask(id: string): boolean {
   node.updatedAt = now
   if (wasDone) {
     recordTodoReopen(node.projectId, previousCompletedAt)
+    for (const dependent of completedDependents) {
+      const dependentCompletedAt = dependent.completedAt
+      dependent.status = 'open'
+      dependent.completedAt = null
+      dependent.completedDate = null
+      dependent.updatedAt = now
+      recordTodoReopen(dependent.projectId, dependentCompletedAt)
+    }
+    if (completedDependents.length > 0) {
+      notify({
+        level: 'info',
+        title: 'DEPENDENTS REOPENED',
+        message: `${completedDependents.length} completed downstream task${completedDependents.length === 1 ? '' : 's'} reopened with their prerequisite.`,
+        source: 'tasks'
+      })
+    }
   } else {
     recordTodoCompletion(node.projectId, localDateISO(nowDate))
   }
@@ -1130,6 +1238,10 @@ function restoreTrashEntries(ids: readonly string[]): number {
     }
 
     state.items.push(...Array.from(copies.values()))
+    // Restored snapshots may reference Tasks that no longer exist or Tasks that
+    // stayed in another project; the dependency graph is re-validated after the
+    // merge so a restore can never break the same-project / acyclic rules.
+    sanitizeTodoDependencies(state.items)
     restored += copies.size
     restoredEntryIds.add(entry.id)
     touchedProjects.add(entry.projectId)
@@ -1211,6 +1323,7 @@ export function removeNode(id: string): boolean {
   }
 
   state.items = state.items.filter((candidate) => !doomed.has(candidate.id))
+  dropTodoDependencyReferences(state.items, doomed)
   for (const removedId of doomed) collapsedIds.delete(removedId)
   pushTrashEntry(entry)
   touchProjectActivity(node.projectId)
@@ -1242,6 +1355,7 @@ export function clearCompletedTasks(): number {
 
   const doomedIds = new Set(doomedNodes.map((node) => node.id))
   state.items = state.items.filter((node) => !doomedIds.has(node.id))
+  dropTodoDependencyReferences(state.items, doomedIds)
   for (const removedId of doomedIds) collapsedIds.delete(removedId)
   pushTrashEntry(entry)
   touchProjectActivity(project.id)
@@ -1298,6 +1412,10 @@ export function moveNode(
   }
 
   if (parentId !== null) collapsedIds.delete(parentId)
+  // Moving a node can make an existing dependency point at one of its new
+  // descendants; drop those edges instead of letting the tree and the
+  // dependency graph disagree.
+  sanitizeTodoDependencies(state.items)
   scheduleSave()
   return true
 }
@@ -1329,6 +1447,9 @@ export function moveNodeToProject(nodeId: string, projectId: string): boolean {
   node.parentId = null
   state.items = state.items.filter((item) => item.id !== node.id)
   state.items.push(node)
+  // Dependencies are project-scoped. A move drops edges that now cross the
+  // project boundary, including edges from the old project into the subtree.
+  sanitizeTodoDependencies(state.items)
   source.updatedAt = now
   target.updatedAt = now
   scheduleSave()
@@ -1423,6 +1544,9 @@ export function useTodoStore(): {
   tagTemplateUsage: typeof tagTemplateUsage
   tagUsage: typeof tagUsage
   setTaskTags: typeof setTaskTags
+  setTaskDependencies: typeof setTaskDependencies
+  setTaskFlowPosition: typeof setTaskFlowPosition
+  setTaskFixed: typeof setTaskFixed
   setActiveProject: typeof setActiveProject
   setArchivedView: typeof setArchivedView
   updateFilter: typeof updateFilter
@@ -1490,6 +1614,9 @@ export function useTodoStore(): {
     tagTemplateUsage,
     tagUsage,
     setTaskTags,
+    setTaskDependencies,
+    setTaskFlowPosition,
+    setTaskFixed,
     setActiveProject,
     setArchivedView,
     updateFilter,

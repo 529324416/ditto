@@ -1,6 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { GanttBar, GanttMonth } from '@renderer/features/todo/gantt'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  ganttDependencyPath,
+  type GanttBar,
+  type GanttMonth
+} from '@renderer/features/todo/gantt'
 import { useTodoGantt, type GanttPreset } from '@renderer/features/todo/useTodoGantt'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoSelect from './TodoSelect.vue'
@@ -37,6 +41,101 @@ const chartStyle = computed(() => ({
   '--gantt-label-width': `${labelWidth}px`,
   '--gantt-day-width': `${dayWidth.value}px`
 }))
+
+const chartRef = ref<HTMLElement | null>(null)
+const dependencyLines = ref<Array<{ key: string; path: string }>>([])
+const dependencyLayerHeight = ref(0)
+let chartObserver: ResizeObserver | null = null
+
+const dependencyLayerStyle = computed(() => ({
+  left: `${labelWidth}px`,
+  width: `${timelineWidth.value}px`,
+  height: `${dependencyLayerHeight.value}px`
+}))
+
+interface BarPosition {
+  startX: number
+  endX: number
+  centerY: number
+}
+
+/**
+ * Measure the rendered bars instead of deriving row heights from CSS. The
+ * overlay lives inside the scroll content, so positions are stored in content
+ * coordinates (scroll offsets are removed) and scrolling needs no remeasure.
+ */
+async function measureDependencyLines(): Promise<void> {
+  await nextTick()
+  const chart = chartRef.value
+  if (!chart || data.value.totalBars === 0) {
+    dependencyLines.value = []
+    dependencyLayerHeight.value = 0
+    return
+  }
+
+  const chartRect = chart.getBoundingClientRect()
+  const originX = chartRect.left - chart.scrollLeft
+  const originY = chartRect.top - chart.scrollTop
+  const bars = data.value.groups.flatMap((group) => group.bars)
+  const positions = new Map<string, BarPosition>()
+
+  for (const bar of bars) {
+    const element = chart.querySelector<HTMLElement>(
+      `[data-gantt-bar-id="${bar.id.replace(/["\\]/g, '\\$&')}"]`
+    )
+    if (!element) continue
+    const rect = element.getBoundingClientRect()
+    positions.set(bar.id, {
+      startX: rect.left - originX - labelWidth,
+      endX: rect.right - originX - labelWidth,
+      centerY: rect.top - originY + rect.height / 2
+    })
+  }
+
+  const visibleIds = new Set(bars.map((bar) => bar.id))
+  const nextLines: Array<{ key: string; path: string }> = []
+  for (const bar of bars) {
+    const target = positions.get(bar.id)
+    if (!target) continue
+    for (const prerequisiteId of bar.dependsOn) {
+      if (!visibleIds.has(prerequisiteId)) continue
+      const source = positions.get(prerequisiteId)
+      if (!source) continue
+      nextLines.push({
+        key: `${prerequisiteId}->${bar.id}`,
+        path: ganttDependencyPath(
+          source.endX,
+          source.centerY,
+          target.startX,
+          target.centerY
+        )
+      })
+    }
+  }
+
+  dependencyLines.value = nextLines
+  dependencyLayerHeight.value = Math.max(chart.scrollHeight, chart.clientHeight)
+}
+
+watch([data, dayWidth], () => void measureDependencyLines(), { flush: 'post' })
+
+watch(
+  chartRef,
+  (element) => {
+    chartObserver?.disconnect()
+    chartObserver = null
+    if (!element || typeof ResizeObserver === 'undefined') return
+    chartObserver = new ResizeObserver(() => void measureDependencyLines())
+    chartObserver.observe(element)
+    void measureDependencyLines()
+  },
+  { flush: 'post' }
+)
+
+onBeforeUnmount(() => {
+  chartObserver?.disconnect()
+  chartObserver = null
+})
 
 const presets: Array<{ value: GanttPreset; label: string }> = [
   { value: 'this-month', label: 'THIS MONTH' },
@@ -186,7 +285,7 @@ function onEndChange(value: string): void {
         </span>
       </div>
 
-      <div v-else class="gantt-chart" :style="chartStyle">
+      <div v-else ref="chartRef" class="gantt-chart" :style="chartStyle">
         <div class="gantt-header" :style="{ width: `${chartWidth}px` }">
           <div class="gantt-label gantt-label--head">
             <span>PROJECT / TASK</span>
@@ -238,6 +337,7 @@ function onEndChange(value: string): void {
               <button
                 type="button"
                 class="gantt-bar"
+                :data-gantt-bar-id="bar.id"
                 :class="{
                   'is-open': lengthMode === 'planned' && bar.status === 'open',
                   'is-done': bar.status === 'done',
@@ -252,11 +352,44 @@ function onEndChange(value: string): void {
             </div>
           </div>
         </div>
+
+        <svg
+          v-if="dependencyLines.length"
+          class="gantt-dependency-layer"
+          :style="dependencyLayerStyle"
+          aria-hidden="true"
+        >
+          <defs>
+            <marker
+              id="gantt-dependency-arrow"
+              markerWidth="8"
+              markerHeight="8"
+              refX="7"
+              refY="3"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path class="gantt-dependency-arrow" d="M0,0 L7,3 L0,6 Z" />
+            </marker>
+          </defs>
+          <path
+            v-for="line in dependencyLines"
+            :key="line.key"
+            class="gantt-dependency-line"
+            :data-dependency-key="line.key"
+            :d="line.path"
+            marker-end="url(#gantt-dependency-arrow)"
+          />
+        </svg>
       </div>
 
       <footer v-if="data.totalBars" class="gantt-legend">
         <span><i class="is-done" /> DONE</span>
         <span v-if="lengthMode === 'planned'"><i class="is-open" /> OPEN / PLANNED</span>
+        <span v-if="data.dependencyCount" class="gantt-legend__dependency">
+          <i class="is-dependency" /> {{ data.dependencyCount }} DEPENDENCY
+          {{ data.dependencyCount === 1 ? 'LINK' : 'LINKS' }}
+        </span>
         <span class="gantt-legend__range">{{ data.rangeStart }} → {{ data.rangeEnd }}</span>
         <span class="gantt-legend__hint">SCROLL HORIZONTALLY / VERTICALLY</span>
       </footer>
@@ -460,11 +593,33 @@ function onEndChange(value: string): void {
 }
 
 .gantt-chart {
+  position: relative;
   flex: 1;
   min-height: 0;
   max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+.gantt-dependency-layer {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.gantt-dependency-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.95;
+}
+
+.gantt-dependency-arrow {
+  fill: var(--accent);
 }
 
 .gantt-header {
@@ -612,6 +767,8 @@ function onEndChange(value: string): void {
 }
 
 .gantt-row--group {
+  position: relative;
+  z-index: 2;
   min-height: 32px;
   background: color-mix(in srgb, var(--surface) 82%, var(--surface-hover));
 }
@@ -633,6 +790,7 @@ function onEndChange(value: string): void {
 .gantt-bar {
   position: absolute;
   top: 8px;
+  z-index: 3;
   height: 18px;
   min-width: 2px;
   padding: 0;
@@ -746,6 +904,25 @@ function onEndChange(value: string): void {
 .gantt-legend i.is-open {
   border: 1px solid var(--accent);
   background: transparent;
+}
+
+.gantt-legend i.is-dependency {
+  position: relative;
+  width: 14px;
+  height: 0;
+  border-top: 1px solid var(--accent);
+}
+
+.gantt-legend i.is-dependency::after {
+  position: absolute;
+  top: -4px;
+  right: -1px;
+  width: 0;
+  height: 0;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  border-left: 5px solid var(--accent);
+  content: '';
 }
 
 .gantt-legend__range {

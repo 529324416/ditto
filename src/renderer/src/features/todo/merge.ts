@@ -82,7 +82,11 @@ export function mergeTodoDocuments(
               tagIds: node.tagIds.map((tagId) => tagIdMap.get(tagId) ?? tagId),
               loopTemplateId: node.loopTemplateId
                 ? (loopIdMap.get(node.loopTemplateId) ?? null)
-                : null
+                : null,
+              dependsOn: node.dependsOn.flatMap((dependencyId) => {
+                const mapped = idMap.get(dependencyId)
+                return mapped ? [mapped] : []
+              })
             }
           : {})
       }

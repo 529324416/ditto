@@ -6,9 +6,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   X
 } from '@lucide/vue'
@@ -29,21 +29,26 @@ import { useTodoHealth } from '@renderer/features/todo/health/store'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
 import TodoDateFocusBanner from './TodoDateFocusBanner.vue'
 import TodoFilterSelect from './TodoFilterSelect.vue'
+import TodoFlowView from './TodoFlowView.vue'
 import TodoGanttView from './TodoGanttView.vue'
 import TodoCalendarView from './TodoCalendarView.vue'
 import TodoCompletedTaskCard from './TodoCompletedTaskCard.vue'
+import TodoDependencyModal from './TodoDependencyModal.vue'
+import TodoDependencySummary from './TodoDependencySummary.vue'
 import TodoTagEditor from './TodoTagEditor.vue'
 import TodoTagStrip from './TodoTagStrip.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoKanbanView from './TodoKanbanView.vue'
 import TodoLinkChip from './TodoLinkChip.vue'
 import TodoLoopView from './TodoLoopView.vue'
+import TodoMilestoneBadge from './TodoMilestoneBadge.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
 import TodoProjectRail from './TodoProjectRail.vue'
 import TodoProjectHealthPanel from './TodoProjectHealthPanel.vue'
 import TodoStatsView from './TodoStatsView.vue'
 import TodoTagFilter from './TodoTagFilter.vue'
 import TodoTaskModal from './TodoTaskModal.vue'
+import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 import TodoTrashModal from './TodoTrashModal.vue'
 import TodoUndoToast from './TodoUndoToast.vue'
 
@@ -78,6 +83,7 @@ const {
   draft,
   formError,
   syncLabel,
+  reloadDraft,
   setFilter,
   resetView,
   clearCompletedDay,
@@ -101,12 +107,7 @@ const {
   clearFormError,
   commitTitle,
   commitNotes,
-  commitLink,
-  clearLink,
-  openDraftLink,
-  draftLinkValid,
   commitPriority,
-  commitDueStartDate,
   commitDueDate,
   toggleTask,
   removeNode,
@@ -145,6 +146,10 @@ const modalLockProject = ref(false)
 const modalLockGroup = ref(false)
 const modalTaskOnly = ref(false)
 const trashOpen = ref(false)
+const dependencyOpen = ref(false)
+const dependencyTaskId = ref<string | null>(null)
+const settingsOpen = ref(false)
+const settingsTaskId = ref<string | null>(null)
 
 function openRootModal(): void {
   if (!activeProject.value || activeProjectArchived.value) return
@@ -222,17 +227,31 @@ function onDueDateChange(value: string): void {
   commitDueDate()
 }
 
-function onDueStartDateChange(value: string): void {
-  draft.dueStartDate = value
-  commitDueStartDate()
-}
-
 const completedTask = computed(() =>
   selectedTask.value?.status === 'done' ? selectedTask.value : null
 )
 
 function reopenCompletedTask(): void {
   if (selectedTask.value) toggleTask(selectedTask.value.id)
+}
+
+function openTaskSettings(): void {
+  const task = selectedTask.value
+  if (!task || activeProjectArchived.value) return
+  settingsTaskId.value = task.id
+  settingsOpen.value = true
+}
+
+function closeTaskSettings(): void {
+  settingsOpen.value = false
+  reloadDraft()
+}
+
+function openDependencies(): void {
+  const task = selectedTask.value
+  if (!task) return
+  dependencyTaskId.value = task.id
+  dependencyOpen.value = true
 }
 
 async function openTaskFromMode(id: string): Promise<void> {
@@ -252,7 +271,17 @@ function openCompletedDay(date: string): void {
 </script>
 
 <template>
-  <section ref="pageRef" class="todo-sf">
+  <section
+    ref="pageRef"
+    class="todo-sf"
+    :class="{ 'is-flow': mode === 'flow' }"
+  >
+    <TodoFlowView
+      v-if="mode === 'flow'"
+      variant="scifi"
+      @back="setMode('edit')"
+    />
+    <template v-else>
     <div class="tsf-top">
       <RouterLink class="tsf-back" to="/modules">
         <ChevronLeft :size="13" :stroke-width="1.5" />
@@ -601,12 +630,18 @@ function openCompletedDay(date: string): void {
         <section v-if="selected" class="tsf-panel tsf-editor">
           <div class="tsf-panel__head">
             <span>{{ selectedIsGroup ? 'GROUP NODE / EDIT' : 'TASK NODE / EDIT' }}</span>
-            <span>
-              {{
-                selectedIsGroup
-                  ? 'GROUP'
-                  : selectedTask?.status.toUpperCase()
-              }}
+            <span class="tsf-panel__head-actions">
+              <button
+                v-if="selectedTask && !completedTask"
+                type="button"
+                class="tsf-panel__details"
+                :disabled="activeProjectArchived"
+                @click="openTaskSettings"
+              >
+                <SlidersHorizontal :size="10" :stroke-width="1.6" />
+                DETAILS
+              </button>
+              <span>{{ selectedIsGroup ? 'GROUP' : selectedTask?.status.toUpperCase() }}</span>
             </span>
           </div>
           <div class="tsf-editor__body">
@@ -638,11 +673,17 @@ function openCompletedDay(date: string): void {
                 @blur="commitTitle"
               />
             </label>
-            <label class="tsf-field tsf-field--stacked">
-              <span>DETAIL <em>CTRL + ENTER TO SAVE</em></span>
+
+            <TodoMilestoneBadge
+              v-if="selectedTask?.isMilestone"
+              variant="scifi"
+            />
+
+            <label v-if="selectedIsGroup" class="tsf-field tsf-field--stacked">
+              <span>NOTES <em>CTRL + ENTER TO SAVE</em></span>
               <textarea
                 v-model="draft.notes"
-                rows="5"
+                rows="4"
                 maxlength="4000"
                 placeholder="OPTIONAL DETAIL"
                 :disabled="activeProjectArchived"
@@ -653,48 +694,16 @@ function openCompletedDay(date: string): void {
               />
             </label>
 
-            <div v-if="!selectedIsGroup" class="tsf-field tsf-field--stacked">
-              <span>LINK <em>HTTP(S) / ENTER OR BLUR TO SAVE</em></span>
-              <div
-                class="tsf-link-field"
-                :class="{ 'is-invalid': draft.link.trim() && !draftLinkValid }"
-              >
-                <input
-                  v-model="draft.link"
-                  type="text"
-                  maxlength="2048"
-                  spellcheck="false"
-                  placeholder="https://example.com/page"
-                  :disabled="activeProjectArchived"
-                  @input="clearFormError"
-                  @keydown.enter.prevent="commitLink"
-                  @blur="commitLink"
-                />
-                <button
-                  v-if="draft.link.trim()"
-                  type="button"
-                  class="tsf-link-field__open"
-                  :disabled="!draftLinkValid"
-                  aria-label="Open link"
-                  title="Open link"
-                  @click="openDraftLink"
-                >
-                  <ExternalLink :size="11" :stroke-width="1.6" />
-                </button>
-                <button
-                  v-if="draft.link.trim()"
-                  type="button"
-                  class="tsf-link-field__clear"
-                  aria-label="Clear link"
-                  title="Clear link"
-                  @click="clearLink"
-                >
-                  <X :size="10" :stroke-width="1.7" />
-                </button>
+            <div
+              v-else-if="selectedTask && (selectedTask.notes.trim() || selectedTask.link)"
+              class="tsf-task-summary"
+            >
+              <p v-if="selectedTask.notes.trim()" class="tsf-task-summary__notes">
+                {{ selectedTask.notes }}
+              </p>
+              <div v-if="selectedTask.link" class="tsf-task-summary__link">
+                <TodoLinkChip :url="selectedTask.link" variant="scifi" />
               </div>
-              <small v-if="draft.link.trim() && !draftLinkValid" class="tsf-link-field__hint">
-                USE AN ABSOLUTE HTTP(S) URL.
-              </small>
             </div>
 
             <div v-if="selectedIsGroup" class="tsf-group-summary">
@@ -738,57 +747,19 @@ function openCompletedDay(date: string): void {
               </div>
             </div>
 
-            <div v-if="!selectedIsGroup" class="tsf-field tsf-field--stacked">
-              <span>EXPECTED START <em>FALLBACK: CREATED DATE</em></span>
-              <TodoDatePicker
-                :model-value="draft.dueStartDate"
-                variant="scifi"
-                label="Task expected start date"
-                clearable
-                wide
-                :disabled="activeProjectArchived"
-                @update:model-value="onDueStartDateChange"
-              />
-            </div>
-
             <div v-if="!selectedIsGroup" class="tsf-tag-section">
               <TodoTagEditor :task-id="selected.id" variant="scifi" />
             </div>
 
-            <div v-if="!selectedIsGroup" class="tsf-task-dates">
-              <div>
-                <span>CREATED</span>
-                <strong>{{ selectedTask?.createdDate ?? '—' }}</strong>
-              </div>
-              <div>
-                <span>COMPLETED</span>
-                <strong>{{ selectedTask?.completedDate ?? 'NOT COMPLETED' }}</strong>
-              </div>
-            </div>
+            <TodoDependencySummary
+              v-if="selectedTask && !selectedIsGroup"
+              :task="selectedTask"
+              variant="scifi"
+              :disabled="activeProjectArchived"
+              @manage="openDependencies"
+            />
 
             <p v-if="formError" class="tsf-error tsf-error--compact">{{ formError }}</p>
-            <p v-if="!activeProjectArchived" class="tsf-autosave-hint">
-              AUTO-SAVE / TITLE ON ENTER OR BLUR · DETAIL ON CTRL+ENTER OR BLUR · LINK ON ENTER OR BLUR · PRIORITY + DATES ON CHANGE
-            </p>
-
-            <div v-if="!selectedIsGroup || activeProjectArchived" class="tsf-editor__actions">
-              <button
-                v-if="!activeProjectArchived && !selectedIsGroup"
-                type="button"
-                class="tsf-ghost"
-                @click="toggleTask(selected.id)"
-              >
-                {{ selectedTask?.status === 'open' ? 'COMPLETE' : 'REOPEN' }}
-              </button>
-              <button
-                v-if="activeProjectArchived"
-                type="button"
-                class="tsf-save"
-                @click="restoreActiveProject"
-              >
-                RESTORE PROJECT
-              </button>
-            </div>
             </template>
           </div>
         </section>
@@ -884,12 +855,27 @@ function openCompletedDay(date: string): void {
       @create="createFromModal"
     />
 
+    <TodoTaskSettingsModal
+      :open="settingsOpen"
+      variant="scifi"
+      :task-id="settingsTaskId"
+      @close="closeTaskSettings"
+    />
+
+    <TodoDependencyModal
+      :open="dependencyOpen"
+      variant="scifi"
+      :task-id="dependencyTaskId"
+      @close="dependencyOpen = false"
+    />
+
     <TodoTrashModal
       :open="trashOpen"
       variant="scifi"
       @close="trashOpen = false"
     />
     <TodoUndoToast variant="scifi" />
+    </template>
   </section>
 </template>
 
@@ -903,6 +889,12 @@ function openCompletedDay(date: string): void {
   padding: 13px 18px 18px;
   overflow: auto;
   color: var(--text);
+}
+
+.todo-sf.is-flow {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .tsf-top {
@@ -1704,6 +1696,10 @@ function openCompletedDay(date: string): void {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .tsf-panel {
@@ -1736,13 +1732,68 @@ function openCompletedDay(date: string): void {
   padding: 9px;
 }
 
+.tsf-panel__head-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.tsf-panel__details {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 23px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.04em;
+}
+
+.tsf-panel__details:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tsf-panel__details:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tsf-task-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.tsf-task-summary__notes {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tsf-task-summary__link {
+  display: flex;
+  align-items: center;
+}
+
 .tsf-field--stacked {
   gap: 4px;
 }
 
 .tsf-editor__pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.85fr 1.15fr;
   gap: 7px;
 }
 

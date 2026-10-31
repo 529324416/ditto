@@ -6,9 +6,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   X
 } from '@lucide/vue'
@@ -29,21 +29,26 @@ import { useTodoHealth } from '@renderer/features/todo/health/store'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
 import TodoDateFocusBanner from './TodoDateFocusBanner.vue'
 import TodoFilterSelect from './TodoFilterSelect.vue'
+import TodoFlowView from './TodoFlowView.vue'
 import TodoGanttView from './TodoGanttView.vue'
 import TodoCalendarView from './TodoCalendarView.vue'
 import TodoCompletedTaskCard from './TodoCompletedTaskCard.vue'
+import TodoDependencyModal from './TodoDependencyModal.vue'
+import TodoDependencySummary from './TodoDependencySummary.vue'
 import TodoTagEditor from './TodoTagEditor.vue'
 import TodoTagStrip from './TodoTagStrip.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoKanbanView from './TodoKanbanView.vue'
 import TodoLinkChip from './TodoLinkChip.vue'
 import TodoLoopView from './TodoLoopView.vue'
+import TodoMilestoneBadge from './TodoMilestoneBadge.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
 import TodoProjectRail from './TodoProjectRail.vue'
 import TodoProjectHealthPanel from './TodoProjectHealthPanel.vue'
 import TodoStatsView from './TodoStatsView.vue'
 import TodoTagFilter from './TodoTagFilter.vue'
 import TodoTaskModal from './TodoTaskModal.vue'
+import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 import TodoTrashModal from './TodoTrashModal.vue'
 import TodoUndoToast from './TodoUndoToast.vue'
 
@@ -78,6 +83,7 @@ const {
   draft,
   formError,
   syncLabel,
+  reloadDraft,
   setFilter,
   resetView,
   clearCompletedDay,
@@ -101,12 +107,7 @@ const {
   clearFormError,
   commitTitle,
   commitNotes,
-  commitLink,
-  clearLink,
-  openDraftLink,
-  draftLinkValid,
   commitPriority,
-  commitDueStartDate,
   commitDueDate,
   toggleTask,
   removeNode,
@@ -145,6 +146,10 @@ const modalLockProject = ref(false)
 const modalLockGroup = ref(false)
 const modalTaskOnly = ref(false)
 const trashOpen = ref(false)
+const dependencyOpen = ref(false)
+const dependencyTaskId = ref<string | null>(null)
+const settingsOpen = ref(false)
+const settingsTaskId = ref<string | null>(null)
 
 function openRootModal(): void {
   if (!activeProject.value || activeProjectArchived.value) return
@@ -222,17 +227,31 @@ function onDueDateChange(value: string): void {
   commitDueDate()
 }
 
-function onDueStartDateChange(value: string): void {
-  draft.dueStartDate = value
-  commitDueStartDate()
-}
-
 const completedTask = computed(() =>
   selectedTask.value?.status === 'done' ? selectedTask.value : null
 )
 
 function reopenCompletedTask(): void {
   if (selectedTask.value) toggleTask(selectedTask.value.id)
+}
+
+function openTaskSettings(): void {
+  const task = selectedTask.value
+  if (!task || activeProjectArchived.value) return
+  settingsTaskId.value = task.id
+  settingsOpen.value = true
+}
+
+function closeTaskSettings(): void {
+  settingsOpen.value = false
+  reloadDraft()
+}
+
+function openDependencies(): void {
+  const task = selectedTask.value
+  if (!task) return
+  dependencyTaskId.value = task.id
+  dependencyOpen.value = true
 }
 
 async function openTaskFromMode(id: string): Promise<void> {
@@ -252,7 +271,17 @@ function openCompletedDay(date: string): void {
 </script>
 
 <template>
-  <section ref="pageRef" class="todo-biz">
+  <section
+    ref="pageRef"
+    class="todo-biz"
+    :class="{ 'is-flow': mode === 'flow' }"
+  >
+    <TodoFlowView
+      v-if="mode === 'flow'"
+      variant="business"
+      @back="setMode('edit')"
+    />
+    <template v-else>
     <div class="todo-biz__top">
       <RouterLink class="todo-back" to="/modules">
         <ChevronLeft :size="13" :stroke-width="1.6" />
@@ -598,12 +627,18 @@ function openCompletedDay(date: string): void {
         <section v-if="selected" class="todo-editor">
           <header class="todo-panel-head">
             <span>{{ selectedIsGroup ? 'TASK GROUP' : 'TASK DETAIL' }}</span>
-            <span>
-              {{
-                selectedIsGroup
-                  ? 'GROUP'
-                  : selectedTask?.status.toUpperCase()
-              }}
+            <span class="todo-panel-head__actions">
+              <button
+                v-if="selectedTask && !completedTask"
+                type="button"
+                class="todo-panel-head__details"
+                :disabled="activeProjectArchived"
+                @click="openTaskSettings"
+              >
+                <SlidersHorizontal :size="11" :stroke-width="1.6" />
+                DETAILS
+              </button>
+              <span>{{ selectedIsGroup ? 'GROUP' : selectedTask?.status.toUpperCase() }}</span>
             </span>
           </header>
 
@@ -636,11 +671,17 @@ function openCompletedDay(date: string): void {
                 @blur="commitTitle"
               />
             </label>
-            <label class="todo-field todo-field--stacked">
+
+            <TodoMilestoneBadge
+              v-if="selectedTask?.isMilestone"
+              variant="business"
+            />
+
+            <label v-if="selectedIsGroup" class="todo-field todo-field--stacked">
               <span>NOTES <em>CTRL + ENTER TO SAVE</em></span>
               <textarea
                 v-model="draft.notes"
-                rows="5"
+                rows="4"
                 maxlength="4000"
                 placeholder="Optional detail…"
                 :disabled="activeProjectArchived"
@@ -651,48 +692,16 @@ function openCompletedDay(date: string): void {
               />
             </label>
 
-            <div v-if="!selectedIsGroup" class="todo-field todo-field--stacked">
-              <span>LINK <em>HTTP(S) / ENTER OR BLUR TO SAVE</em></span>
-              <div
-                class="todo-link-field"
-                :class="{ 'is-invalid': draft.link.trim() && !draftLinkValid }"
-              >
-                <input
-                  v-model="draft.link"
-                  type="text"
-                  maxlength="2048"
-                  spellcheck="false"
-                  placeholder="https://example.com/page"
-                  :disabled="activeProjectArchived"
-                  @input="clearFormError"
-                  @keydown.enter.prevent="commitLink"
-                  @blur="commitLink"
-                />
-                <button
-                  v-if="draft.link.trim()"
-                  type="button"
-                  class="todo-link-field__open"
-                  :disabled="!draftLinkValid"
-                  aria-label="Open link"
-                  title="Open link"
-                  @click="openDraftLink"
-                >
-                  <ExternalLink :size="12" :stroke-width="1.6" />
-                </button>
-                <button
-                  v-if="draft.link.trim()"
-                  type="button"
-                  class="todo-link-field__clear"
-                  aria-label="Clear link"
-                  title="Clear link"
-                  @click="clearLink"
-                >
-                  <X :size="11" :stroke-width="1.7" />
-                </button>
+            <div
+              v-else-if="selectedTask && (selectedTask.notes.trim() || selectedTask.link)"
+              class="todo-task-summary"
+            >
+              <p v-if="selectedTask.notes.trim()" class="todo-task-summary__notes">
+                {{ selectedTask.notes }}
+              </p>
+              <div v-if="selectedTask.link" class="todo-task-summary__link">
+                <TodoLinkChip :url="selectedTask.link" variant="business" />
               </div>
-              <small v-if="draft.link.trim() && !draftLinkValid" class="todo-link-field__hint">
-                Use an absolute http(s) URL.
-              </small>
             </div>
 
             <div v-if="selectedIsGroup" class="todo-group-summary">
@@ -732,57 +741,19 @@ function openCompletedDay(date: string): void {
               </div>
             </div>
 
-            <div v-if="!selectedIsGroup" class="todo-field todo-field--stacked">
-              <span>EXPECTED START <em>FALLBACK: CREATED DATE</em></span>
-              <TodoDatePicker
-                :model-value="draft.dueStartDate"
-                variant="business"
-                label="Task expected start date"
-                clearable
-                wide
-                :disabled="activeProjectArchived"
-                @update:model-value="onDueStartDateChange"
-              />
-            </div>
-
             <div v-if="!selectedIsGroup" class="todo-tag-section">
               <TodoTagEditor :task-id="selected.id" variant="business" />
             </div>
 
-            <div v-if="!selectedIsGroup" class="todo-task-dates">
-              <div>
-                <span>CREATED</span>
-                <strong>{{ selectedTask?.createdDate ?? '—' }}</strong>
-              </div>
-              <div>
-                <span>COMPLETED</span>
-                <strong>{{ selectedTask?.completedDate ?? 'NOT COMPLETED' }}</strong>
-              </div>
-            </div>
+            <TodoDependencySummary
+              v-if="selectedTask && !selectedIsGroup"
+              :task="selectedTask"
+              variant="business"
+              :disabled="activeProjectArchived"
+              @manage="openDependencies"
+            />
 
             <p v-if="formError" class="todo-error todo-error--compact">{{ formError }}</p>
-            <p v-if="!activeProjectArchived" class="todo-autosave-hint">
-              AUTO-SAVE / TITLE ON ENTER OR BLUR · NOTES ON CTRL+ENTER OR BLUR · LINK ON ENTER OR BLUR · PRIORITY + DATES ON CHANGE
-            </p>
-
-            <div v-if="!selectedIsGroup || activeProjectArchived" class="todo-editor__actions">
-              <button
-                v-if="!activeProjectArchived && !selectedIsGroup"
-                type="button"
-                class="todo-ghost"
-                @click="toggleTask(selected.id)"
-              >
-                {{ selectedTask?.status === 'open' ? 'COMPLETE' : 'REOPEN' }}
-              </button>
-              <button
-                v-if="activeProjectArchived"
-                type="button"
-                class="todo-save"
-                @click="restoreActiveProject"
-              >
-                RESTORE PROJECT
-              </button>
-            </div>
             </template>
           </div>
         </section>
@@ -881,12 +852,27 @@ function openCompletedDay(date: string): void {
       @create="createFromModal"
     />
 
+    <TodoTaskSettingsModal
+      :open="settingsOpen"
+      variant="business"
+      :task-id="settingsTaskId"
+      @close="closeTaskSettings"
+    />
+
+    <TodoDependencyModal
+      :open="dependencyOpen"
+      variant="business"
+      :task-id="dependencyTaskId"
+      @close="dependencyOpen = false"
+    />
+
     <TodoTrashModal
       :open="trashOpen"
       variant="business"
       @close="trashOpen = false"
     />
     <TodoUndoToast variant="business" />
+    </template>
   </section>
 </template>
 
@@ -900,6 +886,12 @@ function openCompletedDay(date: string): void {
   padding: 16px var(--page-pad) 20px;
   overflow: auto;
   color: var(--text);
+}
+
+.todo-biz.is-flow {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
 }
 
 .todo-biz__top {
@@ -1713,6 +1705,10 @@ function openCompletedDay(date: string): void {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  min-height: 0;
+  padding-right: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .todo-editor,
@@ -1746,13 +1742,68 @@ function openCompletedDay(date: string): void {
   padding: 11px;
 }
 
+.todo-panel-head__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.todo-panel-head__details {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 25px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+.todo-panel-head__details:not(:disabled):hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.todo-panel-head__details:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.todo-task-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line-strong);
+  background: color-mix(in srgb, var(--surface) 74%, var(--bg));
+}
+
+.todo-task-summary__notes {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.todo-task-summary__link {
+  display: flex;
+  align-items: center;
+}
+
 .todo-field--stacked {
   gap: 4px;
 }
 
 .todo-editor__pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 0.85fr 1.15fr;
   gap: 8px;
 }
 

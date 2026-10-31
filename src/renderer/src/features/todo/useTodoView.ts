@@ -258,29 +258,36 @@ export function useTodoView() {
     return state.loaded ? 'LOCAL / READY' : 'WAITING'
   })
 
-  watch(
-    selected,
-    (node) => {
-      draftNodeId = node?.id ?? null
-      formError.value = null
-      if (!node) {
-        draft.title = ''
-        draft.notes = ''
-        draft.priority = 'normal'
-        draft.link = ''
-        draft.dueStartDate = ''
-        draft.dueDate = ''
-        return
-      }
-      draft.title = node.title
-      draft.notes = node.notes
-      draft.priority = isTodoTask(node) ? node.priority : 'normal'
-      draft.link = isTodoTask(node) ? (node.link ?? '') : ''
-      draft.dueStartDate = isTodoTask(node) ? (node.dueStartDate ?? '') : ''
-      draft.dueDate = isTodoTask(node) ? (node.dueDate ?? '') : ''
-    },
-    { immediate: true }
-  )
+  function syncDraft(node: TodoNode | null): void {
+    draftNodeId = node?.id ?? null
+    formError.value = null
+    if (!node) {
+      draft.title = ''
+      draft.notes = ''
+      draft.priority = 'normal'
+      draft.link = ''
+      draft.dueStartDate = ''
+      draft.dueDate = ''
+      return
+    }
+    draft.title = node.title
+    draft.notes = node.notes
+    draft.priority = isTodoTask(node) ? node.priority : 'normal'
+    draft.link = isTodoTask(node) ? (node.link ?? '') : ''
+    draft.dueStartDate = isTodoTask(node) ? (node.dueStartDate ?? '') : ''
+    draft.dueDate = isTodoTask(node) ? (node.dueDate ?? '') : ''
+  }
+
+  watch(selected, syncDraft, { immediate: true })
+
+  /**
+   * Re-reads the selected node after another surface (the task settings modal)
+   * edited it, so the compact property panel never shows stale title / date /
+   * priority values.
+   */
+  function reloadDraft(): void {
+    syncDraft(selected.value)
+  }
 
   watch(visibleRows, (rows) => {
     const id = selectedId.value
@@ -720,6 +727,7 @@ export function useTodoView() {
     draft,
     formError,
     syncLabel,
+    reloadDraft,
     setFilter,
     setPriorityFilter,
     resetView,

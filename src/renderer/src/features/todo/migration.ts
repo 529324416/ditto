@@ -399,6 +399,53 @@ function migrateV19ToV20(data: unknown): unknown {
   return { ...source, loops, items: kept }
 }
 
+// Schema 21 adds prerequisite Task references. Existing Tasks start with an
+// empty dependency list; the documents are validated by `sanitizeTodoDocument`.
+function migrateV20ToV21(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, dependsOn: [] }
+    )
+  }
+}
+
+// Schema 22 adds the milestone flag to Tasks. Existing Tasks are not milestones
+// until the user turns the flag on.
+function migrateV21ToV22(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, isMilestone: false }
+    )
+  }
+}
+
+// Schema 23 adds FLOW canvas coordinates. Existing Tasks start with no saved
+// position and are auto-laid out by the view until dragged.
+function migrateV22ToV23(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, flowX: null, flowY: null }
+    )
+  }
+}
+
+// Schema 24 adds the FLOW-only fixed flag; everything starts unlocked.
+function migrateV23ToV24(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, fixed: false }
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -421,7 +468,11 @@ registerModuleMigration({
     { from: 16, to: 17, migrate: migrateV16ToV17 },
     { from: 17, to: 18, migrate: migrateV17ToV18 },
     { from: 18, to: 19, migrate: migrateV18ToV19 },
-    { from: 19, to: 20, migrate: migrateV19ToV20 }
+    { from: 19, to: 20, migrate: migrateV19ToV20 },
+    { from: 20, to: 21, migrate: migrateV20ToV21 },
+    { from: 21, to: 22, migrate: migrateV21ToV22 },
+    { from: 22, to: 23, migrate: migrateV22ToV23 },
+    { from: 23, to: 24, migrate: migrateV23ToV24 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

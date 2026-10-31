@@ -2475,3 +2475,534 @@
 :root[data-theme='hangar'] .todo-progress::after {
   display: none;
 }
+
+/* Task dependencies ------------------------------------------------------- */
+
+:root[data-theme='hangar'] .dep-summary__trigger {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .dep-summary__trigger:not(:disabled):hover {
+  background: var(--hg-soft-hover);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .dep-summary__trigger:not(:disabled):hover .dep-summary__action {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .dep-modal__overlay {
+  background: var(--hg-overlay);
+  backdrop-filter: blur(2px);
+}
+
+:root[data-theme='hangar'] .dep-modal {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .dep-modal__head {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-modal__kicker {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .dep-modal__head h2 {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-modal__head p {
+  color: rgb(var(--hg-plate-rgb) / 72%);
+}
+
+:root[data-theme='hangar'] .dep-modal__head p span {
+  color: rgb(var(--hg-plate-rgb) / 50%);
+}
+
+:root[data-theme='hangar'] .dep-modal__close {
+  border-radius: 6px;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-modal__close:hover {
+  background: rgb(var(--hg-plate-rgb) / 10%);
+}
+
+:root[data-theme='hangar'] .dep-modal__body {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-modal__selected {
+  border-left: 3px solid var(--hg-accent);
+  border-radius: 6px;
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .dep-modal__chip {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .dep-modal__chip button:hover:not(:disabled) {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .dep-picker__search input,
+:root[data-theme='hangar'] .dep-picker__list,
+:root[data-theme='hangar'] .dep-picker__empty {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .dep-picker__search input:focus {
+  box-shadow:
+    var(--hg-shadow-control),
+    0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .dep-picker__row {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .dep-picker__row:not(:disabled):hover {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .dep-picker__row.is-selected {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .dep-picker__row.is-selected .dep-picker__check {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-picker__blocker {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .dep-picker__done {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .dep-modal__foot {
+  border-top: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .dep-modal__actions button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-soft);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .dep-modal__actions button:hover {
+  background: var(--hg-soft-hover);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .dep-modal__actions .dep-modal__done {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .dep-modal__read-only {
+  color: var(--hg-ink);
+}
+
+/* Compact task panel + full task settings ------------------------------- */
+
+:root[data-theme='hangar'] .todo-panel-head__details,
+:root[data-theme='hangar'] .tsf-panel__details {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-soft);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-panel-head__details:not(:disabled):hover,
+:root[data-theme='hangar'] .tsf-panel__details:not(:disabled):hover {
+  background: var(--hg-soft-hover);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-task-summary,
+:root[data-theme='hangar'] .tsf-task-summary {
+  border-left: 3px solid var(--hg-accent);
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-task-summary__notes,
+:root[data-theme='hangar'] .tsf-task-summary__notes {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .task-settings__overlay {
+  background: var(--hg-overlay);
+  backdrop-filter: blur(2px);
+}
+
+:root[data-theme='hangar'] .task-settings {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .task-settings__head {
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .task-settings__kicker {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .task-settings h2 {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .task-settings__head p {
+  color: rgb(var(--hg-plate-rgb) / 72%);
+}
+
+:root[data-theme='hangar'] .task-settings__head p span {
+  color: rgb(var(--hg-plate-rgb) / 50%);
+}
+
+:root[data-theme='hangar'] .task-settings__close {
+  border-radius: 6px;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .task-settings__close:hover {
+  background: rgb(var(--hg-plate-rgb) / 10%);
+}
+
+:root[data-theme='hangar'] .task-settings__body {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .task-settings__section {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .task-settings__section-head {
+  border-bottom: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .task-settings__field input,
+:root[data-theme='hangar'] .task-settings__field select,
+:root[data-theme='hangar'] .task-settings__field textarea {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .task-settings__field input:focus,
+:root[data-theme='hangar'] .task-settings__field select:focus,
+:root[data-theme='hangar'] .task-settings__field textarea:focus {
+  border: 0;
+  box-shadow:
+    var(--hg-shadow-control),
+    0 0 0 3px var(--hg-accent-soft-strong);
+}
+
+:root[data-theme='hangar'] .task-settings__meta div {
+  border-bottom: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .task-settings__readonly {
+  border-left: 3px solid var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .task-settings__foot {
+  border-top: 1px solid var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .task-settings__done {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .task-settings__done:hover {
+  background: var(--hg-accent-hover);
+}
+
+:root[data-theme='hangar'] .todo-milestone {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .task-settings__milestone {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .task-settings__milestone.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+  box-shadow:
+    var(--hg-shadow-control),
+    inset 3px 0 0 var(--hg-accent);
+}
+
+/* FLOW canvas ------------------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-flow .flow-canvas {
+  background-color: var(--hg-paper);
+  background-image:
+    linear-gradient(to right, rgb(var(--hg-ink-rgb) / 5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--hg-ink-rgb) / 5%) 1px, transparent 1px),
+    linear-gradient(to right, rgb(var(--hg-ink-rgb) / 10%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--hg-ink-rgb) / 10%) 1px, transparent 1px);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+  padding: 0;
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__head {
+  padding: 12px 14px;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__head span:first-child {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__project,
+:root[data-theme='hangar'] .todo-flow .flow-panel__meta,
+:root[data-theme='hangar'] .todo-flow .flow-panel__controls,
+:root[data-theme='hangar'] .todo-flow .flow-panel__hint,
+:root[data-theme='hangar'] .todo-flow .flow-panel__back {
+  margin-right: 12px;
+  margin-left: 12px;
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__controls {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-segment {
+  border: 0;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-segment button.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-toggle {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-toggle.is-active {
+  border-color: transparent;
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__project {
+  margin-top: 12px;
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__back {
+  margin-bottom: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--text-soft);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-panel__back:hover {
+  background: var(--hg-soft-hover);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-context-menu,
+:root[data-theme='hangar'] .todo-flow .flow-edge-menu,
+:root[data-theme='hangar'] .todo-flow .flow-node-menu {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-context-menu button,
+:root[data-theme='hangar'] .todo-flow .flow-edge-menu button,
+:root[data-theme='hangar'] .todo-flow .flow-node-menu button {
+  border-radius: 4px;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-edge-menu button:hover {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-node-menu button.is-danger {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-node-menu button.is-danger:hover {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-link {
+  stroke: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-edge-arrow {
+  fill: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-hint {
+  color: var(--hg-ink);
+  opacity: 0.45;
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__close {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__details {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__details:hover {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__field input,
+:root[data-theme='hangar'] .todo-flow .flow-inspector__field select {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__summary {
+  border-top-color: var(--hg-hair);
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__fixed {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__fixed.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-inspector__complete {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline__close {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline__card {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline__item.is-completed .flow-timeline__card {
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .todo-flow .flow-timeline__groups {
+  border-top-color: var(--hg-hair);
+}

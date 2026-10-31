@@ -4,6 +4,7 @@ import { todoPriorityLabel, type TodoTask, type TodoTag } from '@renderer/featur
 import { findTag } from '@renderer/features/todo/tag-templates'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoLinkChip from './TodoLinkChip.vue'
+import TodoMilestoneBadge from './TodoMilestoneBadge.vue'
 import TodoTagStrip from './TodoTagStrip.vue'
 
 const props = defineProps<{
@@ -25,6 +26,12 @@ const tags = computed<TodoTag[]>(() =>
     .map((id) => findTag(store.tagTemplates.value, id))
     .filter((tag): tag is TodoTag => Boolean(tag))
 )
+const dependencies = computed(() =>
+  props.task.dependsOn.flatMap((id) => {
+    const node = store.nodeById.value.get(id)
+    return node && node.type === 'task' ? [node] : []
+  })
+)
 </script>
 
 <template>
@@ -32,6 +39,7 @@ const tags = computed<TodoTag[]>(() =>
     <header class="completed-task__head">
       <span class="completed-task__badge">COMPLETED / READ-ONLY</span>
       <h3>{{ props.task.title }}</h3>
+      <TodoMilestoneBadge v-if="props.task.isMilestone" :variant="props.variant" />
       <p v-if="props.task.notes" class="completed-task__notes">{{ props.task.notes }}</p>
       <p v-else class="completed-task__notes is-empty">NO NOTES</p>
     </header>
@@ -48,6 +56,16 @@ const tags = computed<TodoTag[]>(() =>
     <div v-if="tags.length" class="completed-task__tags">
       <span>TAGS</span>
       <TodoTagStrip :tags="tags" :max="12" />
+    </div>
+
+    <div v-if="dependencies.length" class="completed-task__deps">
+      <span>DEPENDS ON</span>
+      <ul>
+        <li v-for="dependency in dependencies" :key="dependency.id">
+          <span>{{ dependency.title }}</span>
+          <em>{{ dependency.status === 'done' ? 'DONE' : 'OPEN' }}</em>
+        </li>
+      </ul>
     </div>
 
     <div v-if="props.task.link" class="completed-task__link">
@@ -122,7 +140,54 @@ const tags = computed<TodoTag[]>(() =>
   border-top: 1px solid var(--line-soft);
 }
 
-.completed-task__link > span {
+.completed-task__deps {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.completed-task__deps > span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.completed-task__deps ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.completed-task__deps li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.completed-task__deps li > span {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.completed-task__deps em {
+  flex: none;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+}.completed-task__link > span {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;

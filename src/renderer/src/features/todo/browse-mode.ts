@@ -1,6 +1,14 @@
 import { ref } from 'vue'
 
-export const TODO_BROWSE_MODES = ['edit', 'stats', 'gantt', 'calendar', 'kanban', 'loop'] as const
+export const TODO_BROWSE_MODES = [
+  'edit',
+  'stats',
+  'gantt',
+  'calendar',
+  'kanban',
+  'loop',
+  'flow'
+] as const
 export type TodoBrowseMode = (typeof TODO_BROWSE_MODES)[number]
 
 const STORAGE_KEY = 'ditto:tasks:browse-mode'

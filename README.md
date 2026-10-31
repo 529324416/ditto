@@ -55,7 +55,7 @@ TODO 的 AI 今日建议现在整合为 Dashboard 上的单一信息面板，替
 - `tasks-brief` 通过 Dashboard Summary Widget 契约注册；旧的 `tasks-focus` widget 仍保留注册但不再默认挂载
 - 刷新规则：默认 60 分钟；只有“到达间隔 + 输入指纹变化”才调用 AI；跨天允许重新生成
 - Dashboard 面板只负责渲染；生成由 app 级 WorkerRuntime 执行，主进程 WorkerScheduler 提供可靠唤醒；Dashboard 是否打开不影响 Worker 是否工作
-- 数据独立存于 `<workspace-folder>/modules/todo-brief.json`（schema 2），不修改 `todos.json` 的 schema（当前 20）；Provider / Model / 间隔 / 电量模式 / 日调用上限都在 WorkerHub 配置
+- 数据独立存于 `<workspace-folder>/modules/todo-brief.json`（schema 2），不修改 `todos.json` 的 schema（当前 21）；Provider / Model / 间隔 / 电量模式 / 日调用上限都在 WorkerHub 配置
 - AI 输出固定 JSON，taskId 必须来自本次输入；指标与日期始终由本地 `stats` 计算；headline 中的数量论断会被本地定性 headline 替换；任务备注不会发送
 - AI 不可用时仍显示实时指标与 focus fallback，面板保持可点击；AI 永远不写回任务数据
 
@@ -102,7 +102,7 @@ Hangar 的当前方向不是“更锐利的赛博 HUD”，而是更接近工业
 - **单一强调色的变量层**：`--hg-accent` 以及 hover / soft / soft-strong / ink 衍生值集中定义；选择态使用浅蓝底 + 3px 左侧结构线 + 深色文字，主操作、当前 mode / filter、焦点环、热力图与 Calendar 选中日共用同一支蓝色
 - **分段进入动态**：进入 Dashboard 时背景先浮现，Header 下落，Project rail 从左侧滑入，Stage 从下方带轻微缩放进入；Spec bar / 内容 / 底部信息条 / 统计卡 / 右侧 TASK FOCUS 与 SIGNAL / 菜单行再依次错峰出现。全部只改变 transform + opacity，不改变最终布局，`prefers-reduced-motion` 下直接显示终态。
 
-Dashboard 的模块栏是真正的 bay 选择器，单击切换规格页，双击或 `SORTIE` 进入模块；右侧 `TASK FOCUS` 和底部统计读取真实 TODO 数据。HeaderBar 与完整 Tasks 工作流（EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP、Project rail、详情面板、筛选与 Modal）已经接入同一套 6px 白色板、黑色标题条和软阴影表面系统。强调色用于选中任务 / 任务组的浅色底与左侧结构线、主操作按钮、当前 mode / filter、完成勾选、热力图与 Calendar 选中日；`SORTIE`、`OPEN KANBAN` 和 stage 负载条也使用同一个 `--hg-accent`。
+Dashboard 的模块栏是真正的 bay 选择器，单击切换规格页，双击或 `SORTIE` 进入模块；右侧 `TASK FOCUS` 和底部统计读取真实 TODO 数据。HeaderBar 与完整 Tasks 工作流（EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW、Project rail、详情面板、筛选与 Modal）已经接入同一套 6px 白色板、黑色标题条和软阴影表面系统。强调色用于选中任务 / 任务组的浅色底与左侧结构线、主操作按钮、当前 mode / filter、完成勾选、热力图与 Calendar 选中日；`SORTIE`、`OPEN KANBAN` 和 stage 负载条也使用同一个 `--hg-accent`。
 
 Hangar 的粗斜线最终采用“单色 + 面板色”：黑底白线、灰底黑线、白底黑线，且尽量放在面板内部，避免被面板的环境阴影叠加成第三种灰。Dashboard 的 stage 不再放黑白斜线方块；粗斜线带移到左侧 Project rail 底部，作为加宽的 50% 灰底白线条带，左右保留短距留白。Tasks 的 Project header、侧栏底部、Kanban / Stats / Calendar header 复用了同一组语言。
 
@@ -240,9 +240,12 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 输入框字符串只过滤任务，不再承担新增职责
 - 功能性文字、行高和 Modal 以长期使用为目标整体放大约 25–30%；装饰性大标题保持原比例
 - Tasks 列表行最多两行：标题、优先级标记、日期在同一行，备注预览在下一行；不通过缩小文字来换密度
-- Task 属性改为自动保存：标题回车/失焦保存，备注 Ctrl+Enter/失焦保存，优先级、预期开始、截止日期变更立即保存；标题为空会回退并提示
-- Task 日期字段（`YYYY-MM-DD`）：`createdDate`、`dueStartDate`、`dueDate`、`completedDate`；完成时写入完成日期，reopen 时清除，并在右侧属性栏展示
-- `dueStartDate` 是手动设置的预期开始日期；为空时甘特图回退到 `createdDate`
+- Task 快速属性栏只保留标题、优先级、截止日期、TAGS 与依赖；NOTES / LINK 以只读摘要放在标题下（空则隐藏），完整编辑在 `TASK SETTINGS` Modal
+- 属性栏头部 `DETAILS` 打开完整属性 Modal：CONTENT（标题 / 里程碑 / 备注 / 链接）、SCHEDULE（优先级 / 期望开始 / 截止）、RELATIONS（TAGS / 依赖）与 METADATA（项目 / 分组 / 创建 / 完成日期）
+- 标题回车/失焦保存，优先级与日期变更立即保存；Modal 中备注 Ctrl+Enter/失焦、链接 Enter/失焦保存，关闭 Modal 时回写并刷新属性栏草稿
+- 属性栏不再显示 CREATED / COMPLETED 信息板与底部 COMPLETE 按钮：完成 / 重新打开走行首 checkbox，已完成卡片保留 `REOPEN TO EDIT`
+- 右侧属性栏自身可滚动，页面不会因属性面板变高再出现第二条滚动条；日期选择器弹层改为 Teleport fixed，避免被滚动容器裁切
+- `dueStartDate` 是手动设置的预期开始日期；为空时甘特图回退到 `createdDate`，在 `TASK SETTINGS` Modal 的 SCHEDULE 中编辑
 - `dueDate` 是预期完成日期；为空时甘特图回退到 `completedDate`
 - 已完成 Task 的属性栏切换为只读信息卡片，展示 title、notes、priority、Project、链接和日期；修改前必须先 `REOPEN TO EDIT`
 - `updateNode` 也会拒绝直接修改已完成 Task 的属性，避免绕开 UI
@@ -251,13 +254,31 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 回收站按工作区汇总所有 Project 的删除记录，支持恢复、彻底删除、清空；条目保留 30 天后自动清理
 - `CLEAR COMPLETED` 作为一次批量删除进入回收站，撤销时整批恢复
 - 删除 Project 会同时清理该 Project 的回收站条目，避免留下无法恢复的孤儿快照
-- Task 支持一个可选外部链接 `link`：只接受 http(s)，NEW TASK 弹窗和属性栏都可直接填写，属性栏还可打开 / 清除，行内标题后显示域名 chip，点击即用系统浏览器打开
+- Task 支持多个同 Project 的前置依赖 `dependsOn`：新建 Task 时可直接勾选；属性栏新增 `DEPENDENCIES` 入口，打开管理器查看、增加、移除或清空依赖
+- 依赖只允许同 Project 的 Task；自身、会形成循环的 Task 以及任何跨 Project 目标都会被拒绝，每个 Task 最多 50 个前置依赖
+- 完成 Task 前会检查全部直接前置依赖是否已完成；仍有未完成依赖时拒绝完成，并通过全局 Notice 显示 `TASK BLOCKED` 与具体依赖标题
+- Task 可标记为 `MILESTONE`：这是一个 Boolean 字段，不改变完成语义；在 `TASK SETTINGS` 的 CONTENT 中开关，属性栏与已完成卡片仅在为 true 时显示图标池里的 star + `MILESTONE` 标记
+- 已完成 Task 以只读列表展示依赖；删除 Task / TaskGroup / Clear Completed 会清理其他 Task 对它的引用，跨 Project 移动会丢弃越界依赖
+- 外部链接 `link` 只接受 http(s)，NEW TASK 弹窗和 `TASK SETTINGS` Modal 都可填写；属性栏以链接 chip 只读展示，点击即用系统浏览器打开
 - 行内链接 chip 只显示去掉 `www.` 的域名（如 `zhihu.com`），完整 URL 放在 tooltip；链接失效时不影响任务本身
 - 已完成 Task 的只读卡片同样显示链接；TaskGroup 没有链接字段
 - 实时 OPEN / DONE / TOTAL、完成率、到期与逾期统计；统计只计算叶子 Task
 - Tasks 顶部标题区新增完成热力图：最近 12 个月、每月一个 7 天/列的顺序填充月块，统计所有 Project；方形点阵按当天完成数 / 12 个月最大单日完成数分级，Sci-Fi 使用红色并带轻微 Bloom
 - 热力图数据构建与渲染组件分离，可复用于 Dashboard；当前数据窗口会在跨月后自动向前滚动
-- Tasks 支持 `EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` 六种浏览模式，切换控件位于顶部栏右侧；模式写入 localStorage，不进入 Workspace 数据
+- Tasks 支持 `EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种浏览模式，切换控件位于顶部栏右侧；模式写入 localStorage，不进入 Workspace 数据
+- `FLOW` 是单 Project 的依赖画布：隐藏 Tasks Header / Project rail / 属性栏，左上浮动面板切换 Project 并提供 `BACK TO EDIT`；Canvas 网格背景可横向 / 纵向自由拖拽平移，不显示滚动条；右键空白用共享 Task Modal 创建节点；鼠标滚轮暂时不参与滚动或 Zoom
+- FLOW 按 Project 记住视口偏移，写入 localStorage 的 `ditto:tasks:flow-viewports`：重启、切换 Project 或离开再进入 FLOW 都会恢复上次位置。首次进入（或保存的视口内已没有可见节点）时，自动把第一个可见节点定位到画布左上可视区；视口是 UI 状态，不写入 `todos.json`
+- 浮动面板提供连接线样式 `CURVED / STRAIGHT / ELBOW`、`SNAP GRID`（32px 对齐所有节点、拖动与创建坐标）与 `HIDE FREE`（隐藏输入 / 输出均为 0 的节点，不重排其他节点）；三个偏好写入 localStorage
+- FLOW 节点显示标题、两行描述、优先级 / 日期 / 分组、IN / OUT 数量与 FREE NODE；里程碑节点按主题突出显示。节点可拖动（含负坐标，向四个方向都能拖出原点），坐标写入 `todos.json` 的 `flowX` / `flowY`（schema 23），刷新和导出后保留
+- 选中节点会显示明确标记：Business / SciFi / Ledger 使用强调色外环；Hangar 不使用边框，改为 Path 填充的淡蓝底 + `SELECTED` 标签
+- 点击节点在右侧打开浮动属性栏，复用 EDIT 紧凑属性栏的标题 / 优先级 / 日期 / tags / 依赖 / 描述链接摘要；`DETAILS` 打开同一个全量 Task Settings Modal，`MANAGE` 打开依赖 Modal；属性栏提供 `COMPLETE TASK`，可直接在 FLOW 完成任务，完成后显示已完成卡片与 `REOPEN TO EDIT`
+- 左上浮动面板的 `TIMELINE` 打开右上角里程碑时间线：只列当前 Project 的 milestone Task，按完成时间 / due date 排序；完成项使用强调色节点与时间，未完成项使用空心节点；每条显示标题、描述、完成时间和去重后的相关任务组标题，超过 4 个组显示省略号。时间线打开时属性栏左移，右上角 × 关闭
+- reopen 已完成的前置任务会递归 reopen 所有已完成的下游任务（包括穿过 open 中间节点的情况），并显示 `DEPENDENTS REOPENED` Notice，避免出现“前置未完成、后置已完成”的非法状态
+- FLOW 专属 `FIXED IN FLOW` 开关（Task `fixed`，schema 24，默认 false）：固定节点仍可选中和编辑，但不可拖动；仅 FLOW 属性栏暴露该字段
+- 从节点尾部输出拖到空白处会弹出创建菜单，选择 `NEW TASK + LINK` 后新节点落在该位置并自动依赖源节点
+- 右击节点打开节点菜单；`DELETE TASK` 调用现有回收站删除，任务及其上下连接关系一并移除，其他任务对它的 `dependsOn` 引用会被清理；FLOW 内提供 Undo Toast
+- 节点左侧为输入、右侧为输出：从输出拖到另一节点输入表示“目标依赖源”；反向拖拽表示“源依赖目标”。连线经过现有 `setTaskDependencies`，同样禁止跨 Project、自依赖和环，非法连接通过 `CANNOT LINK` Notice 提示；点击连线可移除依赖
+- Hangar 的 FLOW 节点使用 Path：左上 / 右下斜切、右上 / 左下 6px 圆角、较深的左内凹 / 右外凸钝角、无 CSS 外框；节点高度 150（比 token 节点扁 25%），去掉描述、底部 IN/OUT 与 footer，只保留标题与元信息。普通节点叠加淡点阵 / 灰斜切线 / 几何线，里程碑节点顶部叠加粗白色警戒斜线阵列；里程碑使用黑底反白
 - Dashboard 的 focus 槽使用模块自带的 `TODAY BRIEF` Summary Widget：今日 headline、OVERDUE / DUE TODAY / OPEN 三个实时指标与最多 3 组推荐，整个面板是 KANBAN 单一入口。Business 沿用原 Task Focus 的蓝色 focus tile，Sci-Fi / Hangar / Ledger 各自复用原有 focus / log 槽位
 - Dashboard Summary Widget 契约：模块提供组件，Dashboard 只负责槽位和主题 variant；当前默认挂载 `tasks-brief`，`tasks-focus` 仍保留注册但不再挂载，Hot 摘要尚未接入
 - `KANBAN` 全局看板：按截止时间分为 OVERDUE / TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER / NO DATE，列内按优先级与紧迫度混合评分排序；点击卡片进入 EDIT
@@ -270,7 +291,7 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 同一模板最多保留一个未完成实例；目标 Project 归档时暂停生成；删除模板不会删除已生成的任务，任务保留 `loopTemplateId`
 - 每个模板可以 `ENABLED` / `PAUSED`：暂停只停止生成，模板、历史与已生成任务都保留；重新开启会立即按最近到期周期评估一次，但 `lastGeneratedOn` 不会倒退，因此刚完成并暂停的同一次周期不会重复生成
 - 完成一条由模板生成的任务时，该任务会被**彻底删除**（不进入回收站），模板的 `completedCount` +1；完成历史仍会写入 `todo-health`，但任务列表、DONE 计数和回收站都不会保留这条重复实例
-- 周期模板存于 `todos.json` schema 20 的 `loops`，生成任务通过 `loopTemplateId` 关联；Merge 会重建模板 / TaskGroup / tag 引用
+- 周期模板存于 `todos.json` schema 24 的 `loops`，生成任务通过 `loopTemplateId` 关联；Merge 会重建模板 / TaskGroup / tag / 依赖引用
 
 | Business / LOOP | Hangar / LOOP | Ledger / LOOP |
 | --- | --- | --- |
@@ -281,6 +302,8 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 甘特图 bar 与日历任务卡片都可直接点击，跳到对应 Task 的 EDIT 视图；筛选会保留，只有会隐藏目标任务时才重置
 - 统计还包含 DUE TODAY / OVERDUE、ACTIVE DAYS、30 天日均完成、7 日趋势等辅助指标
 - `GANTT` 甘特图模式：只读时间线，支持全局 Project 分组与单 Project、`PLANNED` / `ACTUAL` 两种长度逻辑、可自由选择的日期范围与快捷范围；按天定位
+- GANTT 依赖线：从直接前置 Task 的 bar 末端画正交折线到依赖 Task 的 bar 起点，箭头指向依赖方；只绘制两端都在当前范围 / 模式 / Project 过滤中可见的依赖，数量显示在 footer
+- 依赖线只读取 `dependsOn`，不支持拖拽或调整；颜色跟随主题 `--accent`（Business 蓝灰、Sci-Fi 红、Hangar 蓝、Ledger 酒红）
 - 甘特图占满 Tasks 页剩余高度：标题与工具栏固定，任务行在卡片内部纵向滚动，页面本身不再被长列表撑出滚动条
 - Gantt 的 `PLANNED` 使用 `dueStartDate → dueDate`（分别回退到 `createdDate` / `completedDate`），`ACTUAL` 使用 `createdDate → completedDate` 且只显示已完成任务
 - `CALENDAR` 日历模式：左侧当前月大日历，右侧选中日期的信息栏；每格显示 START / END / DONE 三个数量，右侧显示状态汇总与任务卡片（title + notes），卡片列表内部滚动
@@ -292,7 +315,7 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Ledger 共
 - 任务节点上的旧 `collection` 字段已在 schema 9 移除：任务分层统一用 Project + TaskGroup 表达，旧文档里的值在迁移时丢弃
 - Project Collection 是 schema 17 新增的独立概念（Project 的扁平分类），与已移除的任务 `collection` 字段无关
 - 空 TaskGroup 会作为节点保留
-- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 20
+- JSON 持久化在 `<workspace-folder>/modules/todos.json`，当前 schema version 21
 - 完成历史独立存于 `<workspace-folder>/modules/todo-health.json`，不写入 `todos.json`：按本地日期和 Project 聚合，首次启用时从当前已完成任务 seed；完成 +1，重新打开 -1，清理已完成任务不会删除历史；保留最近 400 天
 - 同一健康文档还保存每个未归档 Project 最近 7 天的每日综合健康度（`healthDays`，schema 2），旧 schema 1 文档按空历史加载；同一天只保留一条，分数变化时覆盖当天条目
 - 项目健康度是纯计算层：`calculateProjectHealth(project, nodes, completionDays, today, weights)` 返回 `calculatedOn`、`overall`、`coverage` 与六个维度的 0–100 分；默认权重为 activity 22 / staleOpen 18 / overdue 23 / dueWeek 14 / scheduling 10 / completionTrend 13，允许传自定义权重
@@ -449,10 +472,10 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / tag 筛选 / Collection / TaskGroup 扁平路径）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、TaskGroup 空 / 全部完成隐藏与 SHOW FINISHED 规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际与裁剪、Calendar 月格与计数、v1→v20 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
-- `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
-- `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Ledger 的全量截图（Dashboard + 六种 Tasks 模式），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查四主题截图。
-- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除。当前共 81 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / 里程碑 / tag 筛选 / Collection / TaskGroup 扁平路径 / 依赖同项目、环检测、未完成依赖检测与 reopen 级联）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、TaskGroup 空 / 全部完成隐藏与 SHOW FINISHED 规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际 / 裁剪 / 依赖元数据与路径、FLOW 自动布局 / 显式坐标 / 曲线、直线与直角路径 / Snap / milestone timeline 排序与组 cap、Calendar 月格与计数、v1→v24 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）以及模块 Merge。
+- `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard 与 Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
+- `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Ledger 的全量截图（Dashboard + 七种 Tasks 模式），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查四主题截图。
+- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接在 `TASK SETTINGS` Modal 的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、依赖未完成时完成被拒绝并显示 `TASK BLOCKED` Notice、前置依赖完成后可正常完成、FLOW 无 Header 画布渲染与返回 EDIT、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除。当前共 86 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
 ```bash
 npm run qa:shots                      # business / dark
@@ -623,7 +646,7 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - Hangar 只提供 Light 模式，Ledger 只提供 Dark 模式；两者都复用 Business 工作流但已完整换肤；Hangar 的 Library / Settings 已接入 Hangar 表面系统，Module Shell 仍复用共享页面；Ledger 的 Library / Settings / Module Shell 仍复用共享页面。
 - Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。AI 已接入 TODO 今日建议，Hot 资讯仍待接入。
-- Tasks 现已支持 Project 外层分组、Project Collection、tag 模板、任务 tag、tag 多选筛选、任务回收站、任务外部链接、周期任务与 AI 今日建议；任务数据存于 `todos.json` schema 20，今日建议输出独立存于 `todo-brief.json`。
+- Tasks 现已支持 Project 外层分组、Project Collection、tag 模板、任务 tag、tag 多选筛选、任务回收站、任务外部链接、任务依赖、里程碑、周期任务、FLOW 流程图视图与 AI 今日建议；任务数据存于 `todos.json` schema 24，今日建议输出独立存于 `todo-brief.json`。
 - WorkerHub 与 Settings 同级：主进程调度器负责唤醒、功耗、日限、日志和 NoticeBus；渲染层 WorkerRuntime 负责执行。Worker 配置和日志是机器级文件，不随 Workspace 导出；第一个 Worker 是 `todo-ai-helper`。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - Hangar 是「白色装甲 + 近黑结构 + 85% 灰块 + 粗斜线阵列 + 软灰阴影 + 单一蓝色强调」的原创整合，结构色为 `#ffffff / #1a1a21`，灰面为 `#d9d9d9`，强调色为 `#0066ec`；Dashboard 的图示是没有主体的技术场（靶环、尺寸线、点阵、斜线、条码），不含具象机甲、中央模块堆栈或具体作品标识；字体使用已安装的 Chakra Petch 而非参考图中的棱角字型。

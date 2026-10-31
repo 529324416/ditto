@@ -9,12 +9,20 @@ import {
   isTagColor
 } from './tag-templates'
 
+import {
+  sanitizeTodoDependencies,
+  sanitizeTodoDependencyIds
+} from './dependencies'
+
 export const TODO_DOCUMENT_KEY = 'todos'
 // Schema 18 adds recurring-task templates (`loops`) and the Task → template
 // reference used to keep at most one open generated instance per template.
 // Schema 19 adds the per-template enabled switch. Schema 20 adds the template
-// completion counter and retires completed generated Tasks.
-export const TODO_SCHEMA_VERSION = 20
+// completion counter and retires completed generated Tasks. Schema 21 adds
+// prerequisite Task references (`dependsOn`). Schema 22 adds the milestone flag.
+// Schema 23 adds FLOW canvas coordinates (`flowX` / `flowY`). Schema 24 adds the
+// FLOW-only `fixed` flag.
+export const TODO_SCHEMA_VERSION = 24
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -169,6 +177,15 @@ export interface TodoTask extends TodoNodeBase {
   completedAt: string | null
   /** Source LOOP template for generated Tasks; stays after the template is deleted. */
   loopTemplateId: string | null
+  /** Task ids this Task requires; same project only and always acyclic. */
+  dependsOn: string[]
+  /** Milestones are normal Tasks with a visual marker; no completion semantics. */
+  isMilestone: boolean
+  /** FLOW canvas position; `null` means the view auto-lays the node out. */
+  flowX: number | null
+  flowY: number | null
+  /** FLOW-only lock; fixed nodes cannot be dragged on the canvas. */
+  fixed: boolean
 }
 
 export interface TodoGroup extends TodoNodeBase {
@@ -236,6 +253,8 @@ export interface NewTodoInput {
   dueStartDate?: string | null
   dueDate?: string | null
   loopTemplateId?: string | null
+  dependsOn?: string[]
+  isMilestone?: boolean
 }
 
 export interface TodoPatch {
@@ -246,6 +265,7 @@ export interface TodoPatch {
   link?: string | null
   dueStartDate?: string | null
   dueDate?: string | null
+  isMilestone?: boolean
 }
 
 export function isTodoTask(node: TodoNode): node is TodoTask {
@@ -870,6 +890,10 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     }
   }
 
+  // Dependencies are validated after the tree is stable: same-project Task
+  // targets only, no self / descendant edges and no cycles.
+  sanitizeTodoDependencies(nodes)
+
   // Stale `collection` fields from schema 8 documents are simply dropped here;
   // the type no longer has the field, so they never reach the app state.
   const lastTagTemplateId =
@@ -980,8 +1004,18 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     loopTemplateId:
       typeof value.loopTemplateId === 'string' && value.loopTemplateId.length > 0
         ? value.loopTemplateId.slice(0, 120)
-        : null
+        : null,
+    dependsOn: sanitizeTodoDependencyIds(value.dependsOn),
+    isMilestone: value.isMilestone === true,
+    flowX: sanitizeFlowCoordinate(value.flowX),
+    flowY: sanitizeFlowCoordinate(value.flowY),
+    fixed: value.fixed === true
   }
+}
+
+function sanitizeFlowCoordinate(value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  return Math.round(Math.min(1_000_000, Math.max(-1_000_000, value)))
 }
 
 function validTimestamp(value: unknown): string | null {

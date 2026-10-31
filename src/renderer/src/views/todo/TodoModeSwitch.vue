@@ -13,7 +13,8 @@ const options: Array<{ value: TodoBrowseMode; label: string }> = [
   { value: 'stats', label: 'STATS' },
   { value: 'gantt', label: 'GANTT' },
   { value: 'calendar', label: 'CALENDAR' },
-  { value: 'loop', label: 'LOOP' }
+  { value: 'loop', label: 'LOOP' },
+  { value: 'flow', label: 'FLOW' }
 ]
 </script>
 

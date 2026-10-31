@@ -1147,3 +1147,393 @@
   border: 1px solid var(--ld-hair);
   border-radius: 8px;
 }
+
+/* Task dependencies ------------------------------------------------------- */
+
+:root[data-theme='ledger'] .dep-summary__trigger {
+  border: 1px solid var(--ld-hair);
+  border-radius: 10px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .dep-summary__trigger:not(:disabled):hover {
+  border-color: var(--text-muted);
+}
+
+:root[data-theme='ledger'] .dep-modal__overlay {
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+}
+
+:root[data-theme='ledger'] .dep-modal {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: 0 30px 90px rgb(0 0 0 / 62%);
+}
+
+:root[data-theme='ledger'] .dep-modal__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .dep-modal__selected {
+  border-left: 3px solid var(--ld-signal);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .dep-modal__chip {
+  border: 1px solid var(--ld-hair);
+  border-radius: 999px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .dep-picker__search input {
+  border: 1px solid var(--ld-hair);
+  border-radius: 9px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .dep-picker__list {
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .dep-picker__row.is-selected {
+  background: var(--surface-hover);
+  box-shadow: inset 3px 0 0 var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .dep-picker__row.is-selected .dep-picker__check {
+  border-color: var(--ld-signal);
+  background: var(--ld-signal);
+  color: var(--ld-ink);
+}
+
+:root[data-theme='ledger'] .dep-picker__check {
+  border-radius: 4px;
+}
+
+:root[data-theme='ledger'] .dep-modal__actions button {
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .dep-modal__actions .dep-modal__done {
+  border-color: var(--ld-signal);
+  background: var(--ld-signal);
+  color: var(--ld-ink);
+}
+
+:root[data-theme='ledger'] .dep-modal__foot {
+  border-top: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .dep-modal__read-only {
+  color: var(--ld-signal);
+}
+
+/* Compact task panel + full task settings ------------------------------- */
+
+:root[data-theme='ledger'] .todo-panel-head__details,
+:root[data-theme='ledger'] .tsf-panel__details {
+  border: 1px solid var(--ld-hair);
+  border-radius: 8px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .todo-panel-head__details:not(:disabled):hover,
+:root[data-theme='ledger'] .tsf-panel__details:not(:disabled):hover {
+  border-color: var(--text-muted);
+  color: var(--text);
+}
+
+:root[data-theme='ledger'] .todo-task-summary,
+:root[data-theme='ledger'] .tsf-task-summary {
+  border-left: 3px solid var(--ld-signal);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .todo-task-summary__notes,
+:root[data-theme='ledger'] .tsf-task-summary__notes {
+  color: var(--text-muted);
+}
+
+:root[data-theme='ledger'] .task-settings__overlay {
+  background: var(--overlay);
+  backdrop-filter: blur(3px);
+}
+
+:root[data-theme='ledger'] .task-settings {
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface-raised);
+  box-shadow: 0 30px 90px rgb(0 0 0 / 62%);
+}
+
+:root[data-theme='ledger'] .task-settings__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .task-settings__body {
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .task-settings__section {
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .task-settings__section-head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .task-settings__field input,
+:root[data-theme='ledger'] .task-settings__field select,
+:root[data-theme='ledger'] .task-settings__field textarea {
+  border: 1px solid var(--ld-hair);
+  border-radius: 9px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .task-settings__field input:focus,
+:root[data-theme='ledger'] .task-settings__field select:focus,
+:root[data-theme='ledger'] .task-settings__field textarea:focus {
+  border-color: var(--text-muted);
+}
+
+:root[data-theme='ledger'] .task-settings__meta div {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .task-settings__readonly {
+  border-left: 3px solid var(--ld-signal);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text-soft);
+}
+
+:root[data-theme='ledger'] .task-settings__foot {
+  border-top: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .task-settings__done {
+  border: 1px solid var(--ld-signal);
+  border-radius: 9px;
+  background: var(--ld-signal);
+  color: var(--ld-ink);
+}
+
+:root[data-theme='ledger'] .todo-milestone {
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .task-settings__milestone {
+  border: 1px solid var(--ld-hair);
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .task-settings__milestone.is-active {
+  border-color: color-mix(in srgb, var(--ld-signal) 55%, var(--ld-hair));
+  background: var(--surface-hover);
+  color: var(--ld-signal);
+}
+
+/* FLOW canvas ------------------------------------------------------------- */
+
+:root[data-theme='ledger'] .todo-flow .flow-canvas {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, var(--ld-hair-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ld-hair-soft) 1px, transparent 1px),
+    linear-gradient(to right, var(--ld-hair) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ld-hair) 1px, transparent 1px);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-panel {
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 38%);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-panel__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-panel__controls {
+  border-top-color: var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-segment {
+  border-color: var(--ld-hair);
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-segment button {
+  border-radius: 6px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-segment button.is-active {
+  background: var(--surface-hover);
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-toggle {
+  border-radius: 8px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-toggle.is-active {
+  border-color: color-mix(in srgb, var(--ld-signal) 38%, var(--ld-hair));
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-panel__back {
+  border: 1px solid var(--ld-hair);
+  border-radius: 9px;
+  background: transparent;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-panel__back:hover {
+  border-color: var(--text-muted);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-context-menu,
+:root[data-theme='ledger'] .todo-flow .flow-edge-menu,
+:root[data-theme='ledger'] .todo-flow .flow-node-menu {
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 48%);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-context-menu button,
+:root[data-theme='ledger'] .todo-flow .flow-edge-menu button,
+:root[data-theme='ledger'] .todo-flow .flow-node-menu button {
+  border-radius: 8px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-context-menu button:hover {
+  background: var(--surface-hover);
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-link {
+  stroke: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-edge-arrow {
+  fill: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-hint {
+  color: var(--text-muted);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node:not(.flow-node--hangar) {
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone {
+  background: var(--surface);
+  box-shadow: inset 3px 0 0 var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node.is-selected:not(.flow-node--hangar) {
+  box-shadow: 0 0 0 2px var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node__priority {
+  border: 1px solid var(--ld-hair);
+  border-radius: 999px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node__foot {
+  border-top-color: var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node__body .flow-port > span {
+  border-color: var(--ld-signal);
+  background: var(--surface);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-node__body .flow-port:hover > span {
+  background: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector {
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 48%);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__details {
+  border-color: var(--ld-hair);
+  border-radius: 8px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__field input,
+:root[data-theme='ledger'] .todo-flow .flow-inspector__field select {
+  border-color: var(--ld-hair);
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__summary {
+  border-top-color: var(--ld-hair-soft);
+  border-bottom-color: var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__fixed {
+  border-color: var(--ld-hair);
+  border-radius: 9px;
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__fixed.is-active {
+  border-color: color-mix(in srgb, var(--ld-signal) 40%, var(--ld-hair));
+  color: var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-inspector__complete {
+  border-color: var(--ld-signal);
+  border-radius: 9px;
+  background: var(--ld-signal);
+  color: var(--surface);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-timeline {
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 48%);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-timeline__head {
+  border-bottom: 1px solid var(--ld-hair-soft);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-timeline__card {
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-timeline__item.is-completed .flow-timeline__card {
+  box-shadow: inset 3px 0 0 var(--ld-signal);
+}
+
+:root[data-theme='ledger'] .todo-flow .flow-timeline__groups {
+  border-top-color: var(--ld-hair-soft);
+}

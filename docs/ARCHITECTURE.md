@@ -188,7 +188,7 @@ Local layout:
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 20)
+    todos.json             # TODO domain document (schema 24)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
@@ -245,7 +245,7 @@ Workspace bundle:
   "exportedAt": "...",
   "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
   "modules": [
-    { "id": "todos", "schemaVersion": 20, "updatedAt": "...", "data": {} }
+    { "id": "todos", "schemaVersion": 24, "updatedAt": "...", "data": {} }
   ]
 }
 ```
@@ -273,7 +273,7 @@ Module data bundle:
   "appVersion": "0.1.0",
   "exportedAt": "...",
   "workspaceName": "Client Work",
-  "module": { "id": "todos", "schemaVersion": 20, "updatedAt": "...", "data": {} }
+  "module": { "id": "todos", "schemaVersion": 24, "updatedAt": "...", "data": {} }
 }
 ```
 
@@ -283,7 +283,8 @@ Module data bundle:
   - merge keeps current data and appends the incoming task tree, assigning new
     ids and remapping incoming parentId references; custom tag templates are
     imported with fresh template/item ids, project bindings follow them, and
-    imported task `tagIds` are remapped (built-in ids stay stable)
+    imported task `tagIds` are remapped (built-in ids stay stable); imported `dependsOn` ids follow the
+    same node id table and are re-validated after merge
   - replace overwrites that module in the current workspace
 - both modes create a versioned backup of the previous module first
 - after import, the registered renderer module reload hook runs (`todos` reloads
@@ -367,7 +368,7 @@ Adding a theme now means:
 - `themes/hangar.css` owns the semantic token block and base shared-surface
   overrides. `themes/hangar-ui.css` extends the material language to HeaderBar
   buttons/popovers, the full Business Tasks workflow (EDIT / KANBAN / STATS /
-  GANTT / CALENDAR / LOOP), project rail, detail panels, every Task / Project /
+  GANTT / CALENDAR / LOOP / FLOW), project rail, detail panels, every Task / Project /
   Tag / Collection / Trash modal, the Command Palette, WorkerHub, Worker config,
   AI Console and Notice boxes. Form inputs, selects, textareas, segmented
   controls and secondary buttons are borderless white controls with 6px radii
@@ -545,6 +546,12 @@ All consume `useTodoView()`, which exposes the same shared store and actions.
 Files:
 
 - model and sanitizers: `renderer/src/features/todo/model.ts`
+- dependency graph rules / validation: `renderer/src/features/todo/dependencies.ts`
+- FLOW layout / edge paths: `renderer/src/features/todo/flow.ts`
+- FLOW milestone timeline builder: `renderer/src/features/todo/flow-timeline.ts`
+- FLOW per-Project session viewport: `renderer/src/features/todo/flow-session.ts`
+- FLOW canvas / nodes: `views/todo/TodoFlowView.vue`, `TodoFlowNode.vue`, `TodoFlowNodeBody.vue`
+- FLOW timeline / inspector: `views/todo/TodoFlowTimeline.vue`, `TodoFlowInspector.vue`
 - repository: `renderer/src/features/todo/repository.ts`
 - headless store: `renderer/src/features/todo/store.ts`
 - view state: `renderer/src/features/todo/useTodoView.ts`
@@ -572,6 +579,7 @@ Files:
 - date focus: `TodoDateFocusBanner.vue`
 - external links: `TodoLinkChip.vue`, `shared/links.ts`, `tools/external.ts`
 - completed-task read-only card: `TodoCompletedTaskCard.vue`
+- full task property editor: `TodoTaskSettingsModal.vue`
 - stats presentation: `TodoStatsView.vue`, `TodoProjectActivityChart.vue`,
   `TodoProjectRanking.vue`
 - Gantt presentation: `TodoGanttView.vue`
@@ -611,6 +619,18 @@ Data model:
 - `dueStartDate` is optional and edited manually; Gantt falls back to `createdDate` when absent
 - `dueDate` is optional; Gantt falls back to `completedDate` when absent and excludes open tasks with neither end date
 - `link` is an optional absolute http(s) URL; it is Task-only and renders as a host chip in the row
+- `dependsOn` is a bounded list of same-project prerequisite Task ids (schema 21); TaskGroups never carry it
+- `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. The flag has no completion
+  semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the
+  full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)
+- `flowX` / `flowY` are optional FLOW canvas coordinates (schema 23). `null` means the view auto-lays
+  the node out from dependency depth; dragging a node writes both values without touching `updatedAt`
+  or project activity. TaskGroups never carry positions
+- `fixed` is a Task-only FLOW lock (schema 24, default `false`). Fixed nodes can still be selected and
+  edited, but `startNodeDrag` refuses to move them. The flag is only exposed in the FLOW inspector;
+  it never changes completion, dependencies or Project health
+- dependency presentation: `TodoDependencySummary.vue` (property-panel entry), `TodoDependencyModal.vue`
+  (manager), `TodoDependencyPicker.vue` (shared checklist in the manager and NEW TASK modal)
 - `TaskGroup` adds no task fields; it is a container and derives progress from leaf tasks
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root)
 - the renderer builds `childrenByParent` and group progress maps from that list
@@ -665,7 +685,7 @@ LOOP / recurring tasks (schema 18–20):
 Today brief (Worker output):
 
 - output document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not
-  part of `todos.json` and does not change TODO schema 20
+  part of `todos.json` and does not change TODO schema 24
 - shape: `schemaVersion`, `content`, `lastGeneratedAt`, `lastFingerprint`; old schema-1 settings /
   documents are intentionally discarded and regenerated
 - `content` carries `headline`, `summary`, bounded `recommendations` / `reminders` (task ids validated
@@ -881,6 +901,50 @@ TaskGroup behavior:
 - groups have no priority or due date; editing is limited to title and notes
 - deleting a group cascades to all descendants
 
+Task dependencies (schema 21):
+
+- a `TodoTask` carries `dependsOn: string[]`, the Task ids it needs first. Direction is
+  `Task → prerequisite`; TaskGroups never carry dependencies
+- scope is one Project: a dependency may only point at another live Task in the same Project.
+  Self-references, TaskGroup targets, missing ids, cross-project ids and duplicates are dropped by
+  sanitize; each Task keeps at most `TODO_DEPENDENCY_LIMIT = 50` prerequisites
+- the graph stays acyclic. A new edge is rejected when the candidate is a descendant of the owner or
+  when the candidate can already reach the owner through dependency edges, so no selection order can
+  create a cycle
+- completion gate: `toggleTask` checks every direct prerequisite before marking a Task done (including
+  the LOOP retirement path). If any prerequisite is still `open`, the status is not written and a
+  global `TASK BLOCKED` warning Notice lists the open prerequisite titles. Reopening a done Task is
+  never blocked; instead it cascades: every completed Task downstream of the reopened node is also
+  reopened (including completed nodes reached through open intermediates) so the invariant
+  “done ⇒ every direct prerequisite is done” is restored. A `DEPENDENTS REOPENED` Notice reports the
+  count. The check lives in the store, so the row checkbox, FLOW `COMPLETE TASK` and any future
+  completion surface share the same rule; missing ids cannot block because sanitize removes them first
+- `dependencies.ts` owns the pure rules: `todoDependencyBlocker` (UI-facing reason: self / group /
+  project / descendant / cycle), `sanitizeTodoDependencySelection` (per-owner filtering),
+  `sanitizeTodoDependencies` (document-wide stable validation), `dropTodoDependencyReferences`
+  (deletion cleanup), `todoCompletedDependents` (reopen cascade) and the limit constant
+- `sanitizeTodoDocument` validates the graph after the parent tree and parent-cycle repair, so a
+  hand-edited or imported document cannot contain an illegal edge
+- creation: `TodoTaskModal` mounts `TodoDependencyPicker` for `TASK` nodes. Candidates follow the
+  selected Project; changing Project clears the draft selection. `createNode` validates again
+- management: the EDIT property panel shows `TodoDependencySummary` (prerequisite count and how many
+  are still open). `MANAGE` opens `TodoDependencyModal`, which shows selected prerequisite chips,
+  supports add / remove / clear all, and applies through `setTaskDependencies`. Completed Tasks and
+  archived Projects are read-only
+- deletion: removing a Task / TaskGroup / Clear Completed strips deleted ids from other Tasks.
+  Restore re-validates the graph after inserting the snapshot. Moving a node inside a Project
+  re-validates descendant edges; moving between Projects drops every edge that now crosses the
+  boundary
+- merge remaps incoming `dependsOn` ids through the same id table as the task tree, then sanitize
+  re-checks project scope and cycles
+- v20 → v21 adds an empty `dependsOn` list to every existing Task; no user-visible migration
+- v21 → v22 adds `isMilestone: false` to every existing Task; no user-visible migration
+- v22 → v23 adds `flowX: null` / `flowY: null` to every existing Task; FLOW auto-lays out nodes that
+  have no saved position
+- v23 → v24 adds `fixed: false` to every existing Task; no user-visible migration
+- the data layer only persists prerequisites. Gantt dependency lines and FLOW read this graph without
+  changing it
+
 Moving and ordering:
 
 - rows are HTML5 draggable
@@ -925,23 +989,39 @@ Task recycle bin:
 
 Task editing:
 
-- the property panel has no explicit Save button
-- title saves on Enter or blur; an empty title is rejected, the stored title is kept and the draft reverts
-- notes save on Ctrl/Cmd+Enter or blur; whitespace-only notes are stored as an empty string
-- priority, expected start and due date save on their change/commit events
-- task expected start / due date use the themed `TodoDatePicker.vue`; both are clearable, and the
-  due field opens its popover right-aligned inside the detail column
-- `EXPECTED START` is editable per Task; empty means "use created date" in the Gantt
-- `LINK` accepts a pasted hostname or URL, normalizes it to https when no scheme is present, and
-  saves on Enter or blur; an invalid value is rejected, the draft reverts and the panel shows an error
-- a clear button removes the link immediately; an open button appears only for a valid draft URL
+- the compact property panel has no explicit Save button and keeps only title, priority, due date,
+  tags and dependencies
+- notes and link render as read-only summaries under the title: notes clamp to three lines, the link
+  is a host chip that opens the browser, and both sections disappear when empty
+- a milestone Task shows a star `MILESTONE` badge under the title; the badge is absent otherwise. The
+  flag is edited through the `MILESTONE` toggle in the settings modal and also rendered on the
+  completed read-only card when true
+- `DETAILS` opens `TodoTaskSettingsModal.vue`, the full property surface:
+  - CONTENT: title, milestone toggle, notes, link
+  - SCHEDULE: priority, expected start, expected end
+  - RELATIONS: tags, dependencies
+  - METADATA: Project, TaskGroup path, created / completed dates
+- both surfaces autosave. Title saves on Enter or blur; notes on Ctrl/Cmd+Enter or blur; link on
+  Enter or blur; priority and dates on change. Closing the settings modal commits pending text
+  fields and calls `reloadDraft()`, so the compact title / priority / dates never show stale values
+- an empty title is rejected, the stored title is kept and the draft reverts; an invalid link is
+  rejected, the draft reverts and the modal shows an error
+- `EXPECTED START` is edited in the settings modal; empty means "use created date" in the Gantt
+- task expected start / due date use the themed `TodoDatePicker.vue`. Its popover is teleported to
+  `body` and positioned `fixed`, because the side column and the settings modal body can both scroll
+  and an absolutely positioned popover would be clipped
+- the old CREATED / COMPLETED board and bottom COMPLETE button were removed. Completion uses the
+  row checkbox; reopening a completed Task uses the read-only card's `REOPEN TO EDIT`
 - a completed Task renders a read-only detail card instead of the edit form; the card shows title,
-  notes, priority, Project and all four dates
+  notes, priority, Project and all four dates, plus its prerequisites
 - editing a completed Task requires `REOPEN TO EDIT`; `updateNode` also rejects patches while the
   Task is done so the rule cannot be bypassed by the UI
 - completed TaskGroups are not covered by this rule; they remain editable and continue to derive
   completion from descendants
 - archived Projects keep the panel read-only and expose only the restore action
+- the right column is a bounded scroll area (`min-height: 0` + `overflow-y: auto`). It can no longer
+  push the whole Tasks page taller, so the page does not gain a second scrollbar next to the task
+  list; the main list keeps its own internal scroll
 
 External links:
 
@@ -950,8 +1030,8 @@ External links:
 - the Task row renders `TodoLinkChip.vue` after the title when `link` is set. The chip shows the
   hostname without `www.` and keeps the full URL in `title`; clicking it opens the system browser
   without selecting the row (`@click.stop`)
-- the property panel uses a bordered `LINK` input with an open button and a clear button; the
-  completed Task card shows the same chip in its read-only details
+- the compact property panel renders the link as a read-only chip; full edit and clear live in the
+  `TASK SETTINGS` modal
 - `TodoTaskModal.vue` also exposes an optional `LINK` input for new Tasks; it normalizes the pasted
   value, validates on submit and keeps the modal open with an error when the value is invalid
 - the renderer calls `window.ditto.shell.openExternal`, a typed preload bridge; the main process
@@ -1008,11 +1088,15 @@ Browse modes:
 
 - `features/todo/browse-mode.ts` owns the shared mode ref and localStorage key
   `ditto:tasks:browse-mode`
-- modes are currently `edit`, `kanban`, `stats`, `gantt`, `calendar` and `loop`
+- modes are currently `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
 - the mode switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
 - each theme view keeps the top bar and branches its body: `edit` renders the existing editor,
   `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders
-  `TodoCalendarView`, and `kanban` renders `TodoKanbanView` with the active theme variant
+  `TodoCalendarView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop`
+  renders `TodoLoopView`
+- FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render
+  the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel
+  owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
 - switching modes resets the Task page scroll container to the top
 - `TodoTaskModal` is mounted once outside the mode branches so EDIT and KANBAN share the same modal;
   the caller supplies `initialProjectId` / `initialGroupId` / `initialDueDate` and optional
@@ -1020,6 +1104,8 @@ Browse modes:
   - EDIT root add: Project locked, TaskGroup editable
   - EDIT `ADD SUBTASK`: both Project and TaskGroup locked to the selected group
   - KANBAN column add: Project and TaskGroup editable, task-only, due date prefilled by column
+  - FLOW right-click create: FLOW mounts its own `TodoTaskModal` with Project locked to the FLOW
+    Project and `taskOnly` enabled
 - mode is a UI preference and never enters the Workspace document
 - cross-mode jumps use three shared helpers in `useTodoView`:
   - `focusTask(id)` sets the owning Project (archived view included), selects the Task and resets
@@ -1088,12 +1174,127 @@ Gantt:
   The page itself must not gain a vertical scrollbar when there are many rows; the legend stays
   visible below the chart
 - read-only: no drag, resize, dependency editing or date mutation
+- dependency lines:
+  - `GanttBar` carries `dependsOn`; `buildTodoGantt` reports `dependencyCount` for edges whose
+    source and target bars are both visible under the current range / mode / Project scope
+  - `TodoGanttView.vue` measures rendered bars (`data-gantt-bar-id`) and draws an absolutely
+    positioned SVG layer inside `.gantt-chart`. Coordinates are content coordinates (chart scroll
+    offsets are removed), so scrolling moves lines and bars together without a remeasure. Bars,
+    group headers, sticky labels and the sticky header are all layered above the line layer
+  - `ganttDependencyPath` routes each line orthogonally: source bar end → vertical corridor → target
+    bar start. The final segment always runs left-to-right into the target so the arrowhead points at
+    the dependent bar. Overlapping / backward dependencies use a corridor just left of the target
+  - only direct dependencies are drawn; a line is skipped when either endpoint is omitted by the
+    current range, ACTUAL mode or Project scope. The data model is project-scoped, so lines never
+    cross Projects. The layer is `pointer-events: none`; there is no drag, edit or hit target
+  - line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue, Ledger red); the
+    footer shows the visible dependency link count
 - bars are buttons: clicking one emits `openTask(id)`; the Task page selects that Task, switches to
   its Project (archived included) and opens EDIT. Existing filters are kept unless they would hide
   the Task, in which case the view resets.
 - theme variants share the page; Business uses the accent fill, Sci-Fi uses the red fill with a
   restrained bloom
 - range/scope/length state survives switching EDIT / STATS / GANTT but resets when the app restarts
+
+FLOW / dependency canvas:
+
+- entry: the seventh Tasks browse mode `flow`; `TodoFlowView.vue` replaces the entire Tasks surface.
+  The Tasks top bar, page header, Project rail and side panel are intentionally not rendered; only the
+  global app HeaderBar / StatusBar remain. The floating panel owns Project selection and `BACK TO EDIT`
+- data: leaf Tasks of exactly one active Project. TaskGroups are structure only and are not nodes;
+  a Task's group path is rendered as metadata. Archived Projects cannot be selected
+- coordinates: `flowX` / `flowY` live on `TodoTask` (schema 23) and may be negative. Explicit
+  coordinates win; Tasks with both values `null` are auto-laid out by dependency depth
+  (`buildTodoFlowLayout`), one column per depth and one row per task. Node drags do not clamp at the
+  origin, so a node can be moved in any direction past `{ x: 0, y: 0 }`; the world and link layers use
+  overflow-visible rendering. The live drag override map is view-local until pointer-up. World size is
+  at least 1600×1000 and grows with positive nodes (`todoFlowWorldSize`)
+- canvas: FLOW is a transform canvas, not a native scroll surface. `.flow-canvas` is the viewport
+  (`overflow: hidden`) and owns the infinite grid background; `.flow-world` is translated with
+  `translate3d(viewport.x, viewport.y, 0)`. Pointer-drag on empty canvas updates the viewport in both
+  axes without scrollbars or clamping, including negative offsets. The wheel is intentionally inert
+  until zoom is designed; no zoom / minimap is implemented yet
+- viewport memory: `flow-session.ts` keeps one viewport per Project in localStorage
+  (`ditto:tasks:flow-viewports`), so switching Project, leaving/re-entering FLOW and restarting the
+  app restore the last pan. It is UI state only and never enters `todos.json`. On first entry, or
+  when the saved viewport contains no visible node (for example after `HIDE FREE`), the view recenters
+  the first visible node near the upper-left canvas area (x≈360, y≈120) and saves that viewport;
+  this prevents opening onto a blank canvas. `hasVisibleNodeInViewport` checks the filtered node set,
+  so hidden nodes do not count as visible
+- right-click on empty canvas opens the create menu; the shared `TodoTaskModal` opens with Project
+  locked and `taskOnly`, so the new Task is equivalent to an EDIT-created Task. Its position is
+  written to the right-click world point (snapped when `SNAP GRID` is on)
+- panel settings:
+  - `LINE` toggles `CURVED` / `STRAIGHT` / `ELBOW`; `todoFlowEdgePath` renders cubic, direct
+    `M … L …`, or right-angle `M … H … V … H …` links for both persisted edges and the temporary
+    connection line
+  - `SNAP GRID` snaps every rendered node to the 32px grid (`snapFlowPoint`), and snaps node drags
+    and right-click creation before writing. It is a display/edit preference, not a bulk Task write
+  - `HIDE FREE` removes nodes whose input and output degree are both zero. Other nodes keep their
+    existing positions, so hiding does not reflow the graph. The panel shows visible / total nodes
+  - line style / snap / hide-free preferences persist in localStorage under
+    `ditto:tasks:flow-prefs`; unlike the viewport they survive a reload, but they are not Workspace data
+- nodes: `TodoFlowNode.vue` + `TodoFlowNodeBody.vue` render status, title, two-line notes, priority,
+  due date, group path, link marker, input/output counts and `FREE NODE`. Token nodes are fixed
+  280×200; ports sit on the left input and right output edges. A milestone node renders the star
+  `MILESTONE` badge and gets a theme-specific highlight (Business accent wash, Sci-Fi accent glow,
+  Ledger signal rule, Hangar ink plate)
+- Hangar node exception: `FLOW_HANGAR_NODE_HEIGHT = 150`; the Path plate is 25% flatter, has no CSS
+  outer border, 38×9 concave input notch / outward output tab, 6px body gap, and omits notes,
+  input/output counts and the footer. The link marker moves into the metadata row. Its fixed height
+  is passed through layout / edge / world-size helpers so ports and links stay centred. Normal nodes
+  add low-opacity dot matrices, grey diagonal cuts and corner geometry lines; milestone nodes replace
+  those with a thick white warning-stripe band in the title area. Hatch / dots are `pointer-events: none`
+  and sit below content and ports
+- selection: `selectedTaskId` drives `TodoFlowNode` `is-selected`. Token themes render an accent ring;
+  Hangar cannot use a border, so it tints the Path fill and shows a `SELECTED` chip in the header
+- milestone timeline: the left panel `TIMELINE` toggle opens `TodoFlowTimeline` at the top-right. It
+  lists every milestone in the active Project, ordered by completion time for completed entries and
+  due/created date for open entries. Completed entries use the accent dot + tinted card and show a
+  `COMPLETED yyyy-mm-dd hh:mm` label; open entries use a hollow dot and `OPEN / DUE` text. The title is
+  the Task title, the body is its notes plus a capped, de-duplicated list of its own group and the
+  groups of directly connected prerequisite / dependent Tasks (`…` after 4). `flow-timeline.ts` is the
+  pure builder. While open, the inspector is shifted left so the panels never overlap; the timeline's
+  top-right × closes it
+- property inspector: clicking a node opens `TodoFlowInspector.vue` on the right. It reuses the EDIT
+  compact-panel components (`TodoDatePicker`, `TodoTagEditor`, `TodoDependencySummary`,
+  `TodoMilestoneBadge`, `TodoLinkChip`, `TodoCompletedTaskCard`) for title / priority / due / tags /
+  dependencies / notes-link summary. `DETAILS` opens the shared `TodoTaskSettingsModal`; `MANAGE`
+  opens the shared dependency modal. `COMPLETE TASK` calls the same `toggleTask` gate, so FLOW cannot
+  bypass prerequisites; completed Tasks show the read-only completed card and `REOPEN`
+- fixed: the inspector has a FLOW-only `FIXED IN FLOW` toggle backed by `setTaskFixed`. Fixed nodes
+  remain selectable/editable but `startNodeDrag` refuses to move them. Schema 24 defaults every Task to
+  `fixed: false`; the flag is layout state and does not touch `updatedAt`
+- node dragging: pointer-down on the node body moves a view-local override; pointer-up writes
+  `setTaskFlowPosition` (without changing `updatedAt` / Project activity). Positions survive reload
+  and are part of module export / merge
+- connecting: drag from either port. Output → input makes the target depend on the source;
+  input → output makes the source depend on the target. Dropping an output on blank canvas opens the
+  create menu with the source attached; choosing `NEW TASK + LINK` creates the Task at that point and
+  then calls the same dependency path so the new Task depends on the source. The final write always
+  goes through `setTaskDependencies`, so same-project scope, duplicate handling, completed-task
+  read-only rules and the cycle guard are reused. A rejected link produces a `CANNOT LINK` Notice;
+  invalid drops are ignored
+- node menu: right-clicking a node opens `DELETE TASK` (a themed fixed menu). It calls `removeNode`,
+  which moves the Task (and any structural descendants, though FLOW only displays Tasks) to Trash and
+  runs `dropTodoDependencyReferences` over the remaining nodes. The node disappears, every incoming
+  and outgoing edge is removed, and the shared `TodoUndoToast` inside FLOW can restore the node. The
+  restore path does not recreate dependency edges that were already dropped, matching EDIT/Trash
+  behavior
+- edges: cubic / straight / elbow paths from source output to target input with an arrow marker
+  (`todoFlowEdgePath`); only visible dependencies get a path. The visible path is inert and a wider
+  transparent hit path opens a small `REMOVE LINK` menu. Removing a link calls
+  `setTaskDependencies(target, deps without source)`; completed targets stay read-only
+- theming:
+  - Business / SciFi / Ledger use a CSS card with token borders, radius, type and ports
+  - Hangar uses `HangarPlate` with a Path outline: top-left and bottom-right chamfers, top-right and
+    bottom-left 6px fillets, a concave rounded input notch on the left and an outward rounded output
+    tab on the right. The plate has no CSS card border; the path/shadow is the surface. The plate uses
+    `tone="ink"` for milestone nodes; Cut 0 is supported by `HangarPlate` for the normal rounded corners
+  - the canvas grid, floating panel, inspector and controls have explicit Hangar / Ledger overrides in
+    `hangar-ui.css` / `ledger-ui.css`
+- FLOW never mutates Task data except creating a Task, writing node coordinates / fixed, or
+  linking/removing a dependency; all mutations reuse the existing store actions
 
 Calendar:
 
@@ -1181,7 +1382,7 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 20 Tasks with `tagIds`, `link`, `dueStartDate`, `dueDate`, `createdDate`,
+- persisted data: schema 24 Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`,
   `completedDate` and `loopTemplateId`; `filter` at document root (`status`, `priority`, `query`,
   `tags`, `tagMatch`); Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`;
   `collections`; custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`; `trash`
@@ -1517,7 +1718,7 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 20 `todos.json` with three user projects
+  `workspace.json` manifest, and a schema 24 `todos.json` with three user projects
   (two active, one archived), groups, every due-date bucket and a year of
   completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness

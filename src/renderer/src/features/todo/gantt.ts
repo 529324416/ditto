@@ -64,6 +64,8 @@ export interface GanttBar {
   dueStartDate: string | null
   dueDate: string | null
   completedDate: string | null
+  /** Prerequisite Task ids; lines are only drawn when both bars are visible. */
+  dependsOn: string[]
 }
 
 export interface GanttProjectGroup {
@@ -84,6 +86,7 @@ export interface TodoGanttData {
   bounds: GanttBounds | null
   totalBars: number
   totalProjects: number
+  dependencyCount: number
   rangeStart: string
   rangeEnd: string
   mode: GanttLengthMode
@@ -228,7 +231,8 @@ export function buildTodoGantt(
       durationDays: 1,
       dueStartDate: task.dueStartDate,
       dueDate: task.dueDate,
-      completedDate: task.completedDate
+      completedDate: task.completedDate,
+      dependsOn: [...task.dependsOn]
     }
 
     if (!boundsStart || normalizedStart < boundsStart) boundsStart = normalizedStart
@@ -279,6 +283,11 @@ export function buildTodoGantt(
   )
 
   const timeline = buildTimeline(rangeStart, rangeEnd)
+  const visibleIds = new Set(visible.map((bar) => bar.id))
+  const dependencyCount = visible.reduce(
+    (total, bar) => total + bar.dependsOn.filter((id) => visibleIds.has(id)).length,
+    0
+  )
 
   return {
     groups,
@@ -289,10 +298,33 @@ export function buildTodoGantt(
         : null,
     totalBars: visible.length,
     totalProjects: groups.length,
+    dependencyCount,
     rangeStart,
     rangeEnd,
     mode
   }
+}
+
+/**
+ * Orthogonal dependency route in the Gantt's timeline coordinate space.
+ * The final segment always runs left-to-right into the dependent bar so the
+ * arrow marker points at the bar start. When the dependent starts before the
+ * prerequisite ends, the route uses a corridor just left of the target; the
+ * first segment may pass under the source bar, which is acceptable because the
+ * line layer sits below bars.
+ */
+export function ganttDependencyPath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  stub = 8
+): string {
+  const endX = targetX - 2
+  const corridorX = Math.max(2, Math.min(sourceX + stub, endX - 10))
+  const finalX = Math.max(endX, corridorX + 2)
+  const round = (value: number): number => Math.round(value * 10) / 10
+  return `M ${round(sourceX)} ${round(sourceY)} H ${round(corridorX)} V ${round(targetY)} H ${round(finalX)}`
 }
 
 export function ganttToday(): string {
