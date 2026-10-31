@@ -367,14 +367,21 @@ Adding a theme now means:
 - `themes/hangar.css` owns the semantic token block and base shared-surface
   overrides. `themes/hangar-ui.css` extends the material language to HeaderBar
   buttons/popovers, the full Business Tasks workflow (EDIT / KANBAN / STATS /
-  GANTT / CALENDAR), project rail, detail panels and task modals. It is not a
-  third Tasks implementation; the workflow and state stay in the Business view.
+  GANTT / CALENDAR / LOOP), project rail, detail panels, every Task / Project /
+  Tag / Collection / Trash modal, the Command Palette, WorkerHub, Worker config,
+  AI Console and Notice boxes. Form inputs, selects, textareas, segmented
+  controls and secondary buttons are borderless white controls with 6px radii
+  and `--hg-shadow-control`; keyboard focus uses a 3px soft-blue ring and
+  scrollbars are light. It is not a third Tasks implementation; workflow and
+  state stay in the shared views.
 - `themes/hangar-pages.css` moves the shared Module Library and Settings pages
   onto the same material language: black page-stat chips, black module-card
-  headers and icon blocks, white 6px plates with hairline + soft shadows, black
-  Settings panel headers, black token specimen / About card, four-up theme slots
-  and Hangar-styled Workspace Data / Cloud Sync controls. It keeps the shared
-  DOM and state; no Library / Settings page component is forked.
+  headers and icon blocks, white 6px plates with soft shadows, black Settings
+  panel headers, black token specimen / About card, four-up theme slots and
+  Hangar-styled Workspace Data / Cloud Sync controls. Panels, cards, inputs and
+  buttons in this scope are also borderless; structure is carried by black title
+  bars, hairline separators and shadows. It keeps the shared DOM and state; no
+  Library / Settings page component is forked.
 - The vivid accent is a single variable layer:
   `--hg-accent: #0066ec`, `--hg-accent-hover`, `--hg-accent-soft` and
   `--hg-accent-soft-strong`. The semantic `--accent`, `--accent-fill`,
