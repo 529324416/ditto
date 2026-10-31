@@ -1027,6 +1027,23 @@ export function toggleTask(id: string): boolean {
   const now = nowDate.toISOString()
   const wasDone = node.status === 'done'
   const previousCompletedAt = node.completedAt
+
+  // A completed recurring instance is retired: it is counted on the template
+  // and removed from the live document instead of becoming a DONE Task. The
+  // completion history is recorded first so health still sees the event.
+  if (!wasDone && node.loopTemplateId) {
+    const loop = state.loops.find((candidate) => candidate.id === node.loopTemplateId)
+    if (loop) {
+      loop.completedCount = Math.min(1_000_000_000, loop.completedCount + 1)
+      loop.updatedAt = now
+    }
+    recordTodoCompletion(node.projectId, localDateISO(nowDate))
+    touchProjectActivity(node.projectId, now)
+    state.items = state.items.filter((item) => item.id !== node.id)
+    scheduleSave()
+    return true
+  }
+
   node.status = node.status === 'open' ? 'done' : 'open'
   node.completedAt = node.status === 'done' ? now : null
   node.completedDate = node.status === 'done' ? localDateISO(nowDate) : null

@@ -12,8 +12,9 @@ import {
 export const TODO_DOCUMENT_KEY = 'todos'
 // Schema 18 adds recurring-task templates (`loops`) and the Task → template
 // reference used to keep at most one open generated instance per template.
-// Schema 19 adds the per-template enabled switch.
-export const TODO_SCHEMA_VERSION = 19
+// Schema 19 adds the per-template enabled switch. Schema 20 adds the template
+// completion counter and retires completed generated Tasks.
+export const TODO_SCHEMA_VERSION = 20
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -107,6 +108,8 @@ export interface TodoLoop {
   lastGeneratedOn: string | null
   /** Last local date this template was evaluated. */
   lastCheckedOn: string | null
+  /** Number of generated Tasks completed and retired by this template. */
+  completedCount: number
   createdAt: string
   updatedAt: string
 }
@@ -650,6 +653,12 @@ export function sanitizeTodoLoop(
     startDate,
     lastGeneratedOn: isValidDueDate(value.lastGeneratedOn) ? value.lastGeneratedOn : null,
     lastCheckedOn: isValidDueDate(value.lastCheckedOn) ? value.lastCheckedOn : null,
+    completedCount:
+      typeof value.completedCount === 'number' &&
+      Number.isInteger(value.completedCount) &&
+      value.completedCount >= 0
+        ? Math.min(1_000_000_000, value.completedCount)
+        : 0,
     createdAt: validTimestamp(value.createdAt) ?? now,
     updatedAt: validTimestamp(value.updatedAt) ?? now
   }

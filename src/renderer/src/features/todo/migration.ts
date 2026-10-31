@@ -354,6 +354,51 @@ function migrateV18ToV19(data: unknown): unknown {
   return { ...source, loops }
 }
 
+// Schema 20 retires completed recurring instances. Each done Task with a
+// loopTemplateId is counted into its template's completedCount and removed from
+// the live task list; open instances remain. Existing loops start at the number
+// of retired completed tasks.
+function migrateV19ToV20(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const loops = Array.isArray(source.loops)
+    ? source.loops.map((raw): unknown =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), completedCount: 0 }
+          : raw
+      )
+    : []
+  const loopById = new Map<string, Record<string, unknown>>()
+  for (const raw of loops) {
+    if (!raw || typeof raw !== 'object') continue
+    const loop = raw as Record<string, unknown>
+    if (typeof loop.id === 'string') loopById.set(loop.id, loop)
+  }
+
+  const kept: Record<string, unknown>[] = []
+  for (const item of itemsFrom(data)) {
+    const loopId = item.loopTemplateId
+    if (
+      item.type === 'task' &&
+      item.status === 'done' &&
+      typeof loopId === 'string' &&
+      loopId.length > 0
+    ) {
+      const loop = loopById.get(loopId)
+      if (loop) {
+        loop.completedCount = Math.min(
+          1_000_000_000,
+          (typeof loop.completedCount === 'number' ? loop.completedCount : 0) + 1
+        )
+      }
+      continue
+    }
+    kept.push(item)
+  }
+
+  return { ...source, loops, items: kept }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -375,7 +420,8 @@ registerModuleMigration({
     { from: 15, to: 16, migrate: migrateV15ToV16 },
     { from: 16, to: 17, migrate: migrateV16ToV17 },
     { from: 17, to: 18, migrate: migrateV17ToV18 },
-    { from: 18, to: 19, migrate: migrateV18ToV19 }
+    { from: 18, to: 19, migrate: migrateV18ToV19 },
+    { from: 19, to: 20, migrate: migrateV19ToV20 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

@@ -116,6 +116,11 @@ const schedulePreview = computed(() => {
   return base
 })
 
+const editorCompletedCount = computed(() => {
+  const id = editingId.value
+  return id ? (loops.value.find((loop) => loop.id === id)?.completedCount ?? 0) : 0
+})
+
 const nextPreview = computed(() => {
   const draft = createTodoLoop({
     title: title.value.trim() || 'DRAFT',
@@ -162,6 +167,10 @@ function loopNextLabel(loop: TodoLoop): string {
   if (!loop.enabled) return 'PAUSED · NO GENERATION'
   const next = loopNext(loop)
   return next ? `NEXT ${formatTodoDue(next)}` : 'NO NEXT DATE'
+}
+
+function completedLabel(count: number): string {
+  return `COMPLETED ${count} ${count === 1 ? 'TIME' : 'TIMES'}`
 }
 
 function loadLoop(loop: TodoLoop): void {
@@ -404,6 +413,7 @@ onBeforeUnmount(() => {
               <em v-else-if="isLoopPaused(loop)">PAUSED</em>
             </span>
             <span class="loop-card__next">{{ loopNextLabel(loop) }}</span>
+            <span class="loop-card__done">{{ completedLabel(loop.completedCount) }}</span>
           </button>
 
           <p v-if="loops.length === 0" class="loop-empty">
@@ -447,6 +457,10 @@ onBeforeUnmount(() => {
                   PAUSED
                 </button>
               </div>
+              <p class="loop-hint">
+                {{ completedLabel(editorCompletedCount) }} · COMPLETING A GENERATED TASK RETIRES IT
+                AND INCREMENTS THIS COUNTER.
+              </p>
             </div>
             <label class="loop-field">
               <span>TITLE <em>REQUIRED</em></span>
@@ -867,6 +881,13 @@ onBeforeUnmount(() => {
 }
 
 .loop-card__next {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.loop-card__done {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;
