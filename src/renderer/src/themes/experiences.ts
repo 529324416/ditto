@@ -2,6 +2,7 @@ import type { Component } from 'vue'
 import type { ThemeId } from '@shared/theme'
 import BusinessDashboard from '@renderer/views/dashboards/BusinessDashboard.vue'
 import HangarDashboard from '@renderer/views/dashboards/HangarDashboard.vue'
+import RetroFuturismDashboard from '@renderer/views/dashboards/RetroFuturismDashboard.vue'
 import SciFiDashboard from '@renderer/views/dashboards/SciFiDashboard.vue'
 import SciFiModuleLibrary from '@renderer/views/scifi/SciFiModuleLibrary.vue'
 import SciFiSettings from '@renderer/views/scifi/SciFiSettings.vue'
@@ -46,12 +47,18 @@ const HANGAR_EXPERIENCE: ThemeExperience = {
   homeLabel: 'Hangar'
 }
 
+const RETRO_FUTURISM_EXPERIENCE: ThemeExperience = {
+  dashboard: RetroFuturismDashboard,
+  homeLabel: 'System'
+}
+
 const FALLBACK_EXPERIENCE = BUSINESS_EXPERIENCE
 
 const THEME_EXPERIENCES: Partial<Record<ThemeId, ThemeExperience>> = {
   business: BUSINESS_EXPERIENCE,
   scifi: SCIFI_EXPERIENCE,
-  hangar: HANGAR_EXPERIENCE
+  hangar: HANGAR_EXPERIENCE,
+  'retro-futurism': RETRO_FUTURISM_EXPERIENCE
 }
 
 export function themeExperience(themeId: ThemeId): ThemeExperience {

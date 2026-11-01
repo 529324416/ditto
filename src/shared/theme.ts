@@ -6,7 +6,8 @@ export const THEME_IDS = [
   'thermal',
   'glass',
   'scifi',
-  'hangar'
+  'hangar',
+  'retro-futurism'
 ] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
@@ -95,6 +96,14 @@ export const THEMES: readonly ThemeDefinition[] = [
     status: HANGAR_THEME_ENABLED ? 'available' : 'reserved',
     modes: ['light'],
     generation: 3
+  },
+  {
+    id: 'retro-futurism',
+    label: 'Retro-Futurism',
+    caption: 'Archive / System',
+    status: 'available',
+    modes: ['light'],
+    generation: 4
   }
 ]
 

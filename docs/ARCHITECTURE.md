@@ -9,16 +9,19 @@ added a stateless AI provider tool layer and its console. Stage 6 adds the first
 AI consumer: a TODO-owned today brief. Stage 7 turns that consumer into the first
 Worker and adds WorkerHub: a main-process scheduler plus an app-level renderer
 runtime for implicit background services. Stage 7 also completes the base Notice
-util/MessageBox and its three-theme presentation.
+util/MessageBox and its four-theme presentation.
 
 ## Active surface
 
-Three theme experiences are exposed:
+Four theme experiences are exposed:
 
 - Business — default; shared Library / Settings / Module Shell, plus its TODO page.
 - Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
 - Hangar — experimental light-only Dashboard, Library / Settings surfaces,
   Module Shell fallback, and the Business TODO page under Hangar tokens.
+- Retro-Futurism — light-only engineering-paper Dashboard, shared Library /
+  Settings / WorkerHub / AI Console restyled by `retro-futurism-pages.css`, and
+  the Business TODO page under Retro-Futurism tokens.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
@@ -69,7 +72,7 @@ Window state:
 - theme contract: the box uses semantic tokens only — `surface-raised`, `line-strong`, `text`,
   `accent` / `success` / `warm` / `danger`, `radius-card`, `shadow-popover`, and the display / body /
   mono font stack. Business gets sharp corners, SciFi gets its square HUD surface, Hangar gets its
-  white plate + hairline; there are only tiny per-theme border /
+  white plate + hairline, Retro-Futurism gets paper + 1px ink rules; there are only tiny per-theme border /
   letter-spacing corrections. The Notice is never persisted or exported
 
 ## Layers
@@ -146,7 +149,7 @@ Rules:
 - Main-process tools own filesystem access, path validation and atomic writes.
 - Modules are always workspace-scoped; app settings and appearance stay application-global.
 - UI never receives arbitrary filesystem paths from a feature.
-- Shared theme stores are single instances; Business/Sci-Fi/Hangar render the same data.
+- Shared theme stores are single instances; Business/Sci-Fi/Hangar/Retro-Futurism render the same data.
 
 ## Workspace data layer
 
@@ -338,8 +341,8 @@ implementation.
 
 The per-theme material rules, the surface coverage matrix and the mandatory new
 surface checklist live in `docs/THEME-DESIGN.md`. Any UI change must read it and
-run the three-theme gate (`npm run qa:themes`); token correctness alone does not
-mean a Hangar surface is finished.
+run the four-theme gate (`npm run qa:themes`); token correctness alone does not
+mean a Hangar / Retro-Futurism surface is finished.
 
 Adding a theme now means:
 
@@ -469,6 +472,53 @@ Adding a theme now means:
   available substitute for the reference's angular stencil display face;
   Michroma remains the technical label face.
 
+### Retro-Futurism (light-only)
+
+- `src/shared/theme.ts` registers `retro-futurism` with `modes: ['light']` and
+  `generation: 4` (the switcher's `LATEST` group). A dark request is sanitized to
+  light. There is no feature flag: removing the registry entry plus its files is
+  the rollback.
+- The palette is three values: paper `#e7dfcc` (`--rtf-paper`), ink `#111111`
+  (`--rtf-ink`) and signal red `#d9341b` (`--rtf-red`). `retro-futurism.css`
+  defines the semantic token block, the hard offset popover shadow, the rule
+  grid body background, HeaderBar / StatusBar, theme popovers, Command Palette,
+  Notice and the shared Tasks shell. Radius tokens are 0; there are no soft
+  shadows and no gradients.
+- `themes/retro-futurism-ui.css` restyles the shared Business Tasks workflow:
+  solid ink section bars, paper content plates with 1px ink rules, square
+  controls with red inset focus, selected rows as ink fill + red left bar,
+  bracket-mono tags (suppressing tag data colours), red primary actions with a
+  2px ink offset, paper FLOW canvas with red ports / milestone ink fill, and the
+  full Modal / Global Search / Batch / Task Settings / LOOP / GANTT / CALENDAR
+  surface set. It does not fork workflow or state.
+- `themes/retro-futurism-pages.css` covers the shared Module Library, Settings,
+  Workspace Data, Cloud Sync, Module Shell, WorkerHub, Worker cards and AI
+  Console. Layout and state remain shared; only surfaces change.
+- `views/dashboards/RetroFuturismDashboard.vue` is the bespoke Dashboard:
+  - top spec bar with coordinates, local status and clock
+  - stacked Anton hero (`BUILD THE NEXT SYSTEM.`) with a live readiness number
+  - an original SVG technical field (crosshair, rings, hatch, dimension marks)
+    instead of the reference's CRT device
+  - a repeated `INTELLIGENCE/` typographic marquee (alternating solid / outline)
+  - `SYSTEM SERVICES`: the six real modules as `01 / TASKS / SVC.01 / +` rows,
+    each routing to its module
+  - `TODAY BRIEF`: `DashboardTodoBriefWidget variant="retro-futurism"` as an
+    engineering log with mono rows and a red index
+  - a black statement band with a radar field and real open / done / due values
+  - `PROJECT INDEX`: up to three real active Projects with completion data
+  - a red CTA footer with `START A PROJECT` routing to Tasks EDIT
+- Responsive guards: `@media (max-width: 1260px)` compresses type and grid;
+  `@media (max-height: 780px)` hides PROJECT INDEX, radar, CTA list and long
+  copy so the 1120×720 Dashboard stays single-screen. The 1440×920 layout keeps
+  the full index.
+- Anton is imported once in `renderer/src/main.ts` (`@fontsource/anton/400.css`);
+  `--font-display` points at it, with Space Grotesk / system sans as fallback.
+  Chinese headings fall back to the system CJK face because Anton has no CJK
+  glyphs.
+- The theme switcher preview, Settings mode canvas / slot swatch and SciFi
+  Settings theme card all include static Retro-Futurism previews; the
+  main-process window background is `#e7dfcc`.
+
 ### Ledger (removed)
 
 Ledger was a dark-only, type-led theme. It was removed in favour of the next
@@ -516,6 +566,9 @@ the theme's Module Shell or the shared placeholder. Tasks currently provides:
   `themes/hangar-ui.css`; Module Library / Settings use
   `themes/hangar-pages.css` over the shared pages; no third
   copy of the task workflow exists
+- retro-futurism → the Business view again, restyled by
+  `themes/retro-futurism.css` + `themes/retro-futurism-ui.css`; Module Library /
+  Settings / WorkerHub / AI Console use `retro-futurism-pages.css`
 
 All consume `useTodoView()`, which exposes the same shared store and actions.
 
@@ -654,7 +707,7 @@ Batch selection and operations (schema-free):
 Global search (schema-free):
 
 - the trigger is `views/todo/TodoGlobalSearch.vue`, mounted immediately right of
-  `TodoModeSwitch` in the Business / Sci-Fi Tasks page; Hangar reuses
+  `TodoModeSwitch` in the Business / Sci-Fi Tasks page; Hangar and Retro-Futurism reuse
   the Business page. The modal closes with `Escape`, the overlay, or the close
   button. It is rendered through `Teleport` and uses the `todo-gsearch__*`
   class prefix so it cannot collide with the existing EDIT filter input
@@ -754,7 +807,7 @@ Today brief (Worker output):
 - generation is app-level, independent of whether Dashboard is open. The main-process
   `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime` executes and reports
   mechanics back. Dashboard only renders the persisted output and falls back to local focus data
-- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar. Business and
+- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Retro-Futurism. Business and
   Sci-Fi keep the original top region (masthead, date, headline, summary) and replace the
   editorial story section with one borderless vertical list: index + title + reason, one item
   after another with 70% text opacity. The list width is 50% of the panel, so longer text wraps
@@ -766,6 +819,9 @@ Today brief (Worker output):
   emitted; the footer stays pinned. A `ResizeObserver`
   still chooses `full` / `compact` / `narrow` / `tiny`; compact hides task reasons, and every size
   uses the same complete-group measurement plus ellipsis.
+- Retro-Futurism reuses the sequential list but adds its own `is-retro-futurism`
+  surface: mono masthead / dateline, Anton headline, hidden deck, 100%-width
+  bordered log rows with red indexes and a paper footer.
 - Hangar has a dedicated monochrome poster branch (`is-hangar-poster`): `WORKLOG` masthead, black
   bars, `ALPHA` / `BETA` blocks, black `NEXT_ACTION` block with chevrons, task matrix, barcode,
   scanlines, corner marks and watermark. It collapses the deck and secondary block on compact
@@ -861,7 +917,7 @@ Completion history and project health:
 - `healthTrendLevel` maps the change to five levels: `> 10` → 5, `> 5` → 4, `> -5` → 3,
   `> -10` → 2, otherwise 1. The panel renders two green up arrows / one green up arrow / nothing /
   one red down arrow / two red down arrows. Arrow colours use `--health-high` / `--health-low`
-  because some themes (Hangar) intentionally map `--success` to ink
+  because some themes (Hangar / Retro-Futurism) intentionally map `--success` to ink
 - workspace export/import already includes every document under `modules/`, so `todo-health.json`
   travels with the workspace bundle
 - presentation: `TodoProjectHealthPanel.vue` sits directly below `LOCAL PROGRESS` in the EDIT right
@@ -1238,7 +1294,7 @@ Gantt:
   - only direct dependencies are drawn; a line is skipped when either endpoint is omitted by the
     current range, ACTUAL mode or Project scope. The data model is project-scoped, so lines never
     cross Projects. The layer is `pointer-events: none`; there is no drag, edit or hit target
-  - line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue); the
+  - line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue, Retro-Futurism red); the
     footer shows the visible dependency link count
 - bars are buttons: clicking one emits `openTask(id)`; the Task page selects that Task, switches to
   its Project (archived included) and opens EDIT. Existing filters are kept unless they would hide
@@ -1292,7 +1348,7 @@ FLOW / dependency canvas:
   due date, group path, link marker, input/output counts and `FREE NODE`. Token nodes are fixed
   280×200; ports sit on the left input and right output edges. A milestone node renders the star
   `MILESTONE` badge and gets a theme-specific highlight (Business accent wash, Sci-Fi accent glow,
-  Hangar ink plate)
+  Hangar ink plate, Retro-Futurism ink fill + red rule)
 - Hangar node exception: `FLOW_HANGAR_NODE_HEIGHT = 150`; the Path plate is 25% flatter, has no CSS
   outer border, 38×9 concave input notch / outward output tab, 6px body gap, and omits notes,
   input/output counts and the footer. The link marker moves into the metadata row. Its fixed height
@@ -1345,8 +1401,8 @@ FLOW / dependency canvas:
     bottom-left 6px fillets, a concave rounded input notch on the left and an outward rounded output
     tab on the right. The plate has no CSS card border; the path/shadow is the surface. The plate uses
     `tone="ink"` for milestone nodes; Cut 0 is supported by `HangarPlate` for the normal rounded corners
-  - the canvas grid, floating panel, inspector and controls have explicit Hangar overrides in
-    `hangar-ui.css`
+  - the canvas grid, floating panel, inspector and controls have explicit Hangar / Retro-Futurism
+    overrides in `hangar-ui.css` / `retro-futurism-ui.css`
 - FLOW never mutates Task data except creating a Task, writing node coordinates / fixed, or
   linking/removing a dependency; all mutations reuse the existing store actions
 
@@ -1411,11 +1467,11 @@ Kanban / Focus:
   `createNode` resolves that Project, validates the parent Group against it and updates its activity
   timestamp without switching the active Project
 - Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the
-  output is missing or unavailable. Business / Sci-Fi use the sequential borderless list and Hangar
-  uses its own technical-poster branch. The whole surface is a single
+  output is missing or unavailable. Business / Sci-Fi use the sequential borderless list, Hangar
+  uses its own technical-poster branch and Retro-Futurism uses the paper engineering-log branch. The whole surface is a single
   link to Tasks → KANBAN, with no
   nested action. Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` /
-  OrbitArt), while Sci-Fi and Hangar reuse their existing focus slots. The widget's
+  OrbitArt), while Sci-Fi, Hangar and Retro-Futurism reuse their existing focus slots. The widget's
   tokens are overridden from the host tile via `:deep()`
 - the board and Dashboard Today Brief intentionally exclude archived Projects
 
@@ -1788,8 +1844,8 @@ Screenshot harness:
   `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard plus the five
   Tasks modes, pins the viewport to 1440x920, captures PNGs and fails on any
   renderer console error, uncaught exception, or surface that never appears. It
-  accepts `business`, `scifi` and `hangar`; Hangar defaults to `light`,
-  and they use `.hg-dashboard` plus
+  accepts `business`, `scifi`, `hangar` and `retro-futurism`; Hangar and
+  Retro-Futurism default to `light`, and they use `.hg-dashboard` / `.rtf-dashboard` plus
   `.todo-biz` as surface selectors. `--width` / `--height` override the default
   1440×920 viewport for minimum-window captures.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
@@ -1797,7 +1853,7 @@ Screenshot harness:
   local visual-regression check; they live under `devlog/screenshots/`, which is
   git-ignored because the title-bar clock changes on every capture
 - `npm run qa:themes` (`scripts/qa/theme-matrix.mjs`) is the theme gate: it runs
-  the same capture for Business / Sci-Fi / Hangar sequentially and fails
+  the same capture for Business / Sci-Fi / Hangar / Retro-Futurism sequentially and fails
   if any theme reports a renderer error. UI changes must use it together with the
   checklist in `docs/THEME-DESIGN.md`
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run

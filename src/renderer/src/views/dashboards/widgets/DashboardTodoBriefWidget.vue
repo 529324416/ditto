@@ -11,7 +11,7 @@ import {
   workerStatus
 } from '@renderer/workers/runtime'
 
-type BriefWidgetVariant = 'business' | 'scifi' | 'hangar'
+type BriefWidgetVariant = 'business' | 'scifi' | 'hangar' | 'retro-futurism'
 type BriefLayout = 'full' | 'compact' | 'narrow' | 'tiny'
 
 const props = defineProps<{
@@ -1185,5 +1185,141 @@ onBeforeUnmount(() => {
   .dashboard-brief:not(.is-layout-tiny) {
     padding: 11px 12px;
   }
+}
+
+/* Retro-Futurism: the brief is a measured service log, not an editorial page. */
+.dashboard-brief.is-retro-futurism {
+  gap: 6px;
+  padding: 0;
+  color: var(--rtf-ink);
+  font-family: var(--font-body);
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__masthead {
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__brand {
+  gap: 7px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__wordmark {
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__wordmark-zh {
+  color: var(--rtf-muted);
+  font-size: 7px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__status {
+  color: var(--rtf-red);
+  font-size: 7px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__status.is-error {
+  color: var(--rtf-ink);
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__dateline {
+  color: var(--rtf-muted);
+  font-size: 6.5px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__headline {
+  color: var(--rtf-ink);
+  font-family: var(--font-display);
+  font-size: clamp(18px, 1.5vw, 24px);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 0.95;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow {
+  width: 100%;
+  gap: 0;
+  opacity: 1;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__item {
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rtf-hair);
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__index {
+  color: var(--rtf-red);
+  font-size: 7px;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__copy {
+  gap: 1px;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__copy strong {
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__copy p {
+  color: var(--rtf-muted);
+  font-size: 8px;
+  line-height: 1.4;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__hint {
+  color: var(--rtf-muted);
+  font-size: 6.5px;
+}
+
+.dashboard-brief.is-retro-futurism .brief-flow__more {
+  padding-left: 0;
+  color: var(--rtf-red);
+  font-size: 11px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__foot {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid var(--rtf-ink);
+  color: var(--rtf-muted);
+  font-size: 6.5px;
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__updated i {
+  border-radius: 0;
+  background: var(--rtf-red);
+}
+
+.dashboard-brief.is-retro-futurism .dashboard-brief__action {
+  color: var(--rtf-red);
+}
+
+.dashboard-brief.is-retro-futurism.is-layout-compact .dashboard-brief__deck,
+.dashboard-brief.is-retro-futurism.is-layout-narrow .dashboard-brief__deck,
+.dashboard-brief.is-retro-futurism.is-layout-tiny .dashboard-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-retro-futurism.is-layout-compact .brief-flow__copy p,
+.dashboard-brief.is-retro-futurism.is-layout-narrow .brief-flow__copy p,
+.dashboard-brief.is-retro-futurism.is-layout-tiny .brief-flow__copy p {
+  display: none;
 }
 </style>

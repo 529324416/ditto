@@ -19,9 +19,10 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
     views: {
       business: TodoBusinessView,
       scifi: TodoSciFiView,
-      // Hangar reuses the Business Tasks page under its own token contract
-      // instead of maintaining a third copy of the task workflow.
-      hangar: TodoBusinessView
+      // Hangar and Retro-Futurism reuse the Business Tasks page under their
+      // own token contracts instead of maintaining a third task workflow.
+      hangar: TodoBusinessView,
+      'retro-futurism': TodoBusinessView
     }
   }
 }

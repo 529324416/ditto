@@ -19,6 +19,7 @@ theme-specific composition at the route level; shared data and state stay common
 | 02 | `glass` | reserved | dark | dashboard only |
 | 03 | `scifi` | available / reference | dark / light | Dashboard + Library + Settings + Module Shell |
 | 03 | `hangar` | available / experimental | light | Dashboard + themed HeaderBar + full Tasks workflow + Hangar Library / Settings surfaces; Module Shell uses the shared page |
+| 04 | `retro-futurism` | available / new | light | Dashboard + themed HeaderBar + full Tasks workflow + shared Library / Settings / WorkerHub / AI Console via `retro-futurism-pages.css` |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -127,11 +128,35 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   and About card, four-up theme slots, and Hangar control styling for Workspace
   Data / Cloud Sync. Module Shell remains on the shared page.
 
+## Retro-Futurism
+
+- Light-only `generation: 4` theme in the switcher's `LATEST` group. Palette:
+  paper `#e7dfcc` (`--rtf-paper`), ink `#111111` (`--rtf-ink`) and signal red
+  `#d9341b` (`--rtf-red`). Radius tokens are 0; no soft shadows, no gradients.
+- `retro-futurism.css` owns the semantic token block, paper/grid body, HeaderBar
+  / StatusBar, popovers, Command Palette, Notice and the shared Tasks shell.
+  `retro-futurism-ui.css` restyles the Business Tasks workflow, modals, Global
+  Search, Batch, Task Settings, LOOP, GANTT, CALENDAR and FLOW. Tags are forced
+  to bracketed mono text so data colours cannot add a fourth hue.
+- `retro-futurism-pages.css` restyles shared Module Library / Settings /
+  WorkerHub / AI Console surfaces with ink section bars, paper plates and red
+  signals; it does not fork page components.
+- `views/dashboards/RetroFuturismDashboard.vue` is the bespoke Dashboard:
+  stacked Anton hero, original SVG technical field, `INTELLIGENCE/` marquee,
+  real module service list, Today Brief engineering log, black statement band,
+  real Project index and red CTA. No CRT device image.
+- Fonts: Anton for `--font-display`, Space Grotesk for body, IBM Plex Mono for
+  labels. Anton is imported once in `renderer/src/main.ts`; CJK headings fall
+  back to the system CJK face.
+- `scripts/qa/capture.mjs` supports `--theme=retro-futurism` (default light) and
+  `--width` / `--height` for minimum-window captures.
+
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generation 4 is the next free slot and is
-   labelled `LATEST` in the switcher.
+   state to `src/shared/theme.ts`. Generations 1–4 are used; add a new
+   generation to `ThemeGeneration`, the switcher labels and this table before
+   registering a fifth slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file.

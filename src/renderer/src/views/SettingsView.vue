@@ -43,6 +43,7 @@ const settingsPage = computed(() => themePage(state.themeId, 'settings'))
 const fontLabel = computed(() => {
   if (state.themeId === 'scifi') return 'DISPLAY / MICHROMA'
   if (state.themeId === 'hangar') return 'DISPLAY / CHAKRA PETCH'
+  if (state.themeId === 'retro-futurism') return 'DISPLAY / ANTON + IBM PLEX MONO'
   return 'DISPLAY / SPACE GROTESK'
 })
 
@@ -109,9 +110,9 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>设置与外观<span>SETTINGS</span></h1>
         <p>
-          当前开放 Business、Sci-Fi 与实验性的 Hangar 三套体验。其他主题作为代码
-          检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式
-          皮肤。
+          当前开放 Business、Sci-Fi、实验性的 Hangar 与全新的 Retro-Futurism 四套体验。其他主题作为代码
+          检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式，
+          Retro-Futurism 是米黄图纸底 + 黑红信号的亮色单模式。
         </p>
       </div>
       <div class="page-stats">
@@ -723,6 +724,46 @@ h1 span {
     var(--p-bg);
 }
 
+.mode-canvas--retro-futurism-light,
+.mode-canvas--retro-futurism-dark {
+  --p-bg: #e7dfcc;
+  --p-surface: #f1ead9;
+  --p-line: #111111;
+  --p-soft: #d8cdb7;
+  --p-text: #111111;
+  --p-accent: #d9341b;
+  --p-warm: #111111;
+  background:
+    linear-gradient(rgb(17 17 17 / 7%) 1px, transparent 1px) 0 0 / 16px 16px,
+    linear-gradient(90deg, rgb(17 17 17 / 7%) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--p-bg);
+}
+
+.mode-canvas--retro-futurism-light .canvas-hero,
+.mode-canvas--retro-futurism-dark .canvas-hero {
+  background: #111111;
+  color: #f4eddd;
+  box-shadow: inset -4px 0 0 #d9341b;
+}
+
+.mode-canvas--retro-futurism-light .canvas-line,
+.mode-canvas--retro-futurism-dark .canvas-line {
+  background: #111111;
+  opacity: 0.9;
+}
+
+.mode-canvas--retro-futurism-light .canvas-block,
+.mode-canvas--retro-futurism-dark .canvas-block {
+  border: 1px solid #111111;
+  border-radius: 0;
+}
+
+.mode-canvas--retro-futurism-light .canvas-warm,
+.mode-canvas--retro-futurism-dark .canvas-warm {
+  border-radius: 0;
+  background: #d9341b;
+}
+
 .mode-card.is-disabled .mode-canvas {
   filter: grayscale(0.7) brightness(0.55);
   opacity: 0.52;
@@ -1089,6 +1130,27 @@ h1 span {
 
 .slot__swatch--hangar i:nth-child(4) {
   background: #ffffff;
+}
+
+.slot__swatch--retro-futurism {
+  background: #e7dfcc;
+  border-color: #111111;
+}
+
+.slot__swatch--retro-futurism i {
+  background: #111111;
+}
+
+.slot__swatch--retro-futurism i:nth-child(2) {
+  background: #d9341b;
+}
+
+.slot__swatch--retro-futurism i:nth-child(3) {
+  background: #f4eddd;
+}
+
+.slot__swatch--retro-futurism i:nth-child(4) {
+  background: #5f5a4e;
 }
 
 .slot__copy {

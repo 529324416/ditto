@@ -1,0 +1,1103 @@
+/*
+ * Retro-Futurism — Tasks workflow, modals, search, batch and FLOW surfaces.
+ *
+ * Material rules:
+ * - content surfaces: warm paper + 1px ink rule, never rounded, never shadowed
+ * - section heads: solid ink bar with paper text and mono uppercase labels
+ * - controls: 1px ink border, square, red inset focus
+ * - primary action: signal red with a 2px ink offset shadow
+ * - selected row: ink fill + paper text + 3px red structure line
+ * - tag data colours are suppressed: tags become `[TAG]` mono text so the
+ *   three-colour palette cannot leak a fourth hue
+ */
+
+/* Shared flattening ------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-list,
+:root[data-theme='retro-futurism'] .todo-editor,
+:root[data-theme='retro-futurism'] .todo-progress,
+:root[data-theme='retro-futurism'] .todo-filter-state,
+:root[data-theme='retro-futurism'] .todo-side,
+:root[data-theme='retro-futurism'] .batch-panel,
+:root[data-theme='retro-futurism'] .dep-modal,
+:root[data-theme='retro-futurism'] .dep-summary__body,
+:root[data-theme='retro-futurism'] .task-settings,
+:root[data-theme='retro-futurism'] .todo-modal,
+:root[data-theme='retro-futurism'] .todo-project-modal,
+:root[data-theme='retro-futurism'] .collection-modal,
+:root[data-theme='retro-futurism'] .tag-template-modal,
+:root[data-theme='retro-futurism'] .todo-trash-modal,
+:root[data-theme='retro-futurism'] .todo-gsearch,
+:root[data-theme='retro-futurism'] .todo-undo-toast,
+:root[data-theme='retro-futurism'] .kanban-column,
+:root[data-theme='retro-futurism'] .kanban-card,
+:root[data-theme='retro-futurism'] .stats-board,
+:root[data-theme='retro-futurism'] .heatmap,
+:root[data-theme='retro-futurism'] .gantt-card,
+:root[data-theme='retro-futurism'] .calendar-panel,
+:root[data-theme='retro-futurism'] .calendar-detail,
+:root[data-theme='retro-futurism'] .calendar-card,
+:root[data-theme='retro-futurism'] .loop-list,
+:root[data-theme='retro-futurism'] .loop-editor,
+:root[data-theme='retro-futurism'] .loop-card,
+:root[data-theme='retro-futurism'] .flow-panel,
+:root[data-theme='retro-futurism'] .flow-inspector,
+:root[data-theme='retro-futurism'] .flow-timeline,
+:root[data-theme='retro-futurism'] .flow-node:not(.flow-node--hangar),
+:root[data-theme='retro-futurism'] .flow-context-menu,
+:root[data-theme='retro-futurism'] .flow-edge-menu,
+:root[data-theme='retro-futurism'] .flow-node-menu {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:root[data-theme='retro-futurism'] .todo-list,
+:root[data-theme='retro-futurism'] .todo-editor,
+:root[data-theme='retro-futurism'] .todo-progress,
+:root[data-theme='retro-futurism'] .todo-filter-state,
+:root[data-theme='retro-futurism'] .todo-side,
+:root[data-theme='retro-futurism'] .batch-panel,
+:root[data-theme='retro-futurism'] .task-settings,
+:root[data-theme='retro-futurism'] .todo-modal,
+:root[data-theme='retro-futurism'] .todo-project-modal,
+:root[data-theme='retro-futurism'] .collection-modal,
+:root[data-theme='retro-futurism'] .tag-template-modal,
+:root[data-theme='retro-futurism'] .todo-trash-modal,
+:root[data-theme='retro-futurism'] .todo-gsearch,
+:root[data-theme='retro-futurism'] .kanban-column,
+:root[data-theme='retro-futurism'] .stats-board,
+:root[data-theme='retro-futurism'] .gantt-card,
+:root[data-theme='retro-futurism'] .calendar-panel,
+:root[data-theme='retro-futurism'] .calendar-detail,
+:root[data-theme='retro-futurism'] .loop-list,
+:root[data-theme='retro-futurism'] .loop-editor,
+:root[data-theme='retro-futurism'] .flow-panel,
+:root[data-theme='retro-futurism'] .flow-inspector,
+:root[data-theme='retro-futurism'] .flow-timeline {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+}
+
+/* Section heads ----------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-panel-head,
+:root[data-theme='retro-futurism'] .tsf-panel__head,
+:root[data-theme='retro-futurism'] .batch-panel__head,
+:root[data-theme='retro-futurism'] .todo-modal__head,
+:root[data-theme='retro-futurism'] .todo-project-modal__head,
+:root[data-theme='retro-futurism'] .collection-modal__head,
+:root[data-theme='retro-futurism'] .tag-template-modal__head,
+:root[data-theme='retro-futurism'] .todo-trash-modal__head,
+:root[data-theme='retro-futurism'] .task-settings__head,
+:root[data-theme='retro-futurism'] .dep-modal__head,
+:root[data-theme='retro-futurism'] .todo-gsearch__head,
+:root[data-theme='retro-futurism'] .kanban-column__head,
+:root[data-theme='retro-futurism'] .stats-board__head,
+:root[data-theme='retro-futurism'] .gantt-header,
+:root[data-theme='retro-futurism'] .calendar-toolbar,
+:root[data-theme='retro-futurism'] .loop-list__head,
+:root[data-theme='retro-futurism'] .loop-editor__head,
+:root[data-theme='retro-futurism'] .flow-panel__head,
+:root[data-theme='retro-futurism'] .flow-inspector__head,
+:root[data-theme='retro-futurism'] .flow-timeline__head,
+:root[data-theme='retro-futurism'] .todo-gsearch__results-head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+  font-family: var(--font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='retro-futurism'] .todo-panel-head strong,
+:root[data-theme='retro-futurism'] .todo-panel-head h2,
+:root[data-theme='retro-futurism'] .tsf-panel__head strong,
+:root[data-theme='retro-futurism'] .todo-modal__head h2,
+:root[data-theme='retro-futurism'] .task-settings__head h2,
+:root[data-theme='retro-futurism'] .dep-modal__head h2,
+:root[data-theme='retro-futurism'] .todo-gsearch h2 {
+  color: var(--rtf-paper-hi);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch h2 em {
+  color: var(--rtf-red);
+  font-style: normal;
+}
+
+/* Controls ---------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-field input,
+:root[data-theme='retro-futurism'] .todo-field select,
+:root[data-theme='retro-futurism'] .todo-field textarea,
+:root[data-theme='retro-futurism'] .todo-search,
+:root[data-theme='retro-futurism'] .todo-select__button,
+:root[data-theme='retro-futurism'] .todo-date-picker__button,
+:root[data-theme='retro-futurism'] .todo-modal__field input,
+:root[data-theme='retro-futurism'] .todo-modal__field select,
+:root[data-theme='retro-futurism'] .todo-modal__field textarea,
+:root[data-theme='retro-futurism'] .todo-project-modal__field input,
+:root[data-theme='retro-futurism'] .todo-project-modal__field textarea,
+:root[data-theme='retro-futurism'] .collection-modal__create input,
+:root[data-theme='retro-futurism'] .todo-modal__link-input,
+:root[data-theme='retro-futurism'] .batch-panel__field select,
+:root[data-theme='retro-futurism'] .batch-panel__dep-select,
+:root[data-theme='retro-futurism'] .dep-picker__search input,
+:root[data-theme='retro-futurism'] .task-settings__field input,
+:root[data-theme='retro-futurism'] .task-settings__field select,
+:root[data-theme='retro-futurism'] .task-settings__field textarea,
+:root[data-theme='retro-futurism'] .loop-field input,
+:root[data-theme='retro-futurism'] .loop-field select,
+:root[data-theme='retro-futurism'] .loop-field textarea,
+:root[data-theme='retro-futurism'] .gantt-segment,
+:root[data-theme='retro-futurism'] .gantt-presets button,
+:root[data-theme='retro-futurism'] .flow-inspector__field input,
+:root[data-theme='retro-futurism'] .flow-inspector__field select {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  color: var(--rtf-ink);
+  box-shadow: none;
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-field input:focus,
+:root[data-theme='retro-futurism'] .todo-field select:focus,
+:root[data-theme='retro-futurism'] .todo-field textarea:focus,
+:root[data-theme='retro-futurism'] .todo-modal__field input:focus,
+:root[data-theme='retro-futurism'] .todo-project-modal__field input:focus,
+:root[data-theme='retro-futurism'] .batch-panel__field select:focus,
+:root[data-theme='retro-futurism'] .batch-panel__dep-select:focus,
+:root[data-theme='retro-futurism'] .task-settings__field input:focus,
+:root[data-theme='retro-futurism'] .task-settings__field select:focus,
+:root[data-theme='retro-futurism'] .task-settings__field textarea:focus,
+:root[data-theme='retro-futurism'] .loop-field input:focus,
+:root[data-theme='retro-futurism'] .dep-picker__search input:focus {
+  outline: none;
+  border-color: var(--rtf-red);
+  box-shadow: inset 0 0 0 1px var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-select__menu,
+:root[data-theme='retro-futurism'] .todo-date-picker__panel,
+:root[data-theme='retro-futurism'] .filter-select__menu,
+:root[data-theme='retro-futurism'] .tag-filter__menu {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 4px 4px 0 rgb(17 17 17 / 20%);
+}
+
+:root[data-theme='retro-futurism'] .todo-select__menu button:hover,
+:root[data-theme='retro-futurism'] .todo-select__menu button.is-selected,
+:root[data-theme='retro-futurism'] .filter-select__menu button.is-selected {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-save,
+:root[data-theme='retro-futurism'] .todo-new,
+:root[data-theme='retro-futurism'] .todo-modal__submit,
+:root[data-theme='retro-futurism'] .todo-project-modal__foot button[type='submit'],
+:root[data-theme='retro-futurism'] .loop-save,
+:root[data-theme='retro-futurism'] .task-settings__done,
+:root[data-theme='retro-futurism'] .batch-panel__delete:not(:disabled),
+:root[data-theme='retro-futurism'] .todo-gsearch__focus,
+:root[data-theme='retro-futurism'] .dep-modal__actions .dep-modal__done,
+:root[data-theme='retro-futurism'] .flow-inspector__complete {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='retro-futurism'] .todo-save:hover,
+:root[data-theme='retro-futurism'] .todo-new:hover,
+:root[data-theme='retro-futurism'] .todo-modal__submit:hover,
+:root[data-theme='retro-futurism'] .loop-save:hover,
+:root[data-theme='retro-futurism'] .task-settings__done:hover,
+:root[data-theme='retro-futurism'] .todo-gsearch__focus:hover,
+:root[data-theme='retro-futurism'] .dep-modal__actions .dep-modal__done:hover,
+:root[data-theme='retro-futurism'] .flow-inspector__complete:hover {
+  background: var(--rtf-red-hover);
+}
+
+:root[data-theme='retro-futurism'] .todo-ghost,
+:root[data-theme='retro-futurism'] .todo-add-sub,
+:root[data-theme='retro-futurism'] .todo-modal__cancel,
+:root[data-theme='retro-futurism'] .todo-modal__close,
+:root[data-theme='retro-futurism'] .todo-project-modal__close,
+:root[data-theme='retro-futurism'] .collection-modal__close,
+:root[data-theme='retro-futurism'] .tag-template-modal__close,
+:root[data-theme='retro-futurism'] .todo-trash-modal__close,
+:root[data-theme='retro-futurism'] .loop-cancel,
+:root[data-theme='retro-futurism'] .loop-delete,
+:root[data-theme='retro-futurism'] .batch-panel__clear,
+:root[data-theme='retro-futurism'] .todo-gsearch__close,
+:root[data-theme='retro-futurism'] .todo-gsearch__reset {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-ghost:hover,
+:root[data-theme='retro-futurism'] .todo-add-sub:hover,
+:root[data-theme='retro-futurism'] .todo-modal__cancel:hover,
+:root[data-theme='retro-futurism'] .loop-cancel:hover,
+:root[data-theme='retro-futurism'] .batch-panel__clear:hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .loop-delete:hover,
+:root[data-theme='retro-futurism'] .batch-panel__delete:not(:disabled):hover {
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+/* EDIT list --------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-row {
+  border-bottom: 1px solid var(--rtf-hair);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-row:hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-title,
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-index,
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-due,
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-note-preview {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-note-preview {
+  opacity: 0.66;
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-priority {
+  border-color: var(--rtf-paper-hi);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-title {
+  font-weight: 500;
+}
+
+:root[data-theme='retro-futurism'] .todo-index,
+:root[data-theme='retro-futurism'] .todo-due,
+:root[data-theme='retro-futurism'] .todo-note-preview {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-due.is-overdue {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-check {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-check {
+  border-color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-check.is-checked {
+  background: var(--rtf-red);
+  border-color: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-group-badge {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-row.is-selected .todo-group-badge {
+  border-color: var(--rtf-paper-hi);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-list-foot {
+  border-top: 1px solid var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-filter-reset,
+:root[data-theme='retro-futurism'] .todo-trash-open {
+  border-radius: 0;
+  font-family: var(--font-mono);
+}
+
+/* Tags: bracket text, no data colour -------------------------------------- */
+
+:root[data-theme='retro-futurism'] .tag-strip__item,
+:root[data-theme='retro-futurism'] .tag-pill,
+:root[data-theme='retro-futurism'] .calendar-card__tags span,
+:root[data-theme='retro-futurism'] .todo-gsearch .tag-strip__item {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='retro-futurism'] .tag-strip__item::before,
+:root[data-theme='retro-futurism'] .tag-pill::before,
+:root[data-theme='retro-futurism'] .calendar-card__tags span::before,
+:root[data-theme='retro-futurism'] .todo-gsearch .tag-strip__item::before {
+  content: '[';
+}
+
+:root[data-theme='retro-futurism'] .tag-strip__item::after,
+:root[data-theme='retro-futurism'] .tag-pill::after,
+:root[data-theme='retro-futurism'] .calendar-card__tags span::after,
+:root[data-theme='retro-futurism'] .todo-gsearch .tag-strip__item::after {
+  content: ']';
+}
+
+:root[data-theme='retro-futurism'] .tag-strip__item svg,
+:root[data-theme='retro-futurism'] .tag-pill svg {
+  display: none;
+}
+
+:root[data-theme='retro-futurism'] .tag-pill.is-active,
+:root[data-theme='retro-futurism'] .todo-row.is-selected .tag-strip__item {
+  color: var(--rtf-red);
+}
+
+/* Dashboard-side surfaces reused inside Tasks ----------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-task-summary,
+:root[data-theme='retro-futurism'] .tsf-task-summary,
+:root[data-theme='retro-futurism'] .todo-archive-banner,
+:root[data-theme='retro-futurism'] .todo-readonly-note,
+:root[data-theme='retro-futurism'] .completed-task,
+:root[data-theme='retro-futurism'] .date-focus {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-progress__number {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+:root[data-theme='retro-futurism'] .todo-progress__bar {
+  height: 4px;
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .todo-progress__bar span {
+  border-radius: 0;
+  background: var(--rtf-red);
+}
+
+/* KANBAN ------------------------------------------------------------------ */
+
+:root[data-theme='retro-futurism'] .todo-kanban {
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .kanban-column__head {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column__head strong {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column__count {
+  border: 1px solid currentColor;
+  border-radius: 0;
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column__list {
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .kanban-column.is-overdue .kanban-column__head {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column.is-today .kanban-column__head {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .kanban-card {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .kanban-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .kanban-card__priority {
+  border-radius: 0;
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .kanban-card__priority.is-high {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .kanban-card__title {
+  font-weight: 500;
+}
+
+:root[data-theme='retro-futurism'] .kanban-card__open {
+  color: var(--rtf-red);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column.is-drop-ready {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .kanban-column.is-drop-target {
+  outline: 1px dashed var(--rtf-red);
+  outline-offset: -3px;
+}
+
+/* STATS ------------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .heatmap__day {
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .heatmap__day[data-level='1'] {
+  background: color-mix(in srgb, var(--rtf-ink) 18%, var(--rtf-paper));
+}
+
+:root[data-theme='retro-futurism'] .heatmap__day[data-level='2'] {
+  background: color-mix(in srgb, var(--rtf-ink) 42%, var(--rtf-paper));
+}
+
+:root[data-theme='retro-futurism'] .heatmap__day[data-level='3'] {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .heatmap__day[data-level='4'] {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .stats-board__main strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+
+:root[data-theme='retro-futurism'] .stats-board__meter {
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .stats-board__meter i {
+  border-radius: 0;
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .stats-board.is-accent .stats-board__meter i {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .stats-board__list div {
+  border-bottom-color: var(--rtf-hair);
+}
+
+/* GANTT ------------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .gantt-toolbar {
+  border-bottom: 1px solid var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .gantt-segment button.is-active {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .gantt-chart {
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .gantt-header {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .gantt-row--group {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .gantt-label {
+  border-right: 1px solid var(--rtf-hair);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .gantt-lane {
+  background-image: linear-gradient(90deg, var(--rtf-hair) 1px, transparent 1px);
+  background-size: 48px 100%;
+}
+
+:root[data-theme='retro-futurism'] .gantt-bar {
+  border-radius: 0;
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .gantt-bar.is-done {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .gantt-bar.is-open {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .gantt-bar.is-archived {
+  background: var(--rtf-muted);
+}
+
+:root[data-theme='retro-futurism'] .gantt-legend i.is-done {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .gantt-legend i.is-open {
+  background: var(--rtf-red);
+}
+
+/* CALENDAR ---------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .calendar-month-nav button,
+:root[data-theme='retro-futurism'] .calendar-toolbar button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .calendar-weekdays span {
+  border-bottom: 1px solid var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .calendar-day {
+  border: 1px solid var(--rtf-hair);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .calendar-day.is-selected {
+  border-color: var(--rtf-red);
+  box-shadow: inset 0 0 0 1px var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .calendar-day.is-today .calendar-day__number {
+  color: var(--rtf-red);
+  font-weight: 600;
+}
+
+:root[data-theme='retro-futurism'] .calendar-card {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .calendar-card:hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .calendar-card__tags span {
+  color: var(--rtf-muted);
+}
+
+/* LOOP -------------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .loop-list__scroll {
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .loop-card {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .loop-card:hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .loop-card.is-active {
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .loop-card__schedule,
+:root[data-theme='retro-futurism'] .loop-card__open {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .loop-card__open.is-open {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .loop-frequency button,
+:root[data-theme='retro-futurism'] .loop-weekdays button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .loop-frequency button.is-active,
+:root[data-theme='retro-futurism'] .loop-weekdays button.is-active {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .loop-preview {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+  font-family: var(--font-mono);
+}
+
+/* FLOW -------------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-canvas {
+  background:
+    radial-gradient(rgb(17 17 17 / 10%) 0.8px, transparent 0.9px) 0 0 / 18px 18px,
+    linear-gradient(rgb(17 17 17 / 7%) 1px, transparent 1px) 0 0 / 90px 90px,
+    linear-gradient(90deg, rgb(17 17 17 / 7%) 1px, transparent 1px) 0 0 / 90px 90px,
+    var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-panel,
+:root[data-theme='retro-futurism'] .flow-inspector,
+:root[data-theme='retro-futurism'] .flow-timeline {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+  box-shadow: 4px 4px 0 rgb(17 17 17 / 16%);
+}
+
+:root[data-theme='retro-futurism'] .flow-segment button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .flow-segment button.is-active,
+:root[data-theme='retro-futurism'] .flow-toggle.is-active {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .flow-toggle {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar) {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+  box-shadow: 3px 3px 0 rgb(17 17 17 / 14%);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar)::before {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-selected {
+  outline: 2px solid var(--rtf-red);
+  outline-offset: 2px;
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__title,
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__notes,
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__due,
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__group,
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__foot,
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__priority {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node:not(.flow-node--hangar).is-milestone .flow-node__priority {
+  border-color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .flow-node__priority,
+:root[data-theme='retro-futurism'] .flow-node__foot {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-node__body .flow-port > span {
+  border-color: var(--rtf-red);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-link {
+  stroke: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-flow .flow-edge-arrow {
+  fill: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .flow-hint {
+  color: var(--rtf-muted);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .flow-context-menu,
+:root[data-theme='retro-futurism'] .flow-edge-menu,
+:root[data-theme='retro-futurism'] .flow-node-menu {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+  box-shadow: 4px 4px 0 rgb(17 17 17 / 18%);
+}
+
+:root[data-theme='retro-futurism'] .flow-context-menu button,
+:root[data-theme='retro-futurism'] .flow-edge-menu button,
+:root[data-theme='retro-futurism'] .flow-node-menu button {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .flow-context-menu button:hover,
+:root[data-theme='retro-futurism'] .flow-edge-menu button:hover,
+:root[data-theme='retro-futurism'] .flow-node-menu button:hover {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .flow-timeline__card {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .flow-timeline__item.is-completed .flow-timeline__card {
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+/* Global search ----------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-gsearch-trigger {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch-trigger:hover {
+  background: var(--rtf-paper-lo);
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__overlay {
+  background: rgb(231 223 204 / 88%);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch {
+  border: 1px solid var(--rtf-ink);
+  box-shadow: 8px 8px 0 rgb(17 17 17 / 18%);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__kicker,
+:root[data-theme='retro-futurism'] .todo-gsearch__field,
+:root[data-theme='retro-futurism'] .todo-gsearch__results-head {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__query {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__query:focus-within {
+  border-color: var(--rtf-red);
+  box-shadow: inset 0 0 0 1px var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__result {
+  border-bottom: 1px solid var(--rtf-hair);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__result:hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected .todo-gsearch__title,
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected .todo-gsearch__meta,
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected .todo-gsearch__meta em,
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected .todo-gsearch__priority,
+:root[data-theme='retro-futurism'] .todo-gsearch__result.is-selected .todo-gsearch__status {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__detail {
+  border-left: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__meta-list div,
+:root[data-theme='retro-futurism'] .todo-gsearch__detail-section {
+  border-bottom-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .todo-gsearch__focus {
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+}
+
+/* Batch selection --------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .batch-panel__head {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__head strong,
+:root[data-theme='retro-futurism'] .batch-panel__head span,
+:root[data-theme='retro-futurism'] .batch-panel__head em {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__field,
+:root[data-theme='retro-futurism'] .batch-panel__section {
+  border-bottom-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__dep button,
+:root[data-theme='retro-futurism'] .batch-panel__dep-clear {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__dep button:not(:disabled):hover,
+:root[data-theme='retro-futurism'] .batch-panel__dep-clear:not(:disabled):hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__delete {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-red);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .batch-panel__delete:not(:disabled):hover {
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+/* Modals ------------------------------------------------------------------ */
+
+:root[data-theme='retro-futurism'] .todo-modal__overlay,
+:root[data-theme='retro-futurism'] .todo-project-modal__overlay,
+:root[data-theme='retro-futurism'] .collection-modal__overlay,
+:root[data-theme='retro-futurism'] .tag-template-modal__overlay,
+:root[data-theme='retro-futurism'] .todo-trash-modal__overlay,
+:root[data-theme='retro-futurism'] .task-settings__overlay,
+:root[data-theme='retro-futurism'] .dep-modal__overlay {
+  background: rgb(17 17 17 / 46%);
+}
+
+:root[data-theme='retro-futurism'] .todo-modal,
+:root[data-theme='retro-futurism'] .todo-project-modal,
+:root[data-theme='retro-futurism'] .collection-modal,
+:root[data-theme='retro-futurism'] .tag-template-modal,
+:root[data-theme='retro-futurism'] .todo-trash-modal,
+:root[data-theme='retro-futurism'] .task-settings,
+:root[data-theme='retro-futurism'] .dep-modal {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 8px 8px 0 rgb(17 17 17 / 22%);
+}
+
+:root[data-theme='retro-futurism'] .todo-modal__foot,
+:root[data-theme='retro-futurism'] .todo-project-modal__foot,
+:root[data-theme='retro-futurism'] .todo-trash-modal__foot,
+:root[data-theme='retro-futurism'] .task-settings__foot,
+:root[data-theme='retro-futurism'] .dep-modal__foot {
+  border-top: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-modal__type,
+:root[data-theme='retro-futurism'] .todo-project-modal__segmented button,
+:root[data-theme='retro-futurism'] .todo-modal__actions button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-project-modal__segmented button.is-active,
+:root[data-theme='retro-futurism'] .todo-modal__type.is-active {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-modal__hint,
+:root[data-theme='retro-futurism'] .todo-modal__tag-hint,
+:root[data-theme='retro-futurism'] .task-settings__meta div,
+:root[data-theme='retro-futurism'] .task-settings__readonly {
+  color: var(--rtf-muted);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-trash-entry,
+:root[data-theme='retro-futurism'] .tag-template-modal__entry,
+:root[data-theme='retro-futurism'] .collection-modal__create button,
+:root[data-theme='retro-futurism'] .todo-project-modal__template-manage {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .tag-template-modal__entry.is-active {
+  background: var(--rtf-paper-lo);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+/* Task settings / dependencies ------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .task-settings__section {
+  border-bottom: 1px solid var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .task-settings__section-head,
+:root[data-theme='retro-futurism'] .task-settings__milestone {
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .task-settings__milestone,
+:root[data-theme='retro-futurism'] .todo-milestone {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .task-settings__milestone.is-active,
+:root[data-theme='retro-futurism'] .todo-milestone {
+  background: var(--rtf-paper-lo);
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .dep-summary__trigger {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .dep-summary__trigger:not(:disabled):hover {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .dep-modal__selected {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .dep-modal__chip,
+:root[data-theme='retro-futurism'] .dep-picker__row {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .dep-picker__row.is-selected {
+  background: var(--rtf-paper-lo);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .dep-picker__check {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .dep-picker__row.is-selected .dep-picker__check {
+  background: var(--rtf-red);
+  border-color: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .dep-modal__actions button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+/* Undo toast -------------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-undo-toast {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+  box-shadow: 4px 4px 0 rgb(17 17 17 / 24%);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .todo-undo-toast__undo {
+  border: 1px solid var(--rtf-paper-hi);
+  border-radius: 0;
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+  font-family: var(--font-mono);
+}

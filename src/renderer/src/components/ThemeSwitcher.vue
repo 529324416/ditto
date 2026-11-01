@@ -602,6 +602,39 @@ onBeforeUnmount(() => {
   );
 }
 
+.theme-preview--retro-futurism {
+  background:
+    linear-gradient(rgb(17 17 17 / 8%) 1px, transparent 1px) 0 0 / 8px 8px,
+    #e7dfcc;
+  border-color: #111111;
+}
+
+.theme-preview--retro-futurism .theme-preview__rail {
+  background: #d9341b;
+  border-color: #d9341b;
+}
+
+.theme-preview--retro-futurism .theme-preview__block--a {
+  height: 16px;
+  background: #111111;
+}
+
+.theme-preview--retro-futurism .theme-preview__block--b {
+  top: 9px;
+  height: 5px;
+  background: #d9341b;
+}
+
+.theme-preview--retro-futurism .theme-preview__line {
+  border-color: rgb(17 17 17 / 55%);
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(17 17 17 / 60%) 0 1px,
+    transparent 1px 5px
+  );
+}
+
 .theme-row__copy {
   display: flex;
   flex: 1;

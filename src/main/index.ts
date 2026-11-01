@@ -123,7 +123,8 @@ const THEME_BACKGROUNDS: Record<string, string> = {
   'glass.dark': '#101617',
   'scifi.dark': '#050505',
   'scifi.light': '#f4f3ef',
-  'hangar.light': '#f6f6f6'
+  'hangar.light': '#f6f6f6',
+  'retro-futurism.light': '#e7dfcc'
 }
 
 function windowBackground(settings: AppSettings): string {

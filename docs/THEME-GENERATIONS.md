@@ -6,13 +6,14 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Three themes are available in the UI:
+Four themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
 | Business | Default | Dark / Light | Dashboard + shared Library / Settings / Module Shell |
 | Sci-Fi | Reference | Dark / Light | Dashboard + dedicated Library / Settings / Module Shell |
 | Hangar | Experimental | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and Hangar Library / Settings surfaces; Module Shell uses the shared page |
+| Retro-Futurism | New | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and shared Library / Settings / WorkerHub / AI Console surfaces via `retro-futurism-pages.css` |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -71,6 +72,14 @@ Hangar screenshots:
 - Settings: `docs/screenshots/settings-hangar.png`
 - Switcher: `docs/screenshots/theme-switcher-hangar.png`
 
+Retro-Futurism screenshots:
+
+- Dashboard: `docs/screenshots/dashboard-retro-futurism.png`
+- Tasks: `docs/screenshots/todo-retro-futurism.png`
+- Kanban / Stats / Gantt / Calendar: `tasks-*-retro-futurism.png`
+- Library / Settings / Switcher: `module-library-retro-futurism.png`, `settings-retro-futurism.png`, `theme-switcher-retro-futurism.png`
+- WorkerHub / AI Console: `workers-retro-futurism.png`, `ai-console-retro-futurism.png`
+
 ### Page implementation
 
 - Dashboard is selected through `THEME_EXPERIENCES`.
@@ -78,13 +87,28 @@ Hangar screenshots:
   `src/renderer/src/views/scifi/*` components.
 - Shared data, router, stores and IPC remain common; only composition is duplicated.
 
-## Generation 04 / Retired
+## Generation 04 / Engineering Paper
 
-The first generation-4 theme, Ledger, was removed before the next theme was
-added. It was a dark-only, type-led experiment: composition from display type,
-monospace metadata, whitespace and 1px rules, with borders reserved for controls.
-Its registry entry, CSS, Dashboard and Tasks overrides are no longer in the
-repository; a stored `ledger` selection falls back to Business.
+The first generation-4 attempt, Ledger, was removed before Retro-Futurism was
+added. Its registry entry, CSS, Dashboard and Tasks overrides are no longer in
+the repository; a stored `ledger` selection falls back to Business.
+
+Retro-Futurism is a light-only print / drafting system: aged paper, pure black
+structure and one signal red. Order comes from 1px ink rules, a 48–120px grid,
+oversized Anton headlines and IBM Plex Mono metadata. There are no rounded
+cards, soft shadows or gradients; only popovers use a hard offset shadow.
+
+- Palette: paper `#e7dfcc`, ink `#111111`, signal `#d9341b`. No fourth grey.
+- Fonts: Anton (display), Space Grotesk (body), IBM Plex Mono (labels).
+- Dashboard: spec bar with coordinates, stacked hero, original SVG technical
+  field, repeated `INTELLIGENCE/` marquee, real module service list, Today Brief
+  engineering log, black statement band, real Project index and red CTA.
+- Tasks: solid ink section bars, paper plates, ink-fill selected rows with a red
+  left rule, bracket-mono tags, paper FLOW canvas with red ports.
+- Library / Settings / WorkerHub / AI Console are restyled shared pages, not
+  forks.
+- 1440×920 keeps the full index; 1120×720 hides PROJECT INDEX, radar, CTA list
+  and long copy to stay single-screen.
 
 ## Design rules learned
 
@@ -136,18 +160,27 @@ repository; a stored `ledger` selection falls back to Business.
    panel for modules that need weight, and keep borders for controls. The
    retired Ledger theme was built on this constraint and remains a useful
    counterweight to the plate/chamfer approach.
+17. Print energy comes from scale and contrast, not effects. Oversized display
+    type, a three-colour budget, flat paper and hard rules can carry a theme
+    without images. When a reference centres on a photographic object, replace
+    it with a belonging technical field (coordinates, rings, hatch, rulers)
+    instead of embedding or tracing the object.
 
 ## Known boundaries
 
-- Business, Sci-Fi and Hangar are exposed and imported; Hangar is gated
-  by `HANGAR_THEME_ENABLED` for cheap rollback.
+- Business, Sci-Fi, Hangar and Retro-Futurism are exposed and imported; Hangar
+  is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all three themes; Hangar reuses
-  the Business page, and the other module shells remain placeholders.
+- Tasks is now a real feature module shared by all four themes; Hangar and
+  Retro-Futurism reuse the Business page, and the other module shells remain
+  placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
-  `hangar-pages.css` (no forked page components); Module Shell still uses the
-  shared layout.
-- Sci-Fi and Hangar are integrations of a reference / brief, not 1:1
-  copies of one image. Hangar deliberately avoids a literal object: its art is
-  an abstract armored-plate assembly diagram, not a suit or character.
+  `hangar-pages.css`; Retro-Futurism's Library / Settings / WorkerHub / AI
+  Console are restyled via `retro-futurism-pages.css`. Neither forks a page
+  component, and Module Shell still uses the shared layout.
+- Sci-Fi, Hangar and Retro-Futurism are integrations of a reference / brief, not
+  1:1 copies of one image. Hangar deliberately avoids a literal object: its art
+  is an abstract armored-plate assembly diagram, not a suit or character.
+  Retro-Futurism replaces the reference's CRT device with a typographic
+  engineering field.
