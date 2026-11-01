@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
 import {
@@ -52,30 +52,6 @@ import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
 
 app.setName(APP_NAME)
 
-/**
- * Packaged builds have no console. Write the few startup facts we need to a
- * machine-local log so a silent launch failure can be diagnosed without
- * rebuilding. This file is intentionally outside the Workspace.
- */
-function logStartup(message: string): void {
-  try {
-    appendFileSync(
-      join(app.getPath('userData'), 'startup.log'),
-      `[${new Date().toISOString()}] ${message}\n`
-    )
-  } catch {
-    // Diagnostics must never prevent the app from starting.
-  }
-}
-
-process.on('uncaughtException', (error) => {
-  logStartup(`uncaughtException: ${error?.stack ?? String(error)}`)
-})
-
-process.on('unhandledRejection', (reason) => {
-  logStartup(`unhandledRejection: ${reason instanceof Error ? reason.stack : String(reason)}`)
-})
-
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'ditto',
@@ -96,8 +72,6 @@ if (!app.isPackaged) {
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
-let trayAvailable = false
-let trayHintShown = false
 let isQuitting = false
 let workerService: WorkerService | null = null
 
@@ -119,26 +93,12 @@ function quitApp(): void {
 function createTray(): void {
   if (tray) return
 
-  // nativeImage.createFromPath does not reliably read a path inside app.asar.
-  // Read the bytes through Electron's asar-aware fs and build the image from a
-  // buffer instead; otherwise the packaged app can create an invisible tray
-  // icon and hide the window with no way to bring it back.
-  let icon = nativeImage.createEmpty()
-  try {
-    icon = nativeImage.createFromBuffer(readFileSync(trayIconPath))
-  } catch (error) {
-    logStartup(`tray icon could not be read: ${trayIconPath} (${String(error)})`)
-  }
-
+  const icon = nativeImage.createFromPath(trayIconPath)
   if (icon.isEmpty()) {
-    trayAvailable = false
-    logStartup(`tray icon is empty; close-to-tray is disabled (${trayIconPath})`)
-    return
+    console.warn(`[ditto] tray icon could not be loaded: ${trayIconPath}`)
   }
 
   tray = new Tray(icon)
-  trayAvailable = true
-  logStartup('tray created')
   tray.setToolTip(`${APP_NAME} — running in background`)
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -808,25 +768,12 @@ function createWindow(): void {
   trackWindowState(mainWindow)
   if (getWindowState().maximized) mainWindow.maximize()
 
-  const reveal = (): void => {
-    if (!mainWindow || mainWindow.isDestroyed()) return
+  mainWindow.once('ready-to-show', () => {
     // QA runs on a secondary monitor so it never covers the user's primary
     // workspace; showInactive keeps the harness from stealing keyboard focus.
-    if (process.env.DITTO_QA_DISPLAY_INDEX) mainWindow.showInactive()
-    else mainWindow.show()
-  }
-
-  mainWindow.once('ready-to-show', reveal)
-
-  // If the renderer never reports ready (missing resources, protocol failure),
-  // still reveal the window and leave the error in the startup log instead of
-  // exiting silently into the tray.
-  const revealFallback = setTimeout(() => {
-    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return
-    logStartup('ready-to-show did not fire within 8s; forcing the window visible')
-    reveal()
-  }, 8000)
-  mainWindow.on('closed', () => clearTimeout(revealFallback))
+    if (process.env.DITTO_QA_DISPLAY_INDEX) mainWindow?.showInactive()
+    else mainWindow?.show()
+  })
 
   mainWindow.on('show', () => workerService?.handleVisibilityChange())
   mainWindow.on('hide', () => workerService?.handleVisibilityChange())
@@ -841,29 +788,8 @@ function createWindow(): void {
   })
   mainWindow.on('close', (event) => {
     if (isQuitting) return
-    // Without a working tray icon, hiding would leave the process alive with no
-    // window and no way to reopen it. Quit instead so the next launch works.
-    if (!trayAvailable) {
-      isQuitting = true
-      app.quit()
-      return
-    }
     event.preventDefault()
     mainWindow?.hide()
-    // Windows 11 hides new tray icons in the overflow area. Show one balloon on
-    // the first close so a hidden window is still discoverable.
-    if (!trayHintShown && tray) {
-      trayHintShown = true
-      try {
-        tray.displayBalloon({
-          title: `${APP_NAME} is still running`,
-          content: 'Use the Ditto tray icon to reopen the window, or Quit Ditto.',
-          iconType: 'info'
-        })
-      } catch {
-        // Balloons are best-effort; the tray menu remains available.
-      }
-    }
   })
   mainWindow.on('session-end', () => {
     // Do not block Windows shutdown/logoff with the hide-to-tray close handler.
@@ -893,11 +819,9 @@ function createWindow(): void {
   }
 
   mainWindow.webContents.on('did-fail-load', (_event, code, description) => {
-    logStartup(`renderer failed to load: ${code} ${description}`)
     console.error(`[ditto] renderer failed to load: ${code} ${description}`)
   })
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
-    logStartup(`renderer process gone: ${details.reason} (${details.exitCode})`)
     console.error('[ditto] renderer process gone:', details)
   })
 }
@@ -905,11 +829,9 @@ function createWindow(): void {
 const singleInstance = app.requestSingleInstanceLock()
 
 if (!singleInstance) {
-  logStartup('another Ditto instance holds the single-instance lock; quitting this launch')
   app.quit()
 } else {
   app.on('second-instance', () => {
-    logStartup('second instance detected; showing the existing window')
     showMainWindow()
   })
 
@@ -922,13 +844,9 @@ if (!singleInstance) {
   app.on('will-quit', () => {
     tray?.destroy()
     tray = null
-    trayAvailable = false
   })
 
   app.whenReady().then(async () => {
-    logStartup(
-      `starting Ditto ${app.getVersion()} (packaged=${app.isPackaged}, electron=${process.versions.electron})`
-    )
     Menu.setApplicationMenu(null)
     app.setAppUserModelId(APP_ID)
     initSettings()
@@ -964,19 +882,6 @@ if (!singleInstance) {
     app.on('activate', () => {
       showMainWindow()
     })
-  }).catch((error: unknown) => {
-    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error)
-    logStartup(`fatal startup error: ${detail}`)
-    try {
-      dialog.showErrorBox(
-        'Ditto could not start',
-        `Startup failed before the main window was created.\n\n${detail}\n\n` +
-          `Diagnostics: ${join(app.getPath('userData'), 'startup.log')}`
-      )
-    } catch {
-      // The dialog is best-effort; startup.log is the durable record.
-    }
-    app.quit()
   })
 
   // Keep Ditto alive in the background after the window is closed.

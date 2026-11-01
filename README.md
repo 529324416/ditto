@@ -701,27 +701,12 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - Retro-Futurism 是「做旧纸底 + 超大 Anton 标题 + 黑色结构条 + 单一信号红」的原创整合，`#e7dfcc / #111111 / #d9341b` 三色封顶；Dashboard 用工程蓝图、坐标、刻度尺、点阵与重复词带构成，不含参考图中的 CRT 设备插画；Library / Settings / Tasks 统一使用方角、1px 墨线与 mono 参数标签。
 - Dashboard 使用 `HangarPlate` 的 6px 圆角钝角 / 120° 边中凹陷或突出 path 与软阴影；HeaderBar 和完整 Tasks 工作流已迁移到同一套白色 6px 板 + 黑色标题条 + 软阴影表面系统。Settings / Module Library 仍主要使用基础 token，未逐个迁移。
 - 没有动态加载第三方模块，也没有任意文件系统写入能力；AI 工具层只允许主进程向用户配置的 http(s) provider 发起请求，不执行模型返回的代码或工具调用；Worker 只执行静态注册定义的只读业务逻辑
-- 已接入 electron-builder 的 Windows NSIS 安装包与 `build.bat` 免安装版两种分发；当前构建未做代码签名。
+- 已接入 electron-builder Windows NSIS 分发；`build.bat` 与 `npm run dist:win` 都会生成安装包；当前构建未做代码签名。
 
 ## Windows Distribution
 
-### 免安装版 / Portable
-
-- 构建命令：在项目根目录运行 `build.bat`（或在终端执行 `cmd /c build.bat`）
-- 默认输出：`dist/`，入口是 `dist/Ditto.exe`；目录里已经包含 Electron 运行时、`resources/app.asar` 与全部 DLL / locale
-- `dist/Start Ditto.bat` 是推荐入口：清空 `ELECTRON_RUN_AS_NODE`，使用兼容模式 `--no-sandbox --disable-gpu --user-data-dir=".\data"` 启动。当前机器上 Chromium sandbox 会在窗口创建前拒绝打包运行时，普通 `Ditto.exe` 可能静默退出
-- `dist/Start Ditto (standard).bat` 保留标准启动（Chromium sandbox 开启、数据写入 `%APPDATA%/Ditto`）；在 sandbox 正常的环境中优先使用它
-- 兼容模式使用包内 `data/` 保存配置、Workspace registry 与窗口状态，属于完全便携数据；替换程序文件夹不会删除这些数据
-- 整个 `dist` 文件夹直接压缩即可分发；解压后双击 `Start Ditto.bat` 或 `Ditto.exe`，不写注册表、不创建快捷方式
-- 修改 `build.bat` 顶部的 `OUT_DIR` 可以改默认输出位置；也支持一次性覆盖：`build.bat "D:\Builds\Ditto"`
-- `build.bat` 依次执行 `typecheck` → `electron-vite build` → `electron-builder --win x64 --dir`，不会调用 NSIS
-- 标准启动仍然把配置、Workspace registry 与窗口状态写入 `%APPDATA%/Ditto`；兼容模式写入包内 `data/`。替换程序文件夹不会删除这些数据
-- 启动排障：主进程会把启动事实与错误追加到 userData 的 `startup.log`；若窗口在 8 秒内仍未 ready，会强制显示窗口而不是一直藏在托盘里。如果双击没有反应，先看这个日志
-- 关闭行为：有托盘图标时关闭窗口只隐藏，首次关闭会显示一次 Windows 托盘提示；再次运行 `Start Ditto.bat` 会唤醒已有窗口。若托盘图标无法创建，关闭窗口会直接退出，避免留下没有窗口、也无法重新访问的进程
-
-### 安装版 / NSIS
-
-- 构建命令：`npm run dist:win`
+- 构建命令：在项目根目录运行 `build.bat`（等价于 `npm run dist:win`）
+- `build.bat` 依次执行 `typecheck` → `electron-vite build` → `electron-builder --win nsis --x64`
 - 输出：`release/Ditto-0.1.0-Setup.exe`
 - 目标：Windows x64、per-user NSIS 安装包
 - 安装包未签名，Windows SmartScreen 可能提示未知发布者
