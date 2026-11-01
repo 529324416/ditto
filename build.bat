@@ -89,6 +89,15 @@ if errorlevel 8 (
   goto :fail
 )
 
+rem A launcher that avoids the Electron-as-Node trap: some terminals export
+rem ELECTRON_RUN_AS_NODE=1, which makes Ditto.exe exit silently.
+(
+  echo @echo off
+  echo set "ELECTRON_RUN_AS_NODE="
+  echo cd /d "%%~dp0"
+  echo start "" "Ditto.exe"
+) > "%OUT_DIR%\Start Ditto.bat"
+
 rmdir /s /q "%TMP_OUT%"
 
 echo.
@@ -96,6 +105,7 @@ echo ============================================================
 echo  Portable build ready
 echo    Folder : "%OUT_DIR%"
 echo    Entry  : "%OUT_DIR%\Ditto.exe"
+echo    Launch : "%OUT_DIR%\Start Ditto.bat" (clears ELECTRON_RUN_AS_NODE)
 echo  Zip this folder as-is to distribute it. No installer needed.
 echo ============================================================
 endlocal

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
 import {
@@ -51,6 +51,30 @@ import { isWorkerId, type WorkerId } from '../shared/workers'
 import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
 
 app.setName(APP_NAME)
+
+/**
+ * Packaged builds have no console. Write the few startup facts we need to a
+ * machine-local log so a silent launch failure can be diagnosed without
+ * rebuilding. This file is intentionally outside the Workspace.
+ */
+function logStartup(message: string): void {
+  try {
+    appendFileSync(
+      join(app.getPath('userData'), 'startup.log'),
+      `[${new Date().toISOString()}] ${message}\n`
+    )
+  } catch {
+    // Diagnostics must never prevent the app from starting.
+  }
+}
+
+process.on('uncaughtException', (error) => {
+  logStartup(`uncaughtException: ${error?.stack ?? String(error)}`)
+})
+
+process.on('unhandledRejection', (reason) => {
+  logStartup(`unhandledRejection: ${reason instanceof Error ? reason.stack : String(reason)}`)
+})
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -768,12 +792,25 @@ function createWindow(): void {
   trackWindowState(mainWindow)
   if (getWindowState().maximized) mainWindow.maximize()
 
-  mainWindow.once('ready-to-show', () => {
+  const reveal = (): void => {
+    if (!mainWindow || mainWindow.isDestroyed()) return
     // QA runs on a secondary monitor so it never covers the user's primary
     // workspace; showInactive keeps the harness from stealing keyboard focus.
-    if (process.env.DITTO_QA_DISPLAY_INDEX) mainWindow?.showInactive()
-    else mainWindow?.show()
-  })
+    if (process.env.DITTO_QA_DISPLAY_INDEX) mainWindow.showInactive()
+    else mainWindow.show()
+  }
+
+  mainWindow.once('ready-to-show', reveal)
+
+  // If the renderer never reports ready (missing resources, protocol failure),
+  // still reveal the window and leave the error in the startup log instead of
+  // exiting silently into the tray.
+  const revealFallback = setTimeout(() => {
+    if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return
+    logStartup('ready-to-show did not fire within 8s; forcing the window visible')
+    reveal()
+  }, 8000)
+  mainWindow.on('closed', () => clearTimeout(revealFallback))
 
   mainWindow.on('show', () => workerService?.handleVisibilityChange())
   mainWindow.on('hide', () => workerService?.handleVisibilityChange())
@@ -819,9 +856,11 @@ function createWindow(): void {
   }
 
   mainWindow.webContents.on('did-fail-load', (_event, code, description) => {
+    logStartup(`renderer failed to load: ${code} ${description}`)
     console.error(`[ditto] renderer failed to load: ${code} ${description}`)
   })
   mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    logStartup(`renderer process gone: ${details.reason} (${details.exitCode})`)
     console.error('[ditto] renderer process gone:', details)
   })
 }
@@ -829,6 +868,7 @@ function createWindow(): void {
 const singleInstance = app.requestSingleInstanceLock()
 
 if (!singleInstance) {
+  logStartup('another Ditto instance holds the single-instance lock; quitting this launch')
   app.quit()
 } else {
   app.on('second-instance', () => {
@@ -847,6 +887,9 @@ if (!singleInstance) {
   })
 
   app.whenReady().then(async () => {
+    logStartup(
+      `starting Ditto ${app.getVersion()} (packaged=${app.isPackaged}, electron=${process.versions.electron})`
+    )
     Menu.setApplicationMenu(null)
     app.setAppUserModelId(APP_ID)
     initSettings()
@@ -882,6 +925,19 @@ if (!singleInstance) {
     app.on('activate', () => {
       showMainWindow()
     })
+  }).catch((error: unknown) => {
+    const detail = error instanceof Error ? (error.stack ?? error.message) : String(error)
+    logStartup(`fatal startup error: ${detail}`)
+    try {
+      dialog.showErrorBox(
+        'Ditto could not start',
+        `Startup failed before the main window was created.\n\n${detail}\n\n` +
+          `Diagnostics: ${join(app.getPath('userData'), 'startup.log')}`
+      )
+    } catch {
+      // The dialog is best-effort; startup.log is the durable record.
+    }
+    app.quit()
   })
 
   // Keep Ditto alive in the background after the window is closed.
