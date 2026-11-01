@@ -21,10 +21,10 @@ themes/<theme>-pages.css        Library / Settings 表面迁移（Hangar / Retro
 ```
 
 **只有 Business 与 Sci-Fi 的默认表面由组件 scoped 样式 + 语义 token 直接承担。**
-Hangar 与 Retro-Futurism 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
+Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
 圆角、边框、阴影、标题条、控件高度与选中态通常仍然不对，必须显式检查。
 
-## 四个主题的设计逻辑
+## 五个主题的设计逻辑
 
 ### Business（默认）
 
@@ -80,6 +80,44 @@ Hangar 与 Retro-Futurism 不是“换色”，而是另一套材质系统：新
 - 覆盖位置：`themes/retro-futurism.css`（token / chrome）、`themes/retro-futurism-ui.css`（Tasks / Modal / FLOW）、`themes/retro-futurism-pages.css`（Library / Settings / WorkerHub / AI Console）。
 - Dashboard 的视觉是“制图场 + 印刷排版”，不是复古设备插画：十字定位符、坐标、刻度尺、点阵、雷达环、斜线填充、`[ 01 ]` 选框与重复词带；不要加入具象 CRT / 键盘 / 机箱图片。
 
+### Techwear（暗色装甲板 / 磨砂玻璃）
+
+- 结构色：纯黑场 `#050505`、战术条 `#070a0a`、文字 `#eff6ee`；玻璃底为纯
+  `rgba(15,15,15,.52)` + `blur(18px)`，不使用面板渐变。`#ff7455` 只做局部异常 / 超期警示。
+- **绿色预算**：`#CCFF00` 只允许用于实心主按钮、少量标题 / 关键状态文字、激活指示线、警戒 /
+  告警 / 危险语义，以及明确指定的语义点：EDIT / STATS 完成热力图、Kanban 高优先级标记、
+  Calendar 选中日期数字、WorkerHub Worker 标题。**禁止**用于面板填充、面板边框、走线、
+  背景图、背景渐变、普通进度条、普通图标或大面积文字。
+- **装甲板轮廓**：Dashboard 面板由 `TechwearPanel.vue` 生成手写 SVG Path：
+  - 左上 / 右下大切角，右上 / 左下 `3px` 微圆角；
+  - 顶部低而宽的梯形凸出、右侧沿垂直边的长而薄梯形凸出、底部浅梯形凹槽；
+  - 1px 半透明白色外框；所有面板轮廓必须走 SVG Path，不允许用大 `border-radius` 或
+    简单 `clip-path` 多边形。
+  - `detail="signature"` 用于 hero；`detail="plain"` 仅用于 Module Bay dock。Dashboard 右栏的
+    Operator Log / Project Index 不使用 `TechwearPanel`，而是裸文本列：无玻璃、无边框、无阴影。
+- **阴影**：用独立 SVG 粗描边 + `feDropShadow` 投影；不要把实心黑色路径铺在玻璃后面，
+  否则会遮住 `backdrop-filter` 可采样的背景，玻璃会变成一块死黑。
+- **背景**：Dashboard 默认用灰度化背景图 + 黑色遮罩 + 中性网格，禁止绿色背景晕影；Dashboard
+  隐藏绿色 ThemeAtmosphere，其他页面在迁移前仍保留旧外观。自定义背景入口固定在 Settings →
+  Appearance → Theme Slots 下方：文件读取后自动降采样到最长边 1920 并重新编码为
+  WebP / JPEG，再写入 localStorage `ditto:techwear:backdrop`（输入上限 30 MB，存储目标
+  小于 3.5 M 字符），不写入 Workspace；Dashboard 用 `--tw-custom-backdrop` 按原图满透明度
+  应用，**不加黑色遮罩、不加网格**，只有面板自身玻璃与阴影覆盖；`RESET` 清除该 key。
+- 标题条 / 结构条：近黑底 + 浅色文字 + 1px 白色 hairline；标签 / kicker / 坐标 / 状态使用
+  IBM Plex Mono；标题用 Chakra Petch。控制件用 2px 微圆角，面板形态由 SVG Path 负责。
+- 选中态：不要把荧光绿铺成选中底色；使用 1px 白线 / 浅灰底 / 左侧细线。主操作可以是
+  荧光绿实底 + 深色文字，但一屏只保留一个主绿色。
+- **Dashboard 版式**：hero 收敛为左上小卡片（1440 为 `660×200`，1120 为 `100% × 200`），
+  仅保留 kicker、强制单行标题、单行说明、内联统计和两个操作；数字与按钮共用同一行。
+  卡片之外的左栏留给背景图。右栏取消面板，用纯白文本 + 细分隔线表达 Operator Log /
+  Project Index，背景图直接透出。不要把右栏重新做回玻璃卡片，也不要把 hero 拉回整栏高度。
+- **当前范围**：Dashboard、Header / Footer、Settings、Module Library、Workspace Data、
+  Cloud Sync、Module Shell、WorkerHub、AI Console、Icon Pool 与 TODO 全部模式 / Modal 已统一。
+  `--accent` 为中性灰，绿色只在显式 `--tw-neon` 的主按钮、焦点与激活线上出现。
+- 常见错误：把绿色混进黑色背景形成黄绿泥；给面板 / 走线 / 进度条上绿色；用大圆角矩形
+  替代 SVG 轮廓；把 `backdrop-filter` 与实心阴影 / `filter` 放在同一层；在浅色玻璃上沿用
+  白色文字而不做对比调整。
+
 ## 新页面 / 新视图检查表（强制）
 
 1. **先定 surface**：它是内容面板、控件、行、卡片、弹层还是装饰？分别对应不同的材质规则。
@@ -87,41 +125,44 @@ Hangar 与 Retro-Futurism 不是“换色”，而是另一套材质系统：新
 3. **Sci-Fi**：检查方角、红色信号、Light / Dark 反色是否都成立。
 4. **Hangar**：在 `hangar-ui.css` 中为新 class 补白板 / 黑头条 / 6px / hairline / 软阴影 / 蓝色选中态。不要假设 token 会自动完成材质。
 5. **Retro-Futurism**：在 `retro-futurism-ui.css` / `retro-futurism-pages.css` 中补方角 / 1px 墨线 / 黑结构条 / mono 标签 / 红色信号。不要继承 Business 的圆角、细边框或软阴影。
-6. **状态全覆盖**：默认、hover、active / selected、focus-visible、disabled、empty、error、loading、长文本、窄容器。
-7. **两种窗口**：1440×920 与 1120×720。新增视图还要看内部滚动 / footer 是否被裁切。
-8. **四主题截图**：`npm run qa:themes`，并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
-9. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
+6. **Techwear**：Dashboard 大卡复用 `TechwearPanel.vue` 的硬切角 SVG Path；共享页面的结构面板用 `corner-shape: bevel` + 非对称切角（TL/BR 大、TR/BL 2px），卡片 / 统计 / 主题槽 12px 级切角。`--accent` 必须保持中性灰，绿色只能通过显式 `--tw-neon` 出现在主按钮 / 焦点 / 激活线；禁止普通数据、进度、勾选、链接、背景和面板填充上绿。默认背景交给 `--tw-wallpaper`，自定义背景通过 Settings 的背景行写入 localStorage；自定义图在面板外保持原图。
+7. **状态全覆盖**：默认、hover、active / selected、focus-visible、disabled、empty、error、loading、长文本、窄容器。
+8. **两种窗口**：1440×920 与 1120×720。新增视图还要看内部滚动 / footer 是否被裁切。
+9. **五主题截图**：`npm run qa:themes`，并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
+10. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
 
-`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism 的 Dashboard 与 Tasks 六种浏览模式，并在渲染层出现 console error 时非 0 退出。
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard 与 Tasks 七种浏览模式，并在渲染层出现 console error 时非 0 退出。
 
 ## 当前覆盖矩阵（新增 surface 时更新）
 
-| Surface | Business | Sci-Fi | Hangar | Retro-Futurism |
-| --- | --- | --- | --- | --- |
-| Dashboard | 共享 | 专属 | 专属 | 专属 |
-| Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | `retro-futurism.css` + `-ui.css`（黑结构条 / 方角 / 红信号） |
-| Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | `retro-futurism.css`（纸面 / 1px 墨线 / 硬阴影 / 红选中） |
-| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business；KANBAN `OVERDUE` 列使用 `--hg-alert` 警戒红；CALENDAR `markCalendar` 使用 accent tint + 标题列表 | `retro-futurism-ui.css` 覆盖 Business；ink 底选中行 + 红左线；OVERDUE 红标题条；热力图 ink / 红分级 |
-| Tasks FLOW（自由平移画布 / 节点 / 连线 / 浮动面板 / LINE / SNAP / HIDE FREE / 节点删除菜单） | 共享 | 专属 | `hangar-ui.css` + HangarPlate Path 节点（无 Header、无滚动条） | `retro-futurism-ui.css`（纸网格画布 / 方角节点 / 红端口 / 墨色连线） |
-| Tasks FLOW 浮动属性栏（标题 / 优先级 / 日期 / tags / 依赖 / COMPLETE / fixed） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色 COMPLETE / fixed | 纸面 + 黑标题条 + 红色 COMPLETE / fixed |
-| Tasks FLOW 里程碑时间线（右上浮动面板 / 完成态 / 组标题） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色完成节点 | 纸面 + 黑标题条 + 红色完成节点 |
-| Tasks Global Search（触发按钮 / Modal / 筛选 / 结果列表 / 详情卡 / Focus） | 共享 | 专属 | `hangar-ui.css`（黑标题条 / 白纸面 / 蓝选中与蓝 Focus） | `retro-futurism-ui.css`（黑标题条 / 纸面结果 / ink 选中 / 红 Focus） |
-| Tasks Batch Selection（多选行 / 批量面板 / 属性 / tags / dependencies / delete） | 共享 | 专属 | `hangar-ui.css`（黑头条 / 白纸面 / 蓝色选中 / 墨色删除） | `retro-futurism-ui.css`（黑头条 / 纸面 / ink 选中 / 红删除） |
-| Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `retro-futurism-ui.css`（纸面 / 黑头条 / 红选中） |
-| Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `retro-futurism-ui.css`（方角 / 1px 墨线 / 硬阴影） |
-| Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） |
-| Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） |
-| Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） |
-| Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） |
-| WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） |
+| Surface | Business | Sci-Fi | Hangar | Retro-Futurism | Techwear |
+| --- | --- | --- | --- | --- | --- |
+| Dashboard | 共享 | 专属 | 专属 | 专属 | 专属：`TechwearPanel` SVG 轮廓 + 可替换背景 + Operator Log |
+| Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | `retro-futurism.css` + `-ui.css`（黑结构条 / 方角 / 红信号） | `techwear.css`（中性玻璃 chrome / 无绿色信号） |
+| Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | `retro-futurism.css`（纸面 / 1px 墨线 / 硬阴影 / 红选中） | `techwear.css`（玻璃 / 中性选中 / 软阴影） |
+| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business；KANBAN `OVERDUE` 列使用 `--hg-alert` 警戒红；CALENDAR `markCalendar` 使用 accent tint + 标题列表 | `retro-futurism-ui.css` 覆盖 Business；ink 底选中行 + 红左线；OVERDUE 红标题条；热力图 ink / 红分级 | `techwear-ui.css` 覆盖 Business；玻璃行 + 中性选中；OVERDUE 红条；热力图荧光分级 |
+| Tasks FLOW（自由平移画布 / 节点 / 连线 / 浮动面板 / LINE / SNAP / HIDE FREE / 节点删除菜单） | 共享 | 专属 | `hangar-ui.css` + HangarPlate Path 节点（无 Header、无滚动条） | `retro-futurism-ui.css`（纸网格画布 / 方角节点 / 红端口 / 墨色连线） | `techwear-ui.css`（32px 网格画布 / 玻璃节点 / 中性端口与连线） |
+| Tasks FLOW 浮动属性栏（标题 / 优先级 / 日期 / tags / 依赖 / COMPLETE / fixed） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色 COMPLETE / fixed | 纸面 + 黑标题条 + 红色 COMPLETE / fixed | 玻璃 + 近黑标题条 + 中性 COMPLETE / fixed |
+| Tasks FLOW 里程碑时间线（右上浮动面板 / 完成态 / 组标题） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色完成节点 | 纸面 + 黑标题条 + 红色完成节点 | 玻璃 + 近黑标题条 + 中性完成节点 |
+| Tasks Global Search（触发按钮 / Modal / 筛选 / 结果列表 / 详情卡 / Focus） | 共享 | 专属 | `hangar-ui.css`（黑标题条 / 白纸面 / 蓝选中与蓝 Focus） | `retro-futurism-ui.css`（黑标题条 / 纸面结果 / ink 选中 / 红 Focus） | `techwear-ui.css`（玻璃 Modal / 中性选中与 Focus） |
+| Tasks Batch Selection（多选行 / 批量面板 / 属性 / tags / dependencies / delete） | 共享 | 专属 | `hangar-ui.css`（黑头条 / 白纸面 / 蓝色选中 / 墨色删除） | `retro-futurism-ui.css`（黑头条 / 纸面 / ink 选中 / 红删除） | `techwear-ui.css`（玻璃 / 中性选中 / 红色删除） |
+| Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `retro-futurism-ui.css`（纸面 / 黑头条 / 红选中） | `techwear-ui.css`（玻璃 / 中性选中） |
+| Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `retro-futurism-ui.css`（方角 / 1px 墨线 / 硬阴影） | `techwear-ui.css`（切角玻璃 / 软阴影） |
+| Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |
+| Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） | `techwear-ui.css`（切角玻璃 / 中性信号） |
+| Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） | `techwear-pages.css`（玻璃卡片 / 中性图标块） |
+| Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
+| WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
 
-已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局。Hangar 与 Retro-Futurism 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
+已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
+
+Techwear 现在已覆盖 Dashboard、Header / Footer、全部 TODO 模式 / Modal、Library / Settings / Workspace Data / Cloud Sync / Module Shell / WorkerHub / AI Console / Icon Pool。矩阵描述的是最终的中性切角玻璃材质，不再保留旧的绿色面板标准。
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定
 
 根目录 `AGENTS.md` 已把本文件列为 UI 改动的必读项。每次让 AI 做 UI 任务时，建议在需求开头加一句：
 
-> 先读 `AGENTS.md`、`docs/THEME-DESIGN.md` 和对应主题 CSS，再改代码；完成后跑 `npm run qa:themes` 并说明四个主题的处理。
+> 先读 `AGENTS.md`、`docs/THEME-DESIGN.md` 和对应主题 CSS，再改代码；完成后跑 `npm run qa:themes` 并说明五个主题的处理。
 
 如果新的 AI 工具不自动读取 `AGENTS.md`，就把这句作为固定前置指令；本文件是项目内的单一事实来源，不依赖某一次会话的记忆。

@@ -6,14 +6,15 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Four themes are available in the UI:
+Five themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
 | Business | Default | Dark / Light | Dashboard + shared Library / Settings / Module Shell |
 | Sci-Fi | Reference | Dark / Light | Dashboard + dedicated Library / Settings / Module Shell |
 | Hangar | Experimental | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and Hangar Library / Settings surfaces; Module Shell uses the shared page |
-| Retro-Futurism | New | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and shared Library / Settings / WorkerHub / AI Console surfaces via `retro-futurism-pages.css` |
+| Retro-Futurism | Archive | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and shared Library / Settings / WorkerHub / AI Console surfaces via `retro-futurism-pages.css` |
+| Techwear | New | Dark | Dedicated Dashboard with a replaceable backdrop; themed HeaderBar, full Tasks workflow and shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool surfaces via `techwear-pages.css` |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -80,6 +81,15 @@ Retro-Futurism screenshots:
 - Library / Settings / Switcher: `module-library-retro-futurism.png`, `settings-retro-futurism.png`, `theme-switcher-retro-futurism.png`
 - WorkerHub / AI Console: `workers-retro-futurism.png`, `ai-console-retro-futurism.png`
 
+Techwear screenshots:
+
+- Dashboard: `docs/screenshots/dashboard-techwear.png` / `docs/screenshots/dashboard-techwear-1120.png`
+- Library 1120: `docs/screenshots/module-library-techwear-1120.png`
+- Tasks: `docs/screenshots/todo-techwear.png`
+- Kanban / Stats / Gantt / Calendar: `tasks-*-techwear.png`
+- Library / Settings / Switcher: `module-library-techwear.png`, `settings-techwear.png`, `theme-switcher-techwear.png`
+- WorkerHub / AI Console / Icon Pool: `worker-hub-techwear.png`, `ai-console-techwear.png`, `icon-pool-techwear.png`
+
 ### Page implementation
 
 - Dashboard is selected through `THEME_EXPERIENCES`.
@@ -109,6 +119,54 @@ cards, soft shadows or gradients; only popovers use a hard offset shadow.
   forks.
 - 1440×920 keeps the full index; 1120×720 hides PROJECT INDEX, radar, CTA list
   and long copy to stay single-screen.
+
+## Generation 05 / Tactical Glass
+
+Techwear is the dark-only counterpart to the light industrial / paper directions.
+Its current v1 uses a neutral black field, a user-replaceable grayscale backdrop,
+flat dark glass, and one hard-chamfer armored-plate silhouette family.
+
+- Palette: field `#050505`, ink `#0a0a0a`, flat glass `rgba(15,15,15,.58)`
+  (Dashboard hero `.52`), text `#f5f5f2`; `--accent` is neutral `#d2d2cc`. A
+  local `#ff7455` alert layer is reserved for overdue/error states. `#CCFF00`
+  exists only behind explicit `--tw-neon` rules: primary buttons, active
+  indicator lines, focus, EDIT / STATS completion heatmaps, Kanban
+  high-priority tags, the selected Calendar date number and WorkerHub worker
+  titles. It must never become a panel fill, border, ordinary line,
+  background, ordinary chart/meter or large text colour.
+- Material: `backdrop-filter: blur(18px)` on glass, no panel gradients, 2px
+  control radii. Shared structural plates use `corner-shape: bevel` with
+  asymmetric `18px 2px 18px 2px` corners; cards use `12px 2px 12px 2px`.
+- Shape: `TechwearPanel.vue` measures the box and builds a hard-chamfer path
+  with 3px micro fillets. The signature variant has the left-top/right-bottom
+  chamfers, a low wide top trapezoid tab, a long shallow right tab and a
+  shallow bottom notch; the plain variant keeps the chamfers for smaller
+  plates. A separate stroked SVG shadow caster avoids blocking the glass.
+- Backdrop: the shared wallpaper store feeds `--tw-wallpaper`; the Dashboard
+  paints the default with `grayscale(1)` + a black overlay, so there is no green
+  haze. The default asset is an original tactical field. A user-chosen image is
+  set under Settings → Appearance → Theme Slots → `TECHWEAR BACKDROP`; the
+  renderer reads it with `FileReader`, downscales to a max 1920px side and
+  re-encodes it as WebP/JPEG (input limit 30 MB, stored target under 3.5 M
+  characters) before writing `ditto:techwear:backdrop`. `ThemeAtmosphere`
+  promotes it to the root, and every Techwear page paints it through
+  `--tw-custom-backdrop` with **no overlay and no grid**; only plates and their
+  shadows cover it. It is machine-local UI state, not Workspace data; `RESET`
+  clears it.
+- Typography: Chakra Petch display, Space Grotesk body, IBM Plex Mono labels.
+- **Dashboard layout**: the left hero is a compact card (660×200 at 1440,
+  `100% × 200` at 1120) with a kicker, a forced single-line title, one-line
+  description, inline telemetry and two actions sharing one row; the rest of
+  the left cell is background. The right column intentionally has no plate: Operator Log and
+  Project Index are bare white text over the background. Only the hero card and
+  the Module Bay dock keep armored-plate shells.
+- **Scope**: all Techwear surfaces now share the neutral armour rules:
+  Dashboard, HeaderBar / StatusBar, Tasks (EDIT / KANBAN / STATS / GANTT /
+  CALENDAR / LOOP / FLOW), all modals, Library, Settings, Workspace Data, Cloud
+  Sync, Module Shell, WorkerHub, AI Console and Icon Pool. Green is limited to
+  explicit primary buttons, focus and active lines.
+- 1440×920 keeps hero + Operator Log + Project Index + Module Bay; 1120×720
+  compresses the hero, hides secondary coordinates and module Chinese names.
 
 ## Design rules learned
 
@@ -168,19 +226,23 @@ cards, soft shadows or gradients; only popovers use a hard offset shadow.
 
 ## Known boundaries
 
-- Business, Sci-Fi, Hangar and Retro-Futurism are exposed and imported; Hangar
-  is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
+- Business, Sci-Fi, Hangar, Retro-Futurism and Techwear are exposed and
+  imported; Hangar is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all four themes; Hangar and
-  Retro-Futurism reuse the Business page, and the other module shells remain
-  placeholders.
+- Tasks is now a real feature module shared by all five themes; Hangar,
+  Retro-Futurism and Techwear reuse the Business page, and the other module
+  shells remain placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
   `hangar-pages.css`; Retro-Futurism's Library / Settings / WorkerHub / AI
-  Console are restyled via `retro-futurism-pages.css`. Neither forks a page
-  component, and Module Shell still uses the shared layout.
-- Sci-Fi, Hangar and Retro-Futurism are integrations of a reference / brief, not
-  1:1 copies of one image. Hangar deliberately avoids a literal object: its art
-  is an abstract armored-plate assembly diagram, not a suit or character.
-  Retro-Futurism replaces the reference's CRT device with a typographic
-  engineering field.
+  Console are restyled via `retro-futurism-pages.css`; Techwear's Library /
+  Settings / WorkerHub / AI Console / Icon Pool are restyled via
+  `techwear-pages.css`. None forks a page component, and Module Shell still uses
+  the shared layout.
+- Sci-Fi, Hangar, Retro-Futurism and Techwear are integrations of a reference /
+  brief, not 1:1 copies of one image. Hangar deliberately avoids a literal
+  object: its art is an abstract armored-plate assembly diagram, not a suit or
+  character. Retro-Futurism replaces the reference's CRT device with a
+  typographic engineering field. Techwear uses an original tactical-field
+  backdrop and hard-chamfered armored glass plates instead of copying the
+  reference character.

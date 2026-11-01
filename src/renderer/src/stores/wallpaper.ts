@@ -1,6 +1,8 @@
 import { computed, reactive } from 'vue'
 import type { WallpaperState } from '@shared/ipc'
-import defaultWallpaper from '@renderer/assets/wallpapers/glass-default.svg'
+import glassWallpaper from '@renderer/assets/wallpapers/glass-default.svg'
+import techwearWallpaper from '@renderer/assets/wallpapers/techwear-default.svg'
+import { activeTheme } from '@renderer/stores/appearance'
 
 export const state = reactive({
   dataUrl: null as string | null,
@@ -10,15 +12,29 @@ export const state = reactive({
 })
 
 export const DEFAULT_WALLPAPER_NAME = 'COASTLINE / 01'
+export const TECHWEAR_WALLPAPER_NAME = 'FIELD / 05'
+
+const DEFAULT_WALLPAPERS: Record<string, string> = {
+  glass: glassWallpaper,
+  techwear: techwearWallpaper
+}
+
+export function defaultWallpaperFor(themeId: string): string {
+  return DEFAULT_WALLPAPERS[themeId] ?? glassWallpaper
+}
 
 export const canChooseWallpaper = computed(() => Boolean(window.ditto?.wallpaper))
 
-export const wallpaperName = computed(() => state.name ?? DEFAULT_WALLPAPER_NAME)
+export const wallpaperName = computed(
+  () =>
+    state.name ??
+    (activeTheme.value.id === 'techwear' ? TECHWEAR_WALLPAPER_NAME : DEFAULT_WALLPAPER_NAME)
+)
 
 export const hasCustomWallpaper = computed(() => Boolean(state.dataUrl))
 
 export const wallpaperBackground = computed(
-  () => `url("${state.dataUrl ?? defaultWallpaper}")`
+  () => `url("${state.dataUrl ?? defaultWallpaperFor(activeTheme.value.id)}")`
 )
 
 function apply(next: WallpaperState): void {

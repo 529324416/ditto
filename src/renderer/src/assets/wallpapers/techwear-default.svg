@@ -1,0 +1,153 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" fill="none">
+  <defs>
+    <radialGradient id="twBg" cx="0" cy="0" r="1" gradientTransform="translate(1210 420) rotate(112) scale(1240 1500)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3b4830"/>
+      <stop offset="0.38" stop-color="#1a211b"/>
+      <stop offset="1" stop-color="#070a09"/>
+    </radialGradient>
+    <radialGradient id="twHalo" cx="0" cy="0" r="1" gradientTransform="translate(1030 380) rotate(90) scale(430 660)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d8ff3f" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#a8c62f" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#d8ff3f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="twArmor" x1="704" y1="230" x2="1250" y2="980" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5b6555"/>
+      <stop offset="0.24" stop-color="#2b332c"/>
+      <stop offset="0.62" stop-color="#131816"/>
+      <stop offset="1" stop-color="#090c0a"/>
+    </linearGradient>
+    <linearGradient id="twArmorEdge" x1="640" y1="220" x2="1180" y2="1020" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d8ff3f" stop-opacity="0.5"/>
+      <stop offset="0.18" stop-color="#8ea63a" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#d8ff3f" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#d8ff3f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="twVisor" x1="850" y1="400" x2="1170" y2="500" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f2ffb8"/>
+      <stop offset="0.3" stop-color="#d8ff3f"/>
+      <stop offset="0.6" stop-color="#7f9a1f"/>
+      <stop offset="1" stop-color="#25300c"/>
+    </linearGradient>
+    <linearGradient id="twShoulder" x1="420" y1="1000" x2="1500" y2="610" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#070908"/>
+      <stop offset="0.5" stop-color="#151a16"/>
+      <stop offset="1" stop-color="#070908"/>
+    </linearGradient>
+    <filter id="twGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <filter id="twSoft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="twGrain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="mono"/>
+      <feComponentTransfer in="mono" result="grain">
+        <feFuncA type="linear" slope="0.05"/>
+      </feComponentTransfer>
+      <feBlend in="SourceGraphic" in2="grain" mode="screen"/>
+    </filter>
+    <pattern id="twGrid" width="120" height="120" patternUnits="userSpaceOnUse">
+      <path d="M120 0H0V120" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+    <pattern id="twDots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="1.2" cy="1.2" r="1.2" fill="#d8ff3f" fill-opacity="0.16"/>
+    </pattern>
+    <pattern id="twHatch" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="3" height="18" fill="#d8ff3f" fill-opacity="0.12"/>
+    </pattern>
+    <pattern id="twMicroHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="1" height="7" fill="#ffffff" fill-opacity="0.16"/>
+    </pattern>
+    <clipPath id="twVisorClip">
+      <path d="M846 410C900 378 1092 376 1168 408L1146 486C1062 512 924 512 862 482L846 410Z"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#twBg)"/>
+  <rect width="1920" height="1080" fill="url(#twGrid)"/>
+  <rect x="820" y="80" width="900" height="900" fill="url(#twHalo)" filter="url(#twGlow)"/>
+
+  <!-- Field rings and coordinate marks -->
+  <g stroke="#d8ff3f" stroke-opacity="0.12">
+    <circle cx="1120" cy="520" r="360"/>
+    <circle cx="1120" cy="520" r="290" stroke-dasharray="2 12"/>
+    <circle cx="1120" cy="520" r="196" stroke-opacity="0.08"/>
+    <path d="M720 520H1500M1120 160V880" stroke-opacity="0.06"/>
+  </g>
+  <g stroke="#ffffff" stroke-opacity="0.16">
+    <path d="M742 304h-32M742 304v-32M1498 304h32M1498 304v-32"/>
+    <path d="M742 764h-32M742 764v32M1498 764h32M1498 764v32"/>
+  </g>
+  <g fill="#d8ff3f" fill-opacity="0.5" font-family="'IBM Plex Mono', monospace" font-size="11" letter-spacing="2">
+    </g>
+
+  <!-- Tactical silhouette: helmet, visor, shoulders -->
+  <g opacity="0.96">
+    <path d="M352 1080C392 930 474 852 614 802L706 610L780 246C806 148 884 104 990 104C1100 104 1176 158 1206 258L1272 604L1364 790C1468 830 1548 918 1588 1080H352Z" fill="url(#twShoulder)"/>
+    <path d="M604 820C682 780 762 758 838 748L822 610L780 246C806 148 884 104 990 104C1100 104 1176 158 1206 258L1166 604L1158 752C1248 762 1332 788 1412 826L1364 790L1272 604L1206 258C1176 158 1100 104 990 104C884 104 806 148 780 246L706 610L614 802L604 820Z" fill="url(#twArmorEdge)"/>
+    <path d="M842 144C860 120 916 104 990 104C1064 104 1124 122 1146 146L1132 260C1100 236 1062 224 990 224C922 224 878 236 848 258L842 144Z" fill="#090b0a"/>
+    <path d="M846 254C872 226 924 212 992 212C1060 212 1110 226 1138 254L1160 442C1128 466 1064 480 992 480C920 480 858 466 826 440L846 254Z" fill="url(#twArmor)"/>
+    <path d="M846 254C872 226 924 212 992 212C1060 212 1110 226 1138 254" stroke="#d8ff3f" stroke-opacity="0.38" stroke-width="2"/>
+    <path d="M834 300C828 354 828 402 838 448" stroke="#eaff8a" stroke-opacity="0.42" stroke-width="2"/>
+    <path d="M846 410C900 378 1092 376 1168 408L1146 486C1062 512 924 512 862 482L846 410Z" fill="#050606"/>
+    <path d="M846 410C900 378 1092 376 1168 408L1146 486C1062 512 924 512 862 482L846 410Z" fill="url(#twVisor)" opacity="0.96"/>
+    <g clip-path="url(#twVisorClip)">
+      <rect x="830" y="386" width="360" height="140" fill="#d8ff3f" opacity="0.2" filter="url(#twSoft)"/>
+      <path d="M830 438H1178M830 458H1178M830 478H1178" stroke="#050606" stroke-opacity="0.5" stroke-width="3"/>
+      <path d="M900 382L1000 516M1030 382L1130 516" stroke="#f6ffd6" stroke-opacity="0.28"/>
+      <circle cx="1006" cy="432" r="7" fill="#050606"/>
+      <circle cx="1006" cy="432" r="2.5" fill="#d8ff3f"/>
+    </g>
+    <path d="M846 410C900 378 1092 376 1168 408" stroke="#f2ffb8" stroke-opacity="0.72" stroke-width="1.6"/>
+    <path d="M862 482C924 512 1062 512 1146 486" stroke="#d8ff3f" stroke-opacity="0.3"/>
+    <path d="M918 486L904 574L942 610L978 560L968 500" fill="#0b0e0c"/>
+    <path d="M1000 500L992 584L1032 620L1064 560L1048 496" fill="#0c100d"/>
+    <path d="M1090 486L1108 566L1148 596L1172 540L1146 486" fill="#0b0e0c"/>
+    <g stroke="#d8ff3f" stroke-opacity="0.24" stroke-width="2">
+      <path d="M782 548C744 620 726 716 738 812"/>
+      <path d="M1200 548C1244 626 1266 724 1252 826"/>
+      <path d="M846 560C826 646 830 738 850 820"/>
+      <path d="M1140 560C1162 646 1158 740 1136 820"/>
+    </g>
+    <g fill="#d8ff3f">
+      <circle cx="848" cy="520" r="2.4" opacity="0.8"/>
+      <circle cx="1136" cy="520" r="2.4" opacity="0.8"/>
+      <circle cx="1000" cy="284" r="2" opacity="0.55"/>
+    </g>
+    <path d="M680 1080C716 964 776 900 858 866L1010 1080H680Z" fill="#0a0c0b"/>
+    <path d="M1780 1080C1740 950 1664 872 1548 828L1380 1080H1780Z" fill="#0a0c0b"/>
+    <path d="M620 804L570 1030M1428 816L1490 1040" stroke="#d8ff3f" stroke-opacity="0.18" stroke-width="2"/>
+    <path d="M570 930H660M1330 950H1428" stroke="#d8ff3f" stroke-opacity="0.35"/>
+  </g>
+
+  <!-- Hazard bands and micro graphics -->
+  <g opacity="0.7">
+    <rect x="-60" y="86" width="300" height="28" fill="#d8ff3f" fill-opacity="0.07"/>
+    <rect x="-60" y="86" width="300" height="28" fill="url(#twMicroHatch)"/>
+    <rect x="1680" y="966" width="340" height="36" fill="#d8ff3f" fill-opacity="0.06"/>
+    <rect x="1680" y="966" width="340" height="36" fill="url(#twMicroHatch)"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.4" font-family="'IBM Plex Mono', monospace">
+    </g>
+  <g opacity="0.5">
+    <rect x="128" y="948" width="250" height="34" fill="url(#twDots)"/>
+    <path d="M128 1000H378M128 1008H300M128 1016H340" stroke="#ffffff" stroke-opacity="0.18"/>
+    <rect x="1618" y="146" width="170" height="54" fill="#0b0e0c" fill-opacity="0.5" stroke="#ffffff" stroke-opacity="0.1"/>
+    <g fill="#d8ff3f" fill-opacity="0.66">
+      <rect x="1640" y="162" width="2" height="24"/><rect x="1648" y="162" width="5" height="24"/>
+      <rect x="1658" y="162" width="2" height="24"/><rect x="1666" y="162" width="8" height="24"/>
+      <rect x="1680" y="162" width="3" height="24"/><rect x="1688" y="162" width="6" height="24"/>
+      <rect x="1700" y="162" width="2" height="24"/><rect x="1708" y="162" width="9" height="24"/>
+      <rect x="1722" y="162" width="4" height="24"/><rect x="1732" y="162" width="2" height="24"/>
+      <rect x="1740" y="162" width="7" height="24"/><rect x="1752" y="162" width="3" height="24"/>
+      <rect x="1760" y="162" width="2" height="24"/><rect x="1768" y="162" width="6" height="24"/>
+    </g>
+    </g>
+
+  <rect width="1920" height="1080" fill="url(#twDots)" opacity="0.16"/>
+  <rect width="1920" height="1080" fill="url(#twHatch)" opacity="0.08"/>
+  <rect width="1920" height="1080" fill="url(#twBg)" opacity="0.2" filter="url(#twGrain)"/>
+  <rect width="1920" height="1080" fill="none" stroke="#d8ff3f" stroke-opacity="0.08"/>
+</svg>
+

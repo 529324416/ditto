@@ -19,7 +19,8 @@ theme-specific composition at the route level; shared data and state stay common
 | 02 | `glass` | reserved | dark | dashboard only |
 | 03 | `scifi` | available / reference | dark / light | Dashboard + Library + Settings + Module Shell |
 | 03 | `hangar` | available / experimental | light | Dashboard + themed HeaderBar + full Tasks workflow + Hangar Library / Settings surfaces; Module Shell uses the shared page |
-| 04 | `retro-futurism` | available / new | light | Dashboard + themed HeaderBar + full Tasks workflow + shared Library / Settings / WorkerHub / AI Console via `retro-futurism-pages.css` |
+| 04 | `retro-futurism` | available | light | Dashboard + themed HeaderBar + full Tasks workflow + shared Library / Settings / WorkerHub / AI Console via `retro-futurism-pages.css` |
+| 05 | `techwear` | available / new | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -51,6 +52,17 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - Avoid hardcoded black/white in page components. Use `var(--text)` or
   `color-mix(in srgb, var(--text) …)` so both modes work.
 - `sanitizeSettings` rejects unsupported modes and reserved IDs.
+- `techwear.css` is intentionally dark-only and is the generation-5 slot. It
+  owns the background token layer, the `--tw-wallpaper` backdrop paint,
+  HeaderBar / StatusBar, popovers, Command Palette, Notice and shared surfaces.
+  `techwear-ui.css` covers the Business Tasks workflow and modals;
+  `techwear-pages.css` covers Library / Settings / WorkerHub / AI Console / Icon
+  Pool. `TechwearPanel.vue` now generates the approved hard-chamfer armored
+  Dashboard plates; shared structural panels use `corner-shape: bevel` with
+  asymmetric TL/BR cuts. `--accent` is neutral; chartreuse is reserved for
+  explicit primary buttons, focus and active indicator lines. The custom
+  backdrop is promoted to the root by `ThemeAtmosphere` and applies to every
+  Techwear page.
 - `hangar.css` is intentionally light-only: it has no dark block, and requesting
   dark resolves to the first supported mode (`light`). `hangar-ui.css` extends
   the surface language to HeaderBar controls/popovers, the complete Tasks
@@ -154,9 +166,9 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generations 1–4 are used; add a new
+   state to `src/shared/theme.ts`. Generations 1–5 are used; add a new
    generation to `ThemeGeneration`, the switcher labels and this table before
-   registering a fifth slot.
+   registering a sixth slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file.
@@ -167,6 +179,9 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
    product direction changes.
 8. Add a switcher preview, Settings mode-canvas / slot-swatch colours, the
    main-process window background, and the QA capture allow-list.
+9. If the theme owns a backdrop, use the shared wallpaper store and a root CSS
+   custom property (as Techwear does); the renderer must never receive an
+   arbitrary filesystem path.
 
 ## Required tokens
 

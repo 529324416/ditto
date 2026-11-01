@@ -1,4 +1,4 @@
-# Architecture / Stages 1–7
+# Architecture / Stages 1–8
 
 Stage 1 established the theme/page contract, module data split and minimal tool
 layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
@@ -9,11 +9,13 @@ added a stateless AI provider tool layer and its console. Stage 6 adds the first
 AI consumer: a TODO-owned today brief. Stage 7 turns that consumer into the first
 Worker and adds WorkerHub: a main-process scheduler plus an app-level renderer
 runtime for implicit background services. Stage 7 also completes the base Notice
-util/MessageBox and its four-theme presentation.
+util/MessageBox and its four-theme presentation. Stage 8 adds the generation-5
+Techwear experience: a user-replaceable backdrop, frosted SVG panels, and a
+dark tactical/glass material system across every active page.
 
 ## Active surface
 
-Four theme experiences are exposed:
+Five theme experiences are exposed:
 
 - Business — default; shared Library / Settings / Module Shell, plus its TODO page.
 - Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
@@ -22,10 +24,26 @@ Four theme experiences are exposed:
 - Retro-Futurism — light-only engineering-paper Dashboard, shared Library /
   Settings / WorkerHub / AI Console restyled by `retro-futurism-pages.css`, and
   the Business TODO page under Retro-Futurism tokens.
+- Techwear — dark-only tactical-glass Dashboard with a replaceable backdrop;
+  shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool
+  restyled by `techwear-pages.css`, and the Business TODO page under Techwear
+  tokens.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
 are not part of the active bundle and cannot be selected at runtime.
+
+Techwear also owns a machine-local wallpaper preference (`<userData>/wallpaper.json`),
+resolved by the main process and exposed through the typed preload. The renderer
+receives only a data URL / null, never an arbitrary path.
+
+The Dashboard separately supports a user-chosen backdrop through Settings.
+`stores/techwear-backdrop.ts` reads and writes `ditto:techwear:backdrop` in
+localStorage (PNG / JPEG / WEBP input, max 30 MB, downscaled to 1920px and
+re-encoded as WebP/JPEG before storage) and never writes a Workspace document.
+The image is read by the renderer through `FileReader`; no arbitrary filesystem
+path is handed to Vue or CSS. `clearBackdrop` removes the key and falls back to
+the generated/default wallpaper under `--tw-wallpaper`.
 
 ## Desktop shell lifecycle
 
@@ -173,6 +191,7 @@ Local layout:
 <userData>/
   settings.json            # theme / mode
   window-state.json        # size + maximized
+  wallpaper.json           # optional backdrop path for backdrop themes (machine-local)
   ai/
     config.json            # AI base URLs / keys / models (plain text)
   workers/
@@ -341,12 +360,13 @@ implementation.
 
 The per-theme material rules, the surface coverage matrix and the mandatory new
 surface checklist live in `docs/THEME-DESIGN.md`. Any UI change must read it and
-run the four-theme gate (`npm run qa:themes`); token correctness alone does not
-mean a Hangar / Retro-Futurism surface is finished.
+run the five-theme gate (`npm run qa:themes`); token correctness alone does not
+mean a Hangar / Retro-Futurism / Techwear surface is finished.
 
 Adding a theme now means:
 
-1. Register `available` metadata and modes in `src/shared/theme.ts`.
+1. Register `available` metadata, modes and a generation in `src/shared/theme.ts`
+   (`ThemeGeneration` is currently `1 | 2 | 3 | 4 | 5`).
 2. Add token CSS and import it in `main.ts`; add an optional `<id>-ui.css` for a
    themed Tasks workflow.
 3. Add a `ThemeExperience`; provide a dashboard and optionally page overrides.
@@ -354,6 +374,9 @@ Adding a theme now means:
 5. For a single-mode theme, keep the switcher/settings/status-bar copy honest
    (`LIGHT ONLY` / `DARK ONLY`) and let `sanitizeSettings` resolve the mode.
 6. Add the main-process window background and the QA capture allow-list.
+   If the theme owns a backdrop, route it through the shared wallpaper store and
+   the root CSS custom property rather than reading filesystem paths in the
+   renderer.
 
 ### Hangar (experimental)
 
@@ -379,7 +402,7 @@ Adding a theme now means:
 - `themes/hangar-pages.css` moves the shared Module Library and Settings pages
   onto the same material language: black page-stat chips, black module-card
   headers and icon blocks, white 6px plates with soft shadows, black Settings
-  panel headers, black token specimen / About card, four-up theme slots and
+  panel headers, black token specimen / About card, responsive theme slots and
   Hangar-styled Workspace Data / Cloud Sync controls. Panels, cards, inputs and
   buttons in this scope are also borderless; structure is carried by black title
   bars, hairline separators and shadows. It keeps the shared DOM and state; no
@@ -519,6 +542,91 @@ Adding a theme now means:
   Settings theme card all include static Retro-Futurism previews; the
   main-process window background is `#e7dfcc`.
 
+### Techwear (dark-only)
+
+- `src/shared/theme.ts` registers `techwear` with `modes: ['dark']` and
+  `generation: 5` (the switcher's `LATEST` group). A light request is sanitized
+  to dark. There is no feature flag: removing the registry entry plus its files
+  is the rollback.
+- Palette: near-black field `#050505` / ink strips `#0a0a0a`, flat glass
+  `rgba(15,15,15,.58)` (Dashboard hero `.52`), text `#f5f5f2`. `--accent` is
+  deliberately neutral `#d2d2cc`; ordinary data bars, links, checks, status
+  dots and progress use white/grey. The chartreuse signal `#ccff00` exists only
+  behind explicit `--tw-neon` rules: solid primary buttons, active indicator
+  lines, the focus ring, EDIT / STATS completion heatmaps, Kanban high-priority
+  tags, the selected Calendar date number and WorkerHub worker titles. It is not
+  allowed on panel fills, borders, ordinary linework, backgrounds, progress
+  meters or ordinary icons. A local `#ff7455`
+  alert layer remains for overdue/error states. Shared structural plates use
+  `corner-shape: bevel` with asymmetric `18px 2px 18px 2px` radii; Dashboard
+  uses the SVG plate path.
+- `themes/techwear.css` owns tokens, the backdrop body layers, HeaderBar /
+  StatusBar, theme/workspace popovers, Command Palette, Notice and shared
+  surfaces. `themes/techwear-ui.css` covers the shared Business Tasks workflow
+  (EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW, every modal, Global
+  Search, Batch, Task Settings, dependencies and Undo). `themes/techwear-pages.css`
+  covers Module Library, Settings, Workspace Data, Cloud Sync, Module Shell,
+  WorkerHub, Worker config, AI Console and Icon Pool. No page or workflow is
+  forked.
+- Backdrop: `ThemeAtmosphere.vue` writes the shared wallpaper store's resolved
+  image into the root `--tw-wallpaper` custom property only while Techwear is
+  active. When the localStorage custom backdrop exists, it also adds the
+  `tw-custom-backdrop` root class and `--tw-custom-backdrop`; `techwear.css`
+  paints it full-opacity with no overlay and no grid, so every Techwear page
+  sees the original image outside its plates. The Dashboard has its own
+  `::before` for the same rule. The generated default is
+  `renderer/src/assets/wallpapers/techwear-default.svg`; the machine-local
+  wallpaper store can still supply `--tw-wallpaper`. A user-chosen backdrop is
+  set in Settings → Appearance → Theme Slots → `TECHWEAR BACKDROP`:
+  `stores/techwear-backdrop.ts` reads the file with `FileReader`, stores the
+  data URL plus filename under `ditto:techwear:backdrop` in localStorage after
+  downscaling to a max 1920px side and re-encoding as WebP/JPEG (three fallback
+  attempts at 1920 / 1440 / 1280 down to quality 0.72); it applies the compressed
+  URL as `--tw-custom-backdrop`. That preference is not part of
+  a Workspace or `.ditto` export; `RESET` clears the key and returns to the
+  default. `wallpaper.json` lives under `<userData>/` and remains the shared
+  machine-local wallpaper path.
+- Dashboard surfaces use `components/TechwearPanel.vue`. It measures itself with
+  `ResizeObserver` and uses one of two hand-written SVG paths:
+  - `detail="signature"`: the approved 1080×600 armored plate, scaled to the
+    measured box. Left-top / right-bottom large chamfers, right-top / left-bottom
+    3px micro fillets, a low wide top trapezoid tab, a long shallow right tab
+    and a shallow bottom notch.
+  - `detail="plain"`: the same left-top / right-bottom chamfer language without
+    tabs/notch, used for smaller Dashboard plates and the module dock.
+
+  The outer plate is a 1px translucent white stroke. A separate SVG path with a
+  thick black stroke and `feDropShadow` casts the soft shadow, so the glass
+  interior is not covered by a filled shadow plate. The glass body is flat
+  `rgba(15,15,15,.52)` with `backdrop-filter: blur(18px)`; there is no gradient
+  or green line inside the plate. Custom backdrops are painted with no overlay
+  and no grid, so the area outside the plates is the original image.
+- `views/dashboards/TechwearDashboard.vue` is the bespoke Dashboard: a neutral
+  context bar and a compact left hero card (660×200 at 1440, `100% × 200` at
+  1120) containing only the kicker, a single-line reduced title, one-line
+  description, four inline telemetry values and the two actions on one shared
+  row. The rest of the left grid cell is intentionally background, not plate.
+  The right column is deliberately **not** wrapped in
+  `TechwearPanel`: `Operator Log` and `Project Index` are bare white text over
+  the background, with no glass plate, border or shadow. The six-module bay dock
+  remains an armored plate. The only chartreuse element is the `ENTER TASKS`
+  primary button; the overdue number remains red. The Dashboard is a single
+  KANBAN entry path rather than a second editor.
+- `DashboardTodoBriefWidget` adds `techwear` as a fifth variant: compact mono
+  log rows, neutral indices, one-line reasons and a pinned footer; the shared
+  `brief-flow` height measurement still decides how many complete rows fit.
+  The old green index/status styles were replaced with neutral grey; its host
+  on the Dashboard is now a bare text section, not a panel.
+- Scope: all Techwear surfaces now share the neutral armour rules. HeaderBar /
+  StatusBar, Settings, Module Library, Workspace Data, Cloud Sync, Module Shell,
+  WorkerHub, Worker config, AI Console, Icon Pool and every TODO mode/modal use
+  the same flat glass, `corner-shape: bevel` plates and neutral `--accent`.
+  Green remains limited to explicit primary buttons, focus and active lines.
+- Responsive: 1440×920 keeps the compact hero, bare text side column and module
+  dock; 1120×720 compresses the hero type further, hides secondary coordinates
+  and module Chinese names, and keeps the Dashboard single-screen. The theme gate adds a
+  fifth Techwear pass.
+
 ### Ledger (removed)
 
 Ledger was a dark-only, type-led theme. It was removed in favour of the next
@@ -569,6 +677,9 @@ the theme's Module Shell or the shared placeholder. Tasks currently provides:
 - retro-futurism → the Business view again, restyled by
   `themes/retro-futurism.css` + `themes/retro-futurism-ui.css`; Module Library /
   Settings / WorkerHub / AI Console use `retro-futurism-pages.css`
+- techwear → the Business view again, restyled by
+  `themes/techwear.css` + `themes/techwear-ui.css`; Library / Settings /
+  WorkerHub / AI Console / Icon Pool use `techwear-pages.css`
 
 All consume `useTodoView()`, which exposes the same shared store and actions.
 
@@ -807,7 +918,7 @@ Today brief (Worker output):
 - generation is app-level, independent of whether Dashboard is open. The main-process
   `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime` executes and reports
   mechanics back. Dashboard only renders the persisted output and falls back to local focus data
-- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Retro-Futurism. Business and
+- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Retro-Futurism / Techwear. Business and
   Sci-Fi keep the original top region (masthead, date, headline, summary) and replace the
   editorial story section with one borderless vertical list: index + title + reason, one item
   after another with 70% text opacity. The list width is 50% of the panel, so longer text wraps
@@ -827,6 +938,9 @@ Today brief (Worker output):
   scanlines, corner marks and watermark. It collapses the deck and secondary block on compact
   surfaces. The host tile remains the KANBAN entry (RouterLink in Business / Sci-Fi, focusable
   section in Hangar)
+- Techwear uses the same measured flow with the `is-techwear` branch: mono section header, compact
+  log rows, one-line reason/hint, neutral indices and a pinned footer; the masthead wordmark is
+  suppressed because the host panel already provides the `OPERATOR LOG` title
 - workspace switch aborts the active Worker AI call and reloads the output document from the new
   workspace; `tasks-focus` remains registered as a widget but is no longer mounted
 
@@ -1867,13 +1981,15 @@ Screenshot harness:
   `.todo-biz` as surface selectors. `--width` / `--height` override the default
   1440×920 viewport for minimum-window captures.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
-  `<theme>-<mode>-report.json`), so re-running and diffing the images is a usable
-  local visual-regression check; they live under `devlog/screenshots/`, which is
+  `<theme>-<mode>-report.json`); a non-default `--width` / `--height` adds a
+  `-<width>x<height>` suffix so minimum-window captures do not overwrite the
+  1440×920 baseline. Re-running and diffing the images is a usable local
+  visual-regression check; they live under `devlog/screenshots/`, which is
   git-ignored because the title-bar clock changes on every capture
 - `npm run qa:themes` (`scripts/qa/theme-matrix.mjs`) is the theme gate: it runs
-  the same capture for Business / Sci-Fi / Hangar / Retro-Futurism sequentially and fails
-  if any theme reports a renderer error. UI changes must use it together with the
-  checklist in `docs/THEME-DESIGN.md`
+  the same capture for Business / Sci-Fi / Hangar / Retro-Futurism / Techwear
+  sequentially and fails if any theme reports a renderer error. UI changes must
+  use it together with the checklist in `docs/THEME-DESIGN.md`
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
   in a normal user session
 - `DITTO_QA_DISPLAY_INDEX=<n>` is a QA-only window placement hook: the main process centers the

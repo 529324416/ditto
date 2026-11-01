@@ -65,9 +65,9 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>SYSTEM <em>SETTINGS</em></h1>
         <p>
-          当前开放 Business、Sci-Fi、实验性的 Hangar 与亮色单模式的 Retro-Futurism。Sci-Fi 的 Dark / Light 是
-          同一套 HUD 的反色版本，暗红信号保持不变；Hangar 与 Retro-Futurism 都是亮色单模式；
-          其他主题作为 checkpoint 保留在代码里。
+          当前开放 Business、Sci-Fi、实验性的 Hangar、亮色单模式的 Retro-Futurism 与暗色玻璃的 Techwear。
+          Sci-Fi 的 Dark / Light 是同一套 HUD 的反色版本，暗红信号保持不变；Hangar 与 Retro-Futurism 是
+          亮色单模式，Techwear 是暗色单模式；其他主题作为 checkpoint 保留在代码里。
         </p>
       </div>
       <div class="sf-settings__stats">
@@ -87,8 +87,8 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
 
           <div class="sf-panel__body">
             <div class="sf-section-copy">
-              <span class="sf-section-copy__code">ACTIVE SET / 04</span>
-              <p>当前可用四套体验：默认 Business、参考还原的 Sci-Fi、亮色单模式的 Hangar，以及米黄图纸底的 Retro-Futurism。</p>
+              <span class="sf-section-copy__code">ACTIVE SET / 05</span>
+              <p>当前可用五套体验：默认 Business、参考还原的 Sci-Fi、亮色单模式的 Hangar、米黄图纸底的 Retro-Futurism，以及暗色磨砂玻璃的 Techwear。</p>
             </div>
 
             <div class="sf-theme-select">
@@ -553,6 +553,17 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
 
 .sf-theme-card__preview--retro-futurism i {
   background: #d9341b;
+}
+
+.sf-theme-card__preview--techwear {
+  background:
+    radial-gradient(circle at 74% 20%, rgb(216 255 63 / 22%), transparent 52%),
+    linear-gradient(148deg, #1a211c, #070a09 66%);
+  color: #eff6ee;
+}
+
+.sf-theme-card__preview--techwear i {
+  background: #d8ff3f;
 }
 
 .sf-theme-card__copy {

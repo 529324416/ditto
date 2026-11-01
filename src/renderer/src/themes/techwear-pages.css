@@ -1,0 +1,840 @@
+/*
+ * Techwear shared-page surfaces: Module Library, Settings, Workspace Data,
+ * Cloud Sync, Module Shell, Worker Hub, Worker config, AI Console and Icon Pool.
+ *
+ * Layout, DOM and state remain shared. Techwear swaps the shared Business
+ * surfaces for neutral flat glass, beveled plates and white/grey text; green is
+ * limited to explicit primary actions and active lines.
+ */
+
+/* Shared page head ---------------------------------------------------------- */
+
+:root[data-theme='techwear'] :is(
+  .library-view,
+  .settings-view,
+  .module-view,
+  .workers-page,
+  .ai-page,
+  .icon-pool-page
+) {
+  background: transparent;
+}
+
+:root[data-theme='techwear'] :is(
+  .library-view,
+  .settings-view,
+  .workers-page,
+  .ai-page,
+  .icon-pool-page,
+  .module-view
+) .page-head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] :is(
+  .library-view,
+  .settings-view,
+  .workers-page,
+  .ai-page,
+  .icon-pool-page,
+  .module-view
+) h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] :is(.workers-page, .ai-page, .icon-pool-page) h1 span {
+  color: color-mix(in srgb, var(--text-soft) 52%, transparent 48%);
+}
+
+:root[data-theme='techwear'] :is(.workers-page, .ai-page, .icon-pool-page) h1 {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] :is(
+  .workers-page p,
+  .ai-page p,
+  .icon-pool-page p,
+  .page-head p,
+  .section-copy p
+) {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .kicker__index {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .page-stats {
+  gap: 8px;
+}
+
+:root[data-theme='techwear'] .stat {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+:root[data-theme='techwear'] .stat span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='techwear'] .stat strong {
+  color: var(--text);
+  font-family: var(--font-display);
+}
+
+:root[data-theme='techwear'] .stat small {
+  color: var(--text-soft);
+}
+
+/* Shared panels ------------------------------------------------------------- */
+
+:root[data-theme='techwear'] :is(
+  .panel,
+  .workspace,
+  .module-card,
+  .side-block,
+  .worker-card,
+  .ai-panel,
+  .icon-pool-page__preview,
+  .icon-card,
+  .specimen-board,
+  .token-preview,
+  .architecture-grid,
+  .mount-panel,
+  .cloud-sync,
+  .workspace-data
+) {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+}
+
+:root[data-theme='techwear'] :is(
+  .panel-head,
+  .workspace-head,
+  .worker-card__head,
+  .ai-panel__head,
+  .icon-pool-page__preview-head,
+  .cloud-sync__head,
+  .workspace-data__head
+) {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-strip);
+  color: var(--text-muted);
+  border-radius: 0;
+}
+
+:root[data-theme='techwear'] :is(
+  .panel-head__title,
+  .workspace-head strong,
+  .ai-panel__head strong
+) {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] :is(
+  .panel-head__meta,
+  .workspace-state,
+  .ai-panel__head-meta,
+  .workers-page__kicker,
+  .page-head__kicker
+) {
+  color: color-mix(in srgb, var(--text-soft) 52%, transparent 48%);
+}
+
+/* Module Library ------------------------------------------------------------ */
+
+:root[data-theme='techwear'] .toolbar {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+:root[data-theme='techwear'] .search {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 22%);
+}
+
+:root[data-theme='techwear'] .search:focus-within {
+  border-color: rgb(255 255 255 / 20%);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='techwear'] .search input {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .search input::placeholder {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .toolbar__badge {
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .module-grid {
+  gap: 12px;
+}
+
+:root[data-theme='techwear'] .module-card {
+  overflow: hidden;
+  padding: 15px;
+  transition:
+    transform 180ms var(--ease-out),
+    border-color 180ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+:root[data-theme='techwear'] .module-card:hover {
+  border-color: rgb(255 255 255 / 16%);
+  box-shadow:
+    var(--tw-shadow-panel),
+    0 0 0 1px rgb(255 255 255 / 7%);
+  transform: translateY(-2px);
+}
+
+:root[data-theme='techwear'] .module-card__head {
+  margin: -15px -15px 13px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--tw-hair);
+  border-radius: 0;
+  background: var(--tw-strip);
+}
+
+:root[data-theme='techwear'] .module-card__state {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='techwear'] .module-card__state i {
+  background: var(--text-soft);
+  box-shadow: 0 0 8px rgb(255 255 255 / 33%);
+}
+
+:root[data-theme='techwear'] .module-card__icon {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+  box-shadow: inset 0 0 18px rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .module-card__title-row h2 {
+  color: var(--text);
+  font-family: var(--font-display);
+}
+
+:root[data-theme='techwear'] .module-card__title-row > span {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .module-card__tags span {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .module-card__foot {
+  border-top: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .module-card__metric strong {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .module-card__open {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .reserved-slot {
+  border: 1px dashed rgb(255 255 255 / 10%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 2%);
+}
+
+/* Settings ------------------------------------------------------------------ */
+
+:root[data-theme='techwear'] .panel {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .panel-head {
+  border-radius: 0;
+}
+
+:root[data-theme='techwear'] .section-copy h2 {
+  color: var(--text);
+  font-family: var(--font-display);
+}
+
+:root[data-theme='techwear'] .mode-card {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+  box-shadow: none;
+}
+
+:root[data-theme='techwear'] .mode-card:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='techwear'] .mode-card.is-active {
+  border-color: rgb(255 255 255 / 22%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 11%),
+    0 0 24px rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .mode-canvas {
+  background:
+    radial-gradient(circle at 70% 18%, rgb(255 255 255 / 9%), transparent 44%),
+    linear-gradient(145deg, #151b18, #070a09 68%);
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-top {
+  background: rgb(8 12 11 / 86%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-hero {
+  color: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-side {
+  background: rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-block--a {
+  background: rgb(255 255 255 / 30%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-block--b {
+  background: rgb(255 255 255 / 30%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-warm {
+  background: rgb(255 255 255 / 11%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-line {
+  border-color: rgb(255 255 255 / 13%);
+}
+
+:root[data-theme='techwear'] .mode-card__state {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .theme-slots {
+  border-top: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .slot {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+  box-shadow: none;
+}
+
+:root[data-theme='techwear'] .slot:hover {
+  border-color: rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='techwear'] .slot.is-active {
+  border-color: rgb(255 255 255 / 22%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 11%);
+}
+
+:root[data-theme='techwear'] .slot__copy strong {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .slot__copy small {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .slot__state {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .architecture-grid,
+:root[data-theme='techwear'] .specimen-board,
+:root[data-theme='techwear'] .token-preview,
+:root[data-theme='techwear'] .swatch-board {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .architecture-grid .layer {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .about-mark {
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .shortcut-copy kbd {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+/* Workspace data / cloud sync ---------------------------------------------- */
+
+:root[data-theme='techwear'] .workspace-data,
+:root[data-theme='techwear'] .cloud-sync {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .workspace-data__row,
+:root[data-theme='techwear'] .workspace-data__module-row,
+:root[data-theme='techwear'] .workspace-data__backup-row {
+  border-color: rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='techwear'] .workspace-data__title,
+:root[data-theme='techwear'] .cloud-sync__title {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .workspace-data__actions button,
+:root[data-theme='techwear'] .cloud-sync__actions button,
+:root[data-theme='techwear'] .workspace-data__new,
+:root[data-theme='techwear'] .workspace-data__forget {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .workspace-data__actions button:hover,
+:root[data-theme='techwear'] .cloud-sync__actions button:hover {
+  border-color: rgb(255 255 255 / 15%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .cloud-sync__status {
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+/* Worker Hub ---------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .workers-page__banner {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .worker-card {
+  border-left: 3px solid var(--tw-hair);
+  border-radius: 2px;
+  transition:
+    border-color 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+:root[data-theme='techwear'] .worker-card:hover {
+  border-color: rgb(255 255 255 / 14%);
+  border-left-color: var(--text-soft);
+  transform: translateY(-2px);
+}
+
+:root[data-theme='techwear'] .worker-card__index {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='techwear'] .worker-card__status {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .worker-card__icon {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .worker-card__open {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .worker-modal {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 18px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-popover);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+}
+
+:root[data-theme='techwear'] .worker-modal__head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-strip);
+  border-radius: 0;
+}
+
+:root[data-theme='techwear'] .worker-icon,
+:root[data-theme='techwear'] .worker-btn {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .worker-btn--primary {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .worker-segment {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .worker-segment button.is-active {
+  border-radius: 2px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .worker-models button.is-selected,
+:root[data-theme='techwear'] .worker-models button:hover {
+  border-color: rgb(255 255 255 / 15%);
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .worker-logs__row--head {
+  border-bottom: 1px solid var(--tw-hair);
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .worker-logs__row {
+  border-color: rgb(255 255 255 / 6%);
+}
+
+/* AI Console ---------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .ai-banner {
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .ai-banner--error {
+  border-color: rgb(255 106 85 / 30%);
+  background: rgb(255 106 85 / 8%);
+}
+
+:root[data-theme='techwear'] .provider-card {
+  border: 1px solid transparent;
+  border-bottom: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+:root[data-theme='techwear'] .provider-card:hover {
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .provider-card.is-active {
+  border-color: rgb(255 255 255 / 15%);
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .provider-card__dot {
+  background: var(--text-soft);
+  box-shadow: 0 0 9px rgb(255 255 255 / 28%);
+}
+
+:root[data-theme='techwear'] .ai-button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .ai-button--primary {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .ai-run {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .ai-run__output {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .ai-status {
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+/* Icon Pool ----------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .icon-pool {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .icon-pool__drop {
+  border: 1px dashed rgb(255 255 255 / 15%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 2%);
+}
+
+:root[data-theme='techwear'] .icon-card {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+  box-shadow: none;
+}
+
+:root[data-theme='techwear'] .icon-card:hover {
+  border-color: rgb(255 255 255 / 15%);
+  background: rgb(255 255 255 / 5%);
+}
+
+:root[data-theme='techwear'] .icon-card__preview {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .icon-pool-page__preview {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .icon-pool-page__preview-row {
+  border-color: rgb(255 255 255 / 7%);
+}
+
+/* Module Shell -------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .module-view .workspace {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .module-topbar,
+:root[data-theme='techwear'] .module-head {
+  border-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .module-icon {
+  border: 1px solid rgb(255 255 255 / 13%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .module-kicker span:first-child {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .registered {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .registered i {
+  background: var(--text-soft);
+  box-shadow: 0 0 8px rgb(255 255 255 / 28%);
+}
+
+:root[data-theme='techwear'] .mount-panel {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .not-found {
+  border: 1px solid var(--tw-hair);
+  border-radius: 18px;
+  background: var(--tw-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+/* Small-window pass --------------------------------------------------------- */
+
+@media (max-width: 1180px) {
+  :root[data-theme='techwear'] :is(
+    .panel,
+    .worker-card,
+    .ai-panel,
+    .module-card,
+    .workspace,
+    .mount-panel
+  ) {
+    backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+  }
+}
+/* Final armored-plate pass for shared pages. */
+:root[data-theme='techwear'] :is(
+  .panel, .workspace, .module-card, .side-block, .worker-card, .ai-panel,
+  .icon-pool-page__preview, .icon-card, .specimen-board, .token-preview,
+  .architecture-grid, .mount-panel, .cloud-sync, .workspace-data,
+  .worker-modal, .not-found
+) {
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] :is(
+  .panel-head, .workspace-head, .worker-card__head, .ai-panel__head,
+  .icon-pool-page__preview-head, .cloud-sync__head, .workspace-data__head,
+  .worker-modal__head, .module-card__head
+) {
+  border-radius: 18px 2px 0 0;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] :is(.stat, .slot, .mode-card, .provider-card, .icon-card, .worker-card) {
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] .mode-canvas {
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: #0b0b0b;
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-hero {
+  color: rgb(255 255 255 / 13%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-side {
+  background: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-block--a {
+  background: rgb(255 255 255 / 28%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-block--b {
+  background: rgb(255 255 255 / 55%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-warm {
+  background: rgb(255 255 255 / 18%);
+}
+
+:root[data-theme='techwear'] .mode-canvas .canvas-line {
+  border-color: rgb(255 255 255 / 18%);
+}
+
+:root[data-theme='techwear'] .mode-card.is-active .mode-card__state,
+:root[data-theme='techwear'] .slot.is-active .slot__state,
+:root[data-theme='techwear'] .workspace-row.is-active .workspace-row__mark {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .workspace-row.is-active .workspace-row__mark {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .worker-card__open {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .worker-card__body strong {
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .worker-btn--primary,
+:root[data-theme='techwear'] .ai-button--primary {
+  background: var(--tw-neon);
+  border-color: var(--tw-neon);
+  color: var(--on-accent);
+}
+
+/* end shared-page armored pass */
+/* Neutralise the Settings color-mode canvas preview. */
+:root[data-theme='techwear'] .mode-canvas--techwear-light,
+:root[data-theme='techwear'] .mode-canvas--techwear-dark {
+  --p-bg: #0b0b0b;
+  --p-surface: rgb(255 255 255 / 6%);
+  --p-line: rgb(255 255 255 / 14%);
+  --p-soft: rgb(255 255 255 / 8%);
+  --p-text: #f5f5f2;
+  --p-accent: #d2d2cc;
+  --p-warm: #d2d2cc;
+  background: #0b0b0b;
+}
+
+:root[data-theme='techwear'] .mode-canvas--techwear-light .canvas-hero,
+:root[data-theme='techwear'] .mode-canvas--techwear-dark .canvas-hero {
+  color: rgb(255 255 255 / 13%);
+}
+
+:root[data-theme='techwear'] .mode-canvas--techwear-light .canvas-block,
+:root[data-theme='techwear'] .mode-canvas--techwear-dark .canvas-block {
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px 1px 6px 1px;
+  corner-shape: bevel;
+  background: rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .mode-canvas--techwear-light .canvas-warm,
+:root[data-theme='techwear'] .mode-canvas--techwear-dark .canvas-warm {
+  border-radius: 6px 1px 6px 1px;
+  corner-shape: bevel;
+  background: rgb(255 255 255 / 55%);
+}
+
+:root[data-theme='techwear'] .mode-canvas--techwear-light .canvas-side,
+:root[data-theme='techwear'] .mode-canvas--techwear-dark .canvas-side {
+  background: rgb(255 255 255 / 8%);
+}
+
+/* end settings canvas neutral */

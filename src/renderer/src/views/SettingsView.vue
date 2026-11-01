@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import {
   ArrowUpRight,
   Check,
   Cpu,
+  ImagePlus,
   Keyboard,
   Layers,
   Lock,
   Monitor,
   Palette,
+  RotateCcw,
   ShieldCheck
 } from '@lucide/vue'
 import { AVAILABLE_THEMES, type ColorMode, type ThemeId } from '@shared/theme'
@@ -21,8 +23,16 @@ import {
   state
 } from '@renderer/stores/appearance'
 import { themePage } from '@renderer/themes/experiences'
+import {
+  clearBackdrop,
+  hasBackdrop,
+  setBackdrop,
+  state as backdropState
+} from '@renderer/stores/techwear-backdrop'
 import WorkspaceDataPanel from '@renderer/components/WorkspaceDataPanel.vue'
 import CloudSyncPanel from '@renderer/components/CloudSyncPanel.vue'
+
+const backdropInput = ref<HTMLInputElement | null>(null)
 
 const platformLabel = computed(() => {
   if (appMeta.platform === 'win32') return 'WINDOWS'
@@ -44,6 +54,7 @@ const fontLabel = computed(() => {
   if (state.themeId === 'scifi') return 'DISPLAY / MICHROMA'
   if (state.themeId === 'hangar') return 'DISPLAY / CHAKRA PETCH'
   if (state.themeId === 'retro-futurism') return 'DISPLAY / ANTON + IBM PLEX MONO'
+  if (state.themeId === 'techwear') return 'DISPLAY / CHAKRA PETCH + IBM PLEX MONO'
   return 'DISPLAY / SPACE GROTESK'
 })
 
@@ -95,6 +106,17 @@ function changeMode(mode: ColorMode, event: MouseEvent): void {
 function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
   setTheme(themeId, { x: event.clientX, y: event.clientY })
 }
+
+function openBackdropPicker(): void {
+  backdropInput.value?.click()
+}
+
+async function onBackdropChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) await setBackdrop(file)
+  input.value = ''
+}
 </script>
 
 <template>
@@ -110,9 +132,10 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>设置与外观<span>SETTINGS</span></h1>
         <p>
-          当前开放 Business、Sci-Fi、实验性的 Hangar 与全新的 Retro-Futurism 四套体验。其他主题作为代码
-          检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式，
-          Retro-Futurism 是米黄图纸底 + 黑红信号的亮色单模式。
+          当前开放 Business、Sci-Fi、实验性的 Hangar、Retro-Futurism 与全新的 Techwear 五套体验。其他
+          主题作为检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式，
+          Retro-Futurism 是米黄图纸底 + 黑红信号的亮色单模式；Techwear 是可替换背景 + 硬切角装甲板 +
+          中性磨砂玻璃，并把绿色压缩到主按钮与极少数关键状态。
         </p>
       </div>
       <div class="page-stats">
@@ -248,6 +271,42 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
                     {{ state.themeId === theme.id ? 'ACTIVE' : 'AVAILABLE' }}
                   </span>
                 </button>
+              </div>
+            </div>
+
+            <div v-if="state.themeId === 'techwear'" class="techwear-backdrop">
+              <div class="techwear-backdrop__preview"
+                :style="backdropState.dataUrl ? { backgroundImage: `url(${backdropState.dataUrl})` } : undefined"
+              >
+                <span v-if="!backdropState.dataUrl">DEFAULT / TACTICAL FIELD</span>
+              </div>
+
+              <div class="techwear-backdrop__copy">
+                <span class="techwear-backdrop__kicker">
+                  <ImagePlus :size="12" :stroke-width="1.5" />
+                  TECHWEAR BACKDROP
+                </span>
+                <strong>{{ backdropState.name ?? 'DEFAULT / GENERATED FIELD' }}</strong>
+                <p>替换整个 Techwear 主题的背景图，大图会自动降采样压缩。只保存在本机 localStorage，不进入 Workspace 或 .ditto 导出。</p>
+                <small v-if="backdropState.error">{{ backdropState.error }}</small>
+              </div>
+
+              <div class="techwear-backdrop__actions">
+                <button type="button" @click="openBackdropPicker">
+                  <ImagePlus :size="12" :stroke-width="1.6" />
+                  CHOOSE IMAGE
+                </button>
+                <button v-if="hasBackdrop" type="button" class="is-quiet" @click="clearBackdrop">
+                  <RotateCcw :size="12" :stroke-width="1.6" />
+                  RESET
+                </button>
+                <input
+                  ref="backdropInput"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  class="techwear-backdrop__input"
+                  @change="onBackdropChange"
+                />
               </div>
             </div>
 
@@ -764,6 +823,38 @@ h1 span {
   background: #d9341b;
 }
 
+.mode-canvas--techwear-light,
+.mode-canvas--techwear-dark {
+  --p-bg: #070a09;
+  --p-surface: rgb(255 255 255 / 6%);
+  --p-line: rgb(255 255 255 / 14%);
+  --p-soft: rgb(255 255 255 / 8%);
+  --p-text: #eff6ee;
+  --p-accent: #d8ff3f;
+  --p-warm: #d8ff3f;
+  background:
+    radial-gradient(circle at 76% 16%, rgb(216 255 63 / 18%), transparent 48%),
+    linear-gradient(148deg, #1a211c, #070a09 66%);
+}
+
+.mode-canvas--techwear-light .canvas-hero,
+.mode-canvas--techwear-dark .canvas-hero {
+  color: rgb(216 255 63 / 22%);
+}
+
+.mode-canvas--techwear-light .canvas-block,
+.mode-canvas--techwear-dark .canvas-block {
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 6%);
+}
+
+.mode-canvas--techwear-light .canvas-warm,
+.mode-canvas--techwear-dark .canvas-warm {
+  border-radius: 8px;
+  background: #d8ff3f;
+}
+
 .mode-card.is-disabled .mode-canvas {
   filter: grayscale(0.7) brightness(0.55);
   opacity: 0.52;
@@ -909,6 +1000,128 @@ h1 span {
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+}
+
+.techwear-backdrop {
+  display: grid;
+  grid-template-columns: 154px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+}
+
+.techwear-backdrop__preview {
+  display: grid;
+  height: 82px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background-color: #080a09;
+  background-position: center;
+  background-size: cover;
+  place-items: center;
+}
+
+.techwear-backdrop__preview span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.12em;
+}
+
+.techwear-backdrop__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.techwear-backdrop__kicker {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.12em;
+}
+
+.techwear-backdrop__copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.techwear-backdrop__copy p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.techwear-backdrop__copy small {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+}
+
+.techwear-backdrop__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.techwear-backdrop__actions button {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  height: 29px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.techwear-backdrop__actions button:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.techwear-backdrop__actions button.is-quiet {
+  border-color: var(--line);
+  color: var(--text-muted);
+}
+
+.techwear-backdrop__input {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .techwear-backdrop {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .techwear-backdrop__actions {
+    grid-column: 1 / 3;
+    flex-direction: row;
+  }
 }
 
 .slots-head {
@@ -1147,6 +1360,29 @@ h1 span {
 
 .slot__swatch--retro-futurism i:nth-child(3) {
   background: #f4eddd;
+}
+
+.slot__swatch--techwear {
+  background:
+    radial-gradient(circle at 74% 20%, rgb(216 255 63 / 24%), transparent 52%),
+    #070a09;
+  border-color: rgb(216 255 63 / 28%);
+}
+
+.slot__swatch--techwear i {
+  background: rgb(255 255 255 / 12%);
+}
+
+.slot__swatch--techwear i:nth-child(2) {
+  background: rgb(255 255 255 / 26%);
+}
+
+.slot__swatch--techwear i:nth-child(3) {
+  background: #d8ff3f;
+}
+
+.slot__swatch--techwear i:nth-child(4) {
+  background: rgb(216 255 63 / 34%);
 }
 
 .slot__swatch--retro-futurism i:nth-child(4) {

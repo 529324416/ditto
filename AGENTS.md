@@ -14,8 +14,9 @@ code it names.
 
 ## UI / theme gate (mandatory)
 
-Ditto has four active theme experiences: Business, Sci-Fi, Hangar and
-Retro-Futurism. A surface that looks right in Business is not finished.
+Ditto has five active theme experiences: Business, Sci-Fi, Hangar,
+Retro-Futurism and Techwear. A surface that looks right in Business is not
+finished.
 
 For any new or changed UI:
 
@@ -23,15 +24,15 @@ For any new or changed UI:
    empty / error state) and the theme materials it needs.
 2. Build the base surface with semantic tokens only; verify Business and
    Sci-Fi, including Sci-Fi Light.
-3. Check Hangar and Retro-Futurism explicitly. If the built-in token styling is
-   not enough, add overrides to `src/renderer/src/themes/hangar-ui.css` /
-   `retro-futurism-ui.css` (or `hangar-pages.css` / `retro-futurism-pages.css`
-   for Library / Settings) **in the same change**. “Only tokens” is acceptable
-   only when the design really is unchanged; record that decision in the
-   coverage matrix.
+3. Check Hangar, Retro-Futurism and Techwear explicitly. If the built-in token
+   styling is not enough, add overrides to `src/renderer/src/themes/hangar-ui.css` /
+   `retro-futurism-ui.css` / `techwear-ui.css` (or `hangar-pages.css` /
+   `retro-futurism-pages.css` / `techwear-pages.css` for Library / Settings)
+   **in the same change**. “Only tokens” is acceptable only when the design
+   really is unchanged; record that decision in the coverage matrix.
 4. Check default / hover / active / focus / disabled / empty / long-content and
    1440×920 plus 1120×720.
-5. Run `npm run typecheck`, `npm test` and `npm run qa:themes`. Inspect the four
+5. Run `npm run typecheck`, `npm test` and `npm run qa:themes`. Inspect the five
    theme screenshots in `devlog/screenshots/`; do not report a theme as handled
    without seeing it.
 6. If a new surface was added, update the coverage matrix in

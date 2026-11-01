@@ -6,18 +6,19 @@
 2. **工具层**：JSON 文档、文件、AI、通知等跨模块通用能力。
 3. **功能层**：按模块实现具体功能，当前第一个真实模块是 Tasks / TODO。
 
-> 开发 / AI 协作前请先读 [AGENTS.md](AGENTS.md)、[主题设计逻辑](docs/THEME-DESIGN.md) 与 [架构记录](docs/ARCHITECTURE.md)。任何 UI 改动都必须通过四主题检查：`npm run qa:themes`。
+> 开发 / AI 协作前请先读 [AGENTS.md](AGENTS.md)、[主题设计逻辑](docs/THEME-DESIGN.md) 与 [架构记录](docs/ARCHITECTURE.md)。任何 UI 改动都必须通过五主题检查：`npm run qa:themes`。
 
 ## 当前体验集
 
-当前开放四套主题，其他五套作为代码检查点保留，不出现在切换器、设置页或命令面板中。
+当前开放五套主题，其他五套作为代码检查点保留，不出现在切换器、设置页或命令面板中。
 
 | 主题 | 状态 | 模式 | 覆盖范围 |
 | --- | --- | --- | --- |
 | Business | 默认 | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks |
 | Sci-Fi | 当前 Reference | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、全局浮层 |
 | Hangar | 实验性 / Armor | Light only | 专属 Dashboard、HeaderBar、Library / Settings 表面与完整 Tasks 工作流；Module Shell 复用共享页面 |
-| Retro-Futurism | 新 / Engineering Paper | Light only | 专属 Dashboard、HeaderBar 与完整 Tasks 表面；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
+| Retro-Futurism | Engineering Paper | Light only | 专属 Dashboard、HeaderBar 与完整 Tasks 表面；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
+| Techwear | 新 / Tactical Glass | Dark only | 专属 Dashboard + 全局可替换背景图 + 磨砂玻璃 SVG 面板；HeaderBar、完整 Tasks、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 全部覆盖 |
 
 Sci-Fi 的 Dark / Light 是同一套 HUD 的反色版本：结构、字体、间距、红色信号都保持不变，只翻转黑白明度。
 
@@ -132,6 +133,35 @@ Retro-Futurism 的规则是「先制图，再排版」：
 - **制图细节**：十字定位符、坐标、刻度尺、点阵、雷达环、斜线填充、`[ 01 ]` 选框与 `SVC.01` 编号；不使用具象复古设备插画
 - **响应式**：1440×920 与 1120×720 都保持单屏；小高度下收起 PROJECT INDEX、雷达与列表说明，优先保留标题、服务列表、brief 与 CTA
 
+### Techwear / 暗色战术玻璃
+
+| Dashboard | Tasks |
+| --- | --- |
+| ![Techwear dashboard](docs/screenshots/dashboard-techwear.png) | ![Techwear tasks](docs/screenshots/todo-techwear.png) |
+
+| Kanban | Stats | Gantt | Calendar |
+| --- | --- | --- | --- |
+| ![Techwear Kanban](docs/screenshots/tasks-kanban-techwear.png) | ![Techwear Stats](docs/screenshots/tasks-stats-techwear.png) | ![Techwear Gantt](docs/screenshots/tasks-gantt-techwear.png) | ![Techwear Calendar](docs/screenshots/tasks-calendar-techwear.png) |
+
+| FLOW | Global Search | Batch | Task Settings |
+| --- | --- | --- | --- |
+| ![Techwear FLOW](docs/screenshots/tasks-flow-techwear.png) | ![Techwear search](docs/screenshots/tasks-search-techwear.png) | ![Techwear batch](docs/screenshots/tasks-batch-techwear.png) | ![Techwear Task Settings](docs/screenshots/tasks-details-techwear.png) |
+
+| Settings | Module Library | Worker Hub | AI Console |
+| --- | --- | --- | --- |
+| ![Techwear settings](docs/screenshots/settings-techwear.png) | ![Techwear library](docs/screenshots/module-library-techwear.png) | ![Techwear WorkerHub](docs/screenshots/worker-hub-techwear.png) | ![Techwear AI Console](docs/screenshots/ai-console-techwear.png) |
+
+Techwear 是 Dark-only 的「装甲板 / 磨砂玻璃」主题，也是第一套把可替换背景图作为全局底层的正式主题。本轮已把 Dashboard、Header / Footer、Settings、Module Library、WorkerHub、AI Console、Icon Pool 与 TODO 全部页面统一到同一套中性装甲板规则。
+
+- **Layer 0 全局自定义背景**：默认背景仍由共享 wallpaper store 注入 `--tw-wallpaper`，使用原创 `assets/wallpapers/techwear-default.svg`；Settings → Appearance → Theme Slots 下方的 `TECHWEAR BACKDROP` 可选取 PNG / JPG / JPEG / WEBP 并 `RESET`。自定义图写入本机 localStorage（`ditto:techwear:backdrop`），由 ThemeAtmosphere 提升到 root，整个 Techwear 主题共用；面板之外按原图显示，不加黑色遮罩或网格，也不进入 Workspace / `.ditto` 导出。
+- **Layer 1 装甲板 + 玻璃**：Dashboard 大卡使用 `TechwearPanel.vue` 的手写 SVG Path；全站页面的结构面板使用 `corner-shape: bevel` + `18px 2px 18px 2px` 非对称切角，卡片 / 统计 / 主题槽使用 `12px 2px 12px 2px`，保留 1px 边框和阴影。共享玻璃为纯 `rgba(15,15,15,.58)`，Dashboard hero 为 `.52`，没有渐变。
+- **Layer 2 中性战术结构**：纯黑 / 深灰场、灰度工具栏、条形码、准星、刻度线、斜线带与 `[ ]` / `GEN.05` / `SECTOR 05` 微缩标注；不使用绿色走线、绿色背景纹理或绿色面板底色。异常只保留局部红色。
+- **绿色使用规则**：`--accent` 已改为中性灰，普通数据条、统计、进度、勾选、链接、状态点和背景只走白 / 灰；`#CCFF00` 通过显式 `--tw-neon` 出现在实心主按钮、激活指示线和 focus ring，以及明确指定的语义点：EDIT / STATS 完成热力图、Kanban 高优先级标记、Calendar 选中日期数字、WorkerHub Worker 标题。其余数据保持中性。
+- **Header / Footer**：标题栏和状态栏改为半透明近黑玻璃，移除绿色下划线、绿色状态点和绿色键帽，控件压到 2px 微圆角；自定义背景会从半透明 chrome 后面透出。
+- **Dashboard**：`OPERATE WITH INTENT.` hero 为 1440 下 `660×200`、1120 下 `100% × 200` 的左侧卡片，标题强制单行，数字统计与两个操作共用一行；Operator Log / Project Index 是无面板白字文本列。
+- **完整覆盖**：Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW、全部 Modal、Global Search、Batch、Task Settings、Project Health、Calendar、Gantt、Flow；Library / Settings / Workspace Data / Cloud Sync / Module Shell / WorkerHub / Worker config / AI Console / Icon Pool 都已统一到中性装甲板与绿色预算。不复制工作流。
+- **响应式**：1440×920 与 1120×720 保持单屏，1120 下压缩标题、隐藏次要坐标 / Module Bay 中文名。
+
 ### Module Library
 
 | Dark | Light |
@@ -159,7 +189,7 @@ Notice 是基座级 util，不属于任何模块：
 - 渲染层任意位置可调用 `notify()`，MessageBox 固定出现在 App 右上角，2 秒后自动消失；右上角关闭按钮可提前关闭
 - 同一时间只显示一条，其他 Notice 进入短队列依次展示；`info` / `success` / `warning` / `error` 共用同一套图标和语义色
 - 主进程 `NoticeBus` 的 Worker 失败提醒通过 `window.ditto.notices` 进入同一个队列，Worker 不需要知道 UI 的存在
-- 视觉全部读取主题 token：`surface-raised`、`line-strong`、`accent / success / warm / danger`、`radius-card`、`shadow-popover`、display / body / mono 字体，因此 Business、Sci-Fi、Hangar、Retro-Futurism 的圆角、表面、阴影和字体会自动变化；另加 Hangar hairline、Retro-Futurism 方角墨线与 Sci-Fi 字距的轻微主题修正
+- 视觉全部读取主题 token：`surface-raised`、`line-strong`、`accent / success / warm / danger`、`radius-card`、`shadow-popover`、display / body / mono 字体，因此 Business、Sci-Fi、Hangar、Retro-Futurism、Techwear 的圆角、表面、阴影和字体会自动变化；另加 Hangar hairline、Retro-Futurism 方角墨线、Techwear 玻璃模糊与 Sci-Fi 字距的轻微主题修正
 - 使用 `role="status"` / 错误时 `role="alert"` 与底部 2 秒进度条；Notice 不写入 Workspace，也不进入 `.ditto`
 
 ```ts
@@ -196,7 +226,7 @@ notify({
 | --- | --- | --- |
 | ![TODO business groups](docs/screenshots/todo-business-groups.png) | ![TODO sci-fi groups](docs/screenshots/todo-scifi-groups.png) | ![TODO sci-fi groups light](docs/screenshots/todo-scifi-groups-light.png) |
 
-Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Retro-Futurism 共用同一份 TODO store 与本地文档，只替换呈现方式；Hangar 与 Retro-Futurism 当前复用 Business 的 Tasks 页面，不复制第三套工作流：
+Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar、Retro-Futurism 与 Techwear 共用同一份 TODO store 与本地文档，只替换呈现方式；Hangar、Retro-Futurism 与 Techwear 当前复用 Business 的 Tasks 页面，不复制第三套工作流：
 
 - 任务页左侧新增竖向 `PROJECT` 栏：项目切换、新建、编辑名称/简介、删除、归档与查看归档项目都在这里
 - Project 支持一个可选、扁平的 `Collection` 分类：Project Modal 可选择、内联新建、重命名 / 删除；Collection 不包含 Task，也不支持嵌套
@@ -322,7 +352,7 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar 与 Retro-Futu
 - 项目健康度是纯计算层：`calculateProjectHealth(project, nodes, completionDays, today, weights)` 返回 `calculatedOn`、`overall`、`coverage` 与六个维度的 0–100 分；默认权重为 activity 22 / staleOpen 18 / overdue 23 / dueWeek 14 / scheduling 10 / completionTrend 13，允许传自定义权重
 - 健康度六维采用绝对口径：活跃度与滞留 open task 用 14 / 30 / 60 天分段衰减，逾期与本周到期用 `1 - 数量 / open`，scheduling 用 open 任务里有 dueDate 的占比，完成趋势用 `(recent7 + 1) / (recent7 + prev7 + 2)`；无完成历史时该维度为 `N/A` 并从加权分母剔除，空 Project 返回 `insufficient` 而不是满分
 - 应用启动、日期变化与任务数据变化时重新计算；每日综合分会写回健康文档的当天条目，跨午夜由一分钟一次的时钟触发重算与记录
-- EDIT 视图右侧 Project 属性栏中展示 `PROJECT HEALTH`：综合健康度大号数字置顶，下面按行列出六维分数与细条；健康板紧贴 `LOCAL PROGRESS`，不再沉底；空 TaskDetail 信息板已移除。分数颜色由 `--health-low` / `--health-high` 以 0–100 插值，四个主题各自定义红绿端点
+- EDIT 视图右侧 Project 属性栏中展示 `PROJECT HEALTH`：综合健康度大号数字置顶，下面按行列出六维分数与细条；健康板紧贴 `LOCAL PROGRESS`，不再沉底；空 TaskDetail 信息板已移除。分数颜色由 `--health-low` / `--health-high` 以 0–100 插值，五个主题各自定义红绿端点
 - 综合分右侧显示 7 日趋势：今日综合分减去过去 6 天的加权平均（昨天权重 6、六天前 1）。`> +10` 显示两个绿色↑，`+5 ~ +10` 一个绿色↑，`-5 ~ +5` 无符号，`-10 ~ -5` 一个红色↓，`< -10` 两个红色↓；不足两天记录时不显示
 - STATS 视图的 Project 排名拆成两列：左侧是原有完成度排名，右侧是 Project Health Ranking，默认高分到低分，可切换 `LOW → HIGH`；两栏都点击进入对应 Project 的 EDIT
 - 健康度颜色端点：Business `#a84c43 → #53765a`（dark `#cf7d72 → #8fae91`）、Sci-Fi `#8d1019 → #3f6f4a`（dark `#ad1723 → #9ccf9f`）、Hangar `#b0463d → #4c7a55`、Retro-Futurism `#b83322 → #3f6b4a`
@@ -471,15 +501,15 @@ Worker 是“隐式后台服务”：没有独立模块页面，按配置为主�
 
 ### 主题切换器
 
-切换器显示 Business、Sci-Fi、Hangar 与 Retro-Futurism。Sci-Fi 支持 Quick Toggle 进入反色 Light；Hangar 与 Retro-Futurism 是 Light-only，对应的 DARK 卡片会显示为锁定，Quick Toggle 也会禁用。
+切换器显示 Business、Sci-Fi、Hangar、Retro-Futurism 与 Techwear。Sci-Fi 支持 Quick Toggle 进入反色 Light；Hangar 与 Retro-Futurism 是 Light-only，对应的 DARK 卡片会显示为锁定；Techwear 是 Dark-only，LIGHT 卡片锁定，Quick Toggle 禁用。
 
 | Dark | Light |
 | --- | --- |
 | ![Switcher dark](docs/screenshots/theme-switcher-two.png) | ![Switcher light](docs/screenshots/theme-switcher-two-light.png) |
 
-| Hangar / Light | Retro-Futurism / Light |
-| --- | --- |
-| ![Hangar switcher](docs/screenshots/theme-switcher-hangar.png) | ![Retro switcher](docs/screenshots/theme-switcher-retro-futurism.png) |
+| Hangar / Light | Retro-Futurism / Light | Techwear / Dark |
+| --- | --- | --- |
+| ![Hangar switcher](docs/screenshots/theme-switcher-hangar.png) | ![Retro switcher](docs/screenshots/theme-switcher-retro-futurism.png) | ![Techwear switcher](docs/screenshots/theme-switcher-techwear.png) |
 
 ### Business / 默认
 
@@ -510,7 +540,7 @@ npm run test        # 纯逻辑单元测试（tsc + node:test）
 npm run build       # 生成 out/ 产物
 npm run start       # 预览构建产物
 npm run qa:shots    # 启动 out/ 产物截图 + 检查渲染层错误
-npm run qa:themes   # 四主题矩阵：Business / Sci-Fi / Hangar / Retro-Futurism 全量截图
+npm run qa:themes   # 五主题矩阵：Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 全量截图
 npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Project / 图标池 / tag
 ```
 
@@ -522,7 +552,7 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 - `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / 里程碑 / tag 筛选 / Collection / TaskGroup 扁平路径 / 依赖同项目、环检测、未完成依赖检测与 reopen 级联）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、TaskGroup 空 / 全部完成隐藏与 SHOW FINISHED 规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际 / 裁剪 / 依赖元数据与路径、FLOW 自动布局 / 显式坐标 / 曲线、直线与直角路径 / Snap / milestone timeline 排序与组 cap、Calendar 月格与计数 / markCalendar 标记日期 / top-3 顺序、v1→v25 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）、跨项目任务搜索（范围 / 标题 / 状态 / 优先级 / tag ANY·ALL / 排序 / 分组路径）、批量选择（方向无关的 Shift 区间 / Ctrl 追加 / 共同值判断 / tag delta）以及模块 Merge。
 - `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard、Tasks 的 EDIT / TASK SETTINGS / 批量选择 / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW 与全局搜索 Modal，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
-- `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Retro-Futurism 的全量截图（Dashboard + 七种 Tasks 模式 + 全局搜索 Modal + 批量选择面板 + TASK SETTINGS），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查四主题截图。
+- `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的全量截图（Dashboard + 七种 Tasks 模式 + 全局搜索 Modal + 批量选择面板 + TASK SETTINGS），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查五主题截图。`--width` / `--height` 非默认尺寸时截图文件名会带 `-<width>x<height>` 后缀，不会覆盖 1440×920 基准图。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接在 `TASK SETTINGS` Modal 的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、依赖未完成时完成被拒绝并显示 `TASK BLOCKED` Notice、前置依赖完成后可正常完成、FLOW 无 Header 画布渲染与返回 EDIT、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除、全局搜索的归档索引 / 任务详情 / Focus 后按需重置 OPEN·DONE 筛选、批量选择的 Ctrl 追加 / Shift 区间 / 批量优先级 / tag / 依赖 / 整批删除与 Undo、FLOW 重启后恢复 Project 与视口、TASK SETTINGS 的 TaskGroup 移动与 Calendar 提醒持久化。当前共 100 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
 ```bash
@@ -564,7 +594,7 @@ npm run qa:shots -- --theme=retro-futurism --width=1120 --height=720
 | `Ctrl + Shift + L` | 在支持双模式的皮肤中切换明暗 |
 | `Esc` | 关闭命令面板 / 主题面板 |
 
-> Business 与 Sci-Fi 支持 Dark / Light，Hangar 与 Retro-Futurism 只支持 Light。其余主题处于 reserved 状态，不参与切换。
+> Business 与 Sci-Fi 支持 Dark / Light，Hangar 与 Retro-Futurism 只支持 Light，Techwear 只支持 Dark。其余主题处于 reserved 状态，不参与切换。
 
 ## 目录
 
@@ -607,16 +637,18 @@ src/
 - Dashboard 的面板由 `components/HangarPlate.vue` 生成：按真实尺寸计算带圆角钝角切线的 SVG path，填充、1px 描边和软阴影都跟随轮廓；`components/HangarSchematic.vue` 是低对比技术场，只保留圆、矩形框、靶环、尺寸线、点阵、斜线和条形码，不再包含机甲或中央模块堆栈。舞台顶部有一条测量线 + 点阵 + 条形码，三张白色统计卡分别带点阵、斜线和条码。
 - Hangar 是 Light-only：`modes: ['light']`，`sanitizeSettings` 会把请求的 Dark 落到 Light；切换器、设置页与状态栏都按单模式显示。
 - Retro-Futurism 的 token / 基础 chrome 在 `src/renderer/src/themes/retro-futurism.css`：`--rtf-paper: #e7dfcc`、`--rtf-ink: #111111`、`--rtf-red: #d9341b`，方角、零软阴影、硬偏移弹层阴影；Tasks 的表面扩展在 `retro-futurism-ui.css`，Library / Settings / WorkerHub / AI Console 在 `retro-futurism-pages.css`。专属 Dashboard 是 `views/dashboards/RetroFuturismDashboard.vue`，字体为 Anton + IBM Plex Mono。
-- Retro-Futurism 也是 Light-only：`modes: ['light']`，`sanitizeSettings` 会把 Dark 请求落到 Light；它是 generation 4 / 切换器的 `LATEST` 槽位。
+- Retro-Futurism 也是 Light-only：`modes: ['light']`，`sanitizeSettings` 会把 Dark 请求落到 Light；它是 generation 4 / 切换器的 `ARCHIVE` 槽位。
+- Techwear 是 Dark-only 的 generation 5 / 切换器 `LATEST` 槽位：token / chrome 在 `src/renderer/src/themes/techwear.css`，Tasks 与 Modal 在 `techwear-ui.css`，共享页面在 `techwear-pages.css`；专属 Dashboard 是 `views/dashboards/TechwearDashboard.vue`，大面积异形面板由 `components/TechwearPanel.vue` 动态生成硬切角 SVG Path。默认背景通过共享 wallpaper store 注入 `--tw-wallpaper`；Techwear 全局自定义背景由 Settings 的背景行写入 localStorage（`ditto:techwear:backdrop`），属于本机 UI 偏好，不进入 Workspace。
 - 回滚 Hangar：把 `src/shared/theme.ts` 的 `HANGAR_THEME_ENABLED` 改为 `false`（主题立即从 `AVAILABLE_THEMES` 消失，旧选择自动回退 Business），或删除 `hangar` 主题条目、`themes/hangar.css`、`themes/hangar-ui.css`、`themes/hangar-pages.css`、`HangarDashboard.vue`、`HangarPlate.vue`、`HangarSchematic.vue`，以及 `main.ts` / `experiences.ts` / `features/index.ts` 中的对应注册行。
 - 回滚 Retro-Futurism：删除 `retro-futurism` 主题条目、`themes/retro-futurism.css`、`themes/retro-futurism-ui.css`、`themes/retro-futurism-pages.css`、`RetroFuturismDashboard.vue`，以及 `main.ts` / `experiences.ts` / `features/index.ts` 中的对应注册行；旧选择经 `sanitizeSettings` 回退 Business。
+- 回滚 Techwear：删除 `techwear` 主题条目、`themes/techwear.css`、`themes/techwear-ui.css`、`themes/techwear-pages.css`、`TechwearDashboard.vue`、`TechwearPanel.vue`、`assets/wallpapers/techwear-default.svg`，以及 `main.ts` / `experiences.ts` / `features/index.ts` / QA allow-list 中的对应注册；`ThemeGeneration` 可回退到 `1 | 2 | 3 | 4`。
 - 其他五套主题的文件保留，但从 active imports、构建产物和运行时入口中移除。
 
 主题世代和设计取舍记录在 [主题世代记录](docs/THEME-GENERATIONS.md)。每个主题的材质规则、Surface 覆盖矩阵与新增页面的强制检查表见 [主题设计逻辑](docs/THEME-DESIGN.md)。
 
 ## 架构与工具层
 
-Stage 1 完成主题页面契约、模块领域/展示数据分离和最小工具层；Stage 2 已完成第一个功能模块 TODO；Stage 3 / 4 之后又加入 Hangar 完整主题作为主题引擎压力测试，并补上完成历史 / Project 健康度；Stage 5 / 6 加入无状态 AI provider 工具层与 Today Brief；之后把 Today Brief 收进 WorkerHub，新增主进程调度 + 渲染层 runtime 的隐式后台服务层；本轮加入 generation 4 的 Retro-Futurism 工程图纸主题：
+Stage 1 完成主题页面契约、模块领域/展示数据分离和最小工具层；Stage 2 已完成第一个功能模块 TODO；Stage 3 / 4 之后又加入 Hangar 完整主题作为主题引擎压力测试，并补上完成历史 / Project 健康度；Stage 5 / 6 加入无状态 AI provider 工具层与 Today Brief；之后把 Today Brief 收进 WorkerHub，新增主进程调度 + 渲染层 runtime 的隐式后台服务层；随后加入 generation 4 的 Retro-Futurism 工程图纸主题，本轮再加入 generation 5 的 Techwear 战术玻璃主题：
 
 ```text
 Renderer / Theme + Base shell（NoticeMessageBox / Command Palette）
@@ -647,7 +679,7 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - TODO 的 schema、repository、store 在 `src/renderer/src/features/todo/`；完成历史与健康度计算在 `features/todo/health/`（`model` / `repository` / `store`）；Today Brief 的纯逻辑在 `features/todo/brief/`（snapshot / fingerprint / prompt / model），执行器在 `workers/definitions/todo-ai-helper.ts`，调度与状态在 `src/main/workers/`，Dashboard 呈现是 `views/dashboards/widgets/DashboardTodoBriefWidget.vue`。
 - Today Brief 只读 TODO store 与健康度快照，通过 `window.ditto.ai` 调用模型；配置写入 `<userData>/workers/workers.json`，结果独立写入 `<workspace>/modules/todo-brief.json`，不向 `todos.json` 增加字段，也不执行模型返回的任何写操作。
 - WorkerHub 页面是 `views/WorkersView.vue` + `views/workers/WorkerConfigModal.vue`，路由 `#/workers`；主进程 scheduler 只发 tick / 收 report / 管配额和日志，不读取 TODO 数据。
-- 模块 feature view 契约在 `src/renderer/src/features/index.ts`，Tasks 为 Business / Sci-Fi 各提供一个页面，Hangar 与 Retro-Futurism 复用 Business 页面。
+- 模块 feature view 契约在 `src/renderer/src/features/index.ts`，Tasks 为 Business / Sci-Fi 各提供一个页面，Hangar、Retro-Futurism 与 Techwear 复用 Business 页面。
 - Workspace 数据层在 `src/main/tools/workspace-manager.ts`，负责 registry、当前 Workspace、模块目录、备份与全量导入导出。
 - 模块 schema 迁移链在 `src/renderer/src/features/data/module-migrations.ts`，TODO 的 v1→v2→v3 迁移在 `features/todo/migration.ts`。
 - 文档工具契约在 `src/shared/documents.ts`，主进程实现是受控的 `JsonDocumentStore`：
@@ -685,21 +717,24 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - 主题配置存放在主进程 userData 下，渲染进程通过 IPC 更新
 - AI 请求只在主进程发起，渲染层通过 typed `window.ditto.ai` 传递消息；API Key 明文存放在 `<userData>/ai/config.json`，不写入 Workspace、不进入 `.ditto` 导出，也不出现在渲染层网络请求中
 - Worker 配置、每日计数和日志都在 `<userData>/workers/`，不进入 Workspace 导出；日志只记录机械数据（触发、状态、调用次数、Provider / Model、耗时、token、HTTP / 错误），不保存 AI 输出
+- Techwear 默认背景图走共享 wallpaper store（`<userData>/wallpaper.json`）；Techwear 全局自定义背景在 Settings 中通过文件选择器读取，自动降采样到最长边 1920 并重新编码为 WebP / JPEG 后写入 localStorage 的 `ditto:techwear:backdrop`（输入上限 30 MB，存储前目标小于 3.5 M 字符），不进入 Workspace 或 `.ditto` 导出
 - 文档工具只接受扁平 key，拒绝路径穿越，并把数据限制在当前 Workspace 的 modules 目录下
 - 生产构建通过自定义 `ditto://` 安全协议加载资源，避免 `file://` 下 ES Module 与 CORS 限制
 
 ## 本阶段边界
 
-- 当前暴露 Business、Sci-Fi、实验性的 Hangar 与全新的 Retro-Futurism；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
+- 当前暴露 Business、Sci-Fi、实验性的 Hangar、Retro-Futurism 与 Techwear；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Hangar 与 Retro-Futurism 只提供 Light 模式，复用 Business 工作流但已完整换肤；Hangar 的 Library / Settings 已接入 Hangar 表面系统，Retro-Futurism 的 Library / Settings 与 WorkerHub / AI Console 已接入工程图纸表面系统，Module Shell 仍复用共享页面。
-- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox。
+- Techwear 只提供 Dark 模式，复用 Business 工作流；Dashboard、HeaderBar、Tasks、全部 Modal、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 均已换肤，背景图与应用级 wallpaper 偏好不写入 Workspace。
+- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox；Stage 8 完成 generation 5 的 Techwear 战术玻璃主题与可替换背景图。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。AI 已接入 TODO 今日建议，Hot 资讯仍待接入。
 - Tasks 现已支持 Project 外层分组、Project Collection、tag 模板、任务 tag、tag 多选筛选、任务回收站、任务外部链接、任务依赖、里程碑、日期型 `markCalendar` 任务、周期任务、FLOW 流程图视图（重启恢复 Project 与视口）、跨 Project 全局搜索、批量选择 / 批量属性修改 / 整批删除、Details 中的 TaskGroup 移动与 AI 今日建议；任务数据存于 `todos.json` schema 25，今日建议输出独立存于 `todo-brief.json`。
 - WorkerHub 与 Settings 同级：主进程调度器负责唤醒、功耗、日限、日志和 NoticeBus；渲染层 WorkerRuntime 负责执行。Worker 配置和日志是机器级文件，不随 Workspace 导出；第一个 Worker 是 `todo-ai-helper`。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - Hangar 是「白色装甲 + 近黑结构 + 85% 灰块 + 粗斜线阵列 + 软灰阴影 + 单一蓝色强调」的原创整合，结构色为 `#ffffff / #1a1a21`，灰面为 `#d9d9d9`，强调色为 `#0066ec`；Dashboard 的图示是没有主体的技术场（靶环、尺寸线、点阵、斜线、条码），不含具象机甲、中央模块堆栈或具体作品标识；字体使用已安装的 Chakra Petch 而非参考图中的棱角字型。
 - Retro-Futurism 是「做旧纸底 + 超大 Anton 标题 + 黑色结构条 + 单一信号红」的原创整合，`#e7dfcc / #111111 / #d9341b` 三色封顶；Dashboard 用工程蓝图、坐标、刻度尺、点阵与重复词带构成，不含参考图中的 CRT 设备插画；Library / Settings / Tasks 统一使用方角、1px 墨线与 mono 参数标签。
-- Dashboard 使用 `HangarPlate` 的 6px 圆角钝角 / 120° 边中凹陷或突出 path 与软阴影；HeaderBar 和完整 Tasks 工作流已迁移到同一套白色 6px 板 + 黑色标题条 + 软阴影表面系统。Settings / Module Library 仍主要使用基础 token，未逐个迁移。
+- Techwear 是「可替换战术背景 + 暗色装甲板 + 磨砂玻璃」的原创整合，`#050505 / #0a0a0a / #f5f5f2` 构成主体；`--accent` 已中性化，`#ccff00` 只通过显式 `--tw-neon` 出现在主按钮和极少数激活指示线上，局部 `#ff7455` 只做异常信号。Dashboard 大卡由 `TechwearPanel` 生成手写硬切角 SVG Path；全站结构面板使用 `corner-shape: bevel` 非对称切角。自定义背景在面板外保持原图，不复制参考图中的角色或品牌标识。
+- Dashboard 使用 `HangarPlate` 的 6px 圆角钝角 / 120° 边中凹陷或突出 path 与软阴影；HeaderBar 和完整 Tasks 工作流已迁移到同一套白色 6px 板 + 黑色标题条 + 软阴影表面系统。Hangar、Retro-Futurism 与 Techwear 的 Settings / Module Library 由各自的 `-pages.css` 覆盖共享页面，不复制页面组件。
 - 没有动态加载第三方模块，也没有任意文件系统写入能力；AI 工具层只允许主进程向用户配置的 http(s) provider 发起请求，不执行模型返回的代码或工具调用；Worker 只执行静态注册定义的只读业务逻辑
 - 已接入 electron-builder Windows NSIS 分发；`build.bat` 与 `npm run dist:win` 都会生成安装包；当前构建未做代码签名。
 

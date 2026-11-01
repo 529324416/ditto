@@ -19,8 +19,8 @@ const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
 const canToggle = computed(() => supportsLight.value && supportsDark.value)
 const themeGroups = computed(() => {
-  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'LATEST']
-  return [1, 2, 3, 4]
+  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'ARCHIVE', 'LATEST']
+  return [1, 2, 3, 4, 5]
     .map((generation) => ({
       id: `gen-${generation}`,
       label: `GEN.0${generation} / ${labels[generation - 1]}`,
@@ -633,6 +633,39 @@ onBeforeUnmount(() => {
     rgb(17 17 17 / 60%) 0 1px,
     transparent 1px 5px
   );
+}
+
+.theme-preview--techwear {
+  background:
+    radial-gradient(circle at 72% 22%, rgb(216 255 63 / 22%), transparent 48%),
+    linear-gradient(150deg, #1a211c, #070a09 64%);
+  border-color: rgb(216 255 63 / 30%);
+  box-shadow: 0 0 14px rgb(216 255 63 / 8%);
+}
+
+.theme-preview--techwear .theme-preview__rail {
+  background: rgb(216 255 63 / 14%);
+  border-color: rgb(216 255 63 / 30%);
+}
+
+.theme-preview--techwear .theme-preview__block--a {
+  height: 14px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  background: rgb(255 255 255 / 8%);
+}
+
+.theme-preview--techwear .theme-preview__block--b {
+  top: 6px;
+  left: 32px;
+  width: 8px;
+  height: 8px;
+  background: #d8ff3f;
+}
+
+.theme-preview--techwear .theme-preview__line {
+  border-color: rgb(216 255 63 / 30%);
+  background: rgb(255 255 255 / 5%);
+  backdrop-filter: blur(6px);
 }
 
 .theme-row__copy {

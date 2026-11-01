@@ -1,0 +1,1238 @@
+/*
+ * Techwear Tasks / shared-component surface system.
+ *
+ * Shared Business workflow, re-materialised as neutral flat glass with ink
+ * tactical strips and asymmetric beveled plates. `--accent` is neutral; green
+ * only appears on explicit --tw-neon primary actions. No workflow or data path
+ * is forked; every rule here only changes presentation.
+ */
+
+/* Page shell ---------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .todo-biz {
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .todo-biz__top {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-biz__head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .todo-biz h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .todo-biz h1 em {
+  color: color-mix(in srgb, var(--text-soft) 54%, var(--text) 46%);
+  text-transform: none;
+}
+
+:root[data-theme='techwear'] .todo-biz__identity p {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-biz__stats div {
+  padding-left: 15px;
+  border-left: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .todo-biz__stats strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+:root[data-theme='techwear'] .todo-kicker span:first-child {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-back:hover {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-sync i {
+  background: var(--text-soft);
+  box-shadow: 0 0 8px rgb(255 255 255 / 30%);
+}
+
+/* Shared glass primitives --------------------------------------------------- */
+
+:root[data-theme='techwear'] :is(
+  .todo-list,
+  .todo-editor,
+  .todo-progress,
+  .todo-filter-state,
+  .project-rail,
+  .kanban-column,
+  .stats-board,
+  .gantt-card,
+  .calendar-panel,
+  .calendar-detail,
+  .loop-list,
+  .loop-editor,
+  .flow-panel,
+  .flow-inspector,
+  .flow-timeline,
+  .todo-gsearch,
+  .batch-panel,
+  .task-settings,
+  .dep-modal,
+  .collection-modal,
+  .tag-template-modal,
+  .todo-modal,
+  .todo-project-modal,
+  .todo-trash-modal
+) {
+  border: 1px solid var(--tw-hair);
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-list,
+  .todo-editor,
+  .todo-progress,
+  .todo-filter-state,
+  .project-rail,
+  .kanban-column,
+  .stats-board,
+  .gantt-card,
+  .calendar-panel,
+  .calendar-detail,
+  .loop-list,
+  .loop-editor,
+  .flow-panel,
+  .flow-inspector,
+  .flow-timeline,
+  .todo-gsearch,
+  .batch-panel,
+  .task-settings,
+  .dep-modal,
+  .collection-modal,
+  .tag-template-modal,
+  .todo-modal,
+  .todo-project-modal,
+  .todo-trash-modal
+)::before {
+  display: none;
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-panel-head,
+  .project-rail__head,
+  .kanban-column__head,
+  .stats-head,
+  .gantt-head,
+  .calendar-head,
+  .loop-head,
+  .flow-panel__head,
+  .flow-inspector__head,
+  .flow-timeline__head,
+  .todo-gsearch__head,
+  .batch-panel__head,
+  .task-settings__head,
+  .dep-modal__head,
+  .collection-modal__head,
+  .tag-template-modal__head,
+  .todo-modal__head,
+  .todo-project-modal__head,
+  .todo-trash-modal__head
+) {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-strip);
+  color: var(--text-muted);
+  border-radius: 0;
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-panel-head,
+  .project-rail__head,
+  .kanban-column__head,
+  .stats-head,
+  .gantt-head,
+  .calendar-head,
+  .loop-head,
+  .flow-panel__head,
+  .flow-inspector__head,
+  .flow-timeline__head,
+  .todo-gsearch__head,
+  .batch-panel__head,
+  .task-settings__head,
+  .dep-modal__head,
+  .collection-modal__head,
+  .tag-template-modal__head,
+  .todo-modal__head,
+  .todo-project-modal__head,
+  .todo-trash-modal__head
+) :is(h2, h3, strong, .todo-modal__title, .task-settings__title) {
+  color: var(--text);
+  font-family: var(--font-display);
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-modal__kicker,
+  .project-rail__head span:last-child,
+  .todo-panel-head span:last-child,
+  .task-settings__kicker,
+  .todo-gsearch__kicker,
+  .dep-modal__kicker,
+  .collection-modal__kicker,
+  .tag-template-modal__kicker,
+  .todo-project-modal__kicker,
+  .todo-trash-modal__kicker
+) {
+  color: color-mix(in srgb, var(--text-soft) 55%, transparent 45%);
+}
+
+/* Project rail -------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .project-rail {
+  padding: 7px;
+}
+
+:root[data-theme='techwear'] .project-rail__filter {
+  padding: 0 0 7px;
+}
+
+:root[data-theme='techwear'] .project-rail__list {
+  gap: 4px;
+  padding: 0;
+}
+
+:root[data-theme='techwear'] .project-card {
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .project-card:hover {
+  border-color: rgb(255 255 255 / 8%);
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .project-card.is-active {
+  border-color: rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+}
+
+:root[data-theme='techwear'] .project-card__title {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .project-card.is-active .project-card__title {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .project-card__meta {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .project-card__bar {
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='techwear'] .project-card__bar i {
+  border-radius: inherit;
+  background: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .project-card__tag {
+  border-radius: 2px;
+  border-color: var(--tw-hair);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .project-rail__foot {
+  border-top: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .project-rail__new {
+  height: 32px;
+  border-radius: 2px;
+  border: 0;
+  background: var(--text-soft);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgb(255 255 255 / 9%);
+}
+
+:root[data-theme='techwear'] .project-rail__new:hover {
+  background: var(--text);
+}
+
+:root[data-theme='techwear'] .project-rail__toggle {
+  height: 30px;
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .project-rail__toggle:hover {
+  border-color: rgb(255 255 255 / 14%);
+  color: var(--text);
+}
+
+/* Toolbar / mode switch ----------------------------------------------------- */
+
+:root[data-theme='techwear'] .mode-switch {
+  height: 34px;
+  padding: 3px;
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(8 12 11 / 56%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-theme='techwear'] .mode-switch button {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='techwear'] .mode-switch button:hover {
+  background: rgb(255 255 255 / 5%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .mode-switch button.is-active {
+  background: var(--text-soft);
+  color: var(--on-accent);
+  box-shadow: 0 6px 16px rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .todo-gsearch-trigger {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-gsearch-trigger:hover {
+  border-color: rgb(255 255 255 / 16%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-filters button {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-filters button:hover {
+  background: rgb(255 255 255 / 5%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .todo-filters button.is-active {
+  border-color: rgb(255 255 255 / 19%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-new {
+  height: 32px;
+  border: 1px solid var(--tw-neon);
+  border-radius: 2px;
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:root[data-theme='techwear'] .todo-new:hover {
+  background: var(--tw-neon-bright);
+  color: var(--on-accent);
+}
+
+:root[data-theme='techwear'] .todo-save {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--on-accent);
+}
+
+:root[data-theme='techwear'] .todo-trash-open,
+:root[data-theme='techwear'] .todo-filter-reset,
+:root[data-theme='techwear'] .todo-groups-toggle {
+  height: 32px;
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-trash-open:hover,
+:root[data-theme='techwear'] .todo-filter-reset:hover,
+:root[data-theme='techwear'] .todo-groups-toggle:hover {
+  border-color: rgb(255 255 255 / 13%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .todo-groups-toggle.is-active {
+  border-color: rgb(255 255 255 / 19%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-search {
+  height: 32px;
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 22%);
+}
+
+:root[data-theme='techwear'] .todo-search:focus-within {
+  border-color: rgb(255 255 255 / 22%);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 6%);
+}
+
+/* Task list ----------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .todo-list {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .todo-row {
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .todo-row:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .todo-row.is-selected {
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-row.is-group {
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .todo-row.is-group .todo-title,
+:root[data-theme='techwear'] .todo-group-badge {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-check {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .todo-check.is-checked {
+  border-color: var(--text-soft);
+  background: var(--text-soft);
+  color: var(--on-accent);
+}
+
+:root[data-theme='techwear'] .todo-link-chip {
+  border-radius: 2px;
+  border-color: var(--tw-hair);
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .todo-due,
+:root[data-theme='techwear'] .todo-priority {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='techwear'] .todo-note-preview {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-add-sub {
+  border: 1px dashed rgb(255 255 255 / 12%);
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+/* Editor / property rail / inputs ------------------------------------------ */
+
+:root[data-theme='techwear'] .todo-editor__body {
+  background: transparent;
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-field,
+  .todo-modal__field,
+  .task-settings__field,
+  .worker-field,
+  .ai-field,
+  .loop-field
+) :is(input, textarea, select) {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 24%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-field,
+  .todo-modal__field,
+  .task-settings__field,
+  .worker-field,
+  .ai-field,
+  .loop-field
+) :is(input, textarea, select):focus {
+  border-color: rgb(255 255 255 / 23%);
+  box-shadow: 0 0 0 3px rgb(255 255 255 / 5%);
+  outline: none;
+}
+
+:root[data-theme='techwear'] .todo-link-field {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 24%);
+}
+
+:root[data-theme='techwear'] .todo-readonly-note,
+:root[data-theme='techwear'] .todo-archive-banner {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .todo-task-summary__notes {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-milestone {
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .project-health {
+  border-top: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .project-health__bar,
+:root[data-theme='techwear'] .project-health__dim-track {
+  background: rgb(255 255 255 / 8%);
+}
+
+/* Shared selects / date picker / tag controls ------------------------------- */
+
+:root[data-theme='techwear'] .todo-select__button,
+:root[data-theme='techwear'] .todo-date-picker__button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-select__button:hover,
+:root[data-theme='techwear'] .todo-date-picker__button:hover {
+  border-color: rgb(255 255 255 / 13%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .todo-select__menu,
+:root[data-theme='techwear'] .todo-date-picker__popover,
+:root[data-theme='techwear'] .filter-select__menu,
+:root[data-theme='techwear'] .tag-filter__menu {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-popover);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+}
+
+:root[data-theme='techwear'] .todo-select__menu button:hover,
+:root[data-theme='techwear'] .todo-select__menu button.is-selected,
+:root[data-theme='techwear'] .todo-date-picker__day:hover,
+:root[data-theme='techwear'] .filter-select__menu button:hover,
+:root[data-theme='techwear'] .tag-filter__tag:hover {
+  background: rgb(255 255 255 / 4%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .todo-date-picker__day.is-selected,
+:root[data-theme='techwear'] .todo-date-picker__day.is-today {
+  border-color: var(--text-soft);
+  background: rgb(255 255 255 / 7%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .tag-pill,
+:root[data-theme='techwear'] .tag-strip__item {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .tag-pill.is-active,
+:root[data-theme='techwear'] .tag-filter__tag.is-selected {
+  border-color: rgb(255 255 255 / 19%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+/* Heatmap ------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .heatmap__day {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .heatmap__day[data-level='1'] {
+  background: rgb(204 255 0 / 22%);
+}
+
+:root[data-theme='techwear'] .heatmap__day[data-level='2'] {
+  background: rgb(204 255 0 / 42%);
+}
+
+:root[data-theme='techwear'] .heatmap__day[data-level='3'] {
+  background: rgb(204 255 0 / 66%);
+}
+
+:root[data-theme='techwear'] .heatmap__day[data-level='4'] {
+  background: var(--tw-neon);
+  box-shadow: none;
+}
+
+/* Kanban -------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .kanban-head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .kanban-column {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .kanban-column__head {
+  border-radius: 0;
+}
+
+:root[data-theme='techwear'] .kanban-column__count {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .kanban-column.is-drop-ready {
+  border-color: rgb(255 255 255 / 19%);
+}
+
+:root[data-theme='techwear'] .kanban-column.is-drop-target {
+  border-color: var(--text-soft);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 15%), var(--tw-shadow-panel);
+}
+
+:root[data-theme='techwear'] .kanban-card {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  box-shadow: 0 8px 18px rgb(0 0 0 / 16%);
+}
+
+:root[data-theme='techwear'] .kanban-card:hover {
+  border-color: rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .kanban-card__priority.is-high {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .kanban-card__score {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .kanban-column--overdue .kanban-column__head,
+:root[data-theme='techwear'] .kanban-column.is-overdue .kanban-column__head {
+  border-bottom-color: rgb(255 106 85 / 38%);
+  background: rgb(255 106 85 / 14%);
+  color: #ffd8d0;
+}
+
+:root[data-theme='techwear'] .kanban-add {
+  border: 1px dashed rgb(255 255 255 / 14%);
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .kanban-add:hover {
+  border-color: rgb(255 255 255 / 19%);
+  color: var(--text-soft);
+}
+
+/* Stats --------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .stats-head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .stats-board {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .stats-board__meter,
+:root[data-theme='techwear'] .activity-bar__track,
+:root[data-theme='techwear'] .chart-track,
+:root[data-theme='techwear'] .ranking-list__bar {
+  background: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .stats-board__meter i,
+:root[data-theme='techwear'] .chart-bar,
+:root[data-theme='techwear'] .activity-bar__fill,
+:root[data-theme='techwear'] .ranking-list__bar i {
+  background: var(--text-soft);
+  box-shadow: 0 0 12px rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='techwear'] .project-ranking,
+:root[data-theme='techwear'] .health-ranking {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+/* Gantt --------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .gantt-card {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .gantt-head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .gantt-toolbar {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .gantt-presets button {
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .gantt-presets button.is-active {
+  border-color: rgb(255 255 255 / 16%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .gantt-grid,
+:root[data-theme='techwear'] .gantt-day-head {
+  border-color: rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='techwear'] .gantt-bar {
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--text-soft), #a8c72f);
+  box-shadow: 0 2px 10px rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='techwear'] .gantt-bar.is-actual {
+  background: linear-gradient(90deg, rgb(255 255 255 / 60%), rgb(255 255 255 / 28%));
+}
+
+:root[data-theme='techwear'] .gantt-dependency-line {
+  stroke: rgb(255 255 255 / 25%);
+}
+
+:root[data-theme='techwear'] .gantt-label__title {
+  color: var(--text-soft);
+}
+
+/* Calendar ------------------------------------------------------------------ */
+
+:root[data-theme='techwear'] .calendar-panel,
+:root[data-theme='techwear'] .calendar-detail {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .calendar-day {
+  border-color: rgb(255 255 255 / 7%);
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .calendar-day:hover:not(:disabled) {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .calendar-day.is-selected {
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .calendar-day.is-marked,
+:root[data-theme='techwear'] .calendar-day.has-marks {
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .calendar-day__mark {
+  border-left-color: var(--text-soft);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .calendar-card {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+
+/* LOOP ---------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .loop-card {
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .loop-card:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .loop-card.is-active {
+  border-color: rgb(255 255 255 / 13%);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+}
+
+:root[data-theme='techwear'] .loop-new,
+:root[data-theme='techwear'] .loop-save {
+  border: 0;
+  border-radius: 2px;
+  background: var(--text-soft);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .loop-weekdays button.is-active,
+:root[data-theme='techwear'] .tag-template-modal__segmented button.is-active {
+  border-color: rgb(255 255 255 / 19%);
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+/* FLOW ---------------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .flow-canvas {
+  background-color: #050808;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 3.4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 3.4%) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+:root[data-theme='techwear'] .flow-node {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 7%), transparent 56%),
+    rgb(10 14 13 / 84%);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 30%);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+
+:root[data-theme='techwear'] .flow-node.is-selected {
+  border-color: var(--text-soft);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 18%),
+    0 0 24px rgb(255 255 255 / 7%),
+    0 14px 34px rgb(0 0 0 / 30%);
+}
+
+:root[data-theme='techwear'] .flow-node.is-milestone {
+  border-color: rgb(255 255 255 / 16%);
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 6%), transparent 54%),
+    rgb(8 11 10 / 92%);
+}
+
+:root[data-theme='techwear'] .flow-port {
+  border-color: rgb(255 255 255 / 24%);
+  background: #0a0e0d;
+}
+
+:root[data-theme='techwear'] .flow-port:hover {
+  background: var(--text-soft);
+  box-shadow: 0 0 12px rgb(255 255 255 / 28%);
+}
+
+:root[data-theme='techwear'] .flow-link {
+  stroke: rgb(255 255 255 / 23%);
+}
+
+:root[data-theme='techwear'] .flow-panel,
+:root[data-theme='techwear'] .flow-inspector,
+:root[data-theme='techwear'] .flow-timeline {
+  border-radius: 15px;
+}
+
+:root[data-theme='techwear'] .flow-panel__controls button.is-active,
+:root[data-theme='techwear'] .flow-segment button.is-active {
+  background: rgb(255 255 255 / 6%);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .flow-inspector__complete {
+  border: 0;
+  border-radius: 2px;
+  background: var(--text-soft);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .flow-context-menu,
+:root[data-theme='techwear'] .flow-node-menu,
+:root[data-theme='techwear'] .flow-edge-menu {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-popover);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+/* Global search ------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .todo-gsearch__overlay,
+:root[data-theme='techwear'] :is(
+  .todo-modal__overlay,
+  .todo-project-modal__overlay,
+  .todo-trash-modal__overlay,
+  .task-settings__overlay,
+  .dep-modal__overlay,
+  .collection-modal__overlay,
+  .tag-template-modal__overlay,
+  .worker-modal-backdrop
+) {
+  background: rgb(2 4 4 / 66%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+:root[data-theme='techwear'] .todo-gsearch {
+  border-radius: 20px;
+}
+
+:root[data-theme='techwear'] .todo-gsearch__filters {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .todo-gsearch__result {
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .todo-gsearch__result:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .todo-gsearch__result.is-selected {
+  border-color: rgb(255 255 255 / 14%);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-gsearch__focus {
+  border: 0;
+  border-radius: 2px;
+  background: var(--text-soft);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .todo-gsearch__detail {
+  border-left: 1px solid var(--tw-hair);
+  background: rgb(0 0 0 / 14%);
+}
+
+:root[data-theme='techwear'] .todo-gsearch__detail-level,
+:root[data-theme='techwear'] .todo-gsearch__priority {
+  color: var(--text-soft);
+}
+
+/* Batch selection ----------------------------------------------------------- */
+
+:root[data-theme='techwear'] .batch-panel {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .batch-panel__section {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .batch-panel__delete {
+  border: 0;
+  border-radius: 2px;
+  background: var(--tw-alert);
+  color: #1a0805;
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .batch-panel__clear {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+/* Modals / task settings / dependencies ------------------------------------ */
+
+:root[data-theme='techwear'] .task-settings,
+:root[data-theme='techwear'] .dep-modal,
+:root[data-theme='techwear'] .collection-modal,
+:root[data-theme='techwear'] .tag-template-modal,
+:root[data-theme='techwear'] .todo-trash-modal {
+  border-radius: 18px;
+}
+
+:root[data-theme='techwear'] .task-settings__section,
+:root[data-theme='techwear'] .dep-modal__body,
+:root[data-theme='techwear'] .todo-trash-entry {
+  border-color: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .task-settings__section-head,
+:root[data-theme='techwear'] .tag-template-modal__section-head {
+  color: color-mix(in srgb, var(--text-soft) 54%, transparent 46%);
+}
+
+:root[data-theme='techwear'] .task-settings__done,
+:root[data-theme='techwear'] .dep-modal__done,
+:root[data-theme='techwear'] .tag-template-modal__button--primary,
+:root[data-theme='techwear'] .todo-modal__submit,
+:root[data-theme='techwear'] .todo-project-modal__submit,
+:root[data-theme='techwear'] .collection-modal__create {
+  border: 1px solid var(--tw-neon);
+  border-radius: 2px;
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .todo-modal__submit:hover:not(:disabled),
+:root[data-theme='techwear'] .task-settings__done:hover,
+:root[data-theme='techwear'] .dep-modal__done:hover,
+:root[data-theme='techwear'] .tag-template-modal__button--primary:hover {
+  background: var(--tw-neon-bright);
+}
+
+:root[data-theme='techwear'] .todo-modal__cancel,
+:root[data-theme='techwear'] .todo-project-modal__cancel,
+:root[data-theme='techwear'] .todo-project-modal__secondary,
+:root[data-theme='techwear'] .task-settings__readonly,
+:root[data-theme='techwear'] .todo-modal__actions button:not(:last-child) {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .tag-template-modal__entry,
+:root[data-theme='techwear'] .tag-template-modal__tag,
+:root[data-theme='techwear'] .todo-project-modal__template-row,
+:root[data-theme='techwear'] .todo-project-modal__collection-create {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .todo-project-modal__delete,
+:root[data-theme='techwear'] .tag-template-modal__button--danger {
+  border: 1px solid rgb(255 106 85 / 32%);
+  border-radius: 2px;
+  background: rgb(255 106 85 / 10%);
+  color: #ffb4a8;
+}
+
+:root[data-theme='techwear'] .todo-modal__type-toggle {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 20%);
+}
+
+:root[data-theme='techwear'] .todo-modal__type-toggle button.is-active {
+  border-radius: 2px;
+  background: rgb(255 255 255 / 7%);
+  color: var(--text-soft);
+}
+
+/* Undo toast ---------------------------------------------------------------- */
+
+:root[data-theme='techwear'] .todo-undo-toast {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-popover);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+:root[data-theme='techwear'] .todo-undo-toast__undo {
+  border: 0;
+  border-radius: 2px;
+  background: var(--text-soft);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* Empty / disabled ---------------------------------------------------------- */
+
+:root[data-theme='techwear'] :is(
+  .todo-state--empty,
+  .kanban-column__empty,
+  .gantt-empty,
+  .calendar-detail__empty,
+  .loop-empty,
+  .flow-empty,
+  .todo-gsearch__empty,
+  .batch-panel__empty
+) {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-modal__submit,
+  .todo-project-modal__submit,
+  .task-settings__done,
+  .dep-modal__done,
+  .loop-save
+):disabled {
+  cursor: not-allowed;
+  opacity: 0.36;
+}
+
+@media (max-width: 1180px) {
+  :root[data-theme='techwear'] :is(
+    .todo-list,
+    .todo-editor,
+    .project-rail,
+    .kanban-column,
+    .stats-board,
+    .gantt-card,
+    .calendar-panel,
+    .calendar-detail,
+    .loop-list,
+    .loop-editor,
+    .todo-gsearch
+  ) {
+    backdrop-filter: blur(14px) saturate(130%);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+  }
+}
+/* Final armored-plate pass: asymmetric TL/BR bevels, neutral task actions. */
+:root[data-theme='techwear'] :is(
+  .todo-list, .todo-editor, .todo-progress, .todo-filter-state, .project-rail,
+  .kanban-column, .stats-board, .gantt-card, .calendar-panel, .calendar-detail,
+  .loop-list, .loop-editor, .flow-panel, .flow-inspector, .flow-timeline,
+  .todo-gsearch, .batch-panel, .task-settings, .dep-modal, .collection-modal,
+  .tag-template-modal, .todo-modal, .todo-project-modal, .todo-trash-modal
+) {
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] :is(
+  .todo-panel-head, .project-rail__head, .kanban-column__head, .stats-head,
+  .gantt-head, .calendar-head, .loop-head, .flow-panel__head,
+  .flow-inspector__head, .flow-timeline__head, .todo-gsearch__head,
+  .batch-panel__head, .task-settings__head, .dep-modal__head,
+  .collection-modal__head, .tag-template-modal__head, .todo-modal__head,
+  .todo-project-modal__head, .todo-trash-modal__head
+) {
+  border-radius: 18px 2px 0 0;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] :is(.kanban-card, .project-card, .loop-card, .flow-node) {
+  border-radius: 10px 2px 10px 2px;
+  corner-shape: bevel;
+}
+
+:root[data-theme='techwear'] .kanban-card__open {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .kanban-card:hover .kanban-card__open {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .kanban-column.is-today .kanban-column__count {
+  border-color: var(--tw-hair);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .kanban-column.is-today {
+  border-top-color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .calendar-day.is-selected .calendar-day__number {
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-biz .todo-kicker span:first-child,
+:root[data-theme='techwear'] .todo-kicker span:first-child {
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .todo-progress__bar span {
+  background: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .todo-progress__number {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .todo-progress__number span,
+:root[data-theme='techwear'] .todo-progress p {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .todo-check.is-checked {
+  border-color: var(--text-soft);
+  background: var(--text-soft);
+  color: var(--bg);
+}
+
+:root[data-theme='techwear'] .gantt-bar {
+  border-color: var(--text-soft);
+  background: var(--text-soft);
+  color: var(--bg);
+}
+
+:root[data-theme='techwear'] .gantt-bar.is-open {
+  border: 1px solid rgb(255 255 255 / 24%);
+  background: rgb(255 255 255 / 12%);
+  color: var(--text);
+}
+
+/* end armored-plate pass */

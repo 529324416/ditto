@@ -11,7 +11,7 @@ import {
   workerStatus
 } from '@renderer/workers/runtime'
 
-type BriefWidgetVariant = 'business' | 'scifi' | 'hangar' | 'retro-futurism'
+type BriefWidgetVariant = 'business' | 'scifi' | 'hangar' | 'retro-futurism' | 'techwear'
 type BriefLayout = 'full' | 'compact' | 'narrow' | 'tiny'
 
 const props = defineProps<{
@@ -1320,6 +1320,149 @@ onBeforeUnmount(() => {
 .dashboard-brief.is-retro-futurism.is-layout-compact .brief-flow__copy p,
 .dashboard-brief.is-retro-futurism.is-layout-narrow .brief-flow__copy p,
 .dashboard-brief.is-retro-futurism.is-layout-tiny .brief-flow__copy p {
+  display: none;
+}
+
+/* Techwear: a compact operator log inside the frosted brief plate. */
+.dashboard-brief.is-techwear {
+  gap: 5px;
+  padding: 9px 0 0;
+  color: var(--text);
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__masthead {
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__brand {
+  gap: 6px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__wordmark {
+  display: none;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__wordmark-zh {
+  display: none;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__status {
+  color: var(--text-muted);
+  font-size: 6.5px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__status.is-error {
+  color: #ff8b78;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__dateline {
+  color: var(--text-faint);
+  font-size: 6px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__headline {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.3vw, 21px);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.05;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-techwear .brief-flow {
+  width: 100%;
+  gap: 0;
+  opacity: 1;
+}
+
+.dashboard-brief.is-techwear .brief-flow__item {
+  gap: 7px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 6%);
+}
+
+.dashboard-brief.is-techwear .brief-flow__index {
+  color: var(--text-muted);
+  font-size: 7px;
+}
+
+.dashboard-brief.is-techwear .brief-flow__copy {
+  gap: 0;
+}
+
+.dashboard-brief.is-techwear .brief-flow__copy strong {
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1.35;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-techwear .brief-flow__copy p {
+  color: var(--text-muted);
+  font-size: 7.5px;
+  line-height: 1.35;
+  -webkit-line-clamp: 1;
+}
+
+.dashboard-brief.is-techwear .brief-flow__hint {
+  color: var(--text-faint);
+  font-size: 6px;
+}
+
+.dashboard-brief.is-techwear .brief-flow__more {
+  padding-left: 0;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__empty {
+  gap: 2px;
+  color: var(--text-faint);
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__empty strong {
+  color: var(--text-soft);
+  font-size: 11px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__empty span {
+  font-size: 8px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__foot {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid rgb(255 255 255 / 8%);
+  color: var(--text-faint);
+  font-size: 6px;
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__updated i {
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+.dashboard-brief.is-techwear .dashboard-brief__action {
+  color: var(--text-soft);
+}
+
+.dashboard-brief.is-techwear.is-layout-compact .dashboard-brief__deck,
+.dashboard-brief.is-techwear.is-layout-narrow .dashboard-brief__deck,
+.dashboard-brief.is-techwear.is-layout-tiny .dashboard-brief__deck {
+  display: none;
+}
+
+.dashboard-brief.is-techwear.is-layout-compact .brief-flow__copy p,
+.dashboard-brief.is-techwear.is-layout-narrow .brief-flow__copy p,
+.dashboard-brief.is-techwear.is-layout-tiny .brief-flow__copy p {
   display: none;
 }
 </style>
