@@ -867,6 +867,7 @@
 }
 
 :root[data-theme='techwear'] .flow-node.is-milestone,
+:root[data-theme='techwear'] .flow-node.is-business.is-milestone,
 :root[data-theme='techwear'] .flow-node.is-scifi.is-milestone {
   border-color: rgb(255 255 255 / 16%);
   background:
@@ -880,6 +881,18 @@
 :root[data-theme='techwear'] .flow-port {
   border-color: rgb(255 255 255 / 24%);
   background: #0a0e0d;
+}
+
+:root[data-theme='techwear'] .flow-inspector__complete {
+  border: 1px solid var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .flow-inspector__complete:hover {
+  background: var(--tw-neon-bright);
+  filter: none;
 }
 
 :root[data-theme='techwear'] .flow-port:hover {
@@ -904,9 +917,9 @@
 }
 
 :root[data-theme='techwear'] .flow-inspector__complete {
-  border: 0;
+  border: 1px solid var(--tw-neon);
   border-radius: 2px;
-  background: var(--text-soft);
+  background: var(--tw-neon);
   color: var(--on-accent);
   font-weight: 600;
 }
