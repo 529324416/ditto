@@ -1,7 +1,7 @@
 # Ditto — TODO Module Backlog
 
-> 仅保留尚未完成的事项。  
-> 已完成功能的细节见 `README.md`、`docs/ARCHITECTURE.md` 和 `devlog/`。  
+> 仅保留尚未完成的事项。
+> 已完成功能的细节见 `README.md`、`docs/ARCHITECTURE.md` 和 `devlog/`。
 > 原则：本地优先、数据不丢失、总览必须轻、详细操作留在 Tasks。
 
 ---
@@ -13,16 +13,7 @@
 - 每日自动备份，保留最近 7–14 份
 - 设置页提供备份恢复
 
-### 2. 全局搜索
-
-> Command Palette 已有打开入口（`Ctrl/Cmd K`），也已有导航 / 工具 / 主题命令；跨任务搜索尚未实现。
-
-- 跨所有 Project 搜索 title、notes
-- 包含归档 Project，并标记 ARCHIVED
-- 结果直接跳到 Task 或 Project
-- 命令动作：New Task、Go to Project、Switch Mode、Today、Complete / Reopen
-
-### 3. Dashboard 有限配置框架
+### 2. Dashboard 有限配置框架
 
 - 显示 / 隐藏区块
 - 紧凑 / 舒适密度
@@ -30,7 +21,7 @@
 - `BRIEFING` / `FOCUS` / `BALANCED` 布局 preset
 - 暂不做自由拖拽、任意尺寸、任意网格
 
-### 4. Hot 今日资讯区域
+### 3. Hot 今日资讯区域
 
 - 由独立会话推进
 - 通过 Dashboard Summary Widget 契约接入
@@ -40,7 +31,7 @@
 
 ## P1 — 实用增强
 
-### 5. 日期筛选与保存筛选
+### 4. 日期筛选与保存筛选
 
 - Due Today
 - Overdue
@@ -51,7 +42,7 @@
 - Created This Week
 - 保存为 Filter Preset：`MY WEEK`、`DEEP WORK`、`OVERDUE`、`SOMEDAY`
 
-### 6. 到期提醒 / 系统通知
+### 5. 到期提醒 / 系统通知
 
 - 今天到期
 - 已逾期
@@ -60,25 +51,24 @@
 - 托盘显示 due / overdue 数量
 - 点击通知打开对应 Task
 
-### 7. 批量操作
+### 6. 批量操作（剩余）
 
-- 多选 Task
+> 多选、批量优先级 / dueDate / tags / 依赖与批量删除已完成；以下仍待做。
+
 - 批量完成 / reopen
-- 批量删除 / 移到回收站
 - 批量移动 Project
-- 批量改 priority / dueDate
 
 ---
 
 ## P2 — 更大或更晚
 
-### 8. Markdown 笔记 / 附件
+### 7. Markdown 笔记 / 附件
 
 - 轻量 Markdown
 - 本地文件 / 附件
 - 不扩展成完整文档编辑器
 
-### 9. 快捷键与可访问性
+### 8. 快捷键与可访问性
 
 - `N` 新建
 - `E` 编辑
@@ -90,7 +80,7 @@
 - 弹层焦点返回
 - 模式切换支持键盘
 
-### 10. 性能与工程收尾
+### 9. 性能与工程收尾
 
 - Task 列表虚拟滚动
 - 甘特图行虚拟化
@@ -104,10 +94,9 @@
 ## 后续实现顺序
 
 1. 每日自动备份
-2. 全局搜索
-3. 通知
-4. Dashboard 有限配置框架
-5. Hot 今日资讯（独立会话）
+2. 通知
+3. Dashboard 有限配置框架
+4. Hot 今日资讯（独立会话）
 
 ---
 
@@ -116,7 +105,6 @@
 - Dashboard 是只做显示/隐藏，还是允许固定槽位重排？
 - 模式切换保持当前 7 个按钮，还是改成下拉 / 图标菜单？
 - 每日备份数量与保留天数（回收站已定为 30 天）
-- 全局搜索是否需要搜索已归档 Project 的 notes
 
 ---
 

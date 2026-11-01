@@ -1,4 +1,10 @@
-import { localDateISO, type TodoProject, type TodoStatus, type TodoTask } from './model'
+import {
+  localDateISO,
+  type TodoPriority,
+  type TodoProject,
+  type TodoStatus,
+  type TodoTask
+} from './model'
 
 const MONTH_LABELS = [
   'JANUARY',
@@ -29,6 +35,8 @@ export type CalendarTag = 'start' | 'end' | 'done'
 
 const TAG_ORDER: CalendarTag[] = ['start', 'end', 'done']
 
+const MARK_PRIORITY: Record<TodoPriority, number> = { high: 0, normal: 1, low: 2 }
+
 export interface CalendarTask {
   id: string
   title: string
@@ -37,7 +45,11 @@ export interface CalendarTask {
   projectTitle: string
   archived: boolean
   status: TodoStatus
+  priority: TodoPriority
   tags: CalendarTag[]
+  markCalendar: boolean
+  /** The single date this Task highlights in the Calendar grid. */
+  markDate: string | null
 }
 
 export interface CalendarDay {
@@ -50,6 +62,8 @@ export interface CalendarDay {
   endCount: number
   doneCount: number
   tasks: CalendarTask[]
+  /** Up to three date-focused Tasks shown as titles inside the cell. */
+  markedTasks: CalendarTask[]
 }
 
 export interface TodoCalendarData {
@@ -143,7 +157,10 @@ export function buildTodoCalendar(
         projectTitle: project?.title ?? 'Unknown Project',
         archived: Boolean(project?.archivedAt),
         status: task.status,
-        tags: []
+        priority: task.priority,
+        tags: [],
+        markCalendar: task.markCalendar,
+        markDate: task.dueDate ?? task.dueStartDate
       }
       bucket.set(task.id, entry)
     }
@@ -191,7 +208,8 @@ export function buildTodoCalendar(
       startCount: 0,
       endCount: 0,
       doneCount: 0,
-      tasks: []
+      tasks: [],
+      markedTasks: []
     })
   }
 
@@ -208,6 +226,14 @@ export function buildTodoCalendar(
     const startCount = tasksForDay.filter((task) => task.tags.includes('start')).length
     const endCount = tasksForDay.filter((task) => task.tags.includes('end')).length
     const doneCount = tasksForDay.filter((task) => task.tags.includes('done')).length
+    const markedTasks = tasksForDay
+      .filter((task) => task.markCalendar && task.markDate === date)
+      .sort(
+        (a, b) =>
+          MARK_PRIORITY[a.priority] - MARK_PRIORITY[b.priority] ||
+          a.title.localeCompare(b.title)
+      )
+      .slice(0, 3)
     totalStart += startCount
     totalEnd += endCount
     totalDone += doneCount
@@ -220,7 +246,8 @@ export function buildTodoCalendar(
       startCount,
       endCount,
       doneCount,
-      tasks: tasksForDay
+      tasks: tasksForDay,
+      markedTasks
     })
   }
 
@@ -241,7 +268,8 @@ export function buildTodoCalendar(
       startCount: 0,
       endCount: 0,
       doneCount: 0,
-      tasks: []
+      tasks: [],
+      markedTasks: []
     })
   }
 

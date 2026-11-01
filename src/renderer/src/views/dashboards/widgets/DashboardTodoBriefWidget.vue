@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ArrowUpRight } from '@lucide/vue'
 import { formatTodoDue, localDateISO } from '@renderer/features/todo/model'
 import { useTodoFocus } from '@renderer/features/todo/useTodoFocus'
@@ -70,7 +70,9 @@ const groups = computed<BriefGroup[]>(() => {
   const recommendations = brief.value?.recommendations ?? []
   const aiGroups: BriefGroup[] = []
   for (const [index, recommendation] of recommendations.entries()) {
-    if (aiGroups.length >= 3) break
+    // The brief sanitizer allows five recommendations. Business / Sci-Fi render
+    // as many as fit; Ledger keeps its original lead + two-column cap.
+    if (aiGroups.length >= 5) break
     const taskTitles: string[] = []
     for (const taskId of recommendation.taskIds) {
       const node = todo.nodeById.value.get(taskId)
@@ -86,7 +88,7 @@ const groups = computed<BriefGroup[]>(() => {
   }
   if (aiGroups.length) return aiGroups
 
-  return focus.value.items.slice(0, 3).map((item) => ({
+  return focus.value.items.slice(0, 5).map((item) => ({
     id: item.id,
     title: item.title,
     reason: item.dueDate
@@ -99,6 +101,54 @@ const groups = computed<BriefGroup[]>(() => {
 const lead = computed(() => groups.value[0] ?? null)
 const rest = computed(() => groups.value.slice(1, 3))
 const matrixCells = computed(() => Math.min(24, Math.max(8, stats.value.open)))
+
+/**
+ * Business / Sci-Fi task flow. All rows are measured first, then only the rows
+ * that fit together with the overflow ellipsis are kept. This avoids showing a
+ * half-clipped "title + reason" group at the bottom.
+ */
+const flowRef = ref<HTMLElement | null>(null)
+const visibleItemCount = ref(Number.POSITIVE_INFINITY)
+const visibleGroups = computed(() => groups.value.slice(0, visibleItemCount.value))
+const hiddenGroupCount = computed(() =>
+  Math.max(0, groups.value.length - visibleGroups.value.length)
+)
+
+const FLOW_ELLIPSIS_HEIGHT = 18
+
+async function measureFlow(): Promise<void> {
+  const flow = flowRef.value
+  if (!flow) return
+  // Render every group once so hidden rows can also be measured accurately.
+  visibleItemCount.value = Number.POSITIVE_INFINITY
+  await nextTick()
+  const element = flowRef.value
+  if (!element) return
+  const items = [...element.querySelectorAll<HTMLElement>('.brief-flow__item')]
+  if (items.length === 0) return
+
+  const available = element.clientHeight
+  const gap = Number.parseFloat(getComputedStyle(element).rowGap) || 6
+  const heights = items.map((item) => item.offsetHeight)
+  const total = heights.reduce((sum, height) => sum + height, 0) + gap * (heights.length - 1)
+  if (total <= available) {
+    visibleItemCount.value = groups.value.length
+    return
+  }
+
+  let used = 0
+  let count = 0
+  for (const height of heights) {
+    const next = used + (count > 0 ? gap : 0) + height
+    if (next + gap + FLOW_ELLIPSIS_HEIGHT <= available) {
+      used = next
+      count += 1
+    } else {
+      break
+    }
+  }
+  visibleItemCount.value = Math.min(count, groups.value.length)
+}
 
 const statusLabel = computed(() => {
   if (generating.value) return 'GENERATING'
@@ -150,15 +200,26 @@ function updateLayout(width: number, height: number): void {
   layout.value = 'full'
 }
 
+watch(
+  groups,
+  () => {
+    visibleItemCount.value = Number.POSITIVE_INFINITY
+    void nextTick(measureFlow)
+  },
+  { flush: 'post' }
+)
+
 onMounted(() => {
   if (!root.value) return
   resizeObserver = new ResizeObserver(() => {
     if (!root.value) return
     const rect = root.value.getBoundingClientRect()
     updateLayout(rect.width, rect.height)
+    void nextTick(measureFlow)
   })
   resizeObserver.observe(root.value)
   updateLayout(root.value.clientWidth, root.value.clientHeight)
+  void nextTick(measureFlow)
 })
 
 onBeforeUnmount(() => {
@@ -279,7 +340,7 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="props.variant === 'ledger'">
     <header class="dashboard-brief__masthead">
       <div class="dashboard-brief__brand">
         <span class="dashboard-brief__wordmark">THE DAILY DITTO</span>
@@ -362,6 +423,69 @@ onBeforeUnmount(() => {
         <ArrowUpRight :size="12" :stroke-width="1.7" />
       </span>
     </footer>
+    </template>
+
+    <template v-else>
+      <header class="dashboard-brief__masthead">
+        <div class="dashboard-brief__brand">
+          <span class="dashboard-brief__wordmark">THE DAILY DITTO</span>
+          <span class="dashboard-brief__wordmark-zh">今日工作日报</span>
+        </div>
+        <span
+          class="dashboard-brief__status"
+          :class="{ 'is-error': statusError }"
+        >
+          {{ statusLabel }}
+        </span>
+      </header>
+
+      <div class="dashboard-brief__dateline">
+        <span>{{ issueDate }}</span>
+        <span>{{ edition }} EDITION</span>
+      </div>
+
+      <h3 class="dashboard-brief__headline">{{ headline }}</h3>
+      <p v-if="deck" class="dashboard-brief__deck">{{ deck }}</p>
+
+      <div v-if="groups.length" ref="flowRef" class="brief-flow">
+        <article
+          v-for="(group, index) in visibleGroups"
+          :key="group.id"
+          class="brief-flow__item"
+        >
+          <span class="brief-flow__index">{{ pad(index + 1) }}</span>
+          <div class="brief-flow__copy">
+            <strong>{{ group.title }}</strong>
+            <p v-if="group.reason">{{ group.reason }}</p>
+            <span v-if="group.tasks.length" class="brief-flow__hint">
+              {{ group.tasks.join(' · ') }}
+            </span>
+          </div>
+        </article>
+        <span
+          v-if="hiddenGroupCount > 0"
+          class="brief-flow__more"
+          :aria-label="`${hiddenGroupCount} more items`"
+        >
+          …
+        </span>
+      </div>
+
+      <div v-else class="dashboard-brief__empty">
+        <strong>暂无重点</strong>
+        <span>打开看板，先挑一件今天要做的事。</span>
+      </div>
+
+      <footer class="dashboard-brief__foot">
+        <span class="dashboard-brief__updated">
+          <i aria-hidden="true" />
+          {{ generatedLabel }}
+        </span>
+        <span class="dashboard-brief__action">
+          OPEN KANBAN
+          <ArrowUpRight :size="12" :stroke-width="1.7" />
+        </span>
+      </footer>
     </template>
   </article>
 </template>
@@ -718,213 +842,145 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* Narrow but tall surfaces keep a readable single-column edition. */
-.dashboard-brief.is-layout-narrow {
-  gap: 7px;
-}
+/* Business / Sci-Fi sequential brief ---------------------------------------- */
 
-.dashboard-brief.is-layout-narrow .dashboard-brief__dateline {
-  display: none;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__headline {
-  font-size: 23px;
-  -webkit-line-clamp: 3;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__deck {
-  font-size: 11.5px;
-  -webkit-line-clamp: 3;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__stats {
-  padding: 0;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__stats strong {
-  font-size: 21px;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__section {
+/*
+ * The wireframe rectangles are ranges, not visible boxes. The top section keeps
+ * the existing masthead / headline / summary; everything below is one
+ * sequential list of task descriptions, flowing until the surface runs out of
+ * height. No borders or filled card backgrounds are used.
+ */
+.brief-flow {
   display: flex;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__lead .dashboard-brief__copy strong {
-  font-size: 15px;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__lead p {
-  font-size: 11px;
-  -webkit-line-clamp: 2;
-}
-
-.dashboard-brief.is-layout-narrow .dashboard-brief__columns {
-  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
+  /* Half-width text column: rows wrap sooner, consume more height, and the
+   * lowest items are pushed out of the clipped list. */
+  width: 50%;
+  min-height: 0;
   gap: 6px;
-  padding-top: 0;
+  overflow: hidden;
+  opacity: 0.7;
 }
 
-.dashboard-brief.is-layout-narrow .dashboard-brief__story {
-  padding: 0;
+.brief-flow__item {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 9px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 4px 0 5px;
 }
 
-.dashboard-brief.is-layout-narrow .dashboard-brief__story + .dashboard-brief__story {
-  padding-left: 0;
-  border: 0;
+.brief-flow__index {
+  flex: 0 0 auto;
+  color: var(--db-accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
 }
 
-.dashboard-brief.is-layout-narrow .dashboard-brief__story .dashboard-brief__copy strong {
-  font-size: 12px;
+.brief-flow__copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.dashboard-brief.is-layout-narrow .dashboard-brief__story p {
+.brief-flow__copy strong {
   display: -webkit-box;
-  -webkit-line-clamp: 1;
-}
-
-/* Compact / narrow variants keep the editorial masthead but drop the deck. */
-.dashboard-brief.is-layout-compact {
-  gap: 7px;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__wordmark {
+  overflow: hidden;
+  color: var(--db-fg);
+  font-family: var(--font-display);
   font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
-.dashboard-brief.is-layout-compact .dashboard-brief__wordmark-zh {
-  display: none;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__dateline {
-  display: none;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__headline {
-  font-size: clamp(20px, 1.9vw, 26px);
+.brief-flow__copy p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--db-muted);
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
-.dashboard-brief.is-layout-compact .dashboard-brief__deck {
+.brief-flow__hint {
+  overflow: hidden;
+  color: var(--db-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-brief.is-layout-compact .brief-flow,
+.dashboard-brief.is-layout-narrow .brief-flow,
+.dashboard-brief.is-layout-tiny .brief-flow {
+  gap: 4px;
+}
+
+.dashboard-brief.is-layout-compact .brief-flow__item,
+.dashboard-brief.is-layout-narrow .brief-flow__item,
+.dashboard-brief.is-layout-tiny .brief-flow__item {
+  gap: 7px;
+  padding: 3px 0 4px;
+}
+
+.dashboard-brief.is-layout-compact .brief-flow__copy strong,
+.dashboard-brief.is-layout-narrow .brief-flow__copy strong {
+  font-size: 11.5px;
+  -webkit-line-clamp: 2;
+}
+
+.dashboard-brief.is-layout-compact .brief-flow__copy p,
+.dashboard-brief.is-layout-narrow .brief-flow__copy p,
+.dashboard-brief.is-layout-compact .brief-flow__hint,
+.dashboard-brief.is-layout-narrow .brief-flow__hint {
   display: none;
 }
 
-.dashboard-brief.is-layout-compact .dashboard-brief__stats {
-  padding: 0;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__stats strong {
-  font-size: 20px;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__section {
-  display: none;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__lead .dashboard-brief__copy strong {
-  font-size: 14px;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__lead p {
+.dashboard-brief.is-layout-tiny .brief-flow__copy strong {
   font-size: 10.5px;
   -webkit-line-clamp: 1;
 }
 
-.dashboard-brief.is-layout-compact .dashboard-brief__columns {
-  padding-top: 0;
-}
-
-.dashboard-brief.is-layout-compact .dashboard-brief__story p {
+.dashboard-brief.is-layout-tiny .brief-flow__copy p,
+.dashboard-brief.is-layout-tiny .brief-flow__hint {
   display: none;
 }
 
-/* Tiny surfaces (for example Ledger's low log strip) keep the lead + index. */
-.dashboard-brief.is-layout-tiny {
-  gap: 5px;
-  padding: 10px 12px;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__masthead {
-  padding-bottom: 5px;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__wordmark {
-  font-size: 12px;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__wordmark-zh,
-.dashboard-brief.is-layout-tiny .dashboard-brief__dateline,
-.dashboard-brief.is-layout-tiny .dashboard-brief__deck,
-.dashboard-brief.is-layout-tiny .dashboard-brief__section {
-  display: none;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__headline {
-  font-size: 17px;
-  -webkit-line-clamp: 2;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__stats {
-  padding: 0;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__stats strong {
-  font-size: 16px;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__stats span {
-  font-size: 7px;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__lead {
-  padding-bottom: 0;
-  border: 0;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__lead .dashboard-brief__number {
+.brief-flow__more {
+  flex: 0 0 auto;
+  padding-left: 9px;
+  color: var(--db-muted);
   font-family: var(--font-mono);
-  font-size: 9px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.14em;
 }
 
-.dashboard-brief.is-layout-tiny .dashboard-brief__lead .dashboard-brief__copy strong {
-  font-size: 12px;
+.dashboard-brief.is-business.is-layout-compact .dashboard-brief__deck,
+.dashboard-brief.is-scifi.is-layout-compact .dashboard-brief__deck,
+.dashboard-brief.is-business.is-layout-narrow .dashboard-brief__deck,
+.dashboard-brief.is-scifi.is-layout-narrow .dashboard-brief__deck {
+  display: -webkit-box;
   -webkit-line-clamp: 1;
 }
 
-.dashboard-brief.is-layout-tiny .dashboard-brief__lead p,
-.dashboard-brief.is-layout-tiny .dashboard-brief__tasks {
+/* The Sci-Fi focus slot is narrow; drop the Chinese subtitle so the masthead
+ * wordmark and AI status both stay readable. */
+.dashboard-brief.is-scifi .dashboard-brief__wordmark-zh {
   display: none;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__columns {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 0;
-  border: 0;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__story {
-  padding: 0;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__story + .dashboard-brief__story {
-  padding-left: 0;
-  border: 0;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__story .dashboard-brief__copy strong {
-  font-size: 11px;
-  -webkit-line-clamp: 1;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__story p {
-  display: none;
-}
-
-.dashboard-brief.is-layout-tiny .dashboard-brief__foot {
-  font-size: 7px;
 }
 
 /* Hangar edition: a monochrome technical poster, not an editorial column. */

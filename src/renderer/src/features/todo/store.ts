@@ -842,6 +842,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
         nodeById.value
       ),
       isMilestone: input.isMilestone === true,
+      markCalendar: input.markCalendar === true,
       flowX: null,
       flowY: null,
       fixed: false
@@ -892,6 +893,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     }
     if (patch.isMilestone !== undefined) {
       node.isMilestone = patch.isMilestone === true
+    }
+    if (patch.markCalendar !== undefined) {
+      node.markCalendar = patch.markCalendar === true
     }
   }
   node.updatedAt = new Date().toISOString()
@@ -1332,6 +1336,73 @@ export function removeNode(id: string): boolean {
   return true
 }
 
+/**
+ * Moves several selected nodes to the recycle bin as one undoable operation.
+ * The UI only batches Tasks from one Project, but entries are grouped by Project
+ * so a future caller cannot mix trash scopes.
+ */
+export function removeTasks(ids: readonly string[]): number {
+  if (!state.loaded) return 0
+  const requested = new Set(ids)
+  const doomed = new Set<string>()
+
+  for (const node of state.items) {
+    if (requested.has(node.id) && !isProjectArchived(node.projectId)) doomed.add(node.id)
+  }
+  if (doomed.size === 0) return 0
+
+  // Defensive subtree closure: Tasks have no children today, but a caller could
+  // pass a TaskGroup once batch selection grows.
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const candidate of state.items) {
+      if (candidate.parentId && doomed.has(candidate.parentId) && !doomed.has(candidate.id)) {
+        doomed.add(candidate.id)
+        changed = true
+      }
+    }
+  }
+
+  const nodesByProject = new Map<string, TodoNode[]>()
+  for (const node of state.items) {
+    if (!doomed.has(node.id)) continue
+    const bucket = nodesByProject.get(node.projectId)
+    if (bucket) bucket.push(node)
+    else nodesByProject.set(node.projectId, [node])
+  }
+
+  const deletedAt = new Date().toISOString()
+  const entries: TodoTrashEntry[] = []
+  for (const [projectId, nodes] of nodesByProject) {
+    const single = nodes.length === 1
+    entries.push({
+      id: createTodoId(),
+      projectId,
+      projectTitle: projectById.value.get(projectId)?.title ?? 'Unknown project',
+      kind: single ? 'node' : 'clear-completed',
+      title: single ? nodes[0].title : `${nodes.length} tasks`,
+      rootId: single ? nodes[0].id : null,
+      deletedAt,
+      nodes: nodes.map(cloneNode)
+    })
+  }
+
+  state.items = state.items.filter((candidate) => !doomed.has(candidate.id))
+  dropTodoDependencyReferences(state.items, doomed)
+  for (const removedId of doomed) collapsedIds.delete(removedId)
+  for (const entry of entries) pushTrashEntry(entry)
+
+  const touchedProjects = new Set(entries.map((entry) => entry.projectId))
+  for (const projectId of touchedProjects) touchProjectActivity(projectId)
+  setUndo(
+    entries.map((entry) => entry.id),
+    `MOVED TO TRASH · ${doomed.size} ${doomed.size === 1 ? 'TASK' : 'TASKS'}`
+  )
+  scheduleSave()
+  return doomed.size
+}
+
 export function clearCompletedTasks(): number {
   const project = activeProject.value
   if (!project || project.archivedAt) return 0
@@ -1514,6 +1585,7 @@ export function useTodoStore(): {
   loopOpenTaskCount: typeof loopOpenTaskCount
   toggleTask: typeof toggleTask
   removeNode: typeof removeNode
+  removeTasks: typeof removeTasks
   clearCompletedTasks: typeof clearCompletedTasks
   undoLastDelete: typeof undoLastDelete
   dismissUndo: typeof dismissUndo
@@ -1588,6 +1660,7 @@ export function useTodoStore(): {
     loopOpenTaskCount,
     toggleTask,
     removeNode,
+    removeTasks,
     clearCompletedTasks,
     undoLastDelete,
     dismissUndo,

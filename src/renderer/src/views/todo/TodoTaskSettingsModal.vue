@@ -37,12 +37,13 @@ const project = computed(() =>
   task.value ? (store.projectById.value.get(task.value.projectId) ?? null) : null
 )
 const projectTitle = computed(() => project.value?.title ?? 'NO PROJECT')
+const groupOptions = computed(() =>
+  task.value ? buildTodoGroupOptions(store.state.items, task.value.projectId) : []
+)
 const groupPath = computed(() => {
   if (!task.value?.parentId) return 'NO GROUP'
   return (
-    buildTodoGroupOptions(store.state.items, task.value.projectId).find(
-      (option) => option.id === task.value?.parentId
-    )?.path ?? 'NO GROUP'
+    groupOptions.value.find((option) => option.id === task.value?.parentId)?.path ?? 'NO GROUP'
   )
 })
 
@@ -53,6 +54,7 @@ const priority = ref<TodoPriority>('normal')
 const dueStartDate = ref('')
 const dueDate = ref('')
 const isMilestone = ref(false)
+const isMarkCalendar = ref(false)
 const error = ref<string | null>(null)
 
 const readOnly = computed(
@@ -70,6 +72,7 @@ function resetFromTask(): void {
     dueStartDate.value = ''
     dueDate.value = ''
     isMilestone.value = false
+    isMarkCalendar.value = false
     return
   }
   title.value = value.title
@@ -79,6 +82,7 @@ function resetFromTask(): void {
   dueStartDate.value = value.dueStartDate ?? ''
   dueDate.value = value.dueDate ?? ''
   isMilestone.value = value.isMilestone
+  isMarkCalendar.value = value.markCalendar
 }
 
 watch(
@@ -151,6 +155,26 @@ function toggleMilestone(): void {
   if (!value || readOnly.value) return
   isMilestone.value = !isMilestone.value
   store.updateNode(value.id, { isMilestone: isMilestone.value })
+}
+
+function toggleMarkCalendar(): void {
+  const value = task.value
+  if (!value || readOnly.value) return
+  isMarkCalendar.value = !isMarkCalendar.value
+  store.updateNode(value.id, { markCalendar: isMarkCalendar.value })
+}
+
+function commitGroup(event: Event): void {
+  const value = task.value
+  if (!value || readOnly.value) return
+  const select = event.target as HTMLSelectElement | null
+  if (!select) return
+  const parentId = select.value || null
+  if (parentId === value.parentId) return
+  if (!store.moveNode(value.id, parentId)) {
+    // Restore the selector if the move was rejected.
+    select.value = value.parentId ?? ''
+  }
 }
 
 function commitDueStartDate(value: string): void {
@@ -250,6 +274,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               <span>MILESTONE</span>
               <em>{{ isMilestone ? 'ON' : 'OFF' }}</em>
             </button>
+            <button
+              type="button"
+              class="task-settings__milestone"
+              :class="{ 'is-active': isMarkCalendar }"
+              :aria-pressed="isMarkCalendar"
+              :disabled="readOnly"
+              @click="toggleMarkCalendar"
+            >
+              <AppIcon id="calendar" :size="12" />
+              <span>CALENDAR REMINDER</span>
+              <em>{{ isMarkCalendar ? 'ON' : 'OFF' }}</em>
+            </button>
             <label class="task-settings__field">
               <span>NOTES <em>CTRL + ENTER OR BLUR TO SAVE</em></span>
               <textarea
@@ -277,6 +313,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 @keydown.enter.prevent="commitLink"
                 @blur="commitLink"
               />
+            </label>
+            <label class="task-settings__field">
+              <span>TASK GROUP <em>MOVE TO A GROUP OR PROJECT ROOT</em></span>
+              <select
+                :value="task.parentId ?? ''"
+                :disabled="readOnly"
+                @change="commitGroup"
+              >
+                <option value="">NO GROUP / PROJECT ROOT</option>
+                <option v-for="groupOption in groupOptions" :key="groupOption.id" :value="groupOption.id">
+                  {{ groupOption.path }}
+                </option>
+              </select>
             </label>
           </section>
 
@@ -348,7 +397,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             </header>
             <dl class="task-settings__meta">
               <div><dt>PROJECT</dt><dd>{{ projectTitle }}</dd></div>
-              <div><dt>TASK GROUP</dt><dd>{{ groupPath }}</dd></div>
               <div><dt>CREATED</dt><dd>{{ task.createdDate }}</dd></div>
               <div><dt>COMPLETED</dt><dd>{{ task.completedDate ?? 'NOT COMPLETED' }}</dd></div>
               <div><dt>EXPECTED START</dt><dd>{{ task.dueStartDate ?? 'CREATED DATE' }}</dd></div>

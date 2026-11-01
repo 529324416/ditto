@@ -26,6 +26,13 @@
   --hg-accent: #0066ec;
   --hg-accent-hover: #0052c4;
 
+  /* Alert signal. Reserved for abnormal / warning states (overdue, blocked),
+   * never for general actions. It is deliberately not mapped to --danger:
+   * Hangar maps danger to ink so destructive controls stay structural, and
+   * mapping this red would spread it across every delete / high-priority surface. */
+  --hg-alert: #b13c45;
+  --hg-alert-hover: #982f38;
+
   --hg-hair: rgb(var(--hg-ink-rgb) / 10%);
   --hg-hair-strong: rgb(var(--hg-ink-rgb) / 16%);
   --hg-shadow-control:
@@ -66,6 +73,10 @@
   --hg-accent-soft: color-mix(in srgb, var(--hg-accent) 10%, #ffffff);
   --hg-accent-soft-strong: color-mix(in srgb, var(--hg-accent) 18%, #ffffff);
   --hg-accent-ink: color-mix(in srgb, var(--hg-accent) 72%, #1a1a21);
+
+  --hg-alert-soft: color-mix(in srgb, var(--hg-alert) 5%, #ffffff);
+  --hg-alert-soft-strong: color-mix(in srgb, var(--hg-alert) 12%, #ffffff);
+  --hg-alert-ink: color-mix(in srgb, var(--hg-alert) 78%, #1a1a21);
 
   --bg: color-mix(in srgb, #1a1a21 4%, #ffffff);
   --bg-glow: #ffffff;

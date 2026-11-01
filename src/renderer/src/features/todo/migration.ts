@@ -446,6 +446,18 @@ function migrateV23ToV24(data: unknown): unknown {
   }
 }
 
+// Schema 25 adds the Calendar reminder flag. Existing Tasks are not date-focused
+// until the user turns the flag on in Task Settings.
+function migrateV24ToV25(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, markCalendar: false }
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -472,7 +484,8 @@ registerModuleMigration({
     { from: 20, to: 21, migrate: migrateV20ToV21 },
     { from: 21, to: 22, migrate: migrateV21ToV22 },
     { from: 22, to: 23, migrate: migrateV22ToV23 },
-    { from: 23, to: 24, migrate: migrateV23ToV24 }
+    { from: 23, to: 24, migrate: migrateV23ToV24 },
+    { from: 24, to: 25, migrate: migrateV24ToV25 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

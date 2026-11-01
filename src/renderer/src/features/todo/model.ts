@@ -21,8 +21,8 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // completion counter and retires completed generated Tasks. Schema 21 adds
 // prerequisite Task references (`dependsOn`). Schema 22 adds the milestone flag.
 // Schema 23 adds FLOW canvas coordinates (`flowX` / `flowY`). Schema 24 adds the
-// FLOW-only `fixed` flag.
-export const TODO_SCHEMA_VERSION = 24
+// FLOW-only `fixed` flag. Schema 25 adds the calendar reminder flag.
+export const TODO_SCHEMA_VERSION = 25
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -181,6 +181,8 @@ export interface TodoTask extends TodoNodeBase {
   dependsOn: string[]
   /** Milestones are normal Tasks with a visual marker; no completion semantics. */
   isMilestone: boolean
+  /** Date-focused Tasks surface their title inside the Calendar month grid. */
+  markCalendar: boolean
   /** FLOW canvas position; `null` means the view auto-lays the node out. */
   flowX: number | null
   flowY: number | null
@@ -255,6 +257,7 @@ export interface NewTodoInput {
   loopTemplateId?: string | null
   dependsOn?: string[]
   isMilestone?: boolean
+  markCalendar?: boolean
 }
 
 export interface TodoPatch {
@@ -266,6 +269,7 @@ export interface TodoPatch {
   dueStartDate?: string | null
   dueDate?: string | null
   isMilestone?: boolean
+  markCalendar?: boolean
 }
 
 export function isTodoTask(node: TodoNode): node is TodoTask {
@@ -1007,6 +1011,7 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
         : null,
     dependsOn: sanitizeTodoDependencyIds(value.dependsOn),
     isMilestone: value.isMilestone === true,
+    markCalendar: value.markCalendar === true,
     flowX: sanitizeFlowCoordinate(value.flowX),
     flowY: sanitizeFlowCoordinate(value.flowY),
     fixed: value.fixed === true

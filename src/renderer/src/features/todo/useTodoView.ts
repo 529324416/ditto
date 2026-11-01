@@ -16,6 +16,7 @@ import {
 } from './model'
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
+import { todoRangeSelection } from './batch'
 import { todoGroupIsHidden } from './group-visibility'
 import { openExternalUrl } from '@renderer/tools/external'
 
@@ -76,7 +77,10 @@ export function useTodoView() {
     set: (value) => store.updateFilter({ tagMatch: value })
   })
 
-  const selectedId = ref<string | null>(null)
+  /** The first id is the primary selection; the rest form a batch. */
+  const selectedIds = ref<string[]>([])
+  const selectionAnchorId = ref<string | null>(null)
+  const selectedId = computed(() => selectedIds.value[0] ?? null)
   const listRef = ref<HTMLElement | null>(null)
   const formError = ref<string | null>(null)
   const draggingId = ref<string | null>(null)
@@ -249,6 +253,13 @@ export function useTodoView() {
       ? (store.groupStats.value.get(selected.value.id)?.total ?? 0)
       : 0
   )
+  const batchTasks = computed<TodoTask[]>(() =>
+    selectedIds.value.flatMap((id) => {
+      const node = store.nodeById.value.get(id)
+      return node && isTodoTask(node) ? [node] : []
+    })
+  )
+  const batchMode = computed(() => batchTasks.value.length > 1)
 
   const syncLabel = computed(() => {
     if (state.loading) return 'READING LOCAL'
@@ -289,16 +300,29 @@ export function useTodoView() {
     syncDraft(selected.value)
   }
 
+  watch(selectedIds, () => {
+    // Batch edits do not touch the draft; refresh it once the selection shrinks
+    // back to a single Task so the compact panel never shows stale values.
+    if (selectedIds.value.length <= 1) syncDraft(selected.value)
+  })
+
   watch(visibleRows, (rows) => {
-    const id = selectedId.value
-    if (!id) return
-    if (rows.some((row) => row.node.id === id)) return
-    // Completing a task while an OPEN filter is active removes the row from the
-    // list. Keep the selection so the read-only completed card stays visible
-    // until the user selects something else or the node is gone.
-    const node = store.nodeById.value.get(id)
-    if (node && isTodoTask(node) && node.status === 'done') return
-    selectedId.value = null
+    if (selectedIds.value.length === 0) return
+    const visible = new Set(rows.map((row) => row.node.id))
+    const next = selectedIds.value.filter((id) => visible.has(id))
+    if (next.length === selectedIds.value.length) return
+    // Completing the only selected task while an OPEN filter is active removes
+    // the row from the list. Keep the single selection so the read-only card
+    // stays visible; a batch must only contain visible rows.
+    if (next.length === 0 && selectedIds.value.length === 1) {
+      const node = store.nodeById.value.get(selectedIds.value[0])
+      if (node && isTodoTask(node) && node.status === 'done') return
+    }
+    selectedIds.value = next
+    if (next.length === 0) selectionAnchorId.value = null
+    else if (!selectionAnchorId.value || !next.includes(selectionAnchorId.value)) {
+      selectionAnchorId.value = next[0]
+    }
   })
 
   watch(
@@ -313,7 +337,7 @@ export function useTodoView() {
   watch(
     () => store.state.activeProjectId,
     () => {
-      selectedId.value = null
+      clearSelection()
       formError.value = null
     }
   )
@@ -349,7 +373,7 @@ export function useTodoView() {
     if (project.archivedAt) store.setArchivedView(true)
     else store.setArchivedView(false)
     if (!store.setActiveProject(id)) return false
-    selectedId.value = null
+    clearSelection()
     return true
   }
 
@@ -362,6 +386,8 @@ export function useTodoView() {
     const node = store.nodeById.value.get(id)
     if (!node) return false
     if (!focusProject(node.projectId)) return false
+    // A jump must reveal the target even when its TaskGroup is collapsed.
+    store.expandAllGroups()
     await nextTick()
     selectNode(id)
     if (!visibleRows.value.some((row) => row.node.id === id)) resetView()
@@ -391,12 +417,71 @@ export function useTodoView() {
     focusProject(targetId)
     completedOn.value = date
     store.updateFilter({ status: 'all', priority: 'all', query: '', tags: [], tagMatch: 'any' })
-    selectedId.value = null
+    clearSelection()
     return true
   }
 
   function selectNode(id: string): void {
-    selectedId.value = id
+    selectedIds.value = [id]
+    selectionAnchorId.value = id
+  }
+
+  function clearSelection(): void {
+    selectedIds.value = []
+    selectionAnchorId.value = null
+  }
+
+  /**
+   * Row click rules: plain = one Task, Shift = contiguous visible Task range from
+   * the anchor (direction independent), Ctrl / Cmd = add or remove. Groups stay
+   * single-selection because they are structure, not batchable work.
+   */
+  function selectRow(row: TodoRow, event: MouseEvent): void {
+    if (isTodoGroup(row.node)) {
+      selectNode(row.node.id)
+      toggleGroup(row.node.id)
+      return
+    }
+
+    const id = row.node.id
+    if (event.shiftKey) {
+      const taskIds = visibleRows.value
+        .filter((candidate) => isTodoTask(candidate.node))
+        .map((candidate) => candidate.node.id)
+      const anchor = selectionAnchorId.value
+      if (anchor && taskIds.includes(anchor)) {
+        selectedIds.value = todoRangeSelection(taskIds, anchor, id)
+        return
+      }
+    }
+
+    if (event.ctrlKey || event.metaKey) {
+      if (selectedIds.value.includes(id)) {
+        const next = selectedIds.value.filter((selected) => selected !== id)
+        selectedIds.value = next
+        if (next.length === 0) selectionAnchorId.value = null
+        else if (selectionAnchorId.value === id) selectionAnchorId.value = next[0]
+        return
+      }
+      const onlySelection = selectedIds.value[0]
+      const onlyNode = onlySelection ? store.nodeById.value.get(onlySelection) : null
+      selectedIds.value =
+        selectedIds.value.length === 1 && onlyNode && isTodoGroup(onlyNode)
+          ? [id]
+          : [...selectedIds.value, id]
+      selectionAnchorId.value = id
+      return
+    }
+
+    selectNode(id)
+  }
+
+  /** Batch delete keeps the existing recycle-bin / Undo contract. */
+  function deleteSelectedTasks(): number {
+    if (batchTasks.value.length === 0) return 0
+    const removed = store.removeTasks(batchTasks.value.map((task) => task.id))
+    if (removed > 0) clearSelection()
+    return removed
   }
 
   function toggleGroup(id: string): void {
@@ -560,7 +645,7 @@ export function useTodoView() {
     if (isTodoTask(node) && !visibleRows.value.some((row) => row.node.id === node.id)) {
       store.resetFilter()
     }
-    selectedId.value = node.id
+    selectNode(node.id)
     void nextTick(() => {
       const row = listRef.value?.querySelector(`[data-node-id="${cssEscape(node.id)}"]`)
       row?.scrollIntoView({ block: 'nearest' })
@@ -720,9 +805,15 @@ export function useTodoView() {
     queryFilterLabel,
     activeFilterCount,
     selectedId,
+    selectedIds,
     selected,
     selectedIsGroup,
     selectedGroupTotal,
+    batchMode,
+    batchTasks,
+    clearSelection,
+    selectRow,
+    deleteSelectedTasks,
     visibleRows,
     draft,
     formError,

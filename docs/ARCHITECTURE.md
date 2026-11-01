@@ -188,7 +188,7 @@ Local layout:
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 24)
+    todos.json             # TODO domain document (schema 25)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
@@ -245,7 +245,7 @@ Workspace bundle:
   "exportedAt": "...",
   "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
   "modules": [
-    { "id": "todos", "schemaVersion": 24, "updatedAt": "...", "data": {} }
+    { "id": "todos", "schemaVersion": 25, "updatedAt": "...", "data": {} }
   ]
 }
 ```
@@ -273,7 +273,7 @@ Module data bundle:
   "appVersion": "0.1.0",
   "exportedAt": "...",
   "workspaceName": "Client Work",
-  "module": { "id": "todos", "schemaVersion": 24, "updatedAt": "...", "data": {} }
+  "module": { "id": "todos", "schemaVersion": 25, "updatedAt": "...", "data": {} }
 }
 ```
 
@@ -392,6 +392,15 @@ Adding a theme now means:
   use a light accent tint + 3px accent left bar + normal dark text; a black
   selected row was rejected because nested labels, notes and badges stayed
   low-contrast.
+- The alert signal is a separate, local variable layer:
+  `--hg-alert: #b13c45` plus `--hg-alert-hover`, `--hg-alert-soft`,
+  `--hg-alert-soft-strong` and `--hg-alert-ink`. It is reserved for abnormal
+  states and must not be mapped into `--danger` (Hangar maps danger to ink so
+  destructive controls stay structural). The KANBAN `OVERDUE` column is the
+  first and currently only consumer: `hangar-ui.css` swaps its black title bar
+  for the alert red while the column well stays white like the other five, so
+  the red signal is limited to the bar. Blue stays the single general accent;
+  red is not a second theme colour.
 - `views/dashboards/HangarDashboard.vue` is the bespoke experience: bay rail,
   spec sheet, real TODO focus/stat data, module telemetry and a `SORTIE` action.
   `components/HangarSchematic.vue` is a low-contrast technical field built only
@@ -568,6 +577,8 @@ Files:
 - today brief: `brief/model.ts`, `brief/snapshot.ts`, `brief/fingerprint.ts`, `brief/prompt.ts`,
   `workers/runtime.ts`, `workers/definitions/todo-ai-helper.ts`
 - today brief presentation: `DashboardTodoBriefWidget.vue`
+- global search: `features/todo/search.ts`, `views/todo/TodoGlobalSearch.vue`
+- batch selection / editing: `features/todo/batch.ts`, `views/todo/TodoBatchPanel.vue`
 - pages: `renderer/src/views/todo/`
 - shared project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`
 - project collection manager: `TodoCollectionModal.vue`
@@ -623,6 +634,9 @@ Data model:
 - `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. The flag has no completion
   semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the
   full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)
+- `markCalendar` is a Task-only boolean (schema 25, default `false`). It has no completion or
+  dependency semantics; `TASK SETTINGS` toggles it, and the Calendar uses `dueDate ?? dueStartDate`
+  to show a tinted cell with up to three marked titles. TaskGroups never carry it
 - `flowX` / `flowY` are optional FLOW canvas coordinates (schema 23). `null` means the view auto-lays
   the node out from dependency depth; dragging a node writes both values without touching `updatedAt`
   or project activity. TaskGroups never carry positions
@@ -633,8 +647,68 @@ Data model:
   (manager), `TodoDependencyPicker.vue` (shared checklist in the manager and NEW TASK modal)
 - `TaskGroup` adds no task fields; it is a container and derives progress from leaf tasks
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root)
+- `TASK SETTINGS` exposes an editable `TASK GROUP` selector for Tasks; applying it calls `moveNode`
+  so the group / project / cycle guards are reused. The selector is Task-only; TaskGroup rows do not
+  open this editor and keep their structural expand / collapse behaviour
 - the renderer builds `childrenByParent` and group progress maps from that list
 - the current project scopes the visible roots, stats and task mutations
+
+Batch selection and operations (schema-free):
+
+- selection state lives in `useTodoView`: `selectedIds` (first id is the single
+  editor's primary Task) plus an `selectionAnchorId`. Group rows stay
+  single-selection and keep their expand / collapse click behaviour.
+- click rules: plain click selects one Task; `Ctrl` / `Cmd` adds or removes;
+  `Shift` selects the contiguous visible Task range between the anchor and the
+  target, regardless of direction. The range includes DONE Tasks because they are
+  still Tasks; the batch panel only appears with two or more selected Tasks.
+- the side panel switches to `TodoBatchPanel.vue` when more than one Task is
+  selected, so the normal `DETAILS` button is absent by construction. It edits:
+  - `PRIORITY` and `DUE`: common values or `MIXED`, applied to every selected
+    OPEN Task
+  - `TAGS`: starts from the common tag intersection and applies an add/remove
+    delta, so tags that are not shared are preserved; SINGLE projects stay
+    single-tag through `setTaskTags`
+  - `DEPENDENCIES`: add one prerequisite to all selected OPEN Tasks, remove a
+    common prerequisite from all, or clear all dependencies. Every write goes
+    through `setTaskDependencies`, so project / cycle / 50-link validation still
+    applies; partial failures raise a global Notice
+  - DONE Tasks can be selected and deleted but their properties remain read-only;
+    an all-DONE selection shows a read-only note
+- `store.removeTasks(ids)` moves the whole selection to the recycle bin as one
+  undoable operation, grouped by Project, with dependency references cleaned up.
+  A multi-Task entry uses the existing `clear-completed` / `BATCH` trash kind.
+- selection shrinks when filters hide rows; a single selected DONE Task hidden by
+  an OPEN filter keeps the old read-only-card behaviour. Project switches clear
+  the selection. The batch operation itself never changes `todos.json` schema 25.
+
+Global search (schema-free):
+
+- the trigger is `views/todo/TodoGlobalSearch.vue`, mounted immediately right of
+  `TodoModeSwitch` in the Business / Sci-Fi Tasks page; Hangar and Ledger reuse
+  the Business page. The modal closes with `Escape`, the overlay, or the close
+  button. It is rendered through `Teleport` and uses the `todo-gsearch__*`
+  class prefix so it cannot collide with the existing EDIT filter input
+  (`.todo-search`)
+- `features/todo/search.ts` owns the pure filter:
+  - `scope: 'all'` includes archived Projects; `scope: 'open'` excludes them
+  - `query` is a case-insensitive title contains-match; notes are not indexed
+  - `status` (`all` / `open` / `done`), `priority` (`all` / `high` / `normal` /
+    `low`) and `tags` / `tagMatch` (`any` / `all`) combine with AND
+  - only Tasks are indexed; TaskGroups never appear as results
+  - results carry the project, archived flag, flattened TaskGroup path and
+    resolved tags, sorted open-first, non-archived-first, then priority, due
+    date and title
+- filters are session state; search never writes `todos.json` and does not
+  change schema 25
+- the right pane is a read-only summary (status, priority, Project / group,
+  dates, tags, notes, link, direct prerequisites). `FOCUS TASK` emits the task
+  id; the page handler calls `focusTask(id)` and switches to EDIT
+- `focusTask` expands collapsed TaskGroups before selecting, switches the rail
+  into the archived view for archived Projects, and calls `resetView()` only
+  when the target would be hidden by the persisted EDIT filter. A DONE task
+  under an OPEN filter (or an OPEN task under DONE) therefore lands on an ALL
+  view; a compatible filter is preserved
 
 LOOP / recurring tasks (schema 18–20):
 
@@ -685,7 +759,7 @@ LOOP / recurring tasks (schema 18–20):
 Today brief (Worker output):
 
 - output document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not
-  part of `todos.json` and does not change TODO schema 24
+  part of `todos.json` and does not change TODO schema 25
 - shape: `schemaVersion`, `content`, `lastGeneratedAt`, `lastFingerprint`; old schema-1 settings /
   documents are intentionally discarded and regenerated
 - `content` carries `headline`, `summary`, bounded `recommendations` / `reminders` (task ids validated
@@ -711,12 +785,21 @@ Today brief (Worker output):
 - generation is app-level, independent of whether Dashboard is open. The main-process
   `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime` executes and reports
   mechanics back. Dashboard only renders the persisted output and falls back to local focus data
-- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Ledger. Business,
-  Sci-Fi and Ledger use the editorial "work daily" layout: masthead, issue line, large headline,
-  standfirst, three-stat strip, `ON THE DESK` lead story and secondary columns. A `ResizeObserver`
-  chooses `full` / `compact` / `narrow` / `tiny` presentation from the actual container box, so
-  wide Business, narrow Sci-Fi, tall Hangar and low Ledger surfaces all read without clipping.
-  Hangar has a dedicated monochrome poster branch (`is-hangar-poster`): `WORKLOG` masthead, black
+- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Ledger. Business and
+  Sci-Fi keep the original top region (masthead, date, headline, summary) and replace the
+  editorial story section with one borderless vertical list: index + title + reason, one item
+  after another with 70% text opacity. The list width is 50% of the panel, so longer text wraps
+  into taller rows. A `ResizeObserver` + `measureFlow()` renders all rows once, measures their
+  heights and keeps only complete title + description groups; when the next group would not fit,
+  it is not rendered and a single `…` label is shown instead. The OVERDUE / DUE TODAY / OPEN
+  metrics are removed entirely from this branch and are not compensated elsewhere. No
+  `ON THE DESK` heading, columns or card outlines are rendered. Up to five recommendations are
+  emitted; the footer stays pinned. A `ResizeObserver`
+  still chooses `full` / `compact` / `narrow` / `tiny`; compact hides task reasons, and every size
+  uses the same complete-group measurement plus ellipsis.
+- Ledger keeps the editorial "work daily" layout unchanged: masthead, issue line, large headline,
+  standfirst, three-stat strip, `ON THE DESK` lead story and secondary columns.
+- Hangar has a dedicated monochrome poster branch (`is-hangar-poster`): `WORKLOG` masthead, black
   bars, `ALPHA` / `BETA` blocks, black `NEXT_ACTION` block with chevrons, task matrix, barcode,
   scanlines, corner marks and watermark. It collapses the deck and secondary block on compact
   surfaces. The host tile remains the KANBAN entry (RouterLink in Business / Sci-Fi, focusable
@@ -942,6 +1025,7 @@ Task dependencies (schema 21):
 - v22 → v23 adds `flowX: null` / `flowY: null` to every existing Task; FLOW auto-lays out nodes that
   have no saved position
 - v23 → v24 adds `fixed: false` to every existing Task; no user-visible migration
+- v24 → v25 adds `markCalendar: false` to every existing Task; TaskGroups are left untouched
 - the data layer only persists prerequisites. Gantt dependency lines and FLOW read this graph without
   changing it
 
@@ -1216,7 +1300,10 @@ FLOW / dependency canvas:
   until zoom is designed; no zoom / minimap is implemented yet
 - viewport memory: `flow-session.ts` keeps one viewport per Project in localStorage
   (`ditto:tasks:flow-viewports`), so switching Project, leaving/re-entering FLOW and restarting the
-  app restore the last pan. It is UI state only and never enters `todos.json`. On first entry, or
+  app restore the last pan. The last FLOW Project id is stored separately
+  (`ditto:tasks:flow-project`); on mount FLOW restores it when it still resolves to an active Project,
+  and pending viewport writes are flushed on unmount / `beforeunload`. Both are UI state only and
+  never enter `todos.json`. On first entry, or
   when the saved viewport contains no visible node (for example after `HIDE FREE`), the view recenters
   the first visible node near the upper-left canvas area (x≈360, y≈120) and saves that viewport;
   this prevents opening onto a blank canvas. `hasVisibleNodeInViewport` checks the filtered node set,
@@ -1315,7 +1402,12 @@ Calendar:
   - `DONE`: `completedDate`
   - a Task can match several metrics on the same day; it still produces one card with multiple tags,
     while each metric count is incremented independently
-- day cell: date number plus START / END / DONE counts; today and selected day have distinct states
+- day cell: date number plus START / END / DONE counts; today and selected day have distinct states.
+  Cells with `markCalendar` Tasks also get an accent tint and a vertical list of up to three Task
+  titles. The mark date is `dueDate ?? dueStartDate`; titles are sorted by priority then title and
+  capped at three. A Task without either date has no Calendar mark
+- `markCalendar` is a Task-only boolean (schema 25, default `false`), toggled in `TASK SETTINGS`; it
+  has no completion or dependency semantics and does not appear on TaskGroups
 - right column: fixed selected-day header and three-metric status, followed by an internally scrolling
   card list. The page itself must not scroll because of card volume.
 - cards: title, notes, Project title, archived marker and metric tags
@@ -1352,8 +1444,9 @@ Kanban / Focus:
   `createNode` resolves that Project, validates the parent Group against it and updates its activity
   timestamp without switching the active Project
 - Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the
-  output is missing or unavailable. Business / Sci-Fi / Ledger use the editorial layout; Hangar uses
-  its own technical-poster branch. The whole surface is a single link to Tasks → KANBAN, with no
+  output is missing or unavailable. Business / Sci-Fi use the sequential borderless list, Ledger
+  keeps the editorial layout and Hangar uses its own technical-poster branch. The whole surface is a single
+  link to Tasks → KANBAN, with no
   nested action. Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` /
   OrbitArt), while Sci-Fi, Hangar and Ledger reuse their existing focus / log slots. The widget's
   tokens are overridden from the host tile via `:deep()`
@@ -1382,7 +1475,7 @@ TODO module contract:
   to an editable state
 - new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable;
   presentational Vue files should not mutate the document
-- persisted data: schema 24 Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`,
+- persisted data: schema 25 Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`,
   `completedDate` and `loopTemplateId`; `filter` at document root (`status`, `priority`, `query`,
   `tags`, `tagMatch`); Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`;
   `collections`; custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`; `trash`
@@ -1718,7 +1811,7 @@ Screenshot harness:
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
-  `workspace.json` manifest, and a schema 24 `todos.json` with three user projects
+  `workspace.json` manifest, and a schema 25 `todos.json` with three user projects
   (two active, one archived), groups, every due-date bucket and a year of
   completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness

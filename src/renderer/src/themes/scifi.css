@@ -167,3 +167,15 @@
   color: var(--accent);
   opacity: 0.7;
 }
+
+/* Light mode's --accent-fill is a pale tint, so a filled primary button needs
+ * the signal red itself to keep white text readable. */
+:root[data-theme='scifi'][data-mode='light'] .todo-gsearch__focus {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+:root[data-theme='scifi'][data-mode='light'] .todo-gsearch__focus:hover {
+  border-color: color-mix(in srgb, var(--accent) 84%, var(--text));
+  background: color-mix(in srgb, var(--accent) 84%, var(--text));
+}

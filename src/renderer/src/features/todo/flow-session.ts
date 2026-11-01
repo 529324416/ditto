@@ -2,6 +2,7 @@ import type { FlowPoint } from './flow'
 
 /** Per-Project FLOW viewport; a UI preference persisted in localStorage. */
 const STORAGE_KEY = 'ditto:tasks:flow-viewports'
+const PROJECT_KEY = 'ditto:tasks:flow-project'
 
 let viewports: Map<string, FlowPoint> | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -55,4 +56,35 @@ export function setTodoFlowViewport(projectId: string, point: FlowPoint): void {
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return
   loadViewports().set(projectId, { x: point.x, y: point.y })
   scheduleSave()
+}
+
+/** Writes pending viewport changes before the window unloads. */
+export function flushTodoFlowViewport(): void {
+  if (!saveTimer) return
+  clearTimeout(saveTimer)
+  saveTimer = null
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(loadViewports())))
+  } catch {
+    // UI preference only.
+  }
+}
+
+/** The last Project browsed in FLOW, restored the next time FLOW opens. */
+export function getTodoFlowProjectId(): string | null {
+  try {
+    const value = localStorage.getItem(PROJECT_KEY)
+    return value && value.length > 0 ? value : null
+  } catch {
+    return null
+  }
+}
+
+export function setTodoFlowProjectId(projectId: string | null): void {
+  try {
+    if (projectId) localStorage.setItem(PROJECT_KEY, projectId)
+    else localStorage.removeItem(PROJECT_KEY)
+  } catch {
+    // UI preference only.
+  }
 }

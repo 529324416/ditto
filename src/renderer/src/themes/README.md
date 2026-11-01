@@ -72,9 +72,12 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   change that single value (and its hover/soft derivatives) to retheme
   selection, focus, primary actions, active filters and key data. Task/group
   selection uses a light accent tint with dark text, never a black row with
-  nested white labels. Visual rules: white armor plates, near-black structural
-  bars, soft multi-layer gray shadows, filleted blunt chamfers and spec-sheet
-  micro labels. Chakra Petch is the closest installed display face.
+  nested white labels. A separate alert layer `--hg-alert` (`#b13c45`) is
+  reserved for abnormal states and is currently used only by the KANBAN
+  `OVERDUE` column; it must not be mapped into `--danger` or used as a second
+  general accent. Visual rules: white armor plates, near-black structural bars,
+  soft multi-layer gray shadows, filleted blunt chamfers and spec-sheet micro
+  labels. Chakra Petch is the closest installed display face.
 - Dashboard surfaces use `HangarPlate.vue`: it measures itself and generates an
   SVG path made of 45° chamfers whose two obtuse vertices are filleted. The path
   is filled white, stroked with a 1px hairline, and carries contact + ambient

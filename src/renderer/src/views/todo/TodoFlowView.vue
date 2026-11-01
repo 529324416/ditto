@@ -21,7 +21,10 @@ import {
 } from '@renderer/features/todo/flow'
 import { todoDependencyBlocker } from '@renderer/features/todo/dependencies'
 import {
+  flushTodoFlowViewport,
+  getTodoFlowProjectId,
   getTodoFlowViewport,
+  setTodoFlowProjectId,
   setTodoFlowViewport
 } from '@renderer/features/todo/flow-session'
 import { buildTodoFlowTimeline } from '@renderer/features/todo/flow-timeline'
@@ -124,6 +127,17 @@ const projectOptions = computed(() =>
 )
 const projectValue = computed(() => project.value?.id ?? '')
 const projectLabel = computed(() => project.value?.title ?? 'NO PROJECT')
+
+// FLOW is reopened independently of EDIT, so remember the Project browsed here.
+// A stale id (deleted / archived / another workspace) is ignored.
+const savedFlowProjectId = getTodoFlowProjectId()
+if (
+  savedFlowProjectId &&
+  savedFlowProjectId !== project.value?.id &&
+  store.activeProjects.value.some((entry) => entry.id === savedFlowProjectId)
+) {
+  store.setActiveProject(savedFlowProjectId)
+}
 
 const tasks = computed<TodoTask[]>(() => {
   if (!project.value) return []
@@ -282,6 +296,7 @@ function ensureProjectViewport(force = false): void {
 watch(
   () => project.value?.id,
   async (id) => {
+    if (id) setTodoFlowProjectId(id)
     overrides.clear()
     selectedTaskId.value = null
     timelineOpen.value = false
@@ -789,14 +804,23 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   nodeMenu.value = null
 }
 
+function flushFlowViewport(): void {
+  const id = project.value?.id
+  if (id) setTodoFlowViewport(id, viewport.value)
+  flushTodoFlowViewport()
+}
+
 onMounted(() => {
   ensureProjectViewport(true)
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
+  window.addEventListener('beforeunload', flushFlowViewport)
 })
 
 onBeforeUnmount(() => {
+  flushFlowViewport()
   pointerCleanup?.()
+  window.removeEventListener('beforeunload', flushFlowViewport)
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   document.removeEventListener('keydown', onDocumentKeydown)
 })

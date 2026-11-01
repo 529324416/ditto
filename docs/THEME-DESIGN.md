@@ -44,7 +44,8 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
 ### Hangar（白色装甲 / 黑色结构）
 
 - 结构色：`#ffffff` 纸面 + `#1a1a21` 墨线；灰面 `--hg-gray-85: #d9d9d9`。
-- 唯一强调色：`--hg-accent: #0066ec`（含 hover / soft / soft-strong）；强调只做状态，不做大面积底色。
+- 通用强调色：`--hg-accent: #0066ec`（含 hover / soft / soft-strong）；强调只做状态，不做大面积底色。
+- 警戒色：`--hg-alert: #b13c45`（含 hover / soft / soft-strong / ink）。只用于异常语义的局部标记，当前仅 KANBAN 的 `OVERDUE` 列：只把标题条改为警戒红，列体保持与其它列一致的白色，其余五列仍是黑标题条。它**不映射到 `--danger`**，也不用于删除、高优先级、选中态等通用语义；蓝色仍是唯一通用强调色，红色不是第二套主题色。
 - 材质规则（2026-10-31 起明确为“无装饰边框 + 软阴影”）：
   - 面板：白纸面 + **6px** 圆角 + `--hg-shadow-panel` 软阴影，**不画 1px 外框**；面板之间的层级靠阴影和留白，不靠 outline。
   - 标题条：黑底 `--hg-ink` + 白字；Modal / 面板头部优先用这个结构。
@@ -57,6 +58,7 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
   - 只用 token 后仍是 1px 黑框、0 圆角、无阴影 —— 这是 Business 的骨架，不是 Hangar。
   - 给新面板/新控件加 1px `--hg-hair` 外框；Hangar 的面板与控件应以“白底 + 软阴影”成形。只有结构分隔线、头像/复选框、标签 chip 这类小语义元素可以保留线。
   - 用 `--success` / `--danger` 表达绿 / 红：Hangar 把这两个 token 映射成墨色，健康箭头之类必须改用 `--health-high` / `--health-low`。
+  - 把 `--hg-alert` 当第二强调色铺开：它只承担警戒 / 异常信号，新增用法前先确认语义确实是“需要被注意的异常”。
   - 把蓝色用于大面积背景，或把黑色结构条误当普通边框。
   - 面向菜单的容器被 `overflow: hidden` 裁掉锚定弹层。
 - 覆盖位置：`themes/hangar.css`（token / chrome）、`themes/hangar-ui.css`（Tasks 与共享组件）、`themes/hangar-pages.css`（Library / Settings）。
@@ -101,14 +103,16 @@ Hangar 与 Ledger 不是“换色”，而是另一套材质系统：新视图�
 | Dashboard | 共享 | 专属 | 专属 | 专属 |
 | Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | 专属 chrome |
 | Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | 专属 chrome |
-| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business | `ledger-ui.css` 覆盖 Business |
+| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business；KANBAN `OVERDUE` 列使用 `--hg-alert` 警戒红；CALENDAR `markCalendar` 使用 accent tint + 标题列表 | `ledger-ui.css` 覆盖 Business；CALENDAR 标记使用酒红 tint |
 | Tasks FLOW（自由平移画布 / 节点 / 连线 / 浮动面板 / LINE / SNAP / HIDE FREE / 节点删除菜单） | 共享 | 专属 | `hangar-ui.css` + HangarPlate Path 节点（无 Header、无滚动条） | `ledger-ui.css` 覆盖 Business 节点 / 画布 / 控件 |
 | Tasks FLOW 浮动属性栏（标题 / 优先级 / 日期 / tags / 依赖 / COMPLETE / fixed） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色 COMPLETE / fixed | 灰面 + 酒红 COMPLETE / fixed |
 | Tasks FLOW 里程碑时间线（右上浮动面板 / 完成态 / 组标题） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色完成节点 | 灰面 + 酒红完成节点 |
+| Tasks Global Search（触发按钮 / Modal / 筛选 / 结果列表 / 详情卡 / Focus） | 共享 | 专属 | `hangar-ui.css`（黑标题条 / 白纸面 / 蓝选中与蓝 Focus） | `ledger-ui.css`（灰面 / 无框结果 / 酒红 Focus / bracket tags） |
+| Tasks Batch Selection（多选行 / 批量面板 / 属性 / tags / dependencies / delete） | 共享 | 专属 | `hangar-ui.css`（黑头条 / 白纸面 / 蓝色选中 / 墨色删除） | `ledger-ui.css`（灰面 18px / 9px 控件 / 酒红删除 / bracket tags） |
 | Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `ledger-ui.css`（灰面 18px / 红信号） |
 | Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `ledger-ui.css` |
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `ledger-ui.css`（灰面 18–20px / 9px 控件 / 红色信号） |
-| Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `ledger-ui.css`（灰面 / 9px 控件 / 红色信号） |
+| Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `ledger-ui.css`（灰面 / 9px 控件 / 红色信号） |
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | 共享 token，未逐项定制 |
 | Module Shell | 共享 | 专属 | 共享 token | 共享 token |
 | WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | 共享 token + 少量 chrome 修正 |

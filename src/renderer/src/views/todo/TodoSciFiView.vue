@@ -27,9 +27,11 @@ import { useTodoCompletionHeatmap } from '@renderer/features/todo/useTodoHeatmap
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoHealth } from '@renderer/features/todo/health/store'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
+import TodoBatchPanel from './TodoBatchPanel.vue'
 import TodoDateFocusBanner from './TodoDateFocusBanner.vue'
 import TodoFilterSelect from './TodoFilterSelect.vue'
 import TodoFlowView from './TodoFlowView.vue'
+import TodoGlobalSearch from './TodoGlobalSearch.vue'
 import TodoGanttView from './TodoGanttView.vue'
 import TodoCalendarView from './TodoCalendarView.vue'
 import TodoCompletedTaskCard from './TodoCompletedTaskCard.vue'
@@ -74,7 +76,12 @@ const {
   priorityFilterLabel,
   queryFilterLabel,
   activeFilterCount,
-  selectedId,
+  selectedIds,
+  batchMode,
+  batchTasks,
+  clearSelection,
+  selectRow,
+  deleteSelectedTasks,
   selected,
   selectedIsGroup,
   selectedGroupTotal,
@@ -90,7 +97,6 @@ const {
   focusProject,
   focusTask,
   focusCompletedDay,
-  selectNode,
   toggleGroup,
   draggingId,
   draggingIsNested,
@@ -197,11 +203,6 @@ function createFromModal(input: NewTodoInput): void {
   if (createNode(input)) modalOpen.value = false
 }
 
-function handleRowClick(row: TodoRow): void {
-  selectNode(row.node.id)
-  if (isTodoGroup(row.node)) toggleGroup(row.node.id)
-}
-
 function taskDone(row: TodoRow): boolean {
   return row.node.type === 'task' && row.node.status === 'done'
 }
@@ -290,6 +291,7 @@ function openCompletedDay(date: string): void {
       <span>DITTO / NODE 01 / TASK MATRIX</span>
       <div class="tsf-top__actions">
         <TodoModeSwitch variant="scifi" />
+        <TodoGlobalSearch variant="scifi" @focus="openTaskFromMode" />
         <span class="tsf-sync" :class="{ 'is-error': state.error }"><i /> {{ syncLabel }}</span>
       </div>
     </div>
@@ -465,7 +467,7 @@ function openCompletedDay(date: string): void {
                 'is-group': isTodoGroup(row.node),
                 'is-done': taskDone(row),
                 'is-nested': row.depth > 0,
-                'is-selected': selectedId === row.node.id,
+                'is-selected': selectedIds.includes(row.node.id),
                 'is-dragging': draggingId === row.node.id,
                 'is-drop-before': dropTarget?.id === row.node.id && dropTarget.mode === 'before',
                 'is-drop-after': dropTarget?.id === row.node.id && dropTarget.mode === 'after',
@@ -473,7 +475,7 @@ function openCompletedDay(date: string): void {
               }"
               :style="{ '--depth': row.depth }"
               :draggable="!activeProjectArchived"
-              @click="handleRowClick(row)"
+              @click="selectRow(row, $event)"
               @dragstart="startDrag($event, row.node.id)"
               @dragend="endDrag"
               @dragover="dragOverRow($event, row)"
@@ -627,7 +629,16 @@ function openCompletedDay(date: string): void {
       </main>
 
       <aside class="tsf-side">
-        <section v-if="selected" class="tsf-panel tsf-editor">
+        <TodoBatchPanel
+          v-if="batchMode"
+          :tasks="batchTasks"
+          variant="scifi"
+          :archived="activeProjectArchived"
+          @clear="clearSelection"
+          @delete="deleteSelectedTasks"
+        />
+
+        <section v-else-if="selected" class="tsf-panel tsf-editor">
           <div class="tsf-panel__head">
             <span>{{ selectedIsGroup ? 'GROUP NODE / EDIT' : 'TASK NODE / EDIT' }}</span>
             <span class="tsf-panel__head-actions">

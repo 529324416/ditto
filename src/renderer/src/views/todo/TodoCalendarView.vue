@@ -77,7 +77,9 @@ function tagLabel(tag: CalendarTag): string {
             :class="{
               'is-outside': !day.inMonth,
               'is-today': day.isToday,
-              'is-selected': day.isSelected
+              'is-selected': day.isSelected,
+              'has-marks': day.markedTasks.length > 0,
+              'has-many-marks': day.markedTasks.length > 1
             }"
             :disabled="!day.inMonth"
             :aria-label="
@@ -88,6 +90,16 @@ function tagLabel(tag: CalendarTag): string {
             @click="selectDate(day.date)"
           >
             <span class="calendar-day__number">{{ day.day }}</span>
+            <span v-if="day.markedTasks.length" class="calendar-day__marks">
+              <span
+                v-for="task in day.markedTasks"
+                :key="task.id"
+                class="calendar-day__mark"
+                :title="task.title"
+              >
+                {{ task.title }}
+              </span>
+            </span>
             <span v-if="day.inMonth" class="calendar-day__stats">
               <span class="is-start"><em>START</em><strong>{{ day.startCount }}</strong></span>
               <span class="is-end"><em>END</em><strong>{{ day.endCount }}</strong></span>
@@ -413,6 +425,33 @@ function tagLabel(tag: CalendarTag): string {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.calendar-day.has-marks {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+.calendar-day.has-marks.is-today {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+.calendar-day.has-marks.is-selected {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+/* Two or three titles need the whole cell; the selected-day panel still shows
+ * the START / END / DONE counts. */
+.calendar-day.has-many-marks {
+  gap: 3px;
+  padding: 6px;
+}
+
+.calendar-day.has-many-marks .calendar-day__stats {
+  display: none;
+}
+
+.calendar-day.has-many-marks .calendar-day__mark {
+  font-size: 7.5px;
+}
+
 .calendar-day__number {
   color: var(--text-soft);
   font-family: var(--font-body);
@@ -429,6 +468,54 @@ function tagLabel(tag: CalendarTag): string {
 .calendar-day.is-selected .calendar-day__number {
   color: var(--text);
   font-weight: 700;
+}
+
+.calendar-day__marks {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.calendar-day__mark {
+  display: block;
+  overflow: hidden;
+  padding-left: 5px;
+  border-left: 2px solid var(--accent);
+  color: var(--text-soft);
+  font-size: 8px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-day.is-today .calendar-day__mark {
+  color: var(--text);
+}
+
+/* Compact windows: the marked titles are the point of the cell, so drop the
+ * START / END / DONE strip on marked days and give the titles the height. */
+@media (max-height: 840px) {
+  .calendar-day.has-marks {
+    gap: 2px;
+    padding: 5px 6px;
+  }
+
+  .calendar-day.has-marks .calendar-day__number {
+    font-size: 16px;
+  }
+
+  .calendar-day.has-marks .calendar-day__stats {
+    display: none;
+  }
+
+  .calendar-day__mark {
+    font-size: 7px;
+    line-height: 1.2;
+  }
 }
 
 .calendar-day__stats {
