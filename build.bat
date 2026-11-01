@@ -89,23 +89,22 @@ if errorlevel 8 (
   goto :fail
 )
 
-rem A launcher that avoids the Electron-as-Node trap: some terminals export
-rem ELECTRON_RUN_AS_NODE=1, which makes Ditto.exe exit silently.
+rem Default launcher: compatibility mode. This machine's Chromium sandbox can
+rem reject the packaged runtime before the window exists; --no-sandbox plus a
+rem local profile is the reliable path. Standard mode remains available.
+(
+  echo @echo off
+  echo set "ELECTRON_RUN_AS_NODE="
+  echo cd /d "%%~dp0"
+  echo start "" "Ditto.exe" --no-sandbox --disable-gpu --user-data-dir="%%~dp0data"
+) > "%OUT_DIR%\Start Ditto.bat"
+
 (
   echo @echo off
   echo set "ELECTRON_RUN_AS_NODE="
   echo cd /d "%%~dp0"
   echo start "" "Ditto.exe"
-) > "%OUT_DIR%\Start Ditto.bat"
-
-rem Optional fully portable profile: keeps settings / workspace registry in
-rem .\data next to the exe instead of %APPDATA%\Ditto.
-(
-  echo @echo off
-  echo set "ELECTRON_RUN_AS_NODE="
-  echo cd /d "%%~dp0"
-  echo start "" "Ditto.exe" --user-data-dir="%%~dp0data"
-) > "%OUT_DIR%\Start Ditto (portable data).bat"
+) > "%OUT_DIR%\Start Ditto (standard).bat"
 
 rmdir /s /q "%TMP_OUT%"
 
@@ -114,8 +113,8 @@ echo ============================================================
 echo  Portable build ready
 echo    Folder : "%OUT_DIR%"
 echo    Entry  : "%OUT_DIR%\Ditto.exe"
-echo    Launch : "%OUT_DIR%\Start Ditto.bat" (clears ELECTRON_RUN_AS_NODE)
-echo    Portable data: "%OUT_DIR%\Start Ditto (portable data).bat"
+echo    Launch : "%OUT_DIR%\Start Ditto.bat" (recommended, compatibility mode)
+echo    Standard: "%OUT_DIR%\Start Ditto (standard).bat"
 echo  Zip this folder as-is to distribute it. No installer needed.
 echo ============================================================
 endlocal

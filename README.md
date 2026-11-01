@@ -709,12 +709,13 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 
 - 构建命令：在项目根目录运行 `build.bat`（或在终端执行 `cmd /c build.bat`）
 - 默认输出：`dist/`，入口是 `dist/Ditto.exe`；目录里已经包含 Electron 运行时、`resources/app.asar` 与全部 DLL / locale
-- `dist/Start Ditto.bat` 是排障入口：它会先清掉 `ELECTRON_RUN_AS_NODE`，再启动 `Ditto.exe`。某些开发终端（包括 DSH 会话）会导出这个变量，此时直接运行 Electron 会退化成 Node 并静默退出
-- `dist/Start Ditto (portable data).bat` 使用 `--user-data-dir=".\data"`，把配置、Workspace registry 与窗口状态放进便携包自己的 `data/` 目录；用于完全便携分发，或原 `%APPDATA%/Ditto` 被锁文件 / 权限污染时排查
-- 整个 `dist` 文件夹直接压缩即可分发；解压后双击 `Ditto.exe` 运行，不写注册表、不创建快捷方式
+- `dist/Start Ditto.bat` 是推荐入口：清空 `ELECTRON_RUN_AS_NODE`，使用兼容模式 `--no-sandbox --disable-gpu --user-data-dir=".\data"` 启动。当前机器上 Chromium sandbox 会在窗口创建前拒绝打包运行时，普通 `Ditto.exe` 可能静默退出
+- `dist/Start Ditto (standard).bat` 保留标准启动（Chromium sandbox 开启、数据写入 `%APPDATA%/Ditto`）；在 sandbox 正常的环境中优先使用它
+- 兼容模式使用包内 `data/` 保存配置、Workspace registry 与窗口状态，属于完全便携数据；替换程序文件夹不会删除这些数据
+- 整个 `dist` 文件夹直接压缩即可分发；解压后双击 `Start Ditto.bat` 或 `Ditto.exe`，不写注册表、不创建快捷方式
 - 修改 `build.bat` 顶部的 `OUT_DIR` 可以改默认输出位置；也支持一次性覆盖：`build.bat "D:\Builds\Ditto"`
 - `build.bat` 依次执行 `typecheck` → `electron-vite build` → `electron-builder --win x64 --dir`，不会调用 NSIS
-- 免安装版仍然把配置、Workspace registry 与窗口状态写入 `%APPDATA%/Ditto`；替换程序文件夹不会删除这些数据。需要完全便携时使用 `Start Ditto (portable data).bat`，数据会落在包内 `data/`
+- 标准启动仍然把配置、Workspace registry 与窗口状态写入 `%APPDATA%/Ditto`；兼容模式写入包内 `data/`。替换程序文件夹不会删除这些数据
 - 启动排障：主进程会把启动事实与错误追加到 `%APPDATA%/Ditto/startup.log`；若窗口在 8 秒内仍未 ready，会强制显示窗口而不是一直藏在托盘里。如果双击没有反应，先看这个日志
 
 ### 安装版 / NSIS
