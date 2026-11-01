@@ -43,7 +43,6 @@ const settingsPage = computed(() => themePage(state.themeId, 'settings'))
 const fontLabel = computed(() => {
   if (state.themeId === 'scifi') return 'DISPLAY / MICHROMA'
   if (state.themeId === 'hangar') return 'DISPLAY / CHAKRA PETCH'
-  if (state.themeId === 'ledger') return 'DISPLAY / SPACE GROTESK + IBM PLEX MONO'
   return 'DISPLAY / SPACE GROTESK'
 })
 
@@ -110,9 +109,9 @@ function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
         </div>
         <h1>设置与外观<span>SETTINGS</span></h1>
         <p>
-          当前开放 Business、Sci-Fi、实验性的 Hangar 与全新的 Ledger 四套体验。其他主题作为代码
+          当前开放 Business、Sci-Fi 与实验性的 Hangar 三套体验。其他主题作为代码
           检查点保留，不进入切换器与设置页。Sci-Fi 提供 Dark / Light 反色，Hangar 是亮色单模式
-          皮肤，Ledger 是暗色单模式的文字与间距驱动界面。
+          皮肤。
         </p>
       </div>
       <div class="page-stats">
@@ -724,42 +723,6 @@ h1 span {
     var(--p-bg);
 }
 
-.mode-canvas--ledger-light,
-.mode-canvas--ledger-dark {
-  --p-bg: #16171c;
-  --p-surface: #3e3b44;
-  --p-line: #3e3b44;
-  --p-soft: #1d1e24;
-  --p-text: #fffde3;
-  --p-accent: #fffde3;
-  --p-warm: #3e3b44;
-  background: #16171c;
-}
-
-.mode-canvas--ledger-light .canvas-hero,
-.mode-canvas--ledger-dark .canvas-hero {
-  background: #fffde3;
-  color: #16171c;
-  box-shadow: inset 0 -3px 0 #b13c45;
-}
-
-.mode-canvas--ledger-light .canvas-line,
-.mode-canvas--ledger-dark .canvas-line {
-  background: #b13c45;
-  opacity: 0.75;
-}
-
-.mode-canvas--ledger-light .canvas-block,
-.mode-canvas--ledger-dark .canvas-block {
-  border: 0;
-  border-radius: 3px;
-}
-
-.mode-canvas--ledger-light .canvas-warm,
-.mode-canvas--ledger-dark .canvas-warm {
-  border-radius: 3px;
-}
-
 .mode-card.is-disabled .mode-canvas {
   filter: grayscale(0.7) brightness(0.55);
   opacity: 0.52;
@@ -1126,27 +1089,6 @@ h1 span {
 
 .slot__swatch--hangar i:nth-child(4) {
   background: #ffffff;
-}
-
-.slot__swatch--ledger {
-  background: #16171c;
-  border-color: #3e3b44;
-}
-
-.slot__swatch--ledger i {
-  background: #3e3b44;
-}
-
-.slot__swatch--ledger i:nth-child(2) {
-  background: #b13c45;
-}
-
-.slot__swatch--ledger i:nth-child(3) {
-  background: #fffde3;
-}
-
-.slot__swatch--ledger i:nth-child(4) {
-  background: #1d1e24;
 }
 
 .slot__copy {

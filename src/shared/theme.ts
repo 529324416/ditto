@@ -6,8 +6,7 @@ export const THEME_IDS = [
   'thermal',
   'glass',
   'scifi',
-  'hangar',
-  'ledger'
+  'hangar'
 ] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
@@ -96,14 +95,6 @@ export const THEMES: readonly ThemeDefinition[] = [
     status: HANGAR_THEME_ENABLED ? 'available' : 'reserved',
     modes: ['light'],
     generation: 3
-  },
-  {
-    id: 'ledger',
-    label: 'Ledger',
-    caption: 'Mono / Briefing',
-    status: 'available',
-    modes: ['dark'],
-    generation: 4
   }
 ]
 

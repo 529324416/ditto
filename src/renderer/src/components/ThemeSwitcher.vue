@@ -602,32 +602,6 @@ onBeforeUnmount(() => {
   );
 }
 
-.theme-preview--ledger {
-  background: #16171c;
-  border-color: rgb(255 253 227 / 14%);
-}
-
-.theme-preview--ledger .theme-preview__rail {
-  background: #b13c45;
-  border-color: #b13c45;
-}
-
-.theme-preview--ledger .theme-preview__block--a {
-  height: 15px;
-  background: #fffde3;
-}
-
-.theme-preview--ledger .theme-preview__block--b {
-  top: 9px;
-  height: 6px;
-  background: #3e3b44;
-}
-
-.theme-preview--ledger .theme-preview__line {
-  border-color: rgb(62 59 68 / 90%);
-  border-radius: 2px;
-}
-
 .theme-row__copy {
   display: flex;
   flex: 1;

@@ -6,14 +6,13 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Four themes are available in the UI:
+Three themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
 | Business | Default | Dark / Light | Dashboard + shared Library / Settings / Module Shell |
 | Sci-Fi | Reference | Dark / Light | Dashboard + dedicated Library / Settings / Module Shell |
 | Hangar | Experimental | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and Hangar Library / Settings surfaces; Module Shell uses the shared page |
-| Ledger | New | Dark | Dedicated Dashboard; themed HeaderBar and full Tasks workflow; shared Library / Settings / Module Shell under base tokens |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -57,29 +56,7 @@ experiment added later in the same generation slot.
   angular display substitute; Space Grotesk for body and IBM Plex Mono for
   spec labels. Light-only, no dark inversion.
 
-## Generation 04 / Type-led
-
-Ledger is the first dark-only, type-led theme. It deliberately removes the
-panel-outline system used by prior generations: order comes from display type,
-monospace metadata, whitespace and 1px rules; only controls keep borders.
-
-| Theme | Palette | What was integrated |
-| --- | --- | --- |
-| Ledger | Background `#16171c`, quiet text / panel `#3e3b44`, text `#fffde3`, signal `#b13c45` | Dedicated Dashboard (completion %, 7-day bars, task log, portfolio, workspace/system report); themed HeaderBar, Settings / Library shared surfaces and the full Tasks workflow plus its modals. Only a few heavy modules use a `#3e3b44`-derived grey rounded panel. Tags become bracketed mono text so their data colours cannot add a fifth tone. |
-
-- Typography: Space Grotesk for display and body, IBM Plex Mono for indexes,
-  labels, dates, the system report and control text.
-- Dark-only: `sanitizeSettings` resolves a light request to dark; the switcher
-  shows a locked LIGHT card and `DARK ONLY` status copy.
-- The Dashboard grid fits 1440×920; below 880px height it switches to fixed
-  rows and scrolls, so the 1120×720 layout never overlaps its footer.
-- Screenshots: `docs/screenshots/dashboard-ledger.png`,
-  `todo-ledger.png`, `tasks-kanban-ledger.png`, `tasks-stats-ledger.png`,
-  `tasks-gantt-ledger.png`, `tasks-calendar-ledger.png`,
-  `settings-ledger.png`, `theme-switcher-ledger.png`,
-  `task-modal-ledger.png`, `task-selected-ledger.png`.
-
-Screenshots:
+## Screenshots
 
 - Dashboard: `docs/screenshots/dashboard-scifi.png` / `dashboard-scifi-light.png`
 - Library: `docs/screenshots/module-library-scifi.png` / `module-library-scifi-light.png`
@@ -100,6 +77,14 @@ Hangar screenshots:
 - Library, Settings and Module Shell use host-level theme checks and mount
   `src/renderer/src/views/scifi/*` components.
 - Shared data, router, stores and IPC remain common; only composition is duplicated.
+
+## Generation 04 / Retired
+
+The first generation-4 theme, Ledger, was removed before the next theme was
+added. It was a dark-only, type-led experiment: composition from display type,
+monospace metadata, whitespace and 1px rules, with borders reserved for controls.
+Its registry entry, CSS, Dashboard and Tasks overrides are no longer in the
+repository; a stored `ledger` selection falls back to Business.
 
 ## Design rules learned
 
@@ -148,23 +133,21 @@ Hangar screenshots:
    on flat gray pads, and keep external bands clear of panel shadows.
 16. A theme can be strong without any outline language. Let type scale, mono
    metadata, whitespace and 1px rules define regions, reserve a grey rounded
-   panel for modules that need weight, and keep borders for controls. This was
-   the design constraint for Ledger and is a useful counterweight to the
-   plate/chamfer approach.
+   panel for modules that need weight, and keep borders for controls. The
+   retired Ledger theme was built on this constraint and remains a useful
+   counterweight to the plate/chamfer approach.
 
 ## Known boundaries
 
-- Business, Sci-Fi, Hangar and Ledger are exposed and imported; Hangar is gated
+- Business, Sci-Fi and Hangar are exposed and imported; Hangar is gated
   by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all four themes; Hangar and
-  Ledger reuse the Business page, and the other module shells remain placeholders.
+- Tasks is now a real feature module shared by all three themes; Hangar reuses
+  the Business page, and the other module shells remain placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
   `hangar-pages.css` (no forked page components); Module Shell still uses the
   shared layout.
-- Sci-Fi, Hangar and Ledger are integrations of a reference / brief, not 1:1
+- Sci-Fi and Hangar are integrations of a reference / brief, not 1:1
   copies of one image. Hangar deliberately avoids a literal object: its art is
-  an abstract armored-plate assembly diagram, not a suit or character. Ledger
-  derives its own brief rather than reproducing the reference's boot log or
-  financial table data.
+  an abstract armored-plate assembly diagram, not a suit or character.

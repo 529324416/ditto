@@ -19,7 +19,6 @@ theme-specific composition at the route level; shared data and state stay common
 | 02 | `glass` | reserved | dark | dashboard only |
 | 03 | `scifi` | available / reference | dark / light | Dashboard + Library + Settings + Module Shell |
 | 03 | `hangar` | available / experimental | light | Dashboard + themed HeaderBar + full Tasks workflow + Hangar Library / Settings surfaces; Module Shell uses the shared page |
-| 04 | `ledger` | available / dark-only | dark | Dashboard + themed HeaderBar + full Tasks workflow; shared Library / Settings / Module Shell under base tokens |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -128,29 +127,11 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   and About card, four-up theme slots, and Hangar control styling for Workspace
   Data / Cloud Sync. Module Shell remains on the shared page.
 
-## Ledger
-
-- Dark-only `generation: 4` theme. Palette: background `#16171c`, quiet
-  text / panel `#3e3b44`, text `#fffde3`, signal `#b13c45`. No fifth colour and
-  no gradients.
-- `ledger.css` owns the semantic block, `--ld-*` material tokens, HeaderBar /
-  StatusBar and shared Settings / Library overrides. `ledger-ui.css` extends the
-  type-led surface to the full Business Tasks workflow, modals and popovers.
-- Rules: no panel outlines; only buttons / inputs carry a 1px border. `#3e3b44`
-  rounded panels are reserved for modules that need weight (Dashboard profile,
-  project rail, task list, detail panels). Tags are rendered as bracketed mono
-  text so tag data colours never introduce a fifth palette.
-- `views/dashboards/LedgerDashboard.vue`: real completion %, 7-day bars, active
-  project's open tasks, Project portfolio, Workspace / Trash metadata and a
-  code-style system report. The dot matrix is the only large decorative layer.
-- `scripts/qa/capture.mjs` supports `--theme=ledger` (default dark) and
-  `--width` / `--height` for minimum-window captures.
-
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generation 4 is currently the newest slot and
-   is labelled `LATEST` in the switcher.
+   state to `src/shared/theme.ts`. Generation 4 is the next free slot and is
+   labelled `LATEST` in the switcher.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file.

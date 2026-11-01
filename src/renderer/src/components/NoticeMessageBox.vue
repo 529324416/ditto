@@ -233,10 +233,6 @@ const role = computed(() => (active.value?.level === 'error' ? 'alert' : 'status
   border-left-color: var(--notice-tone);
 }
 
-:global([data-theme='ledger']) .notice-box {
-  border-color: color-mix(in srgb, var(--line-strong) 50%, var(--notice-tone) 50%);
-}
-
 :global([data-theme='scifi']) .notice-box__title {
   letter-spacing: 0.04em;
 }

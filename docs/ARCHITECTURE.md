@@ -9,18 +9,16 @@ added a stateless AI provider tool layer and its console. Stage 6 adds the first
 AI consumer: a TODO-owned today brief. Stage 7 turns that consumer into the first
 Worker and adds WorkerHub: a main-process scheduler plus an app-level renderer
 runtime for implicit background services. Stage 7 also completes the base Notice
-util/MessageBox and its four-theme presentation.
+util/MessageBox and its three-theme presentation.
 
 ## Active surface
 
-Four theme experiences are exposed:
+Three theme experiences are exposed:
 
 - Business — default; shared Library / Settings / Module Shell, plus its TODO page.
 - Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
 - Hangar — experimental light-only Dashboard, Library / Settings surfaces,
   Module Shell fallback, and the Business TODO page under Hangar tokens.
-- Ledger — dark-only type-led Dashboard, shared Library / Settings / Module
-  Shell, and the Business TODO page under Ledger tokens.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
@@ -71,7 +69,7 @@ Window state:
 - theme contract: the box uses semantic tokens only — `surface-raised`, `line-strong`, `text`,
   `accent` / `success` / `warm` / `danger`, `radius-card`, `shadow-popover`, and the display / body /
   mono font stack. Business gets sharp corners, SciFi gets its square HUD surface, Hangar gets its
-  white plate + hairline, Ledger gets the 18px panel radius; there are only tiny per-theme border /
+  white plate + hairline; there are only tiny per-theme border /
   letter-spacing corrections. The Notice is never persisted or exported
 
 ## Layers
@@ -148,7 +146,7 @@ Rules:
 - Main-process tools own filesystem access, path validation and atomic writes.
 - Modules are always workspace-scoped; app settings and appearance stay application-global.
 - UI never receives arbitrary filesystem paths from a feature.
-- Shared theme stores are single instances; Business/Sci-Fi/Hangar/Ledger render the same data.
+- Shared theme stores are single instances; Business/Sci-Fi/Hangar render the same data.
 
 ## Workspace data layer
 
@@ -340,8 +338,8 @@ implementation.
 
 The per-theme material rules, the surface coverage matrix and the mandatory new
 surface checklist live in `docs/THEME-DESIGN.md`. Any UI change must read it and
-run the four-theme gate (`npm run qa:themes`); token correctness alone does not
-mean a Hangar / Ledger surface is finished.
+run the three-theme gate (`npm run qa:themes`); token correctness alone does not
+mean a Hangar surface is finished.
 
 Adding a theme now means:
 
@@ -471,40 +469,13 @@ Adding a theme now means:
   available substitute for the reference's angular stencil display face;
   Michroma remains the technical label face.
 
-### Ledger (dark-only)
+### Ledger (removed)
 
-- `src/shared/theme.ts` registers `ledger` as available with `modes: ['dark']`
-  and `generation: 4`. A requested light mode is sanitized to dark. There is no
-  rollback flag: removing the registry entry plus its files is the rollback.
-- The palette is four values: background `#16171c`, quiet text / panel `#3e3b44`,
-  text `#fffde3`, signal `#b13c45`. `themes/ledger.css` defines the semantic
-  block and `--ld-*` material tokens; `themes/ledger-ui.css` restyles the shared
-  Tasks workflow, modals and popovers. `views/dashboards/LedgerDashboard.vue`
-  is the bespoke Dashboard.
-- The visual rule is composition without wireframes: panels are not outlines.
-  Dashboard sections are separated by large type, mono labels, whitespace and
-  1px rules. Only buttons and inputs carry a 1px border. A few heavy modules
-  (`PROFILE`, project rail, task list, detail panels) use a `#3e3b44`-derived
-  grey surface with an 18px radius.
-- The Dashboard is data-driven: completion percentage and the 7-day bar strip
-  come from `useTodoStore().stats`, the task log is the active project's open
-  tasks, portfolio rows come from `projectStats`, and workspace / trash values
-  come from the workspace and TODO stores. The dot matrix and the code-style
-  system report are decorative or metadata only.
-- Ledger reuses `TodoBusinessView` rather than forking the workflow:
-  `features/index.ts` maps `ledger → TodoBusinessView`. `ledger-ui.css` removes
-  panel outlines, flattens cards, converts tags to bracketed mono text and
-  keeps the red signal for selection, overdue values, primary actions and
-  completed Gantt bars. `TodoTagStrip` colours are intentionally suppressed to
-  avoid a fifth palette.
-- Layout guard: the base Dashboard grid is `flex: 1 1 0` with `minmax(0, fr)`
-  rows so 1440×920 fits without internal scrolling. `@media (max-height: 880px)`
-  switches to fixed rows and lets the page scroll; at 1120×720 the bottom band
-  scrolls instead of overlapping the page footer.
-- The theme switcher preview and the Settings mode canvases / slot swatches add
-  Ledger-specific static previews. `scripts/qa/capture.mjs` accepts `ledger`
-  and uses `.ld-dashboard` / `.todo-biz` as selectors; it also accepts
-  `--width` / `--height` for minimum-window captures.
+Ledger was a dark-only, type-led theme. It was removed in favour of the next
+theme generation; `ledger` is no longer a registered theme id, and its CSS,
+Dashboard and Tasks overrides are no longer part of the repository. A stored
+`ledger` selection falls back to Business through `sanitizeSettings`, and the
+`tests/theme.test.ts` registry test pins that removal.
 
 ## Module registry
 
@@ -545,8 +516,6 @@ the theme's Module Shell or the shared placeholder. Tasks currently provides:
   `themes/hangar-ui.css`; Module Library / Settings use
   `themes/hangar-pages.css` over the shared pages; no third
   copy of the task workflow exists
-- ledger → the Business view again, restyled by `themes/ledger.css` +
-  `themes/ledger-ui.css`; same workflow, different surface contract
 
 All consume `useTodoView()`, which exposes the same shared store and actions.
 
@@ -685,7 +654,7 @@ Batch selection and operations (schema-free):
 Global search (schema-free):
 
 - the trigger is `views/todo/TodoGlobalSearch.vue`, mounted immediately right of
-  `TodoModeSwitch` in the Business / Sci-Fi Tasks page; Hangar and Ledger reuse
+  `TodoModeSwitch` in the Business / Sci-Fi Tasks page; Hangar reuses
   the Business page. The modal closes with `Escape`, the overlay, or the close
   button. It is rendered through `Teleport` and uses the `todo-gsearch__*`
   class prefix so it cannot collide with the existing EDIT filter input
@@ -785,7 +754,7 @@ Today brief (Worker output):
 - generation is app-level, independent of whether Dashboard is open. The main-process
   `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime` executes and reports
   mechanics back. Dashboard only renders the persisted output and falls back to local focus data
-- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar / Ledger. Business and
+- `DashboardTodoBriefWidget.vue` is shared by Business / Sci-Fi / Hangar. Business and
   Sci-Fi keep the original top region (masthead, date, headline, summary) and replace the
   editorial story section with one borderless vertical list: index + title + reason, one item
   after another with 70% text opacity. The list width is 50% of the panel, so longer text wraps
@@ -797,13 +766,11 @@ Today brief (Worker output):
   emitted; the footer stays pinned. A `ResizeObserver`
   still chooses `full` / `compact` / `narrow` / `tiny`; compact hides task reasons, and every size
   uses the same complete-group measurement plus ellipsis.
-- Ledger keeps the editorial "work daily" layout unchanged: masthead, issue line, large headline,
-  standfirst, three-stat strip, `ON THE DESK` lead story and secondary columns.
 - Hangar has a dedicated monochrome poster branch (`is-hangar-poster`): `WORKLOG` masthead, black
   bars, `ALPHA` / `BETA` blocks, black `NEXT_ACTION` block with chevrons, task matrix, barcode,
   scanlines, corner marks and watermark. It collapses the deck and secondary block on compact
   surfaces. The host tile remains the KANBAN entry (RouterLink in Business / Sci-Fi, focusable
-  section in Hangar / Ledger)
+  section in Hangar)
 - workspace switch aborts the active Worker AI call and reloads the output document from the new
   workspace; `tasks-focus` remains registered as a widget but is no longer mounted
 
@@ -1271,7 +1238,7 @@ Gantt:
   - only direct dependencies are drawn; a line is skipped when either endpoint is omitted by the
     current range, ACTUAL mode or Project scope. The data model is project-scoped, so lines never
     cross Projects. The layer is `pointer-events: none`; there is no drag, edit or hit target
-  - line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue, Ledger red); the
+  - line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue); the
     footer shows the visible dependency link count
 - bars are buttons: clicking one emits `openTask(id)`; the Task page selects that Task, switches to
   its Project (archived included) and opens EDIT. Existing filters are kept unless they would hide
@@ -1325,7 +1292,7 @@ FLOW / dependency canvas:
   due date, group path, link marker, input/output counts and `FREE NODE`. Token nodes are fixed
   280×200; ports sit on the left input and right output edges. A milestone node renders the star
   `MILESTONE` badge and gets a theme-specific highlight (Business accent wash, Sci-Fi accent glow,
-  Ledger signal rule, Hangar ink plate)
+  Hangar ink plate)
 - Hangar node exception: `FLOW_HANGAR_NODE_HEIGHT = 150`; the Path plate is 25% flatter, has no CSS
   outer border, 38×9 concave input notch / outward output tab, 6px body gap, and omits notes,
   input/output counts and the footer. The link marker moves into the metadata row. Its fixed height
@@ -1373,13 +1340,13 @@ FLOW / dependency canvas:
   transparent hit path opens a small `REMOVE LINK` menu. Removing a link calls
   `setTaskDependencies(target, deps without source)`; completed targets stay read-only
 - theming:
-  - Business / SciFi / Ledger use a CSS card with token borders, radius, type and ports
+  - Business / SciFi use a CSS card with token borders, radius, type and ports
   - Hangar uses `HangarPlate` with a Path outline: top-left and bottom-right chamfers, top-right and
     bottom-left 6px fillets, a concave rounded input notch on the left and an outward rounded output
     tab on the right. The plate has no CSS card border; the path/shadow is the surface. The plate uses
     `tone="ink"` for milestone nodes; Cut 0 is supported by `HangarPlate` for the normal rounded corners
-  - the canvas grid, floating panel, inspector and controls have explicit Hangar / Ledger overrides in
-    `hangar-ui.css` / `ledger-ui.css`
+  - the canvas grid, floating panel, inspector and controls have explicit Hangar overrides in
+    `hangar-ui.css`
 - FLOW never mutates Task data except creating a Task, writing node coordinates / fixed, or
   linking/removing a dependency; all mutations reuse the existing store actions
 
@@ -1444,11 +1411,11 @@ Kanban / Focus:
   `createNode` resolves that Project, validates the parent Group against it and updates its activity
   timestamp without switching the active Project
 - Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the
-  output is missing or unavailable. Business / Sci-Fi use the sequential borderless list, Ledger
-  keeps the editorial layout and Hangar uses its own technical-poster branch. The whole surface is a single
+  output is missing or unavailable. Business / Sci-Fi use the sequential borderless list and Hangar
+  uses its own technical-poster branch. The whole surface is a single
   link to Tasks → KANBAN, with no
   nested action. Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` /
-  OrbitArt), while Sci-Fi, Hangar and Ledger reuse their existing focus / log slots. The widget's
+  OrbitArt), while Sci-Fi and Hangar reuse their existing focus slots. The widget's
   tokens are overridden from the host tile via `:deep()`
 - the board and Dashboard Today Brief intentionally exclude archived Projects
 
@@ -1821,8 +1788,8 @@ Screenshot harness:
   `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard plus the five
   Tasks modes, pins the viewport to 1440x920, captures PNGs and fails on any
   renderer console error, uncaught exception, or surface that never appears. It
-  accepts `business`, `scifi`, `hangar` and `ledger`; Hangar defaults to `light`,
-  Ledger to `dark`, and they use `.hg-dashboard` / `.ld-dashboard` plus
+  accepts `business`, `scifi` and `hangar`; Hangar defaults to `light`,
+  and they use `.hg-dashboard` plus
   `.todo-biz` as surface selectors. `--width` / `--height` override the default
   1440×920 viewport for minimum-window captures.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
@@ -1830,7 +1797,7 @@ Screenshot harness:
   local visual-regression check; they live under `devlog/screenshots/`, which is
   git-ignored because the title-bar clock changes on every capture
 - `npm run qa:themes` (`scripts/qa/theme-matrix.mjs`) is the theme gate: it runs
-  the same capture for Business / Sci-Fi / Hangar / Ledger sequentially and fails
+  the same capture for Business / Sci-Fi / Hangar sequentially and fails
   if any theme reports a renderer error. UI changes must use it together with the
   checklist in `docs/THEME-DESIGN.md`
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
