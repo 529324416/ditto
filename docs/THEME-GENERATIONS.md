@@ -131,9 +131,9 @@ flat dark glass, and one hard-chamfer armored-plate silhouette family.
   local `#ff7455` alert layer is reserved for overdue/error states. `#CCFF00`
   exists only behind explicit `--tw-neon` rules: primary buttons, active
   indicator lines, focus, EDIT / STATS completion heatmaps, Kanban
-  high-priority tags, the selected Calendar date number and WorkerHub worker
-  titles. It must never become a panel fill, border, ordinary line,
-  background, ordinary chart/meter or large text colour.
+  high-priority tags, the selected Calendar date number, WorkerHub worker
+  titles and the FLOW milestone top edge. It must never become a panel fill,
+  ordinary border/line, background, ordinary chart/meter or large text colour.
 - Material: `backdrop-filter: blur(18px)` on glass, no panel gradients, 2px
   control radii. Shared structural plates use `corner-shape: bevel` with
   asymmetric `18px 2px 18px 2px` corners; cards use `12px 2px 12px 2px`.

@@ -554,9 +554,9 @@ Adding a theme now means:
   dots and progress use white/grey. The chartreuse signal `#ccff00` exists only
   behind explicit `--tw-neon` rules: solid primary buttons, active indicator
   lines, the focus ring, EDIT / STATS completion heatmaps, Kanban high-priority
-  tags, the selected Calendar date number and WorkerHub worker titles. It is not
-  allowed on panel fills, borders, ordinary linework, backgrounds, progress
-  meters or ordinary icons. A local `#ff7455`
+  tags, the selected Calendar date number, WorkerHub worker titles and the FLOW
+  milestone top edge. It is not allowed on panel fills, ordinary borders,
+  linework, backgrounds, progress meters or ordinary icons. A local `#ff7455`
   alert layer remains for overdue/error states. Shared structural plates use
   `corner-shape: bevel` with asymmetric `18px 2px 18px 2px` radii; Dashboard
   uses the SVG plate path.

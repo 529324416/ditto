@@ -156,7 +156,7 @@ Techwear 是 Dark-only 的「装甲板 / 磨砂玻璃」主题，也是第一套
 - **Layer 0 全局自定义背景**：默认背景仍由共享 wallpaper store 注入 `--tw-wallpaper`，使用原创 `assets/wallpapers/techwear-default.svg`；Settings → Appearance → Theme Slots 下方的 `TECHWEAR BACKDROP` 可选取 PNG / JPG / JPEG / WEBP 并 `RESET`。自定义图写入本机 localStorage（`ditto:techwear:backdrop`），由 ThemeAtmosphere 提升到 root，整个 Techwear 主题共用；面板之外按原图显示，不加黑色遮罩或网格，也不进入 Workspace / `.ditto` 导出。
 - **Layer 1 装甲板 + 玻璃**：Dashboard 大卡使用 `TechwearPanel.vue` 的手写 SVG Path；全站页面的结构面板使用 `corner-shape: bevel` + `18px 2px 18px 2px` 非对称切角，卡片 / 统计 / 主题槽使用 `12px 2px 12px 2px`，保留 1px 边框和阴影。共享玻璃为纯 `rgba(15,15,15,.58)`，Dashboard hero 为 `.52`，没有渐变。
 - **Layer 2 中性战术结构**：纯黑 / 深灰场、灰度工具栏、条形码、准星、刻度线、斜线带与 `[ ]` / `GEN.05` / `SECTOR 05` 微缩标注；不使用绿色走线、绿色背景纹理或绿色面板底色。异常只保留局部红色。
-- **绿色使用规则**：`--accent` 已改为中性灰，普通数据条、统计、进度、勾选、链接、状态点和背景只走白 / 灰；`#CCFF00` 通过显式 `--tw-neon` 出现在实心主按钮、激活指示线和 focus ring，以及明确指定的语义点：EDIT / STATS 完成热力图、Kanban 高优先级标记、Calendar 选中日期数字、WorkerHub Worker 标题。其余数据保持中性。
+- **绿色使用规则**：`--accent` 已改为中性灰，普通数据条、统计、进度、勾选、链接、状态点和背景只走白 / 灰；`#CCFF00` 通过显式 `--tw-neon` 出现在实心主按钮、激活指示线和 focus ring，以及明确指定的语义点：EDIT / STATS 完成热力图、Kanban 高优先级标记、Calendar 选中日期数字、WorkerHub Worker 标题、FLOW 里程碑节点顶部粗边线。其余数据保持中性。
 - **Header / Footer**：标题栏和状态栏改为半透明近黑玻璃，移除绿色下划线、绿色状态点和绿色键帽，控件压到 2px 微圆角；自定义背景会从半透明 chrome 后面透出。
 - **Dashboard**：`OPERATE WITH INTENT.` hero 为 1440 下 `660×200`、1120 下 `100% × 200` 的左侧卡片，标题强制单行，数字统计与两个操作共用一行；Operator Log / Project Index 是无面板白字文本列。
 - **完整覆盖**：Tasks 的 EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW、全部 Modal、Global Search、Batch、Task Settings、Project Health、Calendar、Gantt、Flow；Library / Settings / Workspace Data / Cloud Sync / Module Shell / WorkerHub / Worker config / AI Console / Icon Pool 都已统一到中性装甲板与绿色预算。不复制工作流。
