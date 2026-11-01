@@ -96,6 +96,8 @@ if (!app.isPackaged) {
 
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let trayAvailable = false
+let trayHintShown = false
 let isQuitting = false
 let workerService: WorkerService | null = null
 
@@ -117,12 +119,26 @@ function quitApp(): void {
 function createTray(): void {
   if (tray) return
 
-  const icon = nativeImage.createFromPath(trayIconPath)
+  // nativeImage.createFromPath does not reliably read a path inside app.asar.
+  // Read the bytes through Electron's asar-aware fs and build the image from a
+  // buffer instead; otherwise the packaged app can create an invisible tray
+  // icon and hide the window with no way to bring it back.
+  let icon = nativeImage.createEmpty()
+  try {
+    icon = nativeImage.createFromBuffer(readFileSync(trayIconPath))
+  } catch (error) {
+    logStartup(`tray icon could not be read: ${trayIconPath} (${String(error)})`)
+  }
+
   if (icon.isEmpty()) {
-    console.warn(`[ditto] tray icon could not be loaded: ${trayIconPath}`)
+    trayAvailable = false
+    logStartup(`tray icon is empty; close-to-tray is disabled (${trayIconPath})`)
+    return
   }
 
   tray = new Tray(icon)
+  trayAvailable = true
+  logStartup('tray created')
   tray.setToolTip(`${APP_NAME} — running in background`)
   tray.setContextMenu(
     Menu.buildFromTemplate([
@@ -825,8 +841,29 @@ function createWindow(): void {
   })
   mainWindow.on('close', (event) => {
     if (isQuitting) return
+    // Without a working tray icon, hiding would leave the process alive with no
+    // window and no way to reopen it. Quit instead so the next launch works.
+    if (!trayAvailable) {
+      isQuitting = true
+      app.quit()
+      return
+    }
     event.preventDefault()
     mainWindow?.hide()
+    // Windows 11 hides new tray icons in the overflow area. Show one balloon on
+    // the first close so a hidden window is still discoverable.
+    if (!trayHintShown && tray) {
+      trayHintShown = true
+      try {
+        tray.displayBalloon({
+          title: `${APP_NAME} is still running`,
+          content: 'Use the Ditto tray icon to reopen the window, or Quit Ditto.',
+          iconType: 'info'
+        })
+      } catch {
+        // Balloons are best-effort; the tray menu remains available.
+      }
+    }
   })
   mainWindow.on('session-end', () => {
     // Do not block Windows shutdown/logoff with the hide-to-tray close handler.
@@ -872,6 +909,7 @@ if (!singleInstance) {
   app.quit()
 } else {
   app.on('second-instance', () => {
+    logStartup('second instance detected; showing the existing window')
     showMainWindow()
   })
 
@@ -884,6 +922,7 @@ if (!singleInstance) {
   app.on('will-quit', () => {
     tray?.destroy()
     tray = null
+    trayAvailable = false
   })
 
   app.whenReady().then(async () => {

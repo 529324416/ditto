@@ -716,7 +716,8 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - 修改 `build.bat` 顶部的 `OUT_DIR` 可以改默认输出位置；也支持一次性覆盖：`build.bat "D:\Builds\Ditto"`
 - `build.bat` 依次执行 `typecheck` → `electron-vite build` → `electron-builder --win x64 --dir`，不会调用 NSIS
 - 标准启动仍然把配置、Workspace registry 与窗口状态写入 `%APPDATA%/Ditto`；兼容模式写入包内 `data/`。替换程序文件夹不会删除这些数据
-- 启动排障：主进程会把启动事实与错误追加到 `%APPDATA%/Ditto/startup.log`；若窗口在 8 秒内仍未 ready，会强制显示窗口而不是一直藏在托盘里。如果双击没有反应，先看这个日志
+- 启动排障：主进程会把启动事实与错误追加到 userData 的 `startup.log`；若窗口在 8 秒内仍未 ready，会强制显示窗口而不是一直藏在托盘里。如果双击没有反应，先看这个日志
+- 关闭行为：有托盘图标时关闭窗口只隐藏，首次关闭会显示一次 Windows 托盘提示；再次运行 `Start Ditto.bat` 会唤醒已有窗口。若托盘图标无法创建，关闭窗口会直接退出，避免留下没有窗口、也无法重新访问的进程
 
 ### 安装版 / NSIS
 
