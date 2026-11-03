@@ -1,4 +1,4 @@
-export const WORKSPACE_REGISTRY_SCHEMA_VERSION = 2
+export const WORKSPACE_REGISTRY_SCHEMA_VERSION = 3
 export const WORKSPACE_MANIFEST_SCHEMA_VERSION = 1
 export const WORKSPACE_EXPORT_FORMAT = 'ditto.workspace'
 export const WORKSPACE_EXPORT_FORMAT_VERSION = 1
@@ -8,10 +8,13 @@ export const MODULE_EXPORT_FORMAT = 'ditto.module'
 export const MODULE_EXPORT_FORMAT_VERSION = 1
 export const MODULE_FILE_EXTENSION = '.ditto-module'
 
+export type WorkspaceStorageMode = 'local' | 'cloud'
+
 export interface WorkspaceSummary {
   id: string
   name: string
   rootPath: string
+  mode: WorkspaceStorageMode
   available: boolean
   createdAt: string
   updatedAt: string

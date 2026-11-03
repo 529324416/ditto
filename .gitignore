@@ -11,6 +11,7 @@ release/
 .chrome-profile/
 .qa/
 .test-build/
+.test-tmp/
 devlog/screenshots/
 *.log
 *.tsbuildinfo

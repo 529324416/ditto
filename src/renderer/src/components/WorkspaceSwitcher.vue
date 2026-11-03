@@ -102,7 +102,11 @@ onBeforeUnmount(() => {
     >
       <Database :size="12" :stroke-width="1.6" />
       <span class="workspace-trigger__copy">
-        <span class="workspace-trigger__key">WORKSPACE</span>
+        <span class="workspace-trigger__key">
+          WORKSPACE<span v-if="current?.mode === 'cloud'" class="workspace-trigger__cloud">
+            / CLOUD</span
+          >
+        </span>
         <strong>{{ workspaceLabel }}</strong>
       </span>
       <ChevronDown :size="11" :stroke-width="1.6" class="workspace-trigger__chevron" />
@@ -112,7 +116,7 @@ onBeforeUnmount(() => {
       <header class="workspace-panel__head">
         <div>
           <span>DATA LAYER / WORKSPACE</span>
-          <strong>LOCAL + PORTABLE</strong>
+          <strong>LOCAL + GIT CLOUD</strong>
         </div>
         <span>{{ String(workspaces.length).padStart(2, '0') }}</span>
       </header>
@@ -133,6 +137,7 @@ onBeforeUnmount(() => {
               <strong>{{ workspace.name }}</strong>
               <small :title="workspace.rootPath">{{ workspace.rootPath }}</small>
             </span>
+            <span v-if="workspace.mode === 'cloud'" class="workspace-row__mode">CLOUD</span>
             <span class="workspace-row__state">
               {{
                 !workspace.available
@@ -225,6 +230,10 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 6px;
   letter-spacing: 0.08em;
+}
+
+.workspace-trigger__cloud {
+  color: var(--accent);
 }
 
 .workspace-trigger__copy strong {
@@ -373,6 +382,16 @@ onBeforeUnmount(() => {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 6px;
+  letter-spacing: 0.05em;
+}
+
+.workspace-row__mode {
+  flex: 0 0 auto;
+  padding: 1px 3px;
+  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 5px;
   letter-spacing: 0.05em;
 }
 

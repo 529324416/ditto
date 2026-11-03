@@ -23,6 +23,7 @@ import {
   type ModuleBackupEntry,
   type WorkspaceModuleSnapshot,
   type WorkspaceState,
+  type WorkspaceStorageMode,
   type WorkspaceSummary
 } from '../../shared/workspace'
 import { JsonDocumentStore } from './json-document-store'
@@ -31,6 +32,7 @@ interface RegistryEntry {
   id: string
   rootPath: string
   lastOpenedAt: string
+  mode?: WorkspaceStorageMode
 }
 
 interface RegistryFile {
@@ -81,7 +83,14 @@ export interface CloudSyncAdapter {
 export interface WorkspaceRepository {
   initialize(): Promise<void>
   getState(): WorkspaceState
-  openFolder(rootPath: string): Promise<WorkspaceState>
+  getCurrentWorkspaceId(): string
+  getCurrentRootPath(): string
+  getWorkspaceById(id: string): WorkspaceSummary | null
+  setWorkspaceMode(id: string, mode: WorkspaceStorageMode): Promise<void>
+  refreshCurrent(): Promise<WorkspaceState>
+  refreshWorkspace(id: string): Promise<WorkspaceState>
+  hasFolderSync(id: string): Promise<boolean>
+  openFolder(rootPath: string, mode?: WorkspaceStorageMode): Promise<WorkspaceState>
   switch(id: string): Promise<WorkspaceState>
   locate(id: string, rootPath: string): Promise<WorkspaceState>
   forget(id: string): Promise<WorkspaceState>
@@ -154,9 +163,54 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     return this.stateFromEntries(this.requireRegistry())
   }
 
-  async openFolder(rootPath: string): Promise<WorkspaceState> {
+  getCurrentWorkspaceId(): string {
+    return this.currentEntry().id
+  }
+
+  getCurrentRootPath(): string {
+    return this.currentRoot()
+  }
+
+  getWorkspaceById(id: string): WorkspaceSummary | null {
+    const registry = this.requireRegistry()
+    if (!registry.workspaces.some((entry) => entry.id === id)) return null
+    return this.stateFromEntries(registry).workspaces.find((entry) => entry.id === id) ?? null
+  }
+
+  async setWorkspaceMode(id: string, mode: WorkspaceStorageMode): Promise<void> {
     await this.initialize()
-    return this.openFolderInternal(rootPath)
+    const entry = this.requireRegistry().workspaces.find((item) => item.id === id)
+    if (!entry) throw new Error('Workspace is not registered')
+    entry.mode = mode
+    await this.persistRegistry()
+  }
+
+  async refreshCurrent(): Promise<WorkspaceState> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    await this.requireManifest(entry.rootPath)
+    await this.persistRegistry()
+    return this.stateFromEntries(this.requireRegistry())
+  }
+
+  async refreshWorkspace(id: string): Promise<WorkspaceState> {
+    await this.initialize()
+    const entry = this.requireRegistry().workspaces.find((item) => item.id === id)
+    if (!entry) throw new Error('Workspace is not registered')
+    await this.requireManifest(entry.rootPath)
+    await this.persistRegistry()
+    return this.stateFromEntries(this.requireRegistry())
+  }
+
+  async hasFolderSync(id: string): Promise<boolean> {
+    await this.initialize()
+    const sync = await this.readSyncConfig()
+    return Boolean(sync.workspaces[id])
+  }
+
+  async openFolder(rootPath: string, mode: WorkspaceStorageMode = 'local'): Promise<WorkspaceState> {
+    await this.initialize()
+    return this.openFolderInternal(rootPath, mode)
   }
 
   async switch(id: string): Promise<WorkspaceState> {
@@ -378,7 +432,8 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     const entry: RegistryEntry = {
       id: manifest.id,
       rootPath: root,
-      lastOpenedAt: nowISO()
+      lastOpenedAt: nowISO(),
+      mode: 'local'
     }
     registry.workspaces.push(entry)
     registry.currentWorkspaceId = entry.id
@@ -643,7 +698,8 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
         lastOpenedAt:
           typeof entry.lastOpenedAt === 'string'
             ? entry.lastOpenedAt
-            : (manifest?.updatedAt ?? nowISO())
+            : (manifest?.updatedAt ?? nowISO()),
+        mode: entry.mode === 'cloud' ? 'cloud' : 'local'
       })
     }
     registry.workspaces = normalized
@@ -679,7 +735,10 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     await this.persistRegistry()
   }
 
-  private async openFolderInternal(rootPath: string): Promise<WorkspaceState> {
+  private async openFolderInternal(
+    rootPath: string,
+    mode: WorkspaceStorageMode = 'local'
+  ): Promise<WorkspaceState> {
     const root = resolve(rootPath)
     await this.assertDirectory(root)
     const folderName = cleanFolderName(root)
@@ -722,7 +781,8 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     const entry: RegistryEntry = {
       id: manifest.id,
       rootPath: root,
-      lastOpenedAt: nowISO()
+      lastOpenedAt: nowISO(),
+      mode
     }
     registry.workspaces.push(entry)
     registry.currentWorkspaceId = entry.id
@@ -870,6 +930,7 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
         id: entry.id,
         name: cleanFolderName(entry.rootPath),
         rootPath: entry.rootPath,
+        mode: entry.mode === 'cloud' ? 'cloud' : 'local',
         available: Boolean(manifest),
         createdAt: manifest?.createdAt ?? entry.lastOpenedAt,
         updatedAt: manifest?.updatedAt ?? entry.lastOpenedAt,
@@ -961,7 +1022,11 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
             typeof entry.id === 'string' &&
             typeof entry.rootPath === 'string' &&
             typeof entry.lastOpenedAt === 'string'
-        ),
+        )
+        .map((entry) => ({
+          ...entry,
+          mode: entry.mode === 'cloud' ? ('cloud' as const) : ('local' as const)
+        })),
       ...(typeof raw.legacyMigratedAt === 'string'
         ? { legacyMigratedAt: raw.legacyMigratedAt }
         : {})

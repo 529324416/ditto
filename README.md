@@ -170,13 +170,14 @@ Techwear 是 Dark-only 的「装甲板 / 磨砂玻璃」主题，也是第一套
 
 模块库现在使用 access registry 的版式：描边标题、斜切搜索框、模块 dossier 和 registry status。搜索、清空与进入模块保持可用。
 
-### Settings
+### Settings Center
 
-| Dark | Light |
-| --- | --- |
-| ![Settings dark](docs/screenshots/settings-scifi.png) | ![Settings light](docs/screenshots/settings-scifi-light.png) |
+设置从单页堆叠改为常驻左侧导航的配置中心：`/settings/:section?` 对应 `Appearance` / `Data & Storage` / `System & About` 三个配置域 + Tools 快捷入口，不设独立的总览卡片页，左侧导航本身就是配置列表。Command Palette 的现有配置入口不改，Tools 组是额外入口。
 
-设置页也是完整的 Sci-Fi 控制台：可用主题槽位、Dark / Light 反色选择、runtime、shortcuts、三层架构和 initial set 信息。切换主题或模式会立即更新整个载体。
+- **Data & Storage**：Workspace 列表、LOCAL / CLOUD 标记、选中即激活；Git cloud 的绑定 / 解绑 / SYNC NOW / token / SSH key / NETWORK PROXY、Folder Sync、模块备份恢复、Workspace 与 Module Data 导入导出全部收进 Data 页
+- **Appearance**：主题 / 模式 / Techwear 背景；**System & About**：Runtime、快捷键、架构、About、Developer tokens
+- 共享 `styles/settings.css`：功能性标签 ≥10px、正文 13–14px、控件 34–36px、标题 28–42px，不再使用窄侧栏 6–8px 配置字体
+- Business / Hangar / Retro-Futurism / Techwear 复用共享 shell，Sci-Fi 保留薄 HUD shell；五个活跃主题都做材质覆盖
 
 ### Notice / 全局 MessageBox
 
@@ -458,11 +459,38 @@ Workspace 是数据访问层的逻辑边界，不是某个具体数据库。每�
 - Workspace registry 与单 Workspace manifest 都带独立 schemaVersion
 - Windows 固定 `appId = dev.ditto.desktop`、`productName = Ditto`，升级安装不会改变 userData 身份
 - 本地存储通过 `WorkspaceRepository` 接口封装；云端同步通过 `CloudSyncAdapter` 接口接入
-- 当前 Cloud Sync 是 **Folder adapter**：支持 OneDrive / Dropbox 等同步文件夹，手动 Push / Pull
+- 当前 Cloud Sync 有 **Folder adapter**（OneDrive / Dropbox 等同步文件夹，手动 Push / Pull）与 **Git cloud**（GitHub / Gitee，外部 Git 目录 + 云端覆盖策略）两种；Folder adapter 只对 `LOCAL` Workspace 开放，Git cloud 使用下方 `GIT CLOUD` 模式
 - 云同步状态包括 Local Only / Clean / Local Ahead / Cloud Ahead / Conflict；Push / Pull 都有原生确认
 - Pull 会先把当前模块目录整体备份到 Workspace 的 `backups/cloud-<timestamp>/`
 - 手动修改 JSON 视为非法操作；格式损坏或结构不合法时应用会报错，不承诺自动修复
 - 当前阶段尚未实现云厂商 API、后台自动同步与冲突自动合并
+
+### Git Cloud Sync / 云端 Workspace
+
+Workspace 现在有两种存储模式：`LOCAL` 与 `GIT CLOUD`。模式保存在本机 registry，不是 Workspace 文档的一部分；同一个 Workspace 文件夹始终是工作副本，Git 元数据放在 `<userData>/workspaces/git/<workspace-id-hash>/`，用户目录里不会出现 `.git` 或 `.gitignore`。
+
+| 操作 | 输入 | 结果 |
+| --- | --- | --- |
+| `PUBLISH TO EMPTY REPO` | 当前本地 Workspace + 空的 GitHub / Gitee 仓库 + HTTPS token 或 SSH key | 基线 commit + push，Workspace 变为 `GIT CLOUD` |
+| `ADD CLOUD WORKSPACE` | 已有的云端仓库 + 空的本地文件夹 | checkout 到该文件夹并注册为新的 `GIT CLOUD` Workspace（新设备入口） |
+| `RECONNECT REPOSITORY` | 本地 Workspace + 属于它的已有仓库 | 云端数据覆盖本地，先备份；重新绑定 |
+| `DISCONNECT` | 当前 `GIT CLOUD` Workspace | 解绑并删除本机 Git 目录；本地文件夹与远端仓库都保留 |
+
+- **认证模型**：URL → Provider（GitHub / Gitee）→ AuthOption → AuthStrategy（HTTPS token / SSH key）→ Engine（credential helper / SSH）。`shared/git-providers.ts` 是唯一的 provider / option 元数据来源；连接表单只显示与 URL transport 匹配且可用的 option。
+  - GitHub：HTTPS PAT（推荐 fine-grained，单仓库 Contents RW；classic PAT 是账号级）、SSH deploy key（repository scope，推荐，Ditto 每 Workspace 生成）、SSH account key（account scope，明确警告）。
+  - Gitee：HTTPS 私人令牌、SSH account key；Gitee deploy key 只读，标记为不可用于同步。
+  - 应用无法验证 PAT 的实际 scope 或 SSH 公钥被加到 deploy key 还是账号；UI 提供最小权限路径和明确说明。`x-access-token` 只适用于 GitHub App installation token，不是 PAT 用户名。
+- **Git 引擎**：系统 Git CLI；HTTPS token 通过环境变量交给 credential helper，不出现在命令行；SSH 使用 Git for Windows / Windows OpenSSH，独立 known_hosts、`BatchMode=yes`、`IdentitiesOnly=yes`。
+- **SSH key**：Generated Ed25519 私钥用 `safeStorage` 加密存 `<userData>/workspaces/git/keys/`，Git 操作时解密到临时文件（Windows 上用 `icacls` 收紧 ACL，否则 OpenSSH 会拒绝）、GIT_SSH_COMMAND 执行后删除。Imported key 只存路径，不复制；带 passphrase 时必须已在 OpenSSH agent 中。首次 SSH 连接必须确认 SHA256 host-key 指纹，之后 `StrictHostKeyChecking=yes`；host key 变化时阻断。
+- **网络代理**：Data & Storage → `NETWORK / PROXY`，机器级保存到 `<userData>/workspaces/git-proxy.json`；支持 HTTP / HTTPS / SOCKS5，不允许代理认证 URL。HTTPS 用 Git `http.proxy` / `https.proxy`；SSH 用 Git for Windows 的 `connect.exe` 作为 `ProxyCommand`；host-key 扫描在代理场景改用一次性 `ssh` 探针 + 临时 known_hosts。
+- **同步范围**：`workspace.json` + `modules/*.json`；排除 `todo-brief.json`、`backups/`、`*.bak`、`*.tmp`。pull 后删除本地 brief，让 Worker 重新生成。
+- **自动同步**：只同步当前 Workspace；启动、切换到 cloud Workspace、窗口聚焦、系统 resume、手动 `SYNC NOW`、默认 5 分钟（1–60）间隔；非当前 cloud Workspace 在切过去时同步。
+- **同步策略（v1）**：远端无变化 + 本地有改动 → commit + push；远端有变化 + 本地无改动 → 校验后 reset + reload；双方都改 → 云端整份覆盖，本地先备份到 `backups/sync-<stamp>/`，不推送；push 被拒时重新 fetch 并按双方都改处理。远端分支丢失 / 为空时报错，不静默重推。
+- **远端校验**：pull 前只接受普通文件形式的 `workspace.json` 与 `modules/<key>.json`，拒绝 symlink / submodule / executable / 未知根文件 / `todo-brief.json`，限制大小并校验 Workspace id、manifest schema、已知 module schema；任何失败都不动本地数据。
+- **崩溃恢复**：reset 前写 journal；启动或下一次同步先完成未完成的 pull；远端对象不可用时回退到 `backups/sync-*`。
+- **安全**：只接受 GitHub / Gitee 的 HTTPS 与 SSH URL，拒绝 userinfo / HTTP / 自建 host / 非 `git` SSH 用户；HTTPS token 与 generated SSH private key 加密存储，不返回 renderer、不进日志、Workspace、备份或 `.ditto` 导出；同一仓库不能绑定两个 Workspace；disconnect 不删远端 deploy key。
+- **当前边界**：不做任务级 JSON merge、云端删除、自建 Git 托管、非当前 Workspace 的后台同步；Gitee 部署公钥只读，SSH push 只能账号 key；代理暂不支持认证；Git 未安装 / token 失效 / SSH key 被移除 / 仓库被重写时停留在可恢复错误状态。
+- **验证**：`npm test` 当前 244 条，含 Provider / AuthOption、HTTPS / SSH URL、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH ProxyCommand、代理 URL 校验、同步状态机、远端校验、备份、journal、adopt / reconnect；`qa:themes` 覆盖 20 个 surface（含 HTTPS / SSH Modal、生成 key、NETWORK / PROXY）。
 
 ### AI 工具层 / AI Console
 
@@ -550,10 +578,10 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前覆盖 Tasks 的 `model`（sanitize / 日期 / 链接 / 里程碑 / tag 筛选 / Collection / TaskGroup 扁平路径 / 依赖同项目、环检测、未完成依赖检测与 reopen 级联）、完成历史 seed / 合并 / reopen / 保留窗口、项目健康度六维与权重、7 日健康历史与趋势档位、tag 模板与 tag 净化、任务 tag 净化、回收站快照净化与过期清理、窗口状态净化与边界裁剪、完成热力图、全局统计、Focus + Kanban 评分与拖拽改期规则、TaskGroup 空 / 全部完成隐藏与 SHOW FINISHED 规则、周期任务规则 / 刷新计划 / 启停 / 完成即回收 / 迁移与合并、Gantt 计划/实际 / 裁剪 / 依赖元数据与路径、FLOW 自动布局 / 显式坐标 / 曲线、直线与直角路径 / Snap / milestone timeline 排序与组 cap、Calendar 月格与计数 / markCalendar 标记日期 / top-3 顺序、v1→v25 迁移链、外部链接净化 / 归一化 / 域名展示、AI provider 配置 / Base URL 归一化 / 模型列表解析 / Ollama NDJSON 与 OpenAI SSE 流解析、Today Brief 快照 / 指纹 / 刷新规则 / 输出净化 / 定性 headline、Worker 配置 / 电量 / 额度 / 报告 sanitize、图标 SVG 净化器（脚本 / 事件属性 / 外链 / 畸形标记 / 大小上限）、跨项目任务搜索（范围 / 标题 / 状态 / 优先级 / tag ANY·ALL / 排序 / 分组路径）、批量选择（方向无关的 Shift 区间 / Ctrl 追加 / 共同值判断 / tag delta）以及模块 Merge。
-- `npm run qa:shots`：先按 fixture 重建 `.qa/runtime/`（独立 profile + 独立 workspace，永不触碰真实数据），再启动 `out/` 产物，通过 DevTools 协议依次截取 Dashboard、Tasks 的 EDIT / TASK SETTINGS / 批量选择 / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW 与全局搜索 Modal，写到 `devlog/screenshots/`。渲染层出现任何 console error 或页面没渲染出来，脚本都会以非 0 退出。
-- `npm run qa:themes`：主题门禁。依次运行 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的全量截图（Dashboard + 七种 Tasks 模式 + 全局搜索 Modal + 批量选择面板 + TASK SETTINGS），任一主题出现渲染层错误即非 0 退出；UI 改动必须至少跑一次，并人工检查五主题截图。`--width` / `--height` 非默认尺寸时截图文件名会带 `-<width>x<height>` 后缀，不会覆盖 1440×920 基准图。
-- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal 的两段式 Esc、`OPEN` 筛选下完成任务的选中态、KANBAN → EDIT 的筛选处理、Group 折叠与状态筛选、长列表拖拽与边缘滚动、Project 排序与删除、命令面板打开工具层页面、图标池的导入 / 真实 SVG 渲染 / 预览 / 拒绝 / 持久化 / 内置目录展开 / 删除、tag 模板的复制 / 编辑 / 绑定 / 新项目默认模板 / 模板默认的 tag 模式 / 删除回退、任务 tag 的创建 / 详情切换 / 刷新保留 / SINGLE 模式收敛与替换 / 条目删除清理，以及删除 → Undo、回收站恢复 / 彻底删除 / 清空 / 刷新持久化、任务链接在 `TASK SETTINGS` Modal 的保存 / NEW TASK 弹窗填写 / 非法链接拒绝 / 域名 chip / 刷新保留、任务较多时甘特图内部滚动而页面不滚动、依赖未完成时完成被拒绝并显示 `TASK BLOCKED` Notice、前置依赖完成后可正常完成、FLOW 无 Header 画布渲染与返回 EDIT、热力图日期 / 统计排名 / 甘特 bar / 日历卡片四种跨模式跳转、tag 多选筛选的 ANY / ALL / 刷新保留 / 清除、Project Collection 的筛选 / 内联创建 / 重命名 / 删除、全局搜索的归档索引 / 任务详情 / Focus 后按需重置 OPEN·DONE 筛选、批量选择的 Ctrl 追加 / Shift 区间 / 批量优先级 / tag / 依赖 / 整批删除与 Undo、FLOW 重启后恢复 Project 与视口、TASK SETTINGS 的 TaskGroup 移动与 Calendar 提醒持久化。当前共 100 条检查，分区独立执行，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前共 244 条单测，覆盖 Tasks 的 `model`、完成历史、健康度、tag、回收站、窗口状态、热力图、Focus / Kanban、周期任务、Gantt、FLOW、Calendar、迁移链、链接、AI provider、Today Brief、Worker、图标、搜索、批量选择、模块 Merge，以及 Git cloud 的 HTTPS / SSH URL、Provider / AuthOption、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH command builder / 错误分类、代理 URL / 存储 / ProxyCommand、pull / push 状态机、远端校验、备份、journal、adopt / reconnect。
+- `npm run qa:shots`：fixture 重建 `.qa/runtime/`，启动 `out/`，通过 DevTools 协议截取 Dashboard、Tasks 七种模式、搜索 Modal、批量选择、TASK SETTINGS、Settings Appearance / Data（含 NETWORK / PROXY 与下半区）/ System（含下半区）、HTTPS Modal、SSH Modal、生成 key 界面。
+- `npm run qa:themes`：主题门禁，五主题 × 20 surfaces（Dashboard + Tasks 七种模式 + 搜索 + 批量 + TASK SETTINGS + Settings 五屏 + HTTPS / SSH Modal + generated key + NETWORK / PROXY）；任一主题有 renderer error 即非 0 退出。`--width` / `--height` 非默认尺寸时文件名带 `-<width>x<height>` 后缀。
+- `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal / 任务链接 / 回收站 / 批量 / tag / Collection / 搜索 / FLOW 恢复 / TaskGroup / Calendar reminder 等；当前共 100 条检查，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 
 ```bash
 npm run qa:shots                      # business / dark
@@ -601,27 +629,30 @@ npm run qa:shots -- --theme=retro-futurism --width=1120 --height=720
 ```text
 src/
 ├─ main/               # 主进程：窗口、IPC、配置、主题背景
-│  ├─ tools/           # Workspace / JSON 文档 / 图标池 / AI provider 适配器
+│  ├─ tools/           # Workspace / JSON 文档 / 图标池 / AI provider
+│  │  └─ git-sync/     # Git CLI / manager / auth strategies / SSH tools / key store / host key / proxy / 校验 / 备份 / journal
 │  └─ workers/         # Worker 配置、调度、状态、日志、NoticeBus
 ├─ preload/            # contextBridge 能力门面
 ├─ renderer/
 │  ├─ public/          # 首屏主题注入，避免白闪
 │  └─ src/
-│     ├─ components/   # 标题栏、切换器、氛围层、命令面板
+│     ├─ components/   # 标题栏、切换器、氛围层、命令面板、Git cloud 面板 / 认证 Modal
 │     ├─ data/         # 模块展示数据 / telemetry fixtures
 │     ├─ features/     # feature store、model、feature view registry
 │     │  └─ todo/      # Tasks workflow + loop.ts（周期规则）+ health/（完成历史、健康度）+ brief/（AI 今日建议纯逻辑）
 │     ├─ router/       # Hash 路由
-│     ├─ stores/       # 外观 / UI 状态
+│     ├─ stores/       # 外观 / UI / workspace / cloudSync / gitSync 状态
+│     ├─ styles/       # base.css + settings.css（Settings 可读性字号与配置面板）
 │     ├─ themes/       # token、ThemeExperience 页面契约
 │     ├─ tools/        # 渲染进程的工具客户端，例如 documents / ai
 │     ├─ workers/      # app 级 WorkerRuntime + todo-ai-helper 定义
 │     └─ views/
 │        ├─ dashboards/ # 各代 Dashboard；Business 是当前默认，含 Hangar / Retro-Futurism
 │        ├─ scifi/      # Sci-Fi Library / Settings / Module Shell
+│        ├─ settings/   # Settings center：section registry / nav / Appearance / Data / System
 │        ├─ todo/       # Business / Sci-Fi TODO 页面（含 LOOP 配置视图；Hangar / Retro-Futurism 复用 Business）
 │        └─ workers/    # WorkerHub 配置 Modal
-└─ shared/             # 主题、模块领域 registry、文档 / AI / Worker / Notice 契约、IPC 常量
+└─ shared/             # 主题、模块领域 registry、文档 / AI / Worker / Notice / git-sync 契约、git-providers / git-proxy、IPC 常量
 ```
 
 ## 主题契约
@@ -718,6 +749,7 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - AI 请求只在主进程发起，渲染层通过 typed `window.ditto.ai` 传递消息；API Key 明文存放在 `<userData>/ai/config.json`，不写入 Workspace、不进入 `.ditto` 导出，也不出现在渲染层网络请求中
 - Worker 配置、每日计数和日志都在 `<userData>/workers/`，不进入 Workspace 导出；日志只记录机械数据（触发、状态、调用次数、Provider / Model、耗时、token、HTTP / 错误），不保存 AI 输出
 - Techwear 默认背景图走共享 wallpaper store（`<userData>/wallpaper.json`）；Techwear 全局自定义背景在 Settings 中通过文件选择器读取，自动降采样到最长边 1920 并重新编码为 WebP / JPEG 后写入 localStorage 的 `ditto:techwear:backdrop`（输入上限 30 MB，存储前目标小于 3.5 M 字符），不进入 Workspace 或 `.ditto` 导出
+- Git cloud 的 HTTPS token 与 generated SSH private key 用 `safeStorage` 加密（`<userData>/workspaces/git.json` / `keys/`）；imported SSH key 只存路径；renderer 拿不到明文；生成的临时私钥在 Windows 上用 `icacls` 收紧 ACL，Git / ssh 使用后删除；Host key 使用独立 known_hosts 并要求首次指纹确认；网络代理是机器级 `git-proxy.json`，不接受带认证的 URL
 - 文档工具只接受扁平 key，拒绝路径穿越，并把数据限制在当前 Workspace 的 modules 目录下
 - 生产构建通过自定义 `ditto://` 安全协议加载资源，避免 `file://` 下 ES Module 与 CORS 限制
 
@@ -726,7 +758,8 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - 当前暴露 Business、Sci-Fi、实验性的 Hangar、Retro-Futurism 与 Techwear；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Hangar 与 Retro-Futurism 只提供 Light 模式，复用 Business 工作流但已完整换肤；Hangar 的 Library / Settings 已接入 Hangar 表面系统，Retro-Futurism 的 Library / Settings 与 WorkerHub / AI Console 已接入工程图纸表面系统，Module Shell 仍复用共享页面。
 - Techwear 只提供 Dark 模式，复用 Business 工作流；Dashboard、HeaderBar、Tasks、全部 Modal、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 均已换肤，背景图与应用级 wallpaper 偏好不写入 Workspace。
-- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox；Stage 8 完成 generation 5 的 Techwear 战术玻璃主题与可替换背景图。
+- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox；Stage 8 完成 generation 5 的 Techwear 战术玻璃主题与可替换背景图；Stage 9 完成 LOCAL / GIT CLOUD Workspace、Git CLI 同步、云端覆盖 + 本地备份、远端校验与 journal 恢复、Settings 配置中心、Provider / AuthOption / AuthStrategy、GitHub SSH deploy key、本机网络代理与 Windows SSH ACL 处理。
+- Git cloud 当前支持 GitHub / Gitee 的 HTTPS 与 SSH；不做自建 Git 托管、云端删除、任务级 JSON merge、非当前 Workspace 的后台同步；Gitee 部署公钥只读；代理不支持认证 URL。Folder Cloud Sync 与 Git cloud 互斥，Git cloud 模式会隐藏 Folder 面板。Settings 的 Data 页采用“选中即激活”。
 - Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。AI 已接入 TODO 今日建议，Hot 资讯仍待接入。
 - Tasks 现已支持 Project 外层分组、Project Collection、tag 模板、任务 tag、tag 多选筛选、任务回收站、任务外部链接、任务依赖、里程碑、日期型 `markCalendar` 任务、周期任务、FLOW 流程图视图（重启恢复 Project 与视口）、跨 Project 全局搜索、批量选择 / 批量属性修改 / 整批删除、Details 中的 TaskGroup 移动与 AI 今日建议；任务数据存于 `todos.json` schema 25，今日建议输出独立存于 `todo-brief.json`。
 - WorkerHub 与 Settings 同级：主进程调度器负责唤醒、功耗、日限、日志和 NoticeBus；渲染层 WorkerRuntime 负责执行。Worker 配置和日志是机器级文件，不随 Workspace 导出；第一个 Worker 是 `todo-ai-helper`。

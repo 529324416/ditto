@@ -12,6 +12,16 @@ import type {
 } from '../shared/ai'
 import type { NoticeMessage } from '../shared/notices'
 import type {
+  GitSshKeyInfo,
+  GitSyncConfigPatch,
+  GitSyncConnectionInput,
+  GitSyncHostKeyInfo,
+  GitSyncResult,
+  GitSyncStatus,
+  GitSyncSyncInput,
+  GitSyncTick
+} from '../shared/git-sync'
+import type {
   WorkerConfig,
   WorkerConfigDocument,
   WorkerId,
@@ -102,6 +112,43 @@ const bridge: DittoBridge = {
     unlink: () => ipcRenderer.invoke(IPC_CHANNELS.cloudUnlink) as Promise<CloudSyncResult>,
     push: () => ipcRenderer.invoke(IPC_CHANNELS.cloudPush) as Promise<CloudSyncResult>,
     pull: () => ipcRenderer.invoke(IPC_CHANNELS.cloudPull) as Promise<CloudSyncResult>
+  },
+  gitSync: {
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.gitSyncStatus) as Promise<GitSyncStatus>,
+    attach: () => ipcRenderer.invoke(IPC_CHANNELS.gitSyncAttach) as Promise<void>,
+    connect: (input: GitSyncConnectionInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncConnect, input) as Promise<GitSyncResult>,
+    adopt: (input: GitSyncConnectionInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncAdopt, input) as Promise<GitSyncResult>,
+    reconnect: (input: GitSyncConnectionInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncReconnect, input) as Promise<GitSyncResult>,
+    disconnect: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncDisconnect) as Promise<GitSyncResult>,
+    sync: (input: GitSyncSyncInput) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncRun, input) as Promise<GitSyncResult>,
+    updateConfig: (patch: GitSyncConfigPatch) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncUpdateConfig, patch) as Promise<GitSyncStatus>,
+    replaceToken: (token: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncReplaceToken, token) as Promise<GitSyncStatus>,
+    generateSshKey: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncGenerateSshKey) as Promise<GitSshKeyInfo>,
+    getSshKey: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncGetSshKey) as Promise<GitSshKeyInfo | null>,
+    chooseSshKey: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncChooseSshKey) as Promise<string | null>,
+    scanHostKey: (repoUrl: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncScanHostKey, repoUrl) as Promise<GitSyncHostKeyInfo>,
+    getProxy: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncGetProxy) as Promise<string | null>,
+    setProxy: (url: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.gitSyncSetProxy, url) as Promise<string | null>,
+    onTick: (callback: (tick: GitSyncTick) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, tick: GitSyncTick): void => {
+        callback(tick)
+      }
+      ipcRenderer.on(IPC_CHANNELS.gitSyncTick, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.gitSyncTick, listener)
+    }
   },
   icons: {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.iconsList) as Promise<IconMeta[]>,

@@ -1,6 +1,7 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
 import type { DocumentTool } from './documents'
+import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
 import type { WorkerBridge } from './workers'
@@ -34,6 +35,22 @@ export const IPC_CHANNELS = {
   cloudUnlink: 'ditto:cloud:unlink',
   cloudPush: 'ditto:cloud:push',
   cloudPull: 'ditto:cloud:pull',
+  gitSyncStatus: 'ditto:git-sync:status',
+  gitSyncAttach: 'ditto:git-sync:attach',
+  gitSyncConnect: 'ditto:git-sync:connect',
+  gitSyncAdopt: 'ditto:git-sync:adopt',
+  gitSyncReconnect: 'ditto:git-sync:reconnect',
+  gitSyncDisconnect: 'ditto:git-sync:disconnect',
+  gitSyncRun: 'ditto:git-sync:run',
+  gitSyncUpdateConfig: 'ditto:git-sync:update-config',
+  gitSyncReplaceToken: 'ditto:git-sync:replace-token',
+  gitSyncGenerateSshKey: 'ditto:git-sync:generate-ssh-key',
+  gitSyncGetSshKey: 'ditto:git-sync:get-ssh-key',
+  gitSyncChooseSshKey: 'ditto:git-sync:choose-ssh-key',
+  gitSyncScanHostKey: 'ditto:git-sync:scan-host-key',
+  gitSyncGetProxy: 'ditto:git-sync:get-proxy',
+  gitSyncSetProxy: 'ditto:git-sync:set-proxy',
+  gitSyncTick: 'ditto:git-sync:tick',
   iconsList: 'ditto:icons:list',
   iconsRead: 'ditto:icons:read',
   iconsReadMany: 'ditto:icons:read-many',
@@ -88,6 +105,7 @@ export interface DittoBridge {
   workspace: WorkspaceBridge
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge
+  gitSync: GitSyncBridge
   icons: IconLibraryTool
   ai: AiTool
   workers: WorkerBridge

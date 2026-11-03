@@ -1,4 +1,4 @@
-# Architecture / Stages 1–8
+# Architecture / Stages 1–9
 
 Stage 1 established the theme/page contract, module data split and minimal tool
 layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
@@ -11,7 +11,11 @@ Worker and adds WorkerHub: a main-process scheduler plus an app-level renderer
 runtime for implicit background services. Stage 7 also completes the base Notice
 util/MessageBox and its four-theme presentation. Stage 8 adds the generation-5
 Techwear experience: a user-replaceable backdrop, frosted SVG panels, and a
-dark tactical/glass material system across every active page.
+dark tactical/glass material system across every active page. Stage 9 adds
+`LOCAL` / `GIT CLOUD` workspace modes: a Git CLI engine, a deterministic
+cloud-wins sync state machine, pre-pull remote validation, backups and crash
+journals, plus the Settings center (Appearance / Data & Storage / System &
+About), its Git cloud panel and connect modal.
 
 ## Active surface
 
@@ -110,6 +114,10 @@ Worker layer (implicit background services)
   WorkerScheduler (main; clock / power / quota / logs / notices)
   WorkerRuntime (renderer; executes registered Workers against feature data)
         ↓ uses narrow contracts
+Cloud layer (Git cloud workspaces)
+  GitSyncManager / GitEngine / GitSyncService (main; CLI, validation, journal)
+  gitSync store (renderer; flush -> sync -> reload, notices)
+        ↓ uses narrow contracts
 Tool layer
   WorkspaceManager (implemented)
   JsonDocumentStore (implemented; todos + todo-health + todo-brief)
@@ -179,7 +187,14 @@ Files:
 - module data client: `src/renderer/src/stores/moduleData.ts`
 - module migration registry: `src/renderer/src/features/data/module-migrations.ts`
 - titlebar switcher: `src/renderer/src/components/WorkspaceSwitcher.vue`
-- Settings data panel: `src/renderer/src/components/WorkspaceDataPanel.vue`
+- Settings center: `src/renderer/src/views/settings/sections.ts` (section / tool registry),
+  `SettingsNav.vue`, `SettingsSectionOutlet.vue`, `AppearanceSettings.vue`, `DataSettings.vue`,
+  `SystemSettings.vue`; shell files `views/SettingsView.vue` and `views/scifi/SciFiSettings.vue`;
+  shared type scale / panel styles `src/renderer/src/styles/settings.css`
+- Git cloud contracts: `src/shared/git-sync.ts`; engine / manager / validation / service:
+  `src/main/tools/git-sync/{git-engine,manager,remote,backup,journal,config-store,service}.ts`;
+  renderer state / runtime: `src/renderer/src/stores/gitSync.ts`;
+  UI: `src/renderer/src/components/GitSyncPanel.vue`, `GitSyncModal.vue`
 
 Workspace is a user-owned folder plus a logical data boundary; it is not a
 specific database engine. A future cloud adapter can implement the same
@@ -202,6 +217,10 @@ Local layout:
   workspaces/
     registry.json
     sync.json
+    git.json               # Git cloud bindings + encrypted PATs (machine-local)
+    git/
+      <workspace-id-hash>/ # external git dir; the workspace folder stays clean
+      <workspace-id-hash>.journal.json
     Local Workspace/       # automatic default only
   documents/               # legacy pre-workspace documents, imported once
 
@@ -213,12 +232,18 @@ Local layout:
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   backups/
     todos-18-<timestamp>.json
+    sync-<timestamp>/      # pre-pull / pre-reconnect snapshot
 ```
 
 Lifecycle:
 
-- the registry stores id, absolute rootPath and lastOpenedAt; workspace names are
-  derived from the folder basename, never stored separately
+- the registry stores id, absolute rootPath, `mode` (`local` / `cloud`) and
+  lastOpenedAt; workspace names are derived from the folder basename, never
+  stored separately
+- a cloud workspace is still a normal folder; Git metadata lives under
+  `<userData>/workspaces/git/`, so the user folder never contains `.git` or
+  `.gitignore`
+- the registry schema is 3; entries written by older versions load as `local`
 - on first launch, create `Local Workspace` if the registry has no workspace
 - import legacy `<userData>/documents/*.json` into that default workspace once
 - expose the current workspace through `window.ditto.workspace`
@@ -333,6 +358,189 @@ Cloud sync:
 - a hosted provider (WebDAV/S3/custom API) can implement `CloudSyncAdapter`
   without changing the UI or module contracts
 
+Git cloud workspaces (Stage 9):
+
+- model: the user folder is always the working copy. The Git metadata directory
+  is `<userData>/workspaces/git/<sha256(workspaceId).slice(0,32)>`; no `.git` or
+  `.gitignore` is created inside the workspace. `registry.json` entry `mode` is
+  `local` or `cloud`, and `WorkspaceSummary.mode` carries it to the renderer
+- `WorkspaceRepository.openFolder(rootPath, mode?)` lets the cloud adopt flow
+  register a checked-out folder directly as `cloud`; ordinary open/import calls
+  stay `local`
+- binding config: `<userData>/workspaces/git.json`, schema 2. One entry per
+  workspace: provider id, auth option id, auth scope, repo URL / key, branch,
+  username (HTTPS only), SSH key source / public key / fingerprint, auto-sync,
+  interval, last sync / commit, last error. HTTPS tokens and generated SSH
+  private keys are encrypted with `safeStorage`; generated keys live in
+  `<userData>/workspaces/git/keys/`, imported keys are referenced by path and
+  never copied. Secrets are only decrypted in the main process for a Git command
+- auth layering:
+  - `src/shared/git-providers.ts`: static Provider + AuthOption metadata
+    (GitHub / Gitee, HTTPS token / SSH key, repository / account scope,
+    availability and instructions). This is the single source for the UI method
+    cards and the manager's option validation.
+  - `tools/git-sync/auth.ts`: `https-token` and `ssh-key` strategies. It validates
+    the option input, stores/reads the secret, prepares a `GitAuth`, creates a
+    short-lived private-key file for generated keys and cleans it up. Deploy Key
+    and Account SSH Key share the SSH strategy; only their scope/instructions
+    differ.
+  - `git-engine.ts`: transport only. HTTPS uses the credential helper; SSH uses
+    `GIT_SSH_COMMAND`, a private known_hosts file, `BatchMode=yes`,
+    `IdentitiesOnly=yes` and `StrictHostKeyChecking=yes`. The engine contains no
+    provider-specific branches.
+  - provider resolution: URL → transport + provider + repo; the manager resolves
+    the selected option, verifies it is available for the provider and its
+    transport matches the URL, then calls the strategy.
+  - the UI consumes the same metadata: method cards show repository/account
+    scope and unavailable reasons. The app cannot verify that a PAT is
+    fine-grained or that an SSH public key was added as a deploy key instead of
+    an account key; the UI must say so rather than claim enforcement.
+  - Gitee deploy keys are read-only and are marked unavailable for synchronized
+    push; GitHub deploy keys can be write-enabled per repository.
+- network proxy: a machine-local optional proxy in
+  `<userData>/workspaces/git-proxy.json`, applied to every Git operation.
+  `shared/git-proxy.ts` validates `http` / `https` / `socks5` / `socks5h` URLs
+  without userinfo. HTTPS adds `http.proxy` / `https.proxy` to Git commands.
+  SSH resolves Git for Windows `connect.exe` and adds a `ProxyCommand`; the
+  actual ssh process is still the only SSH executor. Host-key probing with a
+  proxy cannot use `ssh-keyscan` (it has no ProxyCommand), so the app runs a
+  one-shot `ssh` probe with a temporary known_hosts + `accept-new`, reads the
+  host key, shows its SHA256 fingerprint and only then writes the real
+  known_hosts. Proxy settings are not workspace data and are not exported.
+- temporary SSH key handling: a generated private key is decrypted only for a
+  Git operation, written to a short-lived file, and preflighted with
+  `ssh-keygen -y` before Git sees it. On Windows the file ACL is restricted with
+  `icacls /inheritance:r /grant:r <current-user>:F`; `mode 0600` alone does not
+  produce the ACL OpenSSH requires and results in `UNPROTECTED PRIVATE KEY FILE`.
+  The temp file is removed in a `finally` block after the Git command.
+- contracts and modules:
+  - `src/shared/git-sync.ts`: URL / branch / username / token / interval and
+    binding sanitizers, status and result types, IPC bridge types
+  - `src/shared/git-providers.ts`: provider / auth-option metadata
+  - `src/shared/git-proxy.ts`: proxy URL parsing / validation
+  - `tools/git-sync/auth.ts`: credential strategies, generated/imported SSH keys
+  - `tools/git-sync/key-store.ts`: safeStorage-encrypted generated SSH keys
+  - `tools/git-sync/proxy-store.ts`: machine-local proxy setting
+  - `tools/git-sync/ssh-tools.ts`: ssh / ssh-keygen / ssh-keyscan discovery,
+    connect.exe proxy command and proxy-aware host-key probe
+  - `tools/git-sync/host-key.ts`: known_hosts and first-use fingerprint checks
+  - `tools/git-sync/git-engine.ts`: Git CLI wrapper. It uses a temp-file
+    stdout/stderr runner instead of pipes, resolves the Git executable, passes
+    HTTPS credentials through `DITTO_GIT_USERNAME` / `DITTO_GIT_TOKEN` and an
+    inline credential helper, and never puts secrets on the command line
+  - `tools/git-sync/manager.ts`: setup flows and the sync state machine; pure
+    Node, no Electron
+  - `tools/git-sync/remote.ts`: preflight validation of the fetched remote tree
+  - `tools/git-sync/backup.ts`, `journal.ts`, `paths.ts`: pre-pull snapshots,
+    crash journal and hashed app-managed paths
+  - `tools/git-sync/config-store.ts`: atomic read/write of `git.json` plus the
+    injected token cipher
+  - `tools/git-sync/service.ts`: Electron scheduler / webContents tick bridge
+  - `stores/gitSync.ts`: renderer runtime; flush, call `sync`, reload modules,
+    refresh workspace state, emit Notices; it serialises user actions and syncs
+  - `components/GitSyncModal.vue` / `GitSyncPanel.vue`: provider-driven auth
+    cards, HTTPS / SSH forms, generated-key public-key display, host-key
+    confirmation and method status
+- setup flows:
+  - **publish**: local workspace + empty remote. `git ls-remote` must return no
+    refs; the local files are staged and committed as a baseline, pushed to the
+    selected branch, then the registry mode and binding are written. On failure
+    the app-managed Git directory is removed and the workspace stays local
+  - **adopt**: existing remote + empty local folder. The remote default branch
+    is detected, fetched into a temp git dir, validated, checked out into a
+    staging dir, copied into the empty folder, registered as a cloud workspace
+    and bound. A failure removes only the files Ditto created
+  - **reconnect**: a local workspace (including one whose binding was lost) plus
+    the same repository. The remote tree must validate and its workspace id must
+    match; local data is backed up before a cloud-wins reset
+  - **disconnect**: the registry mode becomes `local`, the binding and app-managed
+    Git directory are removed. The workspace folder and remote repository are kept
+- data scope: `workspace.json` and `modules/*.json`. Excluded: `todo-brief.json`
+  (regenerable Worker output), `backups/`, `*.bak`, `*.tmp`. A pull deletes the
+  local `todo-brief.json` so it regenerates from the new data
+- remote preflight (`validateRemoteWorkspace`):
+  - refs / tree: only regular `100644` blobs at `workspace.json` or
+    `modules/<valid-key>.json`; symlinks, submodules, executables, unknown root
+    files, `todo-brief`, duplicate case-insensitive paths and oversized files
+    are rejected
+  - manifest: schema ≤ `WORKSPACE_MANIFEST_SCHEMA_VERSION`, valid id and
+    timestamps, module table present; the id must match the bound workspace
+  - modules: valid document envelopes; the renderer supplies its current schema
+    versions, so a module from a newer Ditto is rejected with `SCHEMA_TOO_NEW`
+  - nothing is applied until the whole tree validates
+- sync state machine (`GitSyncManager.sync`):
+  - compare the fetched remote ref (`R`) with the local `HEAD` (`L`), and check
+    whether the synced paths are dirty
+  - `R == L` and clean → none; dirty → commit + push
+  - `R` is an ancestor of `L` → local ahead; commit any dirty files and push
+  - `L` is an ancestor of `R` and clean → preflight, journal, hard reset to `R`,
+    clean untracked module files, reload
+  - `L` is an ancestor of `R` but dirty, or histories diverge → **cloud wins**:
+    preflight, snapshot to `backups/sync-<stamp>/` (plus restore entries in
+    `backups/`), journal, hard reset, clean, reload. Local changes are not
+    pushed in this case
+  - push rejected because the remote moved → fetch again and handle the new
+    remote as a cloud-wins pull
+  - an empty or missing remote branch is an error; the app never silently
+    re-publishes a baseline
+  - a successful check / push / pull updates `lastSyncedAt` and clears the
+    persisted error
+- crash consistency: before a destructive reset the journal stores workspace id,
+  root, remote oid, branch and backup dir. Startup and every sync first finish
+  an interrupted journal: reset to the local remote object when available,
+  otherwise restore the sync backup and drop the broken git dir. Journals are
+  removed only after the worktree and manifest are consistent
+- renderer / main split: the main scheduler only sends `git-sync:tick`. The
+  renderer flushes the TODO and health stores, calls the main sync, then reloads
+  TODO + brief when a pull happened. Workspace switches wait for an active sync;
+  the main manager is single-flight and verifies the workspace id
+- scheduler triggers: startup, switching to a cloud workspace, window focus,
+  system resume, manual `SYNC NOW`, and the configured interval (default 5,
+  range 1–60 minutes). Only the current workspace syncs; a non-current cloud
+  workspace syncs when it is selected. Failures back off from the interval up to
+  15 minutes
+- security: HTTPS and SSH URLs are allowed for GitHub / Gitee only; userinfo,
+  HTTP, custom ports, non-`git` SSH users and self-hosted hosts are rejected.
+  The URL is normalised and the same repo key cannot be bound to two workspaces.
+  HTTPS tokens and generated SSH private keys never reach the renderer, logs, the
+  workspace or a `.ditto` export; imported SSH keys are referenced by path and
+  not copied. Only the main process spawns Git / OpenSSH; the renderer can only
+  call the typed `window.ditto.gitSync` bridge
+- HTTPS auth: GitHub requires the GitHub account username + a personal access
+  token (PAT); `x-access-token` is documented for GitHub App installation tokens,
+  not PATs. Gitee uses `oauth2` / the Gitee username + a private token. Account
+  passwords and 6-digit 2FA codes are never valid Git credentials. A blank or
+  invalid GitHub username is rejected before any Git command, so the UI cannot
+  silently fall back to `x-access-token` for a PAT.
+- SSH auth: GitHub deploy key (repository scope, write-enabled by the user) and
+  account key (account scope) are separate auth options sharing one SSH
+  strategy. Gitee account keys are writable; Gitee deploy keys are read-only and
+  rejected for synchronized workspaces. Generated Ed25519 keys have no
+  passphrase, are encrypted with `safeStorage`, are written to a temporary
+  0600 file only for a Git operation and removed afterwards. Imported keys can
+  be passphrase-protected only when already loaded in the OpenSSH agent. The
+  first SSH connection requires an explicitly confirmed SHA256 host-key
+  fingerprint; the dedicated `known_hosts` file is then enforced with
+  `StrictHostKeyChecking=yes`. A changed host key blocks the operation instead
+  of being silently accepted.
+- network proxy security: the optional proxy URL is stored machine-locally, not
+  in a workspace or export. It must be an unauthenticated URL (no userinfo), so
+  the app does not persist a proxy password. SSH always runs through the main
+  process; `connect.exe` is resolved from the installed Git for Windows. The
+  proxy-aware host-key probe still requires the normal explicit fingerprint
+  confirmation; it does not switch the real known_hosts to `accept-new`.
+- folder cloud sync is mutually exclusive: connecting Git requires the folder
+  adapter to be unlinked, and the Folder panel is hidden for a cloud workspace
+- config / token storage is machine-local and is not part of a Workspace or a
+  `.ditto` export; forgetting a cloud workspace removes its binding and git dir
+  but never deletes the remote repository
+- limitations: system Git CLI is required for HTTPS and system Git /
+  OpenSSH for SSH; no self-hosted providers, remote deletion, task-level JSON
+  merge or background sync of non-current workspaces. SSH proxying needs Git for
+  Windows `connect.exe`; authenticated proxy URLs are not supported. Gitee deploy
+  public keys are read-only, so Gitee SSH push remains account-scoped. The
+  conflict policy is whole-workspace cloud-wins, not a git merge commit.
+
 Windows identity:
 
 - `appId`: `dev.ditto.desktop`
@@ -362,6 +570,51 @@ The per-theme material rules, the surface coverage matrix and the mandatory new
 surface checklist live in `docs/THEME-DESIGN.md`. Any UI change must read it and
 run the five-theme gate (`npm run qa:themes`); token correctness alone does not
 mean a Hangar / Retro-Futurism / Techwear surface is finished.
+
+### Settings center
+
+Settings is now a persistent-left-navigation configuration center, not one dense
+page. `/settings` renders the default Appearance section; `/settings/:section?`
+accepts `appearance`, `data` and `system`, with any unknown value falling back to
+Appearance. There is no separate overview page: the left navigation is the
+configuration list.
+
+- registry: `views/settings/sections.ts` owns the three sections plus tool
+  shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). The hub, nav,
+  section outlet and docs derive from this registry; adding a configuration
+  domain is one entry.
+- shells: `SettingsView.vue` is the shared Business/Hangar/Retro-Futurism/Techwear
+  shell; `SciFiSettings.vue` keeps the Sci-Fi HUD header/footer but renders the
+  same `SettingsNav` + `SettingsSectionOutlet`. `themePage(themeId, 'settings')`
+  remains the host contract, so no host-level theme branches are added.
+- readability: `styles/settings.css` defines the Settings type scale — functional
+  labels at least 10px, body 13–14px, controls 34–36px, panel headings 18–24px,
+  page titles 28–42px. The theme still provides fonts, materials and accent
+  colour; configuration text is not allowed to fall back to the 6–8px HUD
+  micro-labels. 1440×920 and 1120×720 are both supported; the nav narrows at
+  1180 and the section grids collapse before any font-size reduction.
+- Appearance: theme cards, Dark/Light and Techwear backdrop. The semantic token
+  specimen, font sample and theme QA information live under System → Developer.
+- Data & Storage: all workspaces are visible with LOCAL/CLOUD badges. Selecting
+  a workspace switches the active workspace (flush, switch, reload); the right
+  detail then manages that workspace: Git cloud publish / reconnect / sync now /
+  token / disconnect, Folder Sync (local only), module backups and restore,
+  workspace / module data export/import, and FORGET. This deliberately reuses
+  the current-workspace tool APIs; non-current cloud binding without activation
+  is not a v1 feature.
+- System & About: runtime, shortcuts, three-layer architecture, About and
+  Developer theme tokens.
+- the old narrow `WorkspaceDataPanel` is removed; data configuration is
+  consolidated in `DataSettings.vue`. The workspace switcher keeps quick
+  switching and export/import shortcuts, but the Settings center is the complete
+  configuration entry.
+- Command Palette entries are intentionally unchanged; the Settings entry still
+  opens `/settings` (Appearance), and tool shortcuts remain a second entry point.
+- The QA capture now covers `settings-appearance`, `settings-data`,
+  `settings-data-proxy`, `settings-data-lower`, `settings-system`,
+  `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and
+  `git-sync-modal-ssh-key`, so the theme gate covers 20 surfaces per theme
+  instead of 11.
 
 Adding a theme now means:
 
@@ -1952,13 +2205,21 @@ Unit tests:
   window-state sanitization/clamping, Collection sanitization/bindings, tag filter validation, tag
   template/tag sanitization, task tag sanitization, trash entry sanitization and retention pruning,
   completion heatmap, global stats, focus/kanban scoring, Gantt planned/actual/clipping, calendar
-  month grids and counts, TaskGroup empty / finished visibility, the v1→v20 migration chain,
+  month grids and counts, TaskGroup empty / finished visibility, the v1→v25 migration chain,
   LOOP recurrence / refresh / enabled /
   completion retirement / sanitize rules, the
   SVG icon sanitizer (scripts, event
-  handlers, external refs, malformed markup, size limits) and TODO module merge
+  handlers, external refs, malformed markup, size limits), TODO module merge, and Git cloud
+  (repository URL / branch / binding sanitizers, encrypted token store, sync manager
+  publish / adopt / reconnect / conflict / journal recovery against an in-memory fake Git
+  engine, remote tree / manifest / schema validation)
+- `tests/git-sync.test.ts` uses `tests/helpers/fake-git-engine.ts` for the manager flows. The
+  real Git CLI engine is verified in app-level QA because this repo's test runner cannot rely on
+  the local Git transport in a confined Windows session; the fake keeps the state machine,
+  backups, journal and validation deterministic
 - `--test-isolation=none` keeps the run in one process: the default per-file
-  child process needs piped stdio, which restricted Windows sandboxes reject
+  child process needs piped stdio, which restricted Windows sandboxes reject. The Git process
+  runner also redirects stdout/stderr to temporary files instead of pipes for the same reason
 - invariants this protects: pure builders stay free of Vue and the store, and
   migration/sanitize behavior is pinned before schema changes
 
@@ -1973,13 +2234,24 @@ Screenshot harness:
   launches Electron with `.qa/runtime` as the working directory and never touches
   `.ditto-data` or a real workspace
 - `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global
-  `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard plus the five
-  Tasks modes, pins the viewport to 1440x920, captures PNGs and fails on any
-  renderer console error, uncaught exception, or surface that never appears. It
-  accepts `business`, `scifi`, `hangar` and `retro-futurism`; Hangar and
-  Retro-Futurism default to `light`, and they use `.hg-dashboard` / `.rtf-dashboard` plus
-  `.todo-biz` as surface selectors. `--width` / `--height` override the default
-  1440×920 viewport for minimum-window captures.
+  `fetch` and `WebSocket`; `scripts/qa/capture.mjs` walks Dashboard, the seven
+  Tasks modes, Task Settings, batch selection, global search, the Settings
+  center pages (Appearance / Data & Storage with its lower backups / portable
+  section / System & About with its lower About / Developer section), the
+  NETWORK / PROXY panel, the HTTPS and SSH authentication modals and the
+  generated-SSH-key view, pins the viewport to 1440x920, captures PNGs and fails
+  on any renderer console error, uncaught exception, or surface that never
+  appears. It
+  accepts `business`, `scifi`, `hangar`, `retro-futurism` and `techwear`; Hangar
+  and Retro-Futurism default to `light`, Techwear to `dark`, and they use
+  `.hg-dashboard` / `.rtf-dashboard` / `.tw-dashboard` plus `.todo-biz` as surface
+  selectors. `--width` / `--height` override the default 1440×920 viewport for
+  minimum-window captures.
+- the shared Settings surfaces are captured as `settings-appearance`,
+  `settings-data`, `settings-data-proxy`, `settings-data-lower`,
+  `settings-system`, `settings-system-lower`, `git-sync-modal`,
+  `git-sync-modal-ssh` and `git-sync-modal-ssh-key`. The theme gate therefore
+  covers 20 surfaces per theme instead of 11.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
   `<theme>-<mode>-report.json`); a non-default `--width` / `--height` adds a
   `-<width>x<height>` suffix so minimum-window captures do not overwrite the
@@ -2054,8 +2326,12 @@ screenshots are ignored.
 
 ## Not in this stage
 
-- hosted cloud provider APIs (WebDAV/S3/custom) and background automatic sync
-- automatic conflict merge
+- hosted cloud provider APIs (WebDAV/S3/custom) and background automatic sync for the Folder
+  adapter
+- automatic conflict merge for the Folder adapter
+- Git cloud: self-hosted Git hosts, remote repository deletion, task-level JSON
+  merge, and background sync of non-current workspaces (HTTPS and SSH for
+  GitHub / Gitee are implemented)
 - automatic missing-path repair (manual locate is implemented)
 - AI session / conversation persistence and tool calls (the stateless provider layer, WorkerHub
   scheduler and TODO today brief are implemented)
@@ -2090,6 +2366,17 @@ Data stage 2:
 
 1. hosted cloud provider adapter and background sync
 2. automatic conflict merge policy
+
+Git cloud stage 2:
+
+1. self-hosted Git providers (GitHub / Gitee HTTPS + SSH are implemented)
+2. optional three-way merge followed by JSON validation and a cloud-wins fallback; the current
+   policy is whole-workspace cloud-wins
+3. manual-only mode and background sync for non-current cloud workspaces
+4. remote repository rename / delete flows behind explicit confirmation (currently the app never
+   deletes a remote)
+5. a documented repository contract for other clients (mobile / web), including the excluded
+   `todo-brief.json` rule
 3. optional workspace clone/delete flows
 
 Then continue the feature layer one module at a time:

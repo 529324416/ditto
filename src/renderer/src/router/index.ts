@@ -27,7 +27,7 @@ const router = createRouter({
       props: true
     },
     {
-      path: '/settings',
+      path: '/settings/:section?',
       name: 'settings',
       component: SettingsView
     },

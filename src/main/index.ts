@@ -11,6 +11,7 @@ import {
   nativeTheme,
   powerMonitor,
   protocol,
+  safeStorage,
   screen,
   session,
   shell,
@@ -47,6 +48,18 @@ import { AiService } from './tools/ai/service'
 import { NoticeBus } from './notices'
 import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
+import { GitSyncConfigStore } from './tools/git-sync/config-store'
+import { GitEngine } from './tools/git-sync/git-engine'
+import { GitSshKeyStore } from './tools/git-sync/key-store'
+import { GitProxyStore } from './tools/git-sync/proxy-store'
+import { GitSyncManager } from './tools/git-sync/manager'
+import { GitSyncService } from './tools/git-sync/service'
+import type {
+  GitSyncConnectionInput,
+  GitSyncReason,
+  GitSyncResult,
+  GitSyncSyncInput
+} from '../shared/git-sync'
 import { isWorkerId, type WorkerId } from '../shared/workers'
 import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
 
@@ -74,6 +87,7 @@ let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
 let workerService: WorkerService | null = null
+let gitSyncService: GitSyncService | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -185,11 +199,64 @@ function registerRendererProtocol(): void {
   })
 }
 
+function gitSyncConnectionInput(value: unknown): GitSyncConnectionInput {
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const rawSsh =
+    raw.sshKey && typeof raw.sshKey === 'object'
+      ? (raw.sshKey as Record<string, unknown>)
+      : null
+  return {
+    repoUrl: typeof raw.repoUrl === 'string' ? raw.repoUrl : '',
+    ...(typeof raw.branch === 'string' ? { branch: raw.branch } : {}),
+    ...(typeof raw.authOptionId === 'string' ? { authOptionId: raw.authOptionId } : {}),
+    ...(typeof raw.username === 'string' ? { username: raw.username } : {}),
+    ...(typeof raw.token === 'string' ? { token: raw.token } : {}),
+    ...(rawSsh?.source === 'generated' || rawSsh?.source === 'imported'
+      ? {
+          sshKey: {
+            source: rawSsh.source,
+            ...(typeof rawSsh.path === 'string' ? { path: rawSsh.path } : {})
+          }
+        }
+      : {}),
+    ...(typeof raw.sshHostKeyFingerprint === 'string'
+      ? { sshHostKeyFingerprint: raw.sshHostKeyFingerprint }
+      : {}),
+    ...(typeof raw.autoSync === 'boolean' ? { autoSync: raw.autoSync } : {}),
+    ...(typeof raw.intervalMinutes === 'number' ? { intervalMinutes: raw.intervalMinutes } : {}),
+    ...(raw.knownModuleVersions && typeof raw.knownModuleVersions === 'object'
+      ? { knownModuleVersions: raw.knownModuleVersions as Record<string, number> }
+      : {})
+  }
+}
+
+function gitSyncRunInput(value: unknown): GitSyncSyncInput {
+  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+  const reason =
+    raw.reason === 'startup' ||
+    raw.reason === 'interval' ||
+    raw.reason === 'resume' ||
+    raw.reason === 'focus' ||
+    raw.reason === 'workspace' ||
+    raw.reason === 'manual'
+      ? (raw.reason as GitSyncReason)
+      : 'manual'
+  return {
+    reason,
+    ...(typeof raw.workspaceId === 'string' ? { workspaceId: raw.workspaceId } : {}),
+    ...(raw.knownModuleVersions && typeof raw.knownModuleVersions === 'object'
+      ? { knownModuleVersions: raw.knownModuleVersions as Record<string, number> }
+      : {})
+  }
+}
+
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
   icons: IconLibrary,
   ai: AiService,
-  workers: WorkerService
+  workers: WorkerService,
+  gitSync: GitSyncService,
+  gitProxy: GitProxyStore
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
@@ -235,6 +302,7 @@ function registerIpc(
       const folderPath = result.filePaths[0]
       if (result.canceled || !folderPath) return { canceled: true }
       const state = await workspace.openFolder(folderPath)
+      gitSync.onWorkspaceChanged()
       return { canceled: false, state }
     } catch (error) {
       return {
@@ -244,7 +312,11 @@ function registerIpc(
       }
     }
   })
-  ipcMain.handle(IPC_CHANNELS.workspaceSwitch, (_event, id: string) => workspace.switch(id))
+  ipcMain.handle(IPC_CHANNELS.workspaceSwitch, async (_event, id: string) => {
+    const state = await workspace.switch(id)
+    gitSync.onWorkspaceChanged()
+    return state
+  })
   ipcMain.handle(IPC_CHANNELS.workspaceLocate, async (event, id: string) => {
     try {
       const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
@@ -258,6 +330,7 @@ function registerIpc(
       const folderPath = result.filePaths[0]
       if (result.canceled || !folderPath) return { canceled: true }
       const state = await workspace.locate(id, folderPath)
+      gitSync.onWorkspaceChanged()
       return { canceled: false, state }
     } catch (error) {
       return {
@@ -285,10 +358,16 @@ function registerIpc(
         cancelId: 0,
         title: 'Remove Workspace from Registry',
         message: `Remove "${target.name}" from Ditto?`,
-        detail: `The folder and all data in\n${target.rootPath}\nwill not be deleted.`
+        detail:
+          target.mode === 'cloud'
+            ? `Cloud sync for this workspace will stop. The folder and the remote repository are kept.\n\n${target.rootPath}`
+            : `The folder and all data in\n${target.rootPath}\nwill not be deleted.`
       })
       if (response.response !== 1) return { canceled: true }
-      return { canceled: false, state: await workspace.forget(id) }
+      await gitSync.forgetWorkspace(id)
+      const next = await workspace.forget(id)
+      gitSync.onWorkspaceChanged()
+      return { canceled: false, state: next }
     } catch (error) {
       return {
         canceled: false,
@@ -376,6 +455,7 @@ function registerIpc(
       const folderPath = result.filePaths[0]
       if (result.canceled || !folderPath) return { canceled: true }
       const state = await workspace.importIntoFolder(bundle, folderPath)
+      gitSync.onWorkspaceChanged()
       return { canceled: false, state }
     } catch (error) {
       return {
@@ -623,6 +703,102 @@ function registerIpc(
     }
   })
 
+  ipcMain.handle(IPC_CHANNELS.gitSyncStatus, () => gitSync.status())
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncAttach, (event) => {
+    gitSync.attach(event.sender)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncConnect, (_event, input: unknown) =>
+    gitSync.connect(gitSyncConnectionInput(input))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncReconnect, (_event, input: unknown) =>
+    gitSync.reconnect(gitSyncConnectionInput(input))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncAdopt, async (event, input: unknown) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const options: OpenDialogOptions = {
+      title: 'Choose an Empty Local Folder for the Cloud Workspace',
+      properties: ['openDirectory', 'createDirectory']
+    }
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options)
+    const folderPath = result.filePaths[0]
+    if (result.canceled || !folderPath) {
+      return {
+        canceled: true,
+        ok: false,
+        action: 'error',
+        status: await gitSync.status()
+      } satisfies GitSyncResult
+    }
+    return gitSync.adopt(gitSyncConnectionInput(input), folderPath)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncDisconnect, async () => {
+    const response = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['Keep Cloud Sync', 'Switch to Local'],
+      defaultId: 0,
+      cancelId: 0,
+      title: 'Switch Workspace to Local Storage',
+      message: 'Stop syncing this workspace with its Git repository?',
+      detail:
+        'The local folder and the remote repository are kept. Local changes that were not synced stay local; reconnecting later will again prefer the cloud data.'
+    })
+    if (response.response !== 1) {
+      return {
+        canceled: true,
+        ok: false,
+        action: 'error',
+        status: await gitSync.status()
+      } satisfies GitSyncResult
+    }
+    return gitSync.disconnect()
+  })
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncRun, (_event, input: unknown) =>
+    gitSync.sync(gitSyncRunInput(input))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncUpdateConfig, (_event, patch: unknown) => {
+    const raw = patch && typeof patch === 'object' ? (patch as Record<string, unknown>) : {}
+    return gitSync.updateConfig({
+      ...(typeof raw.autoSync === 'boolean' ? { autoSync: raw.autoSync } : {}),
+      ...(typeof raw.intervalMinutes === 'number'
+        ? { intervalMinutes: raw.intervalMinutes }
+        : {})
+    })
+  })
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncReplaceToken, (_event, token: unknown) =>
+    gitSync.replaceToken(typeof token === 'string' ? token : '')
+  )
+
+  ipcMain.handle(IPC_CHANNELS.gitSyncGenerateSshKey, () => gitSync.generateSshKey())
+  ipcMain.handle(IPC_CHANNELS.gitSyncGetSshKey, () => gitSync.getSshKey())
+  ipcMain.handle(IPC_CHANNELS.gitSyncChooseSshKey, async (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    const options: OpenDialogOptions = {
+      title: 'Choose an SSH Private Key',
+      properties: ['openFile']
+    }
+    const result = owner
+      ? await dialog.showOpenDialog(owner, options)
+      : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IPC_CHANNELS.gitSyncScanHostKey, (_event, repoUrl: unknown) =>
+    gitSync.scanHostKey(typeof repoUrl === 'string' ? repoUrl : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.gitSyncGetProxy, () => gitProxy.get())
+  ipcMain.handle(IPC_CHANNELS.gitSyncSetProxy, (_event, url: unknown) =>
+    gitProxy.set(typeof url === 'string' && url.trim() ? url : null)
+  )
+
   ipcMain.handle(IPC_CHANNELS.wallpaperGet, () => getWallpaper())
   ipcMain.handle(IPC_CHANNELS.wallpaperChoose, () => chooseWallpaper())
   ipcMain.handle(IPC_CHANNELS.wallpaperClear, () => clearWallpaper())
@@ -839,6 +1015,8 @@ if (!singleInstance) {
   app.on('before-quit', () => {
     isQuitting = true
     workerService?.dispose()
+    gitSyncService?.dispose()
+    gitSyncService = null
     flushWindowState()
   })
 
@@ -858,19 +1036,48 @@ if (!singleInstance) {
       appVersion: app.getVersion()
     })
     await workspace.initialize()
-    const iconLibrary = new IconLibrary({ userDataPath: app.getPath('userData') })
-    const ai = new AiService(app.getPath('userData'))
+    const userDataPath = app.getPath('userData')
+    const gitTokenCipher = {
+      available: () => {
+        try {
+          return safeStorage.isEncryptionAvailable()
+        } catch {
+          return false
+        }
+      },
+      encrypt: (value: string) => safeStorage.encryptString(value).toString('base64'),
+      decrypt: (value: string) => safeStorage.decryptString(Buffer.from(value, 'base64'))
+    }
+    const gitConfigStore = new GitSyncConfigStore(userDataPath, gitTokenCipher)
+    const gitKeyStore = new GitSshKeyStore(userDataPath, gitTokenCipher)
+    const gitProxyStore = new GitProxyStore(userDataPath)
+    const gitSyncManager = new GitSyncManager({
+      userDataPath,
+      workspace,
+      configStore: gitConfigStore,
+      keyStore: gitKeyStore,
+      getProxy: () => gitProxyStore.get(),
+      engine: new GitEngine()
+    })
+    const gitSync = new GitSyncService(gitSyncManager)
+    await gitSync.initialize()
+    gitSyncService = gitSync
+    const iconLibrary = new IconLibrary({ userDataPath })
+    const ai = new AiService(userDataPath)
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     const workers = new WorkerService({
-      userDataPath: app.getPath('userData'),
+      userDataPath,
       isWindowHidden: () =>
         !mainWindow || !mainWindow.isVisible() || mainWindow.isMinimized(),
       notices
     })
     workerService = workers
     ai.setUsageGuard((consumerId) => workers.consumeAiCall(consumerId))
-    registerIpc(workspace, iconLibrary, ai, workers)
-    powerMonitor.on('resume', () => workerService?.handlePowerResume())
+    registerIpc(workspace, iconLibrary, ai, workers, gitSync, gitProxyStore)
+    powerMonitor.on('resume', () => {
+      workerService?.handlePowerResume()
+      gitSyncService?.handlePowerResume()
+    })
 
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
       callback(false)

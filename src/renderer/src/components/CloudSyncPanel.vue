@@ -103,19 +103,19 @@ watch(() => current.value?.id, refresh)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: 46px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--line);
   color: var(--text-faint);
 }
 
 .cloud-sync__title {
   display: flex;
-  gap: 6px;
+  gap: 7px;
   align-items: center;
   color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 0.05em;
 }
 
@@ -134,15 +134,15 @@ watch(() => current.value?.id, refresh)
 .cloud-sync__status {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: 5px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--line-soft);
 }
 
 .cloud-sync__status > span {
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 7px;
+  font-size: 9.5px;
   letter-spacing: 0.04em;
 }
 
@@ -150,7 +150,7 @@ watch(() => current.value?.id, refresh)
   overflow: hidden;
   color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 8px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0.01em;
   text-overflow: ellipsis;
@@ -160,27 +160,27 @@ watch(() => current.value?.id, refresh)
 .cloud-sync__status small {
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 7px;
-  line-height: 1.4;
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .cloud-sync__actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 8px 12px 0;
+  gap: 6px;
+  padding: 10px 14px 0;
 }
 
 .cloud-sync__actions button {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
+  min-height: 34px;
   border: 1px solid var(--line);
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 6px;
+  font-size: 9.5px;
   letter-spacing: 0.03em;
 }
 
@@ -191,11 +191,11 @@ watch(() => current.value?.id, refresh)
 
 .cloud-sync__message {
   margin: 0;
-  padding: 8px 12px 10px;
+  padding: 10px 14px 12px;
   color: var(--text-faint);
   font-family: var(--font-mono);
-  font-size: 7px;
-  line-height: 1.45;
+  font-size: 10px;
+  line-height: 1.55;
 }
 
 .cloud-sync__message.is-error {

@@ -1,0 +1,513 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Check, ImagePlus, Lock, Palette, RotateCcw } from '@lucide/vue'
+import { AVAILABLE_THEMES, type ColorMode, type ThemeId } from '@shared/theme'
+import { activeTheme, isLight, setMode, setTheme, state } from '@renderer/stores/appearance'
+import {
+  clearBackdrop,
+  hasBackdrop,
+  setBackdrop,
+  state as backdropState
+} from '@renderer/stores/techwear-backdrop'
+
+const backdropInput = ref<HTMLInputElement | null>(null)
+
+const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
+const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
+
+const modeCopy = computed(() => {
+  const theme = activeTheme.value
+  if (theme.modes.length > 1) {
+    return `${theme.label} 支持 Dark / Light 双模式；切换会同步到主窗口底色。`
+  }
+  if (theme.modes[0] === 'light') {
+    return `${theme.label} 是亮色单模式皮肤；暗色卡片保持锁定。`
+  }
+  return `${theme.label} 是暗色单模式皮肤；亮色卡片保持锁定。`
+})
+
+function changeMode(mode: ColorMode, event: MouseEvent): void {
+  setMode(mode, { x: event.clientX, y: event.clientY })
+}
+
+function chooseTheme(themeId: ThemeId, event: MouseEvent): void {
+  setTheme(themeId, { x: event.clientX, y: event.clientY })
+}
+
+function openBackdropPicker(): void {
+  backdropInput.value?.click()
+}
+
+async function onBackdropChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) await setBackdrop(file)
+  input.value = ''
+}
+
+function modeState(mode: 'light' | 'dark'): string {
+  if (mode === 'light') {
+    if (!supportsLight.value) return 'DARK ONLY'
+    return isLight.value ? 'ACTIVE' : 'SWITCH'
+  }
+  if (!supportsDark.value) return 'LIGHT ONLY'
+  return isLight.value ? 'SWITCH' : 'ACTIVE'
+}
+</script>
+
+<template>
+  <section class="settings-panel">
+    <header class="settings-panel__head">
+      <div>
+        <span class="settings-panel__kicker">
+          <Palette :size="12" :stroke-width="1.6" />
+          APPEARANCE / 01
+        </span>
+        <h2>主题与外观<span>APPEARANCE</span></h2>
+        <p>
+          选择五套主题体验之一，调整明暗模式，并在 Techwear 下替换整个主题的背景图。
+          主题 token 与字体样张在 System &amp; About → Developer 查看。
+        </p>
+      </div>
+      <span class="settings-panel__meta">
+        {{ activeTheme.label.toUpperCase() }} / {{ isLight ? 'LIGHT' : 'DARK' }}
+      </span>
+    </header>
+
+    <div class="settings-panel__body">
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Color mode</h3>
+            <small>{{ modeCopy }}</small>
+          </div>
+        </header>
+
+        <div class="appearance-mode-grid">
+          <button
+            type="button"
+            class="settings-card appearance-mode"
+            :class="{ 'is-active': isLight, 'is-disabled': !supportsLight }"
+            :aria-pressed="isLight"
+            :disabled="!supportsLight"
+            @click="changeMode('light', $event)"
+          >
+            <span class="appearance-mode__top">
+              <span>LIGHT / 01</span>
+              <span class="appearance-mode__state">
+                <Lock v-if="!supportsLight" :size="12" :stroke-width="1.6" />
+                <Check v-else-if="isLight" :size="12" :stroke-width="2" />
+                {{ modeState('light') }}
+              </span>
+            </span>
+            <strong>Daylight surface</strong>
+            <small>Paper / light surfaces with the same structure and accent rules.</small>
+          </button>
+
+          <button
+            type="button"
+            class="settings-card appearance-mode"
+            :class="{ 'is-active': !isLight, 'is-disabled': !supportsDark }"
+            :aria-pressed="!isLight"
+            :disabled="!supportsDark"
+            @click="changeMode('dark', $event)"
+          >
+            <span class="appearance-mode__top">
+              <span>DARK / 02</span>
+              <span class="appearance-mode__state">
+                <Lock v-if="!supportsDark" :size="12" :stroke-width="1.6" />
+                <Check v-else-if="!isLight" :size="12" :stroke-width="2" />
+                {{ modeState('dark') }}
+              </span>
+            </span>
+            <strong>Night surface</strong>
+            <small>Dark surfaces and inverted chrome for the themes that support it.</small>
+          </button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Theme</h3>
+            <small>当前开放五套体验；切换主题会保留当前 Workspace 与数据。</small>
+          </div>
+          <span class="settings-badge is-accent">{{ AVAILABLE_THEMES.length }} THEMES</span>
+        </header>
+
+        <div class="appearance-theme-grid">
+          <button
+            v-for="theme in AVAILABLE_THEMES"
+            :key="theme.id"
+            type="button"
+            class="settings-card appearance-theme"
+            :class="{ 'is-active': state.themeId === theme.id }"
+            :aria-pressed="state.themeId === theme.id"
+            @click="chooseTheme(theme.id, $event)"
+          >
+            <span class="appearance-theme__swatch" :class="`appearance-theme__swatch--${theme.id}`">
+              <i v-for="dot in 4" :key="dot" />
+            </span>
+            <span class="appearance-theme__copy">
+              <strong>{{ theme.label.toUpperCase() }}</strong>
+              <small>{{ theme.caption }}</small>
+              <em>GEN.0{{ theme.generation }} · {{ theme.modes.map((mode) => mode.toUpperCase()).join(' / ') }}</em>
+            </span>
+            <span class="appearance-theme__state">
+              <Check v-if="state.themeId === theme.id" :size="12" :stroke-width="2" />
+              {{ state.themeId === theme.id ? 'ACTIVE' : 'SWITCH' }}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section v-if="state.themeId === 'techwear'" class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Techwear backdrop</h3>
+            <small>替换整个 Techwear 主题的背景图；图片自动降采样并只保存在本机。</small>
+          </div>
+          <span class="settings-badge">PNG / JPG / WEBP · 30 MB</span>
+        </header>
+
+        <div class="appearance-backdrop">
+          <div
+            class="appearance-backdrop__preview"
+            :style="backdropState.dataUrl ? { backgroundImage: `url(${backdropState.dataUrl})` } : undefined"
+          >
+            <span v-if="!backdropState.dataUrl">DEFAULT / TACTICAL FIELD</span>
+          </div>
+
+          <div class="appearance-backdrop__copy">
+            <strong>{{ backdropState.name ?? 'DEFAULT / GENERATED FIELD' }}</strong>
+            <p>
+              背景图是全局 Techwear 偏好，不写入 Workspace、备份或 .ditto 导出；面板外按原图显示。
+            </p>
+            <small v-if="backdropState.error" class="settings-error">{{ backdropState.error }}</small>
+          </div>
+
+          <div class="appearance-backdrop__actions">
+            <button type="button" class="settings-button" @click="openBackdropPicker">
+              <ImagePlus :size="12" :stroke-width="1.6" />
+              CHOOSE IMAGE
+            </button>
+            <button
+              v-if="hasBackdrop"
+              type="button"
+              class="settings-button"
+              @click="clearBackdrop"
+            >
+              <RotateCcw :size="12" :stroke-width="1.6" />
+              RESET
+            </button>
+            <input
+              ref="backdropInput"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              class="appearance-backdrop__input"
+              @change="onBackdropChange"
+            />
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.appearance-mode-grid,
+.appearance-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.appearance-mode {
+  gap: 8px;
+  min-height: 132px;
+  justify-content: space-between;
+}
+
+.appearance-mode.is-disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.appearance-mode__top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+}
+
+.appearance-mode__state {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-faint);
+}
+
+.appearance-mode.is-active .appearance-mode__state {
+  color: var(--accent);
+}
+
+.appearance-mode strong {
+  font-size: 16px;
+}
+
+.appearance-theme {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 82px;
+}
+
+.appearance-theme__swatch {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  gap: 2px;
+  width: 52px;
+  height: 38px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #0c0d0f;
+}
+
+.appearance-theme__swatch i {
+  flex: 1;
+  background: #1a1d21;
+}
+
+.appearance-theme__swatch i:nth-child(2) {
+  background: #5d7590;
+}
+
+.appearance-theme__swatch i:nth-child(3) {
+  background: #cec7b8;
+}
+
+.appearance-theme__swatch i:nth-child(4) {
+  background: #30353b;
+}
+
+.appearance-theme__swatch--scifi {
+  background: #050505;
+  border-color: #3a3a38;
+}
+
+.appearance-theme__swatch--scifi i {
+  background: #1a1a1a;
+}
+
+.appearance-theme__swatch--scifi i:nth-child(2) {
+  background: #ad1723;
+}
+
+.appearance-theme__swatch--scifi i:nth-child(3) {
+  background: #f2f2ef;
+}
+
+.appearance-theme__swatch--scifi i:nth-child(4) {
+  background: #5d5d5a;
+}
+
+.appearance-theme__swatch--hangar {
+  background: #ffffff;
+  border-color: #1a1a21;
+}
+
+.appearance-theme__swatch--hangar i {
+  background: #1a1a21;
+}
+
+.appearance-theme__swatch--hangar i:nth-child(2) {
+  background: #1a1a21;
+}
+
+.appearance-theme__swatch--hangar i:nth-child(3) {
+  background: #c9c9ce;
+}
+
+.appearance-theme__swatch--hangar i:nth-child(4) {
+  background: #ffffff;
+}
+
+.appearance-theme__swatch--retro-futurism {
+  background: #e7dfcc;
+  border-color: #111111;
+}
+
+.appearance-theme__swatch--retro-futurism i {
+  background: #111111;
+}
+
+.appearance-theme__swatch--retro-futurism i:nth-child(2) {
+  background: #d9341b;
+}
+
+.appearance-theme__swatch--retro-futurism i:nth-child(3) {
+  background: #f4eddd;
+}
+
+.appearance-theme__swatch--retro-futurism i:nth-child(4) {
+  background: #5f5a4e;
+}
+
+.appearance-theme__swatch--techwear {
+  background:
+    radial-gradient(circle at 74% 20%, rgb(216 255 63 / 24%), transparent 52%),
+    #070a09;
+  border-color: rgb(216 255 63 / 28%);
+}
+
+.appearance-theme__swatch--techwear i {
+  background: rgb(255 255 255 / 12%);
+}
+
+.appearance-theme__swatch--techwear i:nth-child(2) {
+  background: rgb(255 255 255 / 26%);
+}
+
+.appearance-theme__swatch--techwear i:nth-child(3) {
+  background: #d8ff3f;
+}
+
+.appearance-theme__swatch--techwear i:nth-child(4) {
+  background: rgb(216 255 63 / 34%);
+}
+
+.appearance-theme__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.appearance-theme__copy strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-theme__copy small {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-theme__copy em {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-theme__state {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.appearance-theme.is-active .appearance-theme__state {
+  color: var(--accent);
+}
+
+.appearance-backdrop {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.appearance-backdrop__preview {
+  display: grid;
+  width: 168px;
+  height: 96px;
+  border: 1px solid var(--line);
+  background-color: #050505;
+  background-image: var(--tw-wallpaper);
+  background-position: center;
+  background-size: cover;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  place-items: center;
+}
+
+.appearance-backdrop__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appearance-backdrop__copy strong {
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-backdrop__copy p {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.appearance-backdrop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.appearance-backdrop__input {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .appearance-mode-grid,
+  .appearance-theme-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .appearance-backdrop {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .appearance-backdrop__preview {
+    width: 120px;
+    height: 76px;
+  }
+
+  .appearance-backdrop__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+</style>

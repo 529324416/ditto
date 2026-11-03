@@ -99,7 +99,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
   否则会遮住 `backdrop-filter` 可采样的背景，玻璃会变成一块死黑。
 - **背景**：Dashboard 默认用灰度化背景图 + 黑色遮罩 + 中性网格，禁止绿色背景晕影；Dashboard
   隐藏绿色 ThemeAtmosphere，其他页面在迁移前仍保留旧外观。自定义背景入口固定在 Settings →
-  Appearance → Theme Slots 下方：文件读取后自动降采样到最长边 1920 并重新编码为
+  Appearance → `TECHWEAR BACKDROP`：文件读取后自动降采样到最长边 1920 并重新编码为
   WebP / JPEG，再写入 localStorage `ditto:techwear:backdrop`（输入上限 30 MB，存储目标
   小于 3.5 M 字符），不写入 Workspace；Dashboard 用 `--tw-custom-backdrop` 按原图满透明度
   应用，**不加黑色遮罩、不加网格**，只有面板自身玻璃与阴影覆盖；`RESET` 清除该 key。
@@ -131,7 +131,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 9. **五主题截图**：`npm run qa:themes`，并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
 10. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
 
-`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard 与 Tasks 七种浏览模式，并在渲染层出现 console error 时非 0 退出。
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式、Settings center 的 Appearance / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。
 
 ## 当前覆盖矩阵（新增 surface 时更新）
 
@@ -151,12 +151,14 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |
 | Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） | `techwear-ui.css`（切角玻璃 / 中性信号） |
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） | `techwear-pages.css`（玻璃卡片 / 中性图标块） |
+| Settings center：常驻左侧导航 / Appearance / Data & Storage / System & About / Git modal | 共享 `styles/settings.css` + 语义 token；字号与控件高度不随主题缩小 | 共享面板 + SciFi shell；token 方角 / 红色 active / 黑色 panel head | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；nav active 淡蓝） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作 / hard shadow Modal） | `techwear-pages.css`（玻璃 / 2px 控制 / 中性 active 线 / 仅主操作 `--tw-neon`；Modal 切角） |
+| Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
 | Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
 | WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
 
 已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
 
-Techwear 现在已覆盖 Dashboard、Header / Footer、全部 TODO 模式 / Modal、Library / Settings / Workspace Data / Cloud Sync / Module Shell / WorkerHub / AI Console / Icon Pool。矩阵描述的是最终的中性切角玻璃材质，不再保留旧的绿色面板标准。
+Techwear 现在已覆盖 Dashboard、Header / Footer、全部 TODO 模式 / Modal、Library / Settings center / Workspace Data / Cloud Sync / Git cloud（HTTPS / SSH auth cards、public key、host key、NETWORK / PROXY）/ Module Shell / WorkerHub / AI Console / Icon Pool。矩阵描述的是最终的中性切角玻璃材质，不再保留旧的绿色面板标准。
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定

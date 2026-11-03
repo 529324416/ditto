@@ -1,0 +1,191 @@
+import {
+  GIT_SYNC_MAX_MODULE_COUNT,
+  GIT_SYNC_MAX_REMOTE_FILE_BYTES,
+  GIT_SYNC_MAX_REMOTE_TOTAL_BYTES,
+  GIT_SYNC_SYNC_PATH_ROOT,
+  isExcludedModuleKey,
+  isValidModuleDocumentKey
+} from '../../../shared/git-sync'
+import { WORKSPACE_MANIFEST_SCHEMA_VERSION } from '../../../shared/workspace'
+import { GitSyncError } from './errors'
+import type { GitSyncEngine, GitTreeEntry } from './git-engine'
+
+export interface RemoteModuleInfo {
+  id: string
+  schemaVersion: number
+}
+
+export interface RemoteWorkspaceInfo {
+  oid: string
+  workspaceId: string
+  manifestSchemaVersion: number
+  modules: RemoteModuleInfo[]
+}
+
+export interface RemoteValidationOptions {
+  expectedWorkspaceId?: string | null
+  knownModuleVersions?: Record<string, number>
+  maxFiles?: number
+  maxFileBytes?: number
+  maxTotalBytes?: number
+}
+
+function invalid(message: string): never {
+  throw new GitSyncError('REMOTE_INVALID', message)
+}
+
+function parseJson(value: string, label: string): Record<string, unknown> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    return invalid(`${label} is not valid JSON.`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return invalid(`${label} is not a JSON object.`)
+  }
+  return parsed as Record<string, unknown>
+}
+
+/**
+ * Validates a fetched remote tree before it is allowed to touch the local
+ * workspace. Only regular `workspace.json` / `modules/<key>.json` blobs are
+ * accepted; symlinks, submodules, executables and unknown root files are
+ * rejected so a wrong or malicious repository cannot escape the workspace.
+ */
+export async function validateRemoteWorkspace(
+  engine: GitSyncEngine,
+  gitDir: string,
+  oid: string,
+  options: RemoteValidationOptions = {}
+): Promise<RemoteWorkspaceInfo> {
+  const maxFiles = options.maxFiles ?? GIT_SYNC_MAX_MODULE_COUNT + 1
+  const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
+  const maxTotalBytes = options.maxTotalBytes ?? GIT_SYNC_MAX_REMOTE_TOTAL_BYTES
+  const known = options.knownModuleVersions ?? {}
+
+  const entries = await engine.lsTree(gitDir, oid)
+  if (entries.length === 0) invalid('The remote workspace is empty.')
+  if (entries.length > maxFiles) invalid('The remote workspace contains too many files.')
+
+  let totalBytes = 0
+  let manifestEntry: GitTreeEntry | null = null
+  const moduleEntries = new Map<string, GitTreeEntry>()
+  const seenPaths = new Set<string>()
+
+  for (const entry of entries) {
+    if (entry.mode !== '100644' || entry.type !== 'blob') {
+      invalid(`Unsupported remote file type: ${entry.path}.`)
+    }
+    if (!entry.path || entry.path.length > 240) {
+      invalid('The remote workspace contains an invalid file path.')
+    }
+    const lowerPath = entry.path.toLowerCase()
+    if (seenPaths.has(lowerPath)) {
+      invalid(`Duplicate remote path: ${entry.path}.`)
+    }
+    seenPaths.add(lowerPath)
+
+    if (entry.size === null) invalid(`Remote file size is unknown: ${entry.path}.`)
+    if (entry.size > maxFileBytes) invalid(`Remote file is too large: ${entry.path}.`)
+    totalBytes += entry.size
+    if (totalBytes > maxTotalBytes) invalid('The remote workspace is too large.')
+
+    if (entry.path === GIT_SYNC_SYNC_PATH_ROOT) {
+      manifestEntry = entry
+      continue
+    }
+
+    const match = /^modules\/([a-z0-9][a-z0-9._-]{0,63})\.json$/.exec(entry.path)
+    if (!match) invalid(`Unsupported remote file: ${entry.path}.`)
+    const moduleId = match[1] ?? ''
+    if (!isValidModuleDocumentKey(moduleId)) invalid(`Invalid remote module: ${moduleId}.`)
+    if (isExcludedModuleKey(moduleId)) {
+      invalid(`Remote workspace contains unsupported module "${moduleId}".`)
+    }
+    if (moduleEntries.has(moduleId)) invalid(`Duplicate remote module: ${moduleId}.`)
+    moduleEntries.set(moduleId, entry)
+  }
+
+  if (!manifestEntry) invalid('The remote workspace is missing workspace.json.')
+
+  const manifestRaw = parseJson(
+    await engine.showFile(gitDir, oid, GIT_SYNC_SYNC_PATH_ROOT),
+    'workspace.json'
+  )
+  const manifestSchemaVersion = manifestRaw.schemaVersion
+  if (
+    typeof manifestSchemaVersion !== 'number' ||
+    !Number.isInteger(manifestSchemaVersion) ||
+    manifestSchemaVersion < 1
+  ) {
+    invalid('workspace.json has an invalid schema version.')
+  }
+  if (manifestSchemaVersion > WORKSPACE_MANIFEST_SCHEMA_VERSION) {
+    throw new GitSyncError(
+      'SCHEMA_TOO_NEW',
+      'The remote workspace was created by a newer version of Ditto.'
+    )
+  }
+
+  const workspaceId = manifestRaw.id
+  if (typeof workspaceId !== 'string' || !workspaceId || workspaceId.length > 200) {
+    invalid('workspace.json has an invalid workspace id.')
+  }
+  if (typeof manifestRaw.createdAt !== 'string' || typeof manifestRaw.updatedAt !== 'string') {
+    invalid('workspace.json is missing workspace timestamps.')
+  }
+  if (
+    !manifestRaw.modules ||
+    typeof manifestRaw.modules !== 'object' ||
+    Array.isArray(manifestRaw.modules)
+  ) {
+    invalid('workspace.json is missing its module table.')
+  }
+  if (
+    options.expectedWorkspaceId &&
+    workspaceId !== options.expectedWorkspaceId
+  ) {
+    throw new GitSyncError(
+      'WORKSPACE_MISMATCH',
+      'The remote repository belongs to a different workspace.'
+    )
+  }
+
+  const modules: RemoteModuleInfo[] = []
+  for (const [moduleId, entry] of moduleEntries) {
+    const raw = parseJson(
+      await engine.showFile(gitDir, oid, entry.path),
+      `module ${moduleId}`
+    )
+    const schemaVersion = raw.schemaVersion
+    if (
+      typeof schemaVersion !== 'number' ||
+      !Number.isInteger(schemaVersion) ||
+      schemaVersion < 1
+    ) {
+      invalid(`Module ${moduleId} has an invalid schema version.`)
+    }
+    if (typeof raw.updatedAt !== 'string' || !('data' in raw)) {
+      invalid(`Module ${moduleId} has an invalid document envelope.`)
+    }
+    if (typeof raw.key === 'string' && raw.key !== moduleId) {
+      invalid(`Module ${moduleId} has a mismatched document key.`)
+    }
+    const currentVersion = known[moduleId]
+    if (typeof currentVersion === 'number' && schemaVersion > currentVersion) {
+      throw new GitSyncError(
+        'SCHEMA_TOO_NEW',
+        `Remote module "${moduleId}" was created by a newer version of Ditto (schema ${schemaVersion}).`
+      )
+    }
+    modules.push({ id: moduleId, schemaVersion })
+  }
+
+  return {
+    oid,
+    workspaceId,
+    manifestSchemaVersion,
+    modules: modules.sort((a, b) => a.id.localeCompare(b.id))
+  }
+}

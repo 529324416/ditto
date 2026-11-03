@@ -585,6 +585,145 @@
   border-top-color: var(--hg-hair);
 }
 
+/* Settings: git cloud ------------------------------------------------------ */
+
+:root[data-theme='hangar'] .settings-view .git-sync {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__head {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: rgb(var(--hg-plate-rgb) / 54%);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__title svg {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__head button {
+  color: rgb(var(--hg-plate-rgb) / 54%);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__head button:hover {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__status {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__status strong {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__auto,
+:root[data-theme='hangar'] .settings-view .git-sync__interval select,
+:root[data-theme='hangar'] .settings-view .git-sync__actions button {
+  min-height: 30px;
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__auto.is-on {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__actions button.is-primary {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--on-accent);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-view .git-sync__actions button.is-danger {
+  border-color: var(--hg-hair);
+  color: var(--text-soft);
+}
+
+/* Git cloud modal (teleported to body) ------------------------------------- */
+
+:root[data-theme='hangar'] .git-sync-modal__card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__kicker {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__head strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__close {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgb(var(--hg-plate-rgb) / 54%);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__close:hover {
+  background: rgb(var(--hg-plate-rgb) / 10%);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__field input,
+:root[data-theme='hangar'] .git-sync-modal__field select {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__field input:focus,
+:root[data-theme='hangar'] .git-sync-modal__field select:focus {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px rgb(0 102 236 / 12%);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__actions button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__actions button.is-primary {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--on-accent);
+}
+
+:root[data-theme='hangar'] .git-sync-modal__message.is-error {
+  color: var(--hg-ink);
+}
+
 /* Settings: runtime / shortcuts ----------------------------------------- */
 
 :root[data-theme='hangar'] .settings-view .runtime div,
@@ -747,4 +886,184 @@
   border: 0;
   background: var(--hg-soft-2);
   box-shadow: var(--hg-shadow-control);
+}
+
+/* Settings center ---------------------------------------------------------- */
+
+:root[data-theme='hangar'] .settings-nav,
+:root[data-theme='hangar'] .settings-panel {
+  border: 1px solid var(--hg-hair);
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .settings-nav__link {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .settings-nav__link:hover {
+  border-color: var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .settings-nav__link.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-nav__link.is-active svg {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-nav__tools {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .settings-panel__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .settings-panel__head h2,
+:root[data-theme='hangar'] .settings-panel__head p {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .settings-panel__head h2 span {
+  color: rgb(var(--hg-plate-rgb) / 52%);
+}
+
+:root[data-theme='hangar'] .settings-panel__head p {
+  color: rgb(var(--hg-plate-rgb) / 66%);
+}
+
+:root[data-theme='hangar'] .settings-panel__kicker,
+:root[data-theme='hangar'] .settings-panel__kicker svg {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-panel__meta {
+  color: rgb(var(--hg-plate-rgb) / 58%);
+}
+
+:root[data-theme='hangar'] .settings-section + .settings-section {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .settings-card {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-card:hover {
+  border-color: var(--hg-hair-strong);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .settings-card.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .settings-button {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .settings-button:hover:not(:disabled) {
+  border-color: var(--hg-hair-strong);
+  background: var(--hg-soft);
+  color: var(--text);
+}
+
+:root[data-theme='hangar'] .settings-button.is-primary {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--on-accent);
+}
+
+:root[data-theme='hangar'] .settings-button.is-danger {
+  border-color: var(--hg-hair);
+  color: var(--text-soft);
+}
+
+:root[data-theme='hangar'] .settings-field input,
+:root[data-theme='hangar'] .settings-field select {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .settings-field input:focus,
+:root[data-theme='hangar'] .settings-field select:focus {
+  border-color: var(--hg-accent);
+  box-shadow: 0 0 0 3px rgb(0 102 236 / 12%);
+}
+
+:root[data-theme='hangar'] .settings-badge {
+  border-color: var(--hg-hair);
+  color: var(--text-faint);
+}
+
+:root[data-theme='hangar'] .settings-badge.is-accent {
+  border-color: var(--hg-accent);
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .data-workspaces,
+:root[data-theme='hangar'] .data-detail__head,
+:root[data-theme='hangar'] .appearance-backdrop {
+  border: 1px solid var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .data-workspaces__list,
+:root[data-theme='hangar'] .data-backup-list {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .data-workspace-wrap,
+:root[data-theme='hangar'] .data-backup {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .data-workspace.is-active {
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .data-workspace__mark {
+  border-radius: 2px;
+  border-color: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .data-workspace.is-active .data-workspace__mark {
+  border-color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .settings-view .cloud-sync__head button {
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: rgb(var(--hg-plate-rgb) / 62%);
+}
+
+:root[data-theme='hangar'] .settings-view .cloud-sync__head button:hover {
+  border: 0;
+  background: rgb(var(--hg-plate-rgb) / 10%);
+  box-shadow: none;
+  color: var(--hg-paper);
 }

@@ -31,17 +31,6 @@
 
 ## P1 — 实用增强
 
-### 4. 日期筛选与保存筛选
-
-- Due Today
-- Overdue
-- Has Due Date
-- No Due Date
-- Start This Week
-- Completed This Week
-- Created This Week
-- 保存为 Filter Preset：`MY WEEK`、`DEEP WORK`、`OVERDUE`、`SOMEDAY`
-
 ### 5. 到期提醒 / 系统通知
 
 - 今天到期
@@ -50,13 +39,6 @@
 - 每日固定时间摘要
 - 托盘显示 due / overdue 数量
 - 点击通知打开对应 Task
-
-### 6. 批量操作（剩余）
-
-> 多选、批量优先级 / dueDate / tags / 依赖与批量删除已完成；以下仍待做。
-
-- 批量完成 / reopen
-- 批量移动 Project
 
 ---
 
