@@ -86,7 +86,7 @@ watch(() => current.value?.id, refresh)
     <p v-if="state.error" class="cloud-sync__message is-error">{{ state.error }}</p>
     <p v-else-if="state.notice" class="cloud-sync__message">{{ state.notice }}</p>
     <p v-else class="cloud-sync__message">
-      Push writes a single .ditto snapshot; pull backs up local modules first.
+      Push writes a single .ditto snapshot; pull backs up local modules and Notes first.
     </p>
   </section>
 </template>

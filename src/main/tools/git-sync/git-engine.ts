@@ -496,7 +496,7 @@ export class GitEngine implements GitSyncEngine {
     mkdirSync(infoDir, { recursive: true })
     writeFileSync(
       join(infoDir, 'exclude'),
-      ['backups/', 'modules/todo-brief.json', 'modules/*.bak', 'modules/*.tmp', ''].join('\n'),
+      ['backups/', 'modules/todo-brief.json', 'modules/*.bak', 'modules/*.tmp', 'notes/*.tmp', 'notes/**/*.tmp', ''].join('\n'),
       'utf8'
     )
   }
@@ -528,14 +528,16 @@ export class GitEngine implements GitSyncEngine {
     const result = await this.repoRun(
       gitDir,
       worktree,
-      ['status', '--porcelain=v1', '--untracked-files=all', '--', 'workspace.json', 'modules'],
+      ['status', '--porcelain=v1', '--untracked-files=all', '--', 'workspace.json', 'modules', 'notes'],
       { timeoutMs: this.localTimeoutMs }
     )
     return result.stdout.trim().length > 0
   }
 
   async stage(gitDir: string, worktree: string): Promise<void> {
-    await this.repoRun(gitDir, worktree, ['add', '-A', '--', 'workspace.json', 'modules'])
+    const paths = ['workspace.json', 'modules']
+    if (existsSync(join(worktree, 'notes'))) paths.push('notes')
+    await this.repoRun(gitDir, worktree, ['add', '-A', '--', ...paths])
   }
 
   async hasStagedChanges(gitDir: string, worktree: string): Promise<boolean> {
@@ -548,7 +550,8 @@ export class GitEngine implements GitSyncEngine {
         '--exit-code',
         '--',
         'workspace.json',
-        'modules'
+        'modules',
+        'notes'
       ],
       { cwd: worktree }
     )
@@ -637,7 +640,7 @@ export class GitEngine implements GitSyncEngine {
   }
 
   async cleanModules(gitDir: string, worktree: string): Promise<void> {
-    await this.repoRun(gitDir, worktree, ['clean', '-fd', '--', 'modules'])
+    await this.repoRun(gitDir, worktree, ['clean', '-fd', '--', 'modules', 'notes'])
   }
 
   deleteBrief(worktree: string): void {

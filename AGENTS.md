@@ -32,12 +32,51 @@ For any new or changed UI:
    really is unchanged; record that decision in the coverage matrix.
 4. Check default / hover / active / focus / disabled / empty / long-content and
    1440×920 plus 1120×720.
-5. Run `npm run typecheck`, `npm test` and `npm run qa:themes`. Inspect the five
-   theme screenshots in `devlog/screenshots/`; do not report a theme as handled
-   without seeing it.
+5. Run `npm run typecheck`. For verification prefer the module-scoped commands
+   below (`npm run test:module -- <module>`, `npm run qa:module -- <module>`,
+   and `npm run qa:notes` for Notes); run the full `npm test` / `npm run qa:themes`
+   only when the change touches shared layers (`src/shared/*`,
+   `src/main/tools/*`, `src/preload`, `src/renderer/src/stores`) or the user asks
+   for the full gate. Inspect the relevant theme screenshots in
+   `devlog/screenshots/`; do not report a theme as handled without seeing it.
 6. If a new surface was added, update the coverage matrix in
    `docs/THEME-DESIGN.md`. Record only final, meaningful work in the session
    devlog.
+
+## Module-scoped verification (preferred)
+
+Keep a module session inside its own surface and test files:
+
+| Goal | Command |
+| --- | --- |
+| Unit tests for one module | `npm run test:module -- tasks` / `-- notes` |
+| One-theme screenshots for one module | `npm run qa:shots -- --theme=business --module=tasks` |
+| Every active theme, one module | `npm run qa:module -- tasks` |
+| Notes, every active theme | `npm run qa:notes` |
+| Notes, one theme / mode / size | `npm run qa:notes:shots -- --theme=scifi --mode=light` |
+
+Rules:
+
+- Do not run `npm test` or `npm run qa:themes` just because you changed one
+  module. They execute and capture every other module (the TODO feature alone
+  owns 15 test files, and the theme matrix renders Dashboard + seven Tasks
+  modes + Settings for each theme).
+- The full gate is required only when the change touches shared layers or the
+  data contracts, or when the user asks for it. A full UI run still needs the
+  user's explicit permission and must run on display index `1`.
+- `scripts/qa/capture.mjs` registers module groups in `MODULE_GROUPS`
+  (`dashboard`, `tasks`, `settings`). A new module adds its capture block under
+  `if (include('<module>')) { ... }`, lists the group there, and documents the
+  command in `README.md`. An unknown group is a hard error, never a silent
+  no-op.
+- **Notes is the exception**: it has its own `scripts/qa/notes.mjs` +
+  `notes-matrix.mjs` and a notes-only fixture that does not seed TODO data.
+  Keep Notes out of the shared TODO fixture; use `npm run qa:notes` for its
+  theme gate and document any new Notes surface in `README.md` /
+  `docs/THEME-DESIGN.md`.
+- A module without a capture group can still run unit tests with
+  `npm run test:module -- <module>` (files are matched by name); add the capture
+  group when its UI lands.
 
 ## Project conventions
 
@@ -51,5 +90,6 @@ For any new or changed UI:
   `2` (the 3rd monitor).
 - Keep data compatible: workspace documents are versioned; migrations, backups,
   sanitize and merge paths must move together.
-- Prefer targeted QA for small non-theme tasks; a UI / theme change always
-  requires the theme matrix.
+- Prefer targeted QA for small non-theme tasks; a UI / theme change requires the
+  theme matrix for the module you touched (`npm run qa:module -- <module>`) and
+  the full `qa:themes` only under the conditions above.

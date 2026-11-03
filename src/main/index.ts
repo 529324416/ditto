@@ -1,3 +1,4 @@
+import { getFonts } from 'font-list'
 import { readFileSync } from 'node:fs'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
@@ -48,6 +49,7 @@ import { AiService } from './tools/ai/service'
 import { NoticeBus } from './notices'
 import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
+import { NotesStore } from './tools/notes-store'
 import { GitSyncConfigStore } from './tools/git-sync/config-store'
 import { GitEngine } from './tools/git-sync/git-engine'
 import { GitSshKeyStore } from './tools/git-sync/key-store'
@@ -252,6 +254,7 @@ function gitSyncRunInput(value: unknown): GitSyncSyncInput {
 
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
+  notes: NotesStore,
   icons: IconLibrary,
   ai: AiService,
   workers: WorkerService,
@@ -259,6 +262,23 @@ function registerIpc(
   gitProxy: GitProxyStore
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
+
+  ipcMain.handle(IPC_CHANNELS.fontsList, async () => {
+    try {
+      const fonts = await getFonts({ disableQuoting: true })
+      const unique = new Map<string, string>()
+      for (const font of fonts) {
+        const name = font.trim().replace(/^"|"$/g, '').trim()
+        if (!name) continue
+        const key = name.toLowerCase()
+        if (!unique.has(key)) unique.set(key, name)
+      }
+      return [...unique.values()].sort((a, b) => a.localeCompare(b))
+    } catch (error) {
+      console.warn('[ditto] system fonts could not be listed', error)
+      return []
+    }
+  })
 
   ipcMain.on(IPC_CHANNELS.settingsGetSync, (event) => {
     event.returnValue = getSettings()
@@ -287,6 +307,34 @@ function registerIpc(
   )
   ipcMain.handle(IPC_CHANNELS.documentsDelete, (_event, key: string) => workspace.deleteModule(key))
   ipcMain.handle(IPC_CHANNELS.documentsList, () => workspace.listModules())
+
+  ipcMain.handle(IPC_CHANNELS.notesList, () => notes.list())
+  ipcMain.handle(IPC_CHANNELS.notesRead, (_event, path: unknown) => notes.read(path))
+  ipcMain.handle(
+    IPC_CHANNELS.notesWrite,
+    (_event, path: unknown, content: unknown, expectedMtimeMs: unknown) =>
+      notes.write(path, content, expectedMtimeMs)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesCreateFile, (_event, parentPath: unknown, name: unknown) =>
+    notes.createFile(parentPath, name)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesCreateFolder, (_event, parentPath: unknown, name: unknown) =>
+    notes.createFolder(parentPath, name)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesRename, (_event, path: unknown, nextName: unknown) =>
+    notes.rename(path, nextName)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesMove, (_event, path: unknown, targetFolder: unknown) =>
+    notes.move(path, targetFolder)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesSetIcon, (_event, path: unknown, iconId: unknown) =>
+    notes.setIcon(path, iconId)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesReveal, async (_event, path: unknown) => {
+    const absolute = await notes.resolvePath(path)
+    shell.showItemInFolder(absolute)
+  })
+  ipcMain.handle(IPC_CHANNELS.notesRemove, (_event, path: unknown) => notes.remove(path))
 
   ipcMain.handle(IPC_CHANNELS.workspaceBootstrap, () => workspace.getState())
   ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async (event) => {
@@ -1063,6 +1111,11 @@ if (!singleInstance) {
     await gitSync.initialize()
     gitSyncService = gitSync
     const iconLibrary = new IconLibrary({ userDataPath })
+    const notes = new NotesStore({
+      getWorkspaceRoot: () => workspace.getCurrentRootPath(),
+      trashItem: (absolutePath) => shell.trashItem(absolutePath),
+      onNotesChanged: () => workspace.touchCurrent()
+    })
     const ai = new AiService(userDataPath)
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     const workers = new WorkerService({
@@ -1073,7 +1126,7 @@ if (!singleInstance) {
     })
     workerService = workers
     ai.setUsageGuard((consumerId) => workers.consumeAiCall(consumerId))
-    registerIpc(workspace, iconLibrary, ai, workers, gitSync, gitProxyStore)
+    registerIpc(workspace, notes, iconLibrary, ai, workers, gitSync, gitProxyStore)
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()
       gitSyncService?.handlePowerResume()

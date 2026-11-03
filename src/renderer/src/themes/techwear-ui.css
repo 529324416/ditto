@@ -1253,3 +1253,384 @@
 }
 
 /* end armored-plate pass */
+/* Notes module ------------------------------------------------------------ */
+
+:root[data-theme='techwear'] .notes-surface {
+  gap: 8px;
+}
+
+:root[data-theme='techwear'] .notes-brand__mark {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-brand h1 {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .notes-action,
+:root[data-theme='techwear'] .notes-icon-button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-action:hover,
+:root[data-theme='techwear'] .notes-icon-button:hover {
+  border-color: var(--tw-hair-strong);
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-actions .notes-action:first-child {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .notes-actions .notes-action:first-child:hover {
+  border-color: var(--tw-neon-bright);
+  background: var(--tw-neon-bright);
+  color: var(--bg);
+}
+
+:root[data-theme='techwear'] .notes-tree-pane,
+:root[data-theme='techwear'] .notes-doc {
+  overflow: hidden;
+  border: 1px solid var(--tw-hair);
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-tree-head,
+:root[data-theme='techwear'] .notes-doc-head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-paper-strong);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-doc-title h2 {
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+:root[data-theme='techwear'] .notes-doc-path,
+:root[data-theme='techwear'] .notes-tree-head span:last-child {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-doc-head .notes-icon-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .notes-doc-head .notes-icon-button:hover {
+  border-color: var(--tw-hair);
+  background: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .notes-save-state {
+  border-color: var(--tw-hair);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-save-state.is-saved {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-save-state.is-danger {
+  border-color: color-mix(in srgb, var(--tw-alert) 55%, var(--tw-hair));
+  color: var(--tw-alert);
+}
+
+:root[data-theme='techwear'] .notes-mode-switch {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 20%);
+}
+
+:root[data-theme='techwear'] .notes-mode-switch button {
+  border-radius: 2px;
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-mode-switch button.is-active {
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 -1px 0 var(--text-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-tree-row {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .notes-tree-row:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .notes-tree-row.is-active {
+  background: rgb(255 255 255 / 9%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-tree-row.is-folder .notes-tree-row__name,
+:root[data-theme='techwear'] .notes-tree-row.is-active .notes-tree-row__name {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-tree-row.is-folder .notes-entry-icon {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-tree-row__chevron {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-tree-resizer::after {
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .notes-tree-resizer:hover::after {
+  background: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .notes-tree__foot {
+  border-top: 1px solid var(--tw-hair);
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .notes-tree__foot-button {
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-tree__foot-button:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-toolbar {
+  border-bottom: 1px solid var(--tw-hair);
+  background: rgb(0 0 0 / 16%);
+}
+
+:root[data-theme='techwear'] .notes-toolbar__select,
+:root[data-theme='techwear'] .notes-settings__select,
+:root[data-theme='techwear'] .notes-settings__font-input,
+:root[data-theme='techwear'] .notes-link-popover__input,
+:root[data-theme='techwear'] .notes-field__input {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-tool {
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-tool:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-tool.is-active {
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 -1px 0 var(--text-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-toolbar__group {
+  border-right-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .notes-link-popover {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-prose a {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-prose code,
+:root[data-theme='techwear'] .notes-prose pre {
+  border-color: var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(0 0 0 / 28%);
+}
+
+:root[data-theme='techwear'] .notes-prose pre {
+  corner-shape: bevel;
+  border-radius: 12px 2px 12px 2px;
+}
+
+:root[data-theme='techwear'] .notes-prose th,
+:root[data-theme='techwear'] .notes-prose tr:nth-child(even) td {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .notes-prose blockquote {
+  border-left-color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-source .cm-gutters {
+  border-right-color: var(--tw-hair);
+  background: rgb(0 0 0 / 26%);
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-source .cm-activeLine,
+:root[data-theme='techwear'] .notes-source .cm-activeLineGutter {
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .notes-doc-foot {
+  border-top: 1px solid var(--tw-hair);
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-inline-warning {
+  border-bottom-color: var(--tw-hair);
+  background: color-mix(in srgb, var(--tw-alert) 14%, transparent);
+  color: var(--tw-alert);
+}
+
+:root[data-theme='techwear'] .notes-empty h2 {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .notes-modal {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-modal__head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-paper-strong);
+}
+
+:root[data-theme='techwear'] .notes-modal__title {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .notes-modal__kicker,
+:root[data-theme='techwear'] .notes-field__label,
+:root[data-theme='techwear'] .notes-settings__contract dt {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .notes-modal__message {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-settings__contract > div {
+  border-bottom-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .notes-settings__contract dd {
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-settings__empty {
+  border: 1px solid var(--tw-hair);
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-soft);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-settings__empty h3 {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .notes-button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-button:hover {
+  border-color: var(--tw-hair-strong);
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-button.is-primary,
+:root[data-theme='techwear'] .notes-link-popover__button.is-primary {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .notes-button.is-danger {
+  border-color: color-mix(in srgb, var(--tw-alert) 50%, var(--tw-hair));
+  color: var(--tw-alert);
+}
+
+:root[data-theme='techwear'] .notes-menu {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-menu__head {
+  border-bottom-color: var(--tw-hair);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .notes-menu__item {
+  border-radius: 2px;
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .notes-menu__item:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .notes-menu__item.is-danger {
+  color: var(--tw-alert);
+}
+
+:root[data-theme='techwear'] .notes-conflict__banner {
+  border: 1px solid color-mix(in srgb, var(--tw-alert) 40%, var(--tw-hair));
+  border-radius: 12px 2px 12px 2px;
+  corner-shape: bevel;
+  background: color-mix(in srgb, var(--tw-alert) 12%, transparent);
+  color: var(--tw-alert);
+}
+
+/* end notes pass */

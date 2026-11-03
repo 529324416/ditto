@@ -1,4 +1,4 @@
-# Architecture / Stages 1–9
+# Architecture / Stages 1–10
 
 Stage 1 established the theme/page contract, module data split and minimal tool
 layer. Stage 2 added the first real feature module: Tasks / TODO. Stage 3 added
@@ -15,23 +15,30 @@ dark tactical/glass material system across every active page. Stage 9 adds
 `LOCAL` / `GIT CLOUD` workspace modes: a Git CLI engine, a deterministic
 cloud-wins sync state machine, pre-pull remote validation, backups and crash
 journals, plus the Settings center (Appearance / Data & Storage / System &
-About), its Git cloud panel and connect modal.
+About), its Git cloud panel and connect modal. Stage 10 adds Notes: a native
+`<workspace>/notes/` Markdown tree, a Tiptap WYSIWYG editor with a CodeMirror
+SOURCE mode, autosave with mtime conflict handling, a Visual Studio classic
+code-block palette, KaTeX math, icon-pool overrides for files / folders, and a
+Notes-only QA gate.
 
 ## Active surface
 
 Five theme experiences are exposed:
 
-- Business — default; shared Library / Settings / Module Shell, plus its TODO page.
-- Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page.
+- Business — default; shared Library / Settings / Module Shell, plus its TODO and Notes pages.
+- Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page;
+  Notes uses the shared Notes page under Sci-Fi tokens.
 - Hangar — experimental light-only Dashboard, Library / Settings surfaces,
-  Module Shell fallback, and the Business TODO page under Hangar tokens.
+  Module Shell fallback, and the Business TODO page under Hangar tokens; Notes
+  uses the shared Notes page with `hangar-ui.css` overrides.
 - Retro-Futurism — light-only engineering-paper Dashboard, shared Library /
   Settings / WorkerHub / AI Console restyled by `retro-futurism-pages.css`, and
-  the Business TODO page under Retro-Futurism tokens.
+  the Business TODO page under Retro-Futurism tokens; Notes uses the shared
+  Notes page with `retro-futurism-ui.css` overrides.
 - Techwear — dark-only tactical-glass Dashboard with a replaceable backdrop;
   shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool
   restyled by `techwear-pages.css`, and the Business TODO page under Techwear
-  tokens.
+  tokens; Notes uses the shared Notes page with `techwear-ui.css` overrides.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
@@ -108,7 +115,9 @@ Feature layer
     ├─ completion history → todo-health.json
     │    └─ project health calculation → in-memory snapshots
     └─ today brief (AI) → todo-brief.json
-  reminders / notes / focus (next)
+  Notes (implemented)
+    └─ <workspace>/notes/ native Markdown tree (no JSON module document)
+  reminders / focus (next)
         ↓ uses narrow contracts
 Worker layer (implicit background services)
   WorkerScheduler (main; clock / power / quota / logs / notices)
@@ -121,6 +130,7 @@ Cloud layer (Git cloud workspaces)
 Tool layer
   WorkspaceManager (implemented)
   JsonDocumentStore (implemented; todos + todo-health + todo-brief)
+  NotesStore (implemented; native notes folder, atomic writes, mtime conflicts)
   IconLibrary (implemented)
   AI provider (implemented; stateless chat + streaming + provider queue)
   File / Notifier / Timer (later)
@@ -186,6 +196,9 @@ Files:
 - renderer state: `src/renderer/src/stores/workspace.ts`
 - module data client: `src/renderer/src/stores/moduleData.ts`
 - module migration registry: `src/renderer/src/features/data/module-migrations.ts`
+- Notes storage contract: `src/shared/notes.ts`; main-process store:
+  `src/main/tools/notes-store.ts`; renderer state: `src/renderer/src/features/notes/`
+  (store / model / repository); page: `src/renderer/src/views/notes/`
 - titlebar switcher: `src/renderer/src/components/WorkspaceSwitcher.vue`
 - Settings center: `src/renderer/src/views/settings/sections.ts` (section / tool registry),
   `SettingsNav.vue`, `SettingsSectionOutlet.vue`, `AppearanceSettings.vue`, `DataSettings.vue`,
@@ -230,10 +243,24 @@ Local layout:
     todos.json             # TODO domain document (schema 25)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
+  notes/                   # native Notes tree; not a module document and not in workspace.json
+    Welcome.md
+    Inbox/
+      Capture.md
+    .ditto/
+      notes.json           # Notes metadata (schema 1: per-path icon-pool ids)
   backups/
     todos-18-<timestamp>.json
     sync-<timestamp>/      # pre-pull / pre-reconnect snapshot
 ```
+
+Notes is deliberately outside `modules/`: the folder is the data contract and
+the file name is the title. The hidden metadata sidecar
+`notes/.ditto/notes.json` (schema 1) stores per-path `iconId` values. Workspace
+`.ditto` bundles include a `notes` section with every Markdown file, explicit
+folders (so empty folders survive), file mtimes and the icon metadata; folder
+cloud sync and Git cloud also include the native tree. Notes still has no
+`workspace.json` manifest entry and no JSON module document.
 
 Lifecycle:
 
@@ -254,7 +281,8 @@ Lifecycle:
   - folder with a valid `workspace.json` → open and register it
   - non-empty folder without a valid manifest → reject with a reason
 - importing a `.ditto` bundle also asks for an empty destination folder; the
-  folder name becomes the imported workspace name
+  folder name becomes the imported workspace name, and a bundle `notes` section
+  is restored into `<root>/notes/` after the module documents
 - moving or renaming a workspace folder is the user's responsibility; selecting
   the moved folder again relocates its registry entry by workspace id
 - a workspace whose folder is missing stays in the registry with
@@ -291,14 +319,25 @@ Workspace bundle:
   "workspace": { "name": "...", "createdAt": "...", "updatedAt": "..." },
   "modules": [
     { "id": "todos", "schemaVersion": 25, "updatedAt": "...", "data": {} }
-  ]
+  ],
+  "notes": {
+    "version": 1,
+    "folders": ["Inbox", "Empty"],
+    "files": [
+      { "path": "Welcome.md", "content": "# Welcome", "mtimeMs": 1700000000000 }
+    ],
+    "icons": { "Welcome.md": "star" }
+  }
 }
 ```
 
 - exports contain every module in the current workspace and record the folder
-  name as the workspace name
+  name as the workspace name; `notes` is optional for backward compatibility
+  with older `.ditto` files
 - imports create a workspace in the selected empty folder; the current workspace
-  is never overwritten
+  is never overwritten. The Notes snapshot is validated (paths, extensions,
+  duplicate case-insensitive paths, icon ids, file / total size) before it is
+  staged and swapped into `<root>/notes/`
 - known older module schemas migrate before the main process writes anything
 - unknown modules, future schema versions, malformed envelopes and non-empty
   destination folders fail the import and leave no partial workspace
@@ -307,6 +346,12 @@ Workspace bundle:
 - module storage layout inside `modules/` is module-owned; the shared JSON
   document adapter currently uses flat `<module>.json` files, and a future
   module may introduce its own layout behind a module adapter
+- Notes archive helpers live in `src/main/tools/notes-archive.ts`; exports walk
+  the native tree, include folders even when empty, skip hidden / symlink /
+  non-Markdown entries and keep `mtimeMs`. Imports write a sibling temp tree and
+  rename it over the existing `notes/`, restoring the previous directory if the
+  swap fails. Empty folders are preserved by `.ditto`; Git cannot track empty
+  directories
 
 Module data bundle:
 
@@ -351,10 +396,15 @@ Cloud sync:
 - status is derived from local manifest timestamp, remote snapshot timestamp and
   the last common sync baseline:
   - `local-only`, `clean`, `local-ahead`, `remote-ahead`, `conflict`, `error`
-- Push overwrites the cloud snapshot after native confirmation
-- Pull replaces current modules after native confirmation and copies the entire
-  previous `modules/` directory to `backups/cloud-<timestamp>/`
-- Pull returns module ids and reloads registered modules
+- Push overwrites the cloud snapshot after native confirmation; the snapshot is
+  the full `WorkspaceBundle`, including `notes`
+- Pull replaces current modules and (when the snapshot has a `notes` section)
+  the native Notes tree after native confirmation. The entire previous
+  `modules/` and `notes/` directories are copied to
+  `backups/cloud-<timestamp>/`; a failure restores both
+- Pull returns module ids and reloads registered modules plus Notes (when the
+  Notes store is hydrated). `beforeSnapshot` flushes TODO and Notes and refuses
+  an unresolved Notes conflict
 - a hosted provider (WebDAV/S3/custom API) can implement `CloudSyncAdapter`
   without changing the UI or module contracts
 
@@ -455,18 +505,23 @@ Git cloud workspaces (Stage 9):
     match; local data is backed up before a cloud-wins reset
   - **disconnect**: the registry mode becomes `local`, the binding and app-managed
     Git directory are removed. The workspace folder and remote repository are kept
-- data scope: `workspace.json` and `modules/*.json`. Excluded: `todo-brief.json`
-  (regenerable Worker output), `backups/`, `*.bak`, `*.tmp`. A pull deletes the
-  local `todo-brief.json` so it regenerates from the new data
+- data scope: `workspace.json`, `modules/*.json` and the native `notes/` tree.
+  Excluded: `todo-brief.json` (regenerable Worker output), `backups/`, `*.bak`,
+  `*.tmp`, including `notes/**/*.tmp`. A pull deletes the local `todo-brief.json`
+  so it regenerates from the new data; `notes/` follows cloud-wins like modules
 - remote preflight (`validateRemoteWorkspace`):
-  - refs / tree: only regular `100644` blobs at `workspace.json` or
-    `modules/<valid-key>.json`; symlinks, submodules, executables, unknown root
-    files, `todo-brief`, duplicate case-insensitive paths and oversized files
-    are rejected
+  - refs / tree: only regular `100644` blobs at `workspace.json`,
+    `modules/<valid-key>.json`, `notes/**/*.md` / `.markdown` or
+    `notes/.ditto/notes.json`; symlinks, submodules, executables, unknown root
+    files, hidden non-metadata Notes paths, `todo-brief`, duplicate
+    case-insensitive paths and oversized files are rejected
   - manifest: schema ≤ `WORKSPACE_MANIFEST_SCHEMA_VERSION`, valid id and
     timestamps, module table present; the id must match the bound workspace
   - modules: valid document envelopes; the renderer supplies its current schema
     versions, so a module from a newer Ditto is rejected with `SCHEMA_TOO_NEW`
+  - Notes: paths pass `normalizeNotesPath`, files use Markdown extensions, icon
+    metadata has schema 1, valid paths / icon ids; limits are 5000 Notes files,
+    5 MB per file and 60 MB total
   - nothing is applied until the whole tree validates
 - sync state machine (`GitSyncManager.sync`):
   - compare the fetched remote ref (`R`) with the local `HEAD` (`L`), and check
@@ -474,11 +529,11 @@ Git cloud workspaces (Stage 9):
   - `R == L` and clean → none; dirty → commit + push
   - `R` is an ancestor of `L` → local ahead; commit any dirty files and push
   - `L` is an ancestor of `R` and clean → preflight, journal, hard reset to `R`,
-    clean untracked module files, reload
+    clean untracked module / Notes files, reload; notes are backed up first
   - `L` is an ancestor of `R` but dirty, or histories diverge → **cloud wins**:
-    preflight, snapshot to `backups/sync-<stamp>/` (plus restore entries in
-    `backups/`), journal, hard reset, clean, reload. Local changes are not
-    pushed in this case
+    preflight, snapshot to `backups/sync-<stamp>/` (modules + notes, plus restore
+    entries in `backups/`), journal, hard reset, clean, reload. Local changes are
+    not pushed in this case
   - push rejected because the remote moved → fetch again and handle the new
     remote as a cloud-wins pull
   - an empty or missing remote branch is an error; the app never silently
@@ -935,6 +990,13 @@ the theme's Module Shell or the shared placeholder. Tasks currently provides:
   WorkerHub / AI Console / Icon Pool use `techwear-pages.css`
 
 All consume `useTodoView()`, which exposes the same shared store and actions.
+
+Notes provides one shared page for every theme:
+
+- business / scifi / hangar / retro-futurism / techwear → async
+  `views/notes/NotesView.vue` (loaded on demand so Tiptap + CodeMirror stay out
+  of the initial renderer chunk); `themes/hangar-ui.css`,
+  `retro-futurism-ui.css` and `techwear-ui.css` only restyle it
 
 ## Feature: Tasks / TODO
 
@@ -1996,6 +2058,288 @@ Creation:
   themselves into view, so creation never looks like a failure
 - archived Projects hide the creation actions and reject node mutations in the store
 
+## Feature: Notes / Markdown
+
+Files:
+
+- contract / path rules: `src/shared/notes.ts`
+- main-process store: `src/main/tools/notes-store.ts`; portable archive:
+  `src/main/tools/notes-archive.ts`
+- IPC / preload: `src/shared/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts`
+  (`notes:*` and `fonts:list`)
+- renderer model / repository / store: `src/renderer/src/features/notes/`
+  (`model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`)
+- page and components: `src/renderer/src/views/notes/` (`NotesView.vue`,
+  `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`,
+  `NotesSourceEditor.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`,
+  prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`)
+- QA: `scripts/qa/notes-fixture.mjs`, `notes.mjs`, `notes-matrix.mjs`; tests:
+  `tests/notes.test.ts`, `tests/notes-store.test.ts`,
+  `tests/notes-archive.test.ts`, `tests/workspace-notes.test.ts`
+
+Data model:
+
+- root: `<workspace-folder>/notes/`; it is created lazily on the first list or
+  mutation and is intentionally outside `modules/`
+- tree entry: `{ path, name, kind: 'file' | 'folder', updatedAt, mtimeMs, size,
+  iconId, children? }`; `path` is a POSIX-style path relative to the notes root,
+  `iconId` is a pool id or `null`, and the renderer never receives an absolute
+  path
+- file contract: `{ path, name, content, updatedAt, mtimeMs, size }`; only
+  `.md` / `.markdown` files are listed and editable
+- notes files still have no schema version, JSON envelope or merge path: the
+  folder and file names are the data. The hidden metadata sidecar
+  `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map)
+  and is read/written only by `NotesStore`
+- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with
+  `folders`, `files` (`path`, `content`, optional `mtimeMs`) and `icons`. Embedded
+  optionally in `WorkspaceBundle.notes`; validated by `isNotesArchive` before any
+  write. Empty folders are explicit; hidden / symlink / non-Markdown entries are
+  skipped; icon ids use the icon-pool pattern
+- hidden names (leading `.`), symlinks, non-Markdown files, reserved Windows
+  names (`CON`, `NUL`, `COM1`, ...), trailing dots / spaces, invalid path
+  characters and names over 120 characters are rejected or skipped
+- limits: 5 MB per file, 2 MB metadata, 25 MB Notes archive, 32 levels, 5000
+  entries; max 120 chars per name
+
+Path and file rules:
+
+- `normalizeNotesPath` accepts only relative POSIX segments; it rejects
+  `..`, empty segments, backslashes, absolute paths, drive letters, control
+  characters, hidden segments and invalid Windows names
+- `normalizeNotesName` trims create/rename input and applies the same segment
+  rules; files without an extension get `.md`, folders may not end in `.md`
+- every operation resolves the target under the notes root and walks each path
+  component with `lstat`; a symlink anywhere in the chain is rejected
+- reads strip a UTF-8 BOM and reject NUL bytes; writes are temp-file + rename
+  (copy fallback for Windows) and check the previous `mtimeMs`
+- `write` returns `saved`, `conflict` (external modification) or `missing`
+  (file removed); the renderer pauses autosave on conflict/missing until the
+  user resolves it
+- deletes are delegated to `shell.trashItem` when available; the store falls
+  back to `rm` only when no trash callback was injected (tests)
+- `resolvePath` validates a relative entry and returns its absolute path to the
+  main-process `notes:reveal` handler, which calls `shell.showItemInFolder`; the
+  renderer never receives the absolute path
+- icon ids must match the icon-pool `ICON_ID_PATTERN`; `null` / empty removes
+  the override. `setIcon` validates the target exists and writes the metadata
+  atomically; `rename` / `move` remap every exact path and descendant key, and
+  `remove` clears the target and its descendants from the map
+
+Main `NotesStore`:
+
+- constructed once with `getWorkspaceRoot: () => workspace.getCurrentRootPath()`
+  so a workspace switch is picked up without re-instantiating the store
+- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`,
+  `move`, `setIcon`, `remove`
+- every successful mutation calls `onNotesChanged`, wired in `index.ts` to
+  `WorkspaceManager.touchCurrent()`. Notes live outside the module store, so
+  bumping `workspace.json.updatedAt` is what lets folder-cloud status detect a
+  native note edit; a manifest-write failure only logs and never fails the note
+  operation
+- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must
+  not be a symlink), `remapIcons`, `clearIcons`; corrupt or unsupported metadata
+  falls back to an empty map instead of breaking the tree
+- `list` reads metadata once and attaches `iconId` to each entry; the metadata
+  folder itself is hidden from the tree
+- `move` reuses `canMoveNotesEntry`; it refuses the same folder, a folder into
+  itself and a folder into a descendant. Renaming a folder keeps its subtree
+- create uses `flag: 'wx'` so duplicate names cannot race; rename/move check
+  the destination first
+- listing sorts folders before files and uses numeric-aware, case-insensitive
+  ordering; folder expansion and selection are renderer state, not disk state
+- no arbitrary filesystem browsing: the renderer can only address a validated
+  relative path through `window.ditto.notes`
+
+IPC / renderer state:
+
+- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`,
+  `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`,
+  `notes:reveal`, `notes:remove`, `fonts:list`
+- `features/notes/repository.ts` wraps `window.ditto.notes`;
+  `features/notes/store.ts` owns the reactive state and autosave
+- localStorage keys are UI-only: `ditto:notes:last-file:<workspace-id>`,
+  `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`,
+  `ditto:notes:wide-mode`, `ditto:notes:outline-side`,
+  `ditto:notes:outline-enabled` (per-note map),
+  `ditto:notes:expanded`, and
+  `ditto:notes:editor` (body family, code family, font size, tab size). They
+  never enter the Workspace or the Markdown files
+- opening a note flushes the previous draft; switching files/workspaces and
+  hiding the window flush pending edits. The store serialises saves through one
+  promise chain, debounces edits by 800 ms and keeps `saved / dirty / saving /
+  error / conflict / missing` states
+- `reloadNotesStore` reads the tree and the active file; it does not run for an
+  unused Notes module, so switching workspaces never creates `notes/` unless
+  Notes has been opened
+- `hydrate` is idempotent and flushes before reloading on a remount; an
+  unresolved conflict/missing draft is preserved rather than overwritten
+- `WorkspaceLifecycle.beforeSwitch` / `beforeSnapshot` flush Notes;
+  `afterSwitch` reloads only when the Notes store was already hydrated.
+  `beforeSnapshot` / Git `beforeSync` / folder-cloud `beforeSnapshot` also refuse
+  an unresolved Notes conflict. Cloud pull and Git after-sync reload Notes when
+  hydrated. An unresolved conflict/missing draft makes `beforeSwitch` throw, so
+  the workspace switch aborts instead of writing the draft against another
+  workspace's path
+- conflicts offer `RELOAD FROM DISK` / `OVERWRITE DISK`; missing files offer
+  `RECREATE FILE` / `DISCARD DRAFT`. External changes are detected by mtime, not
+  by a file watcher
+
+Editor:
+
+- WYSIWYG: Tiptap 3 `StarterKit` + `@tiptap/markdown` + `TaskList` /
+  `TaskItem` + `Table` / `TableRow` / `TableHeader` / `TableCell` +
+  `Placeholder`. Headings 1–6, bold/italic/strike, inline code, code blocks,
+  blockquote, ordered/bullet/task lists, links, tables, horizontal rules
+- code blocks: `StarterKit.codeBlock` is disabled and `CodeBlockLowlight` with
+  `lowlight.createLowlight(common)` supplies highlighting. `notes-code.css` is
+  imported **after** every theme stylesheet and implements the Visual Studio
+  classic Light / Dark palettes (`#ffffff` / `#1e1e1e` backgrounds, VS keyword /
+  string / comment / number / function / type / variable colours). This is a
+  deliberate theme exception: the code block is an editor surface, while border
+  radius and outer shape still come from the active Ditto theme
+- code-block editing: `enableTabIndentation: true` and the user-selected
+  `tabSize` (2 / 4 / 6) make Tab and Shift+Tab indent / dedent inside a code
+  block instead of moving focus; changing the setting updates the live extension
+  options. `editorProps.handleKeyDown` intercepts plain Enter in a code block and
+  inserts the current line's leading whitespace after the newline. The toolbar
+  shows a language select only while the cursor is in a code block; it uses
+  `lowlight.listLanguages()` plus the current attribute and writes
+  `codeBlock.language`, which also updates the Markdown fence
+- math: `@tiptap/extension-mathematics` + KaTeX. It parses `$...$` inline and
+  `$$...$$` block math from Markdown, serializes back to the same syntax, and
+  renders through KaTeX node views. The toolbar has inline/block math buttons;
+  a click on a math node opens the math popover (`insertInlineMath` /
+  `updateInlineMath` / `deleteInlineMath` and block equivalents).
+  `katexOptions` uses `throwOnError: false`, `strict: 'ignore'`, `trust: false`.
+  The block wrapper is a transparent, borderless centered
+  `width: 100%; max-width: 780px` surface with `margin: auto`;
+  `.block-math-inner` and the KaTeX node use `text-align: center`, while
+  `overflow-x: auto` handles formulas wider than the column. QA measures both
+  the wrapper and the rendered formula center against the prose center, and
+  asserts that the wrapper keeps a transparent background and zero border.
+  `katex/dist/katex.min.css` and its fonts are bundled with the Notes chunk
+- typography: `editor-fonts.ts` stores arbitrary family names (empty = theme
+  default), resolves them to a quoted CSS stack with a theme fallback, and
+  clamps font size to 12–24px. The renderer obtains installed families through
+  `window.ditto.fonts.list()` (main-process `font-list`; 190 fonts on the QA
+  machine) and feeds them to native `<datalist>` suggestions; users can also type
+  any family. The store persists
+  `{ bodyFont, codeFont, fontSize, tabSize }` under `ditto:notes:editor`;
+  `NotesView` maps it to `--notes-editor-font`, `--notes-code-font` and
+  `--notes-editor-size`. Body font applies to prose, code font applies to inline
+  code / code blocks / SOURCE, and the single size scales every Markdown text
+  size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the
+  theme display face on purpose.
+- Markdown text is the single persisted form. The editor serializes on every
+  transaction (`editor.getMarkdown()`), then the store debounces the disk write;
+  loading a file parses Markdown into Tiptap. Markdown syntax that Tiptap does
+  not model can be normalized when switching from SOURCE to WYSIWYG; SOURCE
+  edits themselves are saved verbatim
+- SOURCE: CodeMirror 6 `basicSetup` + `markdown()` + line wrapping. A custom
+  `HighlightStyle` uses only theme tokens (`--text`, `--text-soft`, `--text-faint`,
+  `--accent`, `--danger`) so Retro-Futurism stays within its three colours and
+  Techwear stays neutral
+- links allow absolute `http(s)` only; clicking opens the system browser through
+  `window.ditto.shell.openExternal`. Relative links, images, Mermaid and local
+  attachments are not part of this stage
+- toolbar actions go through Tiptap commands; the link popover inserts a link or
+  applies it to a selection, and the math popover inserts or updates an inline /
+  block formula. Ctrl+B/I and other standard ProseMirror/CodeMirror bindings
+  remain available
+- editor font family / size are controlled by `state.editor` and the Notes
+  settings modal. File/folder icons are provided by `NotesTreeIcon`, which
+  renders `AppIcon` for an `iconId` and falls back to Lucide file/folder icons
+
+Surface:
+
+- `NotesView` is a full module page: top bar, resizable/collapsible file tree,
+  document header (breadcrumb, save state, Wide mode toggle, per-note outline
+  toggle, WYSIWYG/SOURCE switch), editor body, word/character/line footer.
+  Functional chrome labels are roughly 9–9.5px and tree row names 13.5px; the
+  editor body is independently controlled by the user's Markdown font size
+  (15px default) so UI readability and document density can be tuned separately.
+- Wide mode toggles `.notes-view.is-wide`: WYSIWYG content max width 780 → 1180px
+  and horizontal padding 54 → 34px; SOURCE max width 920 → 1400px and padding
+  40 → 28px. The flag is persisted in localStorage.
+- tree actions: create note/folder, rename, reveal in the OS file manager
+  (`SHOW IN FOLDER`), delete, drag into a folder or the root drop bar, context
+  menu, and `SET ICON`; the selected row is an accent surface, not a black
+  inversion
+- `NotesIconModal` hosts the shared `IconPicker` and writes the chosen
+  `iconId` through `NotesStore.setIcon`; `body.notes-icon-picker-open` raises the
+  shared picker panel above the Notes modal. `REMOVE ICON` saves `null` and
+  restores the default Lucide icon
+- `NotesOutlinePanel` is a hover-revealed floating overlay in `.notes-doc-body`:
+  fixed 300px width, 13.5px heading labels, auto height up to
+  `min(60vh, 520px)` (the body scrolls past that), vertically centered,
+  `surface-raised` / border / popover shadow, and ATX heading items with H1–H6
+  indentation. The document-header outline button is a per-note enable switch
+  (default on, persisted in a localStorage map); when off both the handle and
+  panel are removed. When on, a narrow dashed edge handle (left or right,
+  configured in Settings) reveals it on `mouseenter`; `mouseleave` hides it
+  after 160ms. There is no persistent panel-open button or close button.
+  `notesOutline(markdown)` skips fenced code and block math, strips inline
+  Markdown, and reports one-based source lines plus a rendered-heading index.
+  A click scrolls the WYSIWYG heading (text match, index fallback) or calls the
+  exposed `NotesSourceEditor.scrollToLine`; the side and per-note enable map are
+  persisted in localStorage. Hangar overrides the panel with its panel material:
+  no border, 6px radius, soft panel shadow and a black header bar.
+- the Notes settings modal has a typography group: free-text body / code font
+  inputs with installed-system-font datalists and `THEME` clear buttons, code tab
+  size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live
+  preview, and a compact RESET action in the group head. It writes family names,
+  size and tab size to `localStorage`; changing a control applies immediately
+  behind the modal. File/folder icons live in the tree context menu. A compact
+  scope line explains `<workspace>/notes/` and Workspace export / cloud
+  inclusion; the old empty-state contract card was removed so the modal fits
+  1120×720
+- theme material: Business/Sci-Fi use semantic tokens; Hangar gets white plates,
+  black header bars, 6px radii and soft shadows; Retro-Futurism gets paper, 1px
+  ink rules, square controls and red signals; Techwear gets glass, bevel
+  corners and neutral selection, with neon reserved for the primary action.
+  These live in `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css`;
+  no page or workflow is forked. The VS code block palette is the one explicit
+  independent surface; math nodes and the icon modal use theme tokens
+
+Tests / QA:
+
+- `tests/notes.test.ts` covers path/name validation, extensions, icon ids,
+  sorting, flattening, move guards, breadcrumbs, unique names, word stats,
+  typography family / size / tab normalization, the Markdown outline parser and
+  the Notes archive validator;
+  `tests/notes-store.test.ts` covers the real fs store (create, list, read,
+  write, conflict, missing, BOM, hidden/non-Markdown filtering, rename/move,
+  icon persistence / remapping / cleanup, trash deletion and symlink rejection);
+  `tests/notes-archive.test.ts` covers export/import, empty folders, icon
+  metadata and traversal rejection; `tests/workspace-notes.test.ts` verifies
+  `.ditto` export/import round-trips the Notes tree. `tests/git-sync.test.ts`
+  covers Git staging, remote validation and pull of `notes/`.
+- `npm run qa:notes` uses `scripts/qa/notes-fixture.mjs` to write a workspace
+  containing only `notes/` (no `todos.json`) and renders ten surfaces per
+  theme: WYSIWYG, hovered outline, icon pool picker, applied custom icon, SOURCE,
+  Settings, context menu, collapsed tree, New Note and the conflict modal. The fixture
+  contains a fenced JS block and inline / block KaTeX expressions so the code
+  palette and math rendering are visible in the standard editor shot. It also
+  inserts text in SOURCE, waits for the on-disk file to contain it, checks that
+  WYSIWYG renders it, writes the file externally, types again and waits for the
+  conflict modal; the icon flow selects a pool icon and verifies the
+  `notes/.ditto/notes.json` entry, the math flow clicks an existing formula,
+  checks the popover value, then inserts another inline formula through the
+  toolbar and checks the KaTeX node count, the Settings flow types an arbitrary
+  `Arial` body font / `Cascadia Code` code font, sets tab size 4 and 20px,
+  switches the outline side left then right, verifies computed styles and the
+  persisted localStorage value and panel side class, then resets, and the code /
+  outline flow toggles the per-note outline off (handle removed) and on again,
+  hovers the edge to show the outline, leaves to hide it, checks Wide mode's
+  1180px / 780px max width, switches the fence language, checks Tab indentation
+  and Enter auto-indent. The fixture is disposable and never touches another
+  module's data.
+- Notes is not registered in `capture.mjs`'s `MODULE_GROUPS`: it has its own
+  gate because the shared Tasks fixture seeds TODO data. `npm run qa:notes`
+  remains the module gate; shared-layer changes still require the full
+  `npm test` / `npm run qa:themes`.
+
 ## Tool layer
 
 ### JsonDocumentStore
@@ -2212,7 +2556,9 @@ Unit tests:
   handlers, external refs, malformed markup, size limits), TODO module merge, and Git cloud
   (repository URL / branch / binding sanitizers, encrypted token store, sync manager
   publish / adopt / reconnect / conflict / journal recovery against an in-memory fake Git
-  engine, remote tree / manifest / schema validation)
+  engine, remote tree / manifest / schema validation), and Notes (path / file name
+  validation, tree ordering, move guards, word stats, the real fs store's mtime
+  conflict / missing-file / BOM / hidden-entry / rename / move / trash behaviour)
 - `tests/git-sync.test.ts` uses `tests/helpers/fake-git-engine.ts` for the manager flows. The
   real Git CLI engine is verified in app-level QA because this repo's test runner cannot rely on
   the local Git transport in a confined Windows session; the fake keeps the state machine,
@@ -2225,6 +2571,17 @@ Unit tests:
 
 Screenshot harness:
 
+- module scoping: `scripts/qa/capture.mjs` registers capture groups in
+  `MODULE_GROUPS` (`dashboard`, `tasks`, `settings`) and accepts
+  `--module=<group>[,<group>]`; `scripts/qa/theme-matrix.mjs` forwards it, so
+  `npm run qa:module -- tasks` renders only that module across the five themes.
+  An unknown group exits with code 2 instead of silently capturing nothing.
+  Notes is the exception: it has a dedicated `notes` fixture and gate (below),
+  because the shared fixture seeds TODO data and a Notes session must not read
+  another module's documents
+- `scripts/test-module.mjs` (`npm run test:module -- tasks`) runs one module's
+  test files; the TODO feature keeps an explicit file map because its test names
+  are not prefixed. The full `npm test` remains the release gate
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
   `workspace.json` manifest, and a schema 25 `todos.json` with three user projects
@@ -2262,6 +2619,20 @@ Screenshot harness:
   the same capture for Business / Sci-Fi / Hangar / Retro-Futurism / Techwear
   sequentially and fails if any theme reports a renderer error. UI changes must
   use it together with the checklist in `docs/THEME-DESIGN.md`
+- Notes has its own gate: `scripts/qa/notes-fixture.mjs` writes
+  `.qa/notes-runtime/` with a profile, a valid workspace and a `notes/` tree but
+  **no module documents**. `scripts/qa/notes.mjs` launches against that cwd,
+  captures `notes-<theme>-<mode>-<surface>.png` for WYSIWYG, SOURCE, Settings,
+  context menu, collapsed tree, New Note and the conflict modal, and then
+  performs an end-to-end autosave check: insert text in SOURCE, poll the real
+  `Welcome.md` until it contains the marker, switch to WYSIWYG and assert the
+  marker is rendered. It then writes the file externally, types again, waits for
+  the mtime conflict modal and reloads from disk. `scripts/qa/notes-matrix.mjs`
+  (`npm run qa:notes`) runs the five themes and forwards `--width` / `--height`;
+  `npm run qa:notes:shots -- --theme=...` runs one case (for example Sci-Fi
+  Light). Any renderer error fails the run.
+- Notes screenshots and reports live under `devlog/screenshots/` with the
+  `notes-` prefix so they never collide with the Tasks/Settings matrix
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
   in a normal user session
 - `DITTO_QA_DISPLAY_INDEX=<n>` is a QA-only window placement hook: the main process centers the
@@ -2338,7 +2709,10 @@ screenshots are ignored.
 - notification / alarm scheduler (the Worker scheduler and NoticeMessageBox are a foundation, not the
   final reminder UI)
 - arbitrary filesystem browsing or editing
-- functional Reminders / Notes / Focus / Files / System modules
+- functional Reminders / Focus / Files / System modules
+- Notes advanced editor features: Mermaid, local links / attachments, image
+  paste, search / index, background file watching, and richer conflict resolution
+  for concurrent note trees
 - deletion of checkpoint themes
 
 ## Next stage
@@ -2381,8 +2755,9 @@ Git cloud stage 2:
 
 Then continue the feature layer one module at a time:
 
-1. Reminders — scheduler/notification tool contract first
-2. Notes — document tool / editor surface
+1. Notes stage 2 — Mermaid / local links, image attachments, search, and
+   richer note-level cloud conflict handling
+2. Reminders — scheduler/notification tool contract first
 3. Focus — timer state and session history
 4. Files — scoped file tool, not generic filesystem access
 5. System — real runtime metrics

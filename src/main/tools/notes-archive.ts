@@ -1,0 +1,238 @@
+import { randomUUID } from 'node:crypto'
+import { lstat, mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve, sep } from 'node:path'
+import {
+  NOTES_ARCHIVE_MAX_BYTES,
+  NOTES_ARCHIVE_VERSION,
+  NOTES_MAX_DEPTH,
+  NOTES_MAX_ENTRIES,
+  NOTES_MAX_FILE_BYTES,
+  NOTES_MAX_META_BYTES,
+  NOTES_META_DIR_NAME,
+  NOTES_META_FILE_NAME,
+  NOTES_META_SCHEMA_VERSION,
+  isNotesArchive,
+  isNotesFilePath,
+  isSafeNotesSegment,
+  isValidNotesIconId,
+  normalizeNotesPath,
+  type NotesArchive
+} from '../../shared/notes'
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error
+}
+
+async function pathExists(path: string): Promise<Awaited<ReturnType<typeof lstat>> | null> {
+  return lstat(path).catch((error: unknown) => {
+    if (isNodeError(error) && error.code === 'ENOENT') return null
+    throw error
+  })
+}
+
+function relativeTo(root: string, directory: string): string {
+  if (directory === root) return ''
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
+  if (!directory.startsWith(prefix)) return ''
+  return directory.slice(prefix.length).split(sep).join('/')
+}
+
+function inside(root: string, path: string): boolean {
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
+  return path === root || path.startsWith(prefix)
+}
+
+async function readMetadata(root: string): Promise<Record<string, string>> {
+  const directory = join(root, NOTES_META_DIR_NAME)
+  const dirInfo = await pathExists(directory)
+  if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) return {}
+
+  const metaPath = join(directory, NOTES_META_FILE_NAME)
+  const metaInfo = await pathExists(metaPath)
+  if (!metaInfo || metaInfo.isSymbolicLink() || !metaInfo.isFile()) return {}
+  if (metaInfo.size > NOTES_MAX_META_BYTES) return {}
+
+  let raw: string
+  try {
+    raw = await readFile(metaPath, 'utf8')
+  } catch (error) {
+    console.warn('[ditto] notes metadata could not be read for export', error)
+    return {}
+  }
+  if (Buffer.byteLength(raw, 'utf8') > NOTES_MAX_META_BYTES) return {}
+
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return {}
+    const record = parsed as Record<string, unknown>
+    if (record.schemaVersion !== NOTES_META_SCHEMA_VERSION) return {}
+    if (!record.icons || typeof record.icons !== 'object' || Array.isArray(record.icons)) {
+      return {}
+    }
+    const icons: Record<string, string> = {}
+    for (const [path, iconId] of Object.entries(record.icons as Record<string, unknown>)) {
+      if (normalizeNotesPath(path) === null) continue
+      if (!isValidNotesIconId(iconId)) continue
+      icons[path] = iconId
+    }
+    return icons
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Read a native notes root into a portable payload. Hidden entries, symlinks
+ * and non-Markdown files are skipped, mirroring what the tree can display.
+ * Returns null when the notes folder does not exist.
+ */
+export async function exportNotesArchive(rootPath: string): Promise<NotesArchive | null> {
+  const root = resolve(rootPath)
+  const rootInfo = await pathExists(root)
+  if (!rootInfo) return null
+  if (rootInfo.isSymbolicLink()) throw new Error('The notes folder must not be a symbolic link')
+  if (!rootInfo.isDirectory()) throw new Error('The notes path is not a folder')
+
+  const folders: string[] = []
+  const files: NotesArchive['files'] = []
+  let totalBytes = 0
+  let entryCount = 0
+
+  const walk = async (directory: string, depth: number): Promise<void> => {
+    if (depth > NOTES_MAX_DEPTH) throw new Error('Notes folder is nested too deeply')
+    const dirents = await readdir(directory, { withFileTypes: true })
+    for (const dirent of dirents) {
+      if (dirent.name.startsWith('.')) continue
+      if (!isSafeNotesSegment(dirent.name)) continue
+      if (dirent.isSymbolicLink()) continue
+
+      entryCount += 1
+      if (entryCount > NOTES_MAX_ENTRIES) {
+        throw new Error('Notes folder contains too many entries')
+      }
+
+      const absolute = join(directory, dirent.name)
+      const relative = relativeTo(root, absolute)
+      if (dirent.isDirectory()) {
+        folders.push(relative)
+        await walk(absolute, depth + 1)
+        continue
+      }
+      if (!dirent.isFile() || !isNotesFilePath(dirent.name)) continue
+
+      const info = await stat(absolute)
+      if (info.size > NOTES_MAX_FILE_BYTES) {
+        throw new Error(`Note exceeds the 5 MB limit: ${relative}`)
+      }
+      const raw = await readFile(absolute, 'utf8')
+      if (raw.includes('\u0000')) throw new Error(`Note is not a text file: ${relative}`)
+      const content = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
+      totalBytes += Buffer.byteLength(content, 'utf8')
+      if (totalBytes > NOTES_ARCHIVE_MAX_BYTES) {
+        throw new Error('Notes exceed the 25 MB export limit')
+      }
+      files.push({ path: relative, content, mtimeMs: info.mtimeMs })
+    }
+  }
+
+  await walk(root, 0)
+  folders.sort((a, b) => a.localeCompare(b))
+  files.sort((a, b) => a.path.localeCompare(b.path))
+
+  return {
+    version: NOTES_ARCHIVE_VERSION,
+    folders,
+    files,
+    icons: await readMetadata(root)
+  }
+}
+
+/**
+ * Replace the native notes root with a snapshot. Files are staged in a sibling
+ * directory and swapped with rename; the previous directory is restored if the
+ * swap fails. The caller is responsible for any higher-level backup.
+ */
+export async function importNotesArchive(rootPath: string, value: unknown): Promise<void> {
+  if (!isNotesArchive(value)) throw new Error('Notes snapshot is invalid')
+  const archive = value
+  const root = resolve(rootPath)
+  const parent = dirname(root)
+  await mkdir(parent, { recursive: true })
+
+  let totalBytes = 0
+  for (const file of archive.files) {
+    totalBytes += Buffer.byteLength(file.content, 'utf8')
+    if (totalBytes > NOTES_ARCHIVE_MAX_BYTES) {
+      throw new Error('Notes snapshot exceeds the 25 MB limit')
+    }
+  }
+
+  const temp = join(parent, `.notes-import-${randomUUID()}`)
+  const previous = join(parent, `.notes-previous-${randomUUID()}`)
+  let movedPrevious = false
+
+  try {
+    await mkdir(temp, { recursive: true })
+
+    for (const folder of [...archive.folders].sort((a, b) => a.length - b.length)) {
+      if (normalizeNotesPath(folder) !== folder) throw new Error(`Invalid folder path: ${folder}`)
+      const absolute = resolve(temp, ...folder.split('/'))
+      if (!inside(temp, absolute)) throw new Error('Notes folder escapes the import root')
+      await mkdir(absolute, { recursive: true })
+    }
+
+    for (const file of archive.files) {
+      if (normalizeNotesPath(file.path) !== file.path || !isNotesFilePath(file.path)) {
+        throw new Error(`Invalid note path: ${file.path}`)
+      }
+      const absolute = resolve(temp, ...file.path.split('/'))
+      if (!inside(temp, absolute)) throw new Error('Note escapes the import root')
+      await mkdir(dirname(absolute), { recursive: true })
+      await writeFile(absolute, file.content, 'utf8')
+      if (typeof file.mtimeMs === 'number' && Number.isFinite(file.mtimeMs)) {
+        const date = new Date(file.mtimeMs)
+        if (!Number.isNaN(date.getTime())) {
+          await utimes(absolute, date, date).catch(() => undefined)
+        }
+      }
+    }
+
+    const icons = archive.icons
+    if (Object.keys(icons).length > 0) {
+      const metaDir = join(temp, NOTES_META_DIR_NAME)
+      await mkdir(metaDir, { recursive: true })
+      await writeFile(
+        join(metaDir, NOTES_META_FILE_NAME),
+        `${JSON.stringify(
+          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons },
+          null,
+          2
+        )}\n`,
+        'utf8'
+      )
+    }
+
+    const current = await pathExists(root)
+    if (current?.isSymbolicLink()) {
+      throw new Error('The notes folder must not be a symbolic link')
+    }
+    if (current) {
+      await rename(root, previous)
+      movedPrevious = true
+    }
+    try {
+      await rename(temp, root)
+    } catch (error) {
+      if (movedPrevious) await rename(previous, root).catch(() => undefined)
+      throw error
+    }
+    if (movedPrevious) {
+      await rm(previous, { recursive: true, force: true }).catch((error) => {
+        console.warn('[ditto] previous notes folder could not be removed', error)
+      })
+    }
+  } catch (error) {
+    await rm(temp, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  }
+}

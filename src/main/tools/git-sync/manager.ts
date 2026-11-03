@@ -1228,12 +1228,18 @@ export class GitSyncManager {
     } else {
       await mkdir(join(folder, 'modules'), { recursive: true })
     }
+    const notesDir = join(stagingDir, 'notes')
+    const notesInfo = await stat(notesDir).catch(() => null)
+    if (notesInfo?.isDirectory()) {
+      await cp(notesDir, join(folder, 'notes'), { recursive: true, force: true })
+    }
     await mkdir(join(folder, 'backups'), { recursive: true })
   }
 
   private async removeAdoptTarget(folder: string): Promise<void> {
     await rm(join(folder, 'workspace.json'), { force: true }).catch(() => undefined)
     await rm(join(folder, 'modules'), { recursive: true, force: true }).catch(() => undefined)
+    await rm(join(folder, 'notes'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'backups'), { recursive: true, force: true }).catch(() => undefined)
   }
 

@@ -1,9 +1,11 @@
+import { isNotesArchive, type NotesArchive } from './notes'
+
 export const WORKSPACE_REGISTRY_SCHEMA_VERSION = 3
 export const WORKSPACE_MANIFEST_SCHEMA_VERSION = 1
 export const WORKSPACE_EXPORT_FORMAT = 'ditto.workspace'
 export const WORKSPACE_EXPORT_FORMAT_VERSION = 1
 export const WORKSPACE_FILE_EXTENSION = '.ditto'
-export const WORKSPACE_MAX_IMPORT_BYTES = 25 * 1024 * 1024
+export const WORKSPACE_MAX_IMPORT_BYTES = 60 * 1024 * 1024
 export const MODULE_EXPORT_FORMAT = 'ditto.module'
 export const MODULE_EXPORT_FORMAT_VERSION = 1
 export const MODULE_FILE_EXTENSION = '.ditto-module'
@@ -45,6 +47,8 @@ export interface WorkspaceBundle {
     updatedAt: string
   }
   modules: WorkspaceModuleSnapshot[]
+  /** Native `<workspace>/notes/` tree; absent in old exports. */
+  notes?: NotesArchive
 }
 
 export interface WorkspaceExportResult {
@@ -210,6 +214,7 @@ export function isWorkspaceBundle(value: unknown): value is WorkspaceBundle {
     }
     if (typeof module.updatedAt !== 'string' || !('data' in module)) return false
   }
+  if (bundle.notes !== undefined && !isNotesArchive(bundle.notes)) return false
   return true
 }
 

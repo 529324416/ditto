@@ -4,6 +4,7 @@ import type { DocumentTool } from './documents'
 import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
+import type { NotesBridge } from './notes'
 import type { WorkerBridge } from './workers'
 import type { CloudSyncBridge, ModuleBridge, WorkspaceBridge } from './workspace'
 
@@ -16,6 +17,16 @@ export const IPC_CHANNELS = {
   documentsWrite: 'ditto:documents:write',
   documentsDelete: 'ditto:documents:delete',
   documentsList: 'ditto:documents:list',
+  notesList: 'ditto:notes:list',
+  notesRead: 'ditto:notes:read',
+  notesWrite: 'ditto:notes:write',
+  notesCreateFile: 'ditto:notes:create-file',
+  notesCreateFolder: 'ditto:notes:create-folder',
+  notesRename: 'ditto:notes:rename',
+  notesMove: 'ditto:notes:move',
+  notesSetIcon: 'ditto:notes:set-icon',
+  notesReveal: 'ditto:notes:reveal',
+  notesRemove: 'ditto:notes:remove',
   workspaceBootstrap: 'ditto:workspace:bootstrap',
   workspaceOpenFolder: 'ditto:workspace:open-folder',
   workspaceSwitch: 'ditto:workspace:switch',
@@ -58,6 +69,7 @@ export const IPC_CHANNELS = {
   iconsImportSvg: 'ditto:icons:import-svg',
   iconsRename: 'ditto:icons:rename',
   iconsRemove: 'ditto:icons:remove',
+  fontsList: 'ditto:fonts:list',
   aiGetConfig: 'ditto:ai:get-config',
   aiUpdateConfig: 'ditto:ai:update-config',
   aiListModels: 'ditto:ai:list-models',
@@ -102,11 +114,15 @@ export interface DittoBridge {
     meta(): AppMeta
   }
   documents: DocumentTool
+  notes: NotesBridge
   workspace: WorkspaceBridge
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge
   gitSync: GitSyncBridge
   icons: IconLibraryTool
+  fonts: {
+    list(): Promise<string[]>
+  }
   ai: AiTool
   workers: WorkerBridge
   notices: NoticeBridge

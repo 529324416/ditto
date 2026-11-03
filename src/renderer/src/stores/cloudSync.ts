@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import type { CloudSyncStatus } from '@shared/workspace'
 
 interface CloudSyncLifecycle {
+  beforeSnapshot?: () => Promise<void>
   reloadModules?: () => Promise<void>
 }
 
@@ -97,6 +98,7 @@ export async function pushCloud(): Promise<boolean> {
   state.notice = null
   try {
     if (!window.ditto?.cloudSync) throw new Error('Cloud sync bridge is unavailable')
+    await lifecycle.beforeSnapshot?.()
     const result = await window.ditto.cloudSync.push()
     if (result.canceled) return false
     if (result.error) throw new Error(result.error)
@@ -118,6 +120,7 @@ export async function pullCloud(): Promise<boolean> {
   state.notice = null
   try {
     if (!window.ditto?.cloudSync) throw new Error('Cloud sync bridge is unavailable')
+    await lifecycle.beforeSnapshot?.()
     const result = await window.ditto.cloudSync.pull()
     if (result.canceled) return false
     if (result.error) throw new Error(result.error)

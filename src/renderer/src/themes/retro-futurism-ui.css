@@ -1101,3 +1101,344 @@
   color: var(--rtf-paper-hi);
   font-family: var(--font-mono);
 }
+
+/* Notes module ------------------------------------------------------------ */
+
+:root[data-theme='retro-futurism'] .notes-brand__mark {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-brand h1 {
+  font-weight: 400;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme='retro-futurism'] .notes-action,
+:root[data-theme='retro-futurism'] .notes-icon-button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .notes-action:hover,
+:root[data-theme='retro-futurism'] .notes-icon-button:hover {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-pane,
+:root[data-theme='retro-futurism'] .notes-doc {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+  box-shadow: none;
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-pane {
+  border-right: 0;
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-head,
+:root[data-theme='retro-futurism'] .notes-doc-head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-head span:last-child,
+:root[data-theme='retro-futurism'] .notes-doc-path {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 58%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .notes-doc-title h2 {
+  color: var(--rtf-paper-hi);
+  font-weight: 400;
+}
+
+:root[data-theme='retro-futurism'] .notes-doc-head .notes-icon-button {
+  border: 0;
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-doc-head .notes-icon-button:hover {
+  background: color-mix(in srgb, var(--rtf-paper-hi) 14%, transparent);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-save-state {
+  border-color: color-mix(in srgb, var(--rtf-paper-hi) 35%, transparent);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-save-state.is-danger {
+  border-color: var(--rtf-red);
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-mode-switch {
+  border: 1px solid color-mix(in srgb, var(--rtf-paper-hi) 32%, transparent);
+  border-radius: 0;
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .notes-mode-switch button {
+  border-radius: 0;
+  color: color-mix(in srgb, var(--rtf-paper-hi) 56%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .notes-mode-switch button.is-active {
+  background: var(--rtf-red);
+  box-shadow: none;
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row {
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row:hover {
+  background: color-mix(in srgb, var(--rtf-ink) 7%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row.is-active {
+  background: var(--rtf-ink);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row.is-active .notes-tree-row__name,
+:root[data-theme='retro-futurism'] .notes-tree-row.is-active .notes-entry-icon {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row.is-folder .notes-tree-row__name {
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row__chevron,
+:root[data-theme='retro-futurism'] .notes-tree-row.is-folder .notes-entry-icon {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-row.is-active .notes-tree-row__chevron {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-resizer::after {
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .notes-tree-resizer:hover::after {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree__foot {
+  border-top: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree__foot-button {
+  border-radius: 0;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-tree__foot-button:hover {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-toolbar {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .notes-toolbar__select,
+:root[data-theme='retro-futurism'] .notes-settings__select,
+:root[data-theme='retro-futurism'] .notes-settings__font-input,
+:root[data-theme='retro-futurism'] .notes-link-popover__input,
+:root[data-theme='retro-futurism'] .notes-field__input {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .notes-tool {
+  border-radius: 0;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-tool:hover {
+  background: color-mix(in srgb, var(--rtf-ink) 8%, transparent);
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-tool.is-active {
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-link-popover {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 6px 6px 0 rgb(var(--rtf-ink-rgb) / 24%);
+}
+
+:root[data-theme='retro-futurism'] .notes-prose a {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-prose code,
+:root[data-theme='retro-futurism'] .notes-prose pre {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .notes-prose th,
+:root[data-theme='retro-futurism'] .notes-prose tr:nth-child(even) td {
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .notes-prose blockquote {
+  border-left-color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-source .cm-gutters {
+  border-right: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+  color: var(--rtf-ink-soft);
+}
+
+:root[data-theme='retro-futurism'] .notes-doc-foot {
+  border-top: 1px solid var(--rtf-ink);
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-inline-warning {
+  border-bottom-color: var(--rtf-ink);
+  background: color-mix(in srgb, var(--rtf-red) 12%, transparent);
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-empty h2 {
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-modal {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 7px 7px 0 rgb(var(--rtf-ink-rgb) / 24%);
+}
+
+:root[data-theme='retro-futurism'] .notes-modal__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-modal__title {
+  color: var(--rtf-paper-hi);
+  font-weight: 400;
+}
+
+:root[data-theme='retro-futurism'] .notes-modal__kicker {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 58%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .notes-modal__close {
+  border-radius: 0;
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-modal__message {
+  color: var(--rtf-ink-soft);
+}
+
+:root[data-theme='retro-futurism'] .notes-field__label,
+:root[data-theme='retro-futurism'] .notes-settings__contract dt {
+  color: var(--rtf-ink-soft);
+}
+
+:root[data-theme='retro-futurism'] .notes-settings__contract > div {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-settings__contract dd {
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-settings__empty {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  color: var(--rtf-ink-soft);
+}
+
+:root[data-theme='retro-futurism'] .notes-settings__empty h3 {
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='retro-futurism'] .notes-button:hover {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-button.is-primary,
+:root[data-theme='retro-futurism'] .notes-link-popover__button.is-primary {
+  border-color: var(--rtf-ink);
+  background: var(--rtf-red);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-button.is-danger {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-menu {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 6px 6px 0 rgb(var(--rtf-ink-rgb) / 24%);
+}
+
+:root[data-theme='retro-futurism'] .notes-menu__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  color: var(--rtf-ink-soft);
+}
+
+:root[data-theme='retro-futurism'] .notes-menu__item {
+  border-radius: 0;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-menu__item:hover {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-menu__item.is-danger {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-conflict__banner {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--rtf-red) 10%, transparent);
+  color: var(--rtf-red);
+}

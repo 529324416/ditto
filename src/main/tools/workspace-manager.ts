@@ -12,6 +12,7 @@ import {
 } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import { isValidDocumentKey, type DocumentWriteOptions, type JsonDocument } from '../../shared/documents'
+import { NOTES_DIR_NAME } from '../../shared/notes'
 import {
   WORKSPACE_EXPORT_FORMAT,
   WORKSPACE_EXPORT_FORMAT_VERSION,
@@ -27,6 +28,7 @@ import {
   type WorkspaceSummary
 } from '../../shared/workspace'
 import { JsonDocumentStore } from './json-document-store'
+import { exportNotesArchive, importNotesArchive } from './notes-archive'
 
 interface RegistryEntry {
   id: string
@@ -85,6 +87,7 @@ export interface WorkspaceRepository {
   getState(): WorkspaceState
   getCurrentWorkspaceId(): string
   getCurrentRootPath(): string
+  touchCurrent(): Promise<void>
   getWorkspaceById(id: string): WorkspaceSummary | null
   setWorkspaceMode(id: string, mode: WorkspaceStorageMode): Promise<void>
   refreshCurrent(): Promise<WorkspaceState>
@@ -169,6 +172,19 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
 
   getCurrentRootPath(): string {
     return this.currentRoot()
+  }
+
+  /**
+   * Mark the current workspace as changed. Notes are native files outside the
+   * module document store, so their mutations must touch the manifest for
+   * folder-cloud sync status to notice them.
+   */
+  async touchCurrent(): Promise<void> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const manifest = await this.requireManifest(entry.rootPath)
+    manifest.updatedAt = nowISO()
+    await this.writeManifest(entry.rootPath, manifest)
   }
 
   getWorkspaceById(id: string): WorkspaceSummary | null {
@@ -379,6 +395,7 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
         data: document.data
       })
     }
+    const notes = await exportNotesArchive(join(entry.rootPath, NOTES_DIR_NAME))
     return {
       format: WORKSPACE_EXPORT_FORMAT,
       formatVersion: WORKSPACE_EXPORT_FORMAT_VERSION,
@@ -390,7 +407,8 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
         createdAt: manifest.createdAt,
         updatedAt: manifest.updatedAt
       },
-      modules
+      modules,
+      ...(notes ? { notes } : {})
     }
   }
 
@@ -421,6 +439,9 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
           schemaVersion: module.schemaVersion,
           updatedAt: nowISO()
         }
+      }
+      if (value.notes) {
+        await importNotesArchive(join(root, NOTES_DIR_NAME), value.notes)
       }
       manifest.updatedAt = nowISO()
       await this.writeManifest(root, manifest)
@@ -581,8 +602,10 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
 
     const root = entry.rootPath
     const modulesDir = this.modulesDir(root)
+    const notesDir = join(root, NOTES_DIR_NAME)
     const backupDir = join(root, 'backups', `cloud-${backupStamp()}`)
     const backupModulesDir = join(backupDir, 'modules')
+    const backupNotesDir = join(backupDir, 'notes')
     await mkdir(backupDir, { recursive: true })
     let hadModules = true
     try {
@@ -590,6 +613,13 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     } catch (error) {
       if (!isNodeError(error) || error.code !== 'ENOENT') throw error
       hadModules = false
+    }
+    let hadNotes = true
+    try {
+      await cp(notesDir, backupNotesDir, { recursive: true })
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== 'ENOENT') throw error
+      hadNotes = false
     }
 
     const manifest = await this.requireManifest(root)
@@ -606,12 +636,19 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
           updatedAt: document.updatedAt
         }
       }
+      if (remote.notes) {
+        await importNotesArchive(notesDir, remote.notes)
+      }
       manifest.modules = nextModules
       manifest.updatedAt = nowISO()
       await this.writeManifest(root, manifest)
     } catch (error) {
       await rm(modulesDir, { recursive: true, force: true })
       if (hadModules) await cp(backupModulesDir, modulesDir, { recursive: true })
+      if (remote.notes) {
+        await rm(notesDir, { recursive: true, force: true })
+        if (hadNotes) await cp(backupNotesDir, notesDir, { recursive: true })
+      }
       throw error
     }
 

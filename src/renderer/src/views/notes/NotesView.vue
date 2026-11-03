@@ -1,0 +1,884 @@
+<script setup lang="ts">
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+  type CSSProperties
+} from 'vue'
+import {
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  FolderPlus,
+  ListTree,
+  Maximize2,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  RefreshCw,
+  Settings,
+  Shapes,
+  Trash2
+} from '@lucide/vue'
+import {
+  findNotesEntry,
+  normalizeNotesName,
+  notesDisplayName,
+  notesFileExtension,
+  type NotesEntry
+} from '@shared/notes'
+import {
+  notesBreadcrumbs,
+  notesEntryLabel,
+  notesOutline,
+  notesWordStats,
+  type NotesOutlineItem
+} from '@renderer/features/notes/model'
+import { notesFontStack } from '@renderer/features/notes/editor-fonts'
+import {
+  closeNotesSettings,
+  createFolder,
+  createNote,
+  discardMissingNote,
+  flushNotesStore,
+  hydrateNotesStore,
+  moveEntry,
+  noteName,
+  state as notesState,
+  openNotesSettings,
+  overwriteConflictingNote,
+  recreateMissingNote,
+  refreshNotesStore,
+  reloadConflictingNote,
+  removeEntry,
+  renameEntry,
+  revealEntry,
+  saveNow,
+  setEntryIcon,
+  setMode,
+  setTreeWidth,
+  suggestFolderName,
+  suggestNoteName,
+  toggleOutlineEnabled,
+  toggleTreeCollapsed,
+  toggleWideMode,
+  updateDraft
+} from '@renderer/features/notes/store'
+import NotesTree from './NotesTree.vue'
+import NotesTreeIcon from './NotesTreeIcon.vue'
+import NotesEditor from './NotesEditor.vue'
+import NotesSourceEditor from './NotesSourceEditor.vue'
+import NotesOutlinePanel from './NotesOutlinePanel.vue'
+import NotesSettingsModal from './NotesSettingsModal.vue'
+import NotesIconModal from './NotesIconModal.vue'
+import NotesPromptModal from './NotesPromptModal.vue'
+import NotesConfirmModal from './NotesConfirmModal.vue'
+import NotesConflictModal from './NotesConflictModal.vue'
+
+type PromptKind = 'note' | 'folder' | 'rename'
+
+const prompt = reactive<{
+  open: boolean
+  kind: PromptKind
+  entryKind: 'file' | 'folder'
+  parent: string
+  path: string
+  initial: string
+  error: string | null
+}>({
+  open: false,
+  kind: 'note',
+  entryKind: 'file',
+  parent: '',
+  path: '',
+  initial: '',
+  error: null
+})
+
+const deleteState = reactive<{ open: boolean; entry: NotesEntry | null }>({
+  open: false,
+  entry: null
+})
+
+const iconState = reactive<{ open: boolean; entry: NotesEntry | null }>({
+  open: false,
+  entry: null
+})
+
+const menu = reactive<{ open: boolean; x: number; y: number; entry: NotesEntry | null }>({
+  open: false,
+  x: 0,
+  y: 0,
+  entry: null
+})
+
+const conflictOpen = ref(false)
+const resolveBusy = ref(false)
+let stopResize: (() => void) | null = null
+
+const wordStats = computed(() => notesWordStats(notesState.draft))
+const outlineItems = computed(() => notesOutline(notesState.draft))
+const sourceEditor = ref<{ scrollToLine: (line: number) => void } | null>(null)
+const outlineVisible = ref(false)
+let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
+
+function showOutline(): void {
+  if (outlineHideTimer) {
+    clearTimeout(outlineHideTimer)
+    outlineHideTimer = null
+  }
+  outlineVisible.value = true
+}
+
+function hideOutline(): void {
+  outlineVisible.value = false
+}
+
+function scheduleHideOutline(): void {
+  if (outlineHideTimer) clearTimeout(outlineHideTimer)
+  outlineHideTimer = setTimeout(() => {
+    outlineVisible.value = false
+    outlineHideTimer = null
+  }, 160)
+}
+
+watch(
+  () => notesState.activePath,
+  () => {
+    if (outlineHideTimer) clearTimeout(outlineHideTimer)
+    outlineHideTimer = null
+    outlineVisible.value = false
+  }
+)
+
+watch(
+  () => notesState.outlineEnabled,
+  (enabled) => {
+    if (enabled) return
+    if (outlineHideTimer) clearTimeout(outlineHideTimer)
+    outlineHideTimer = null
+    outlineVisible.value = false
+  }
+)
+
+function jumpToOutline(item: NotesOutlineItem): void {
+  if (notesState.mode === 'source') {
+    sourceEditor.value?.scrollToLine(item.line)
+    return
+  }
+  const prose = document.querySelector('.notes-prose')
+  if (!prose) return
+  const headings = [...prose.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
+  const sameLevel = headings.filter((heading) => heading.tagName === `H${item.level}`)
+  const byText = sameLevel.find(
+    (heading) => (heading.textContent ?? '').trim() === item.text
+  )
+  const target = byText ?? headings[item.index]
+  target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+const activeTitle = computed(() =>
+  notesState.activeFile ? noteName(notesState.activePath) : 'No note selected'
+)
+
+const breadcrumb = computed(() =>
+  notesBreadcrumbs(notesState.activePath ?? '')
+    .map((item) => item.label)
+    .join(' / ')
+)
+
+const activeParent = computed(() => {
+  if (!notesState.activePath) return ''
+  const index = notesState.activePath.lastIndexOf('/')
+  return index < 0 ? '' : notesState.activePath.slice(0, index)
+})
+
+const saveLabel = computed(() => {
+  if (notesState.conflict) return 'CONFLICT'
+  if (notesState.missing) return 'MISSING'
+  switch (notesState.saveState) {
+    case 'saving':
+      return 'SAVING'
+    case 'dirty':
+      return 'UNSAVED'
+    case 'error':
+      return 'SAVE FAILED'
+    case 'saved':
+      return 'SAVED'
+    default:
+      return 'READY'
+  }
+})
+
+const saveStateClass = computed(() => {
+  if (notesState.conflict || notesState.missing || notesState.saveState === 'error') {
+    return 'is-danger'
+  }
+  if (notesState.saveState === 'saving') return 'is-busy'
+  if (notesState.saveState === 'dirty') return 'is-dirty'
+  return 'is-saved'
+})
+
+const editorStyle = computed<CSSProperties>(() => ({
+  '--notes-editor-font': notesFontStack(notesState.editor.bodyFont, 'var(--font-body)'),
+  '--notes-code-font': notesFontStack(notesState.editor.codeFont, 'var(--font-mono)'),
+  '--notes-editor-size': `${notesState.editor.fontSize}px`,
+  '--notes-editor-line-height': String(notesState.editor.lineHeight)
+}))
+
+const promptTitle = computed(() => {
+  if (prompt.kind === 'note') return 'New note'
+  if (prompt.kind === 'folder') return 'New folder'
+  return 'Rename'
+})
+
+const promptKicker = computed(() => {
+  if (prompt.kind === 'note') return 'NOTES / NEW NOTE'
+  if (prompt.kind === 'folder') return 'NOTES / NEW FOLDER'
+  return 'NOTES / RENAME'
+})
+
+const promptLabel = computed(() =>
+  prompt.kind === 'folder' || (prompt.kind === 'rename' && prompt.entryKind === 'folder')
+    ? 'FOLDER NAME'
+    : 'NOTE NAME'
+)
+
+const promptSubmit = computed(() => {
+  if (prompt.kind === 'note') return 'CREATE NOTE'
+  if (prompt.kind === 'folder') return 'CREATE FOLDER'
+  return 'RENAME'
+})
+
+const menuEntry = computed(() => menu.entry)
+const menuParent = computed(() => {
+  const entry = menu.entry
+  if (!entry) return ''
+  return entry.kind === 'folder' ? entry.path : entry.path.split('/').slice(0, -1).join('/')
+})
+
+const conflictMode = computed<'conflict' | 'missing'>(() =>
+  notesState.missing ? 'missing' : 'conflict'
+)
+
+watch(
+  () => notesState.conflict || notesState.missing,
+  (value) => {
+    if (value) conflictOpen.value = true
+  },
+  { immediate: true }
+)
+
+function clearPrompt(): void {
+  prompt.open = false
+  prompt.error = null
+  prompt.path = ''
+}
+
+function openNewNote(parent = activeParent.value): void {
+  prompt.kind = 'note'
+  prompt.entryKind = 'file'
+  prompt.parent = parent
+  prompt.path = ''
+  prompt.initial = suggestNoteName(parent)
+  prompt.error = null
+  prompt.open = true
+  menu.open = false
+}
+
+function openNewFolder(parent = activeParent.value): void {
+  prompt.kind = 'folder'
+  prompt.entryKind = 'folder'
+  prompt.parent = parent
+  prompt.path = ''
+  prompt.initial = suggestFolderName(parent)
+  prompt.error = null
+  prompt.open = true
+  menu.open = false
+}
+
+function openRename(entry: NotesEntry): void {
+  prompt.kind = 'rename'
+  prompt.entryKind = entry.kind
+  prompt.parent = entry.kind === 'folder' ? entry.path : entry.path.split('/').slice(0, -1).join('/')
+  prompt.path = entry.path
+  prompt.initial = entry.kind === 'file' ? notesDisplayName(entry.name) : entry.name
+  prompt.error = null
+  prompt.open = true
+  menu.open = false
+}
+
+function validatePrompt(value: string): string | null {
+  const normalized = normalizeNotesName(value)
+  if (!normalized) {
+    return 'Use a name without / \\ : * ? " < > | and without a trailing dot.'
+  }
+  const folderTarget =
+    prompt.kind === 'folder' || (prompt.kind === 'rename' && prompt.entryKind === 'folder')
+  if (folderTarget && notesFileExtension(normalized)) {
+    return 'Folder names must not end with a Markdown extension.'
+  }
+  return null
+}
+
+async function submitPrompt(value: string): Promise<void> {
+  const error = validatePrompt(value)
+  if (error) {
+    prompt.error = error
+    return
+  }
+  if (prompt.kind === 'note') {
+    const entry = await createNote(prompt.parent, value)
+    if (entry) clearPrompt()
+    else prompt.error = notesState.error ?? 'Could not create the note.'
+    return
+  }
+  if (prompt.kind === 'folder') {
+    const entry = await createFolder(prompt.parent, value)
+    if (entry) clearPrompt()
+    else prompt.error = notesState.error ?? 'Could not create the folder.'
+    return
+  }
+  const entry = await renameEntry(prompt.path, value)
+  if (entry) clearPrompt()
+  else prompt.error = notesState.error ?? 'Could not rename the entry.'
+}
+
+function requestDelete(entry: NotesEntry): void {
+  deleteState.entry = entry
+  deleteState.open = true
+  menu.open = false
+}
+
+function renameMenuEntry(): void {
+  if (menu.entry) openRename(menu.entry)
+}
+
+function deleteMenuEntry(): void {
+  if (menu.entry) requestDelete(menu.entry)
+}
+
+function revealMenuEntry(): void {
+  const entry = menu.entry
+  if (!entry) return
+  menu.open = false
+  void revealEntry(entry.path)
+}
+
+function renameActiveEntry(): void {
+  if (!notesState.activePath) return
+  const entry = findNotesEntry(notesState.entries, notesState.activePath)
+  if (entry) openRename(entry)
+}
+
+function openIcon(entry: NotesEntry): void {
+  iconState.entry = entry
+  iconState.open = true
+  menu.open = false
+}
+
+function openIconMenu(): void {
+  if (menu.entry) openIcon(menu.entry)
+}
+
+function closeIcon(): void {
+  iconState.open = false
+  iconState.entry = null
+}
+
+async function saveIcon(iconId: string | null): Promise<void> {
+  const entry = iconState.entry
+  if (!entry) return
+  const saved = await setEntryIcon(entry.path, iconId)
+  if (saved) closeIcon()
+}
+
+async function confirmDelete(): Promise<void> {
+  const entry = deleteState.entry
+  if (!entry) return
+  const removed = await removeEntry(entry.path)
+  if (removed) {
+    deleteState.open = false
+    deleteState.entry = null
+  }
+}
+
+async function onMove(path: string, targetFolder: string): Promise<void> {
+  await moveEntry(path, targetFolder)
+}
+
+function openMenu(entry: NotesEntry, x: number, y: number): void {
+  const width = 224
+  const height = 292
+  menu.entry = entry
+  menu.x = Math.max(8, Math.min(x, window.innerWidth - width))
+  menu.y = Math.max(8, Math.min(y, window.innerHeight - height))
+  menu.open = true
+}
+
+function onTreeContext(entry: NotesEntry, x: number, y: number): void {
+  openMenu(entry, x, y)
+}
+
+function startResize(event: PointerEvent): void {
+  if (notesState.treeCollapsed) return
+  event.preventDefault()
+  const startX = event.clientX
+  const startWidth = notesState.treeWidth
+  const move = (next: PointerEvent): void => {
+    setTreeWidth(startWidth + next.clientX - startX)
+  }
+  const up = (): void => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    document.body.classList.remove('notes-resizing')
+    stopResize = null
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  document.body.classList.add('notes-resizing')
+  stopResize = up
+}
+
+async function onRefresh(): Promise<void> {
+  await refreshNotesStore()
+}
+
+async function resolveReload(): Promise<void> {
+  resolveBusy.value = true
+  try {
+    const ok = await reloadConflictingNote()
+    if (ok) conflictOpen.value = false
+  } finally {
+    resolveBusy.value = false
+  }
+}
+
+async function resolveOverwrite(): Promise<void> {
+  resolveBusy.value = true
+  try {
+    const ok = await overwriteConflictingNote()
+    if (ok) conflictOpen.value = false
+  } finally {
+    resolveBusy.value = false
+  }
+}
+
+async function resolveRecreate(): Promise<void> {
+  resolveBusy.value = true
+  try {
+    const ok = await recreateMissingNote()
+    if (ok) conflictOpen.value = false
+  } finally {
+    resolveBusy.value = false
+  }
+}
+
+async function resolveDiscard(): Promise<void> {
+  resolveBusy.value = true
+  try {
+    await discardMissingNote()
+    conflictOpen.value = false
+  } finally {
+    resolveBusy.value = false
+  }
+}
+
+function modalOpen(): boolean {
+  return (
+    prompt.open ||
+    deleteState.open ||
+    iconState.open ||
+    notesState.settingsOpen ||
+    conflictOpen.value
+  )
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const modifier = event.ctrlKey || event.metaKey
+  if (modifier && !event.shiftKey && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    void saveNow()
+    return
+  }
+  if (modifier && event.key.toLowerCase() === 'n' && !modalOpen()) {
+    event.preventDefault()
+    if (event.shiftKey) openNewFolder()
+    else openNewNote()
+    return
+  }
+  if (event.key === 'F2' && !modalOpen() && notesState.activeFile) {
+    event.preventDefault()
+    renameActiveEntry()
+    return
+  }
+  if (event.key === 'Escape') {
+    if (menu.open) {
+      event.preventDefault()
+      menu.open = false
+      return
+    }
+    if (notesState.settingsOpen) {
+      event.preventDefault()
+      closeNotesSettings()
+      return
+    }
+    if (deleteState.open) {
+      event.preventDefault()
+      deleteState.open = false
+      return
+    }
+    if (iconState.open) {
+      event.preventDefault()
+      closeIcon()
+      return
+    }
+    if (prompt.open) {
+      event.preventDefault()
+      clearPrompt()
+      return
+    }
+    if (conflictOpen.value) {
+      event.preventDefault()
+      conflictOpen.value = false
+    }
+  }
+}
+
+onMounted(() => {
+  void hydrateNotesStore()
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  stopResize?.()
+  if (outlineHideTimer) clearTimeout(outlineHideTimer)
+  outlineHideTimer = null
+  window.removeEventListener('keydown', onKeydown)
+  closeNotesSettings()
+  deleteState.open = false
+  iconState.open = false
+  iconState.entry = null
+  menu.open = false
+  void flushNotesStore()
+})
+</script>
+
+<template>
+  <section
+    class="notes-view"
+    :class="{ 'is-wide': notesState.wideMode }"
+    :style="editorStyle"
+  >
+    <header class="notes-topbar">
+      <div class="notes-brand">
+        <span class="notes-brand__mark">
+          <FileText :size="20" :stroke-width="1.4" />
+        </span>
+        <div class="notes-brand__copy">
+          <span class="notes-brand__kicker">MODULE 03 / NOTES</span>
+          <h1>Notes <span>快速笔记</span></h1>
+        </div>
+      </div>
+      <div class="notes-actions">
+        <button type="button" class="notes-action" @click="openNewNote()">
+          <FilePlus2 :size="15" :stroke-width="1.7" />
+          NEW NOTE
+        </button>
+        <button type="button" class="notes-action" @click="openNewFolder()">
+          <FolderPlus :size="15" :stroke-width="1.7" />
+          NEW FOLDER
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
+          title="Refresh file tree"
+          :disabled="notesState.loading"
+          @click="onRefresh()"
+        >
+          <RefreshCw :size="16" :stroke-width="1.7" />
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
+          title="Notes settings"
+          @click="openNotesSettings"
+        >
+          <Settings :size="16" :stroke-width="1.7" />
+        </button>
+      </div>
+    </header>
+
+    <div class="notes-surface" :class="{ 'is-tree-collapsed': notesState.treeCollapsed }">
+      <aside
+        v-if="!notesState.treeCollapsed"
+        class="notes-tree-pane"
+        :style="{ width: `${notesState.treeWidth}px` }"
+      >
+        <header class="notes-tree-head">
+          <span>FILE TREE</span>
+          <span>{{ notesState.totalFiles }} NOTES</span>
+        </header>
+        <NotesTree
+          @context="onTreeContext"
+          @move="onMove"
+          @create-note="openNewNote"
+          @create-folder="openNewFolder"
+        />
+        <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
+      </aside>
+
+      <section class="notes-doc">
+        <header class="notes-doc-head">
+          <button
+            v-if="notesState.treeCollapsed"
+            type="button"
+            class="notes-icon-button"
+            title="Show file tree"
+            @click="toggleTreeCollapsed"
+          >
+            <PanelLeftOpen :size="16" :stroke-width="1.7" />
+          </button>
+          <div class="notes-doc-title">
+            <span class="notes-doc-path">{{ breadcrumb || 'NO FILE SELECTED' }}</span>
+            <h2>{{ activeTitle }}</h2>
+          </div>
+          <span class="notes-save-state" :class="saveStateClass">{{ saveLabel }}</span>
+          <button
+            type="button"
+            class="notes-icon-button"
+            :class="{ 'is-active': notesState.wideMode }"
+            :title="notesState.wideMode ? 'Normal document width' : 'Wide document width'"
+            :aria-pressed="notesState.wideMode"
+            @click="toggleWideMode"
+          >
+            <Minimize2 v-if="notesState.wideMode" :size="16" :stroke-width="1.7" />
+            <Maximize2 v-else :size="16" :stroke-width="1.7" />
+          </button>
+          <button
+            v-if="notesState.activeFile"
+            type="button"
+            class="notes-icon-button"
+            :class="{ 'is-active': notesState.outlineEnabled }"
+            :title="
+              notesState.outlineEnabled
+                ? 'Hide outline for this note'
+                : 'Show outline for this note'
+            "
+            :aria-pressed="notesState.outlineEnabled"
+            @click="toggleOutlineEnabled"
+          >
+            <ListTree :size="16" :stroke-width="1.7" />
+          </button>
+          <div class="notes-mode-switch" role="group" aria-label="Editor mode">
+            <button
+              type="button"
+              :class="{ 'is-active': notesState.mode === 'wysiwyg' }"
+              @click="setMode('wysiwyg')"
+            >
+              WYSIWYG
+            </button>
+            <button
+              type="button"
+              :class="{ 'is-active': notesState.mode === 'source' }"
+              @click="setMode('source')"
+            >
+              SOURCE
+            </button>
+          </div>
+          <button
+            v-if="!notesState.treeCollapsed"
+            type="button"
+            class="notes-icon-button"
+            title="Hide file tree"
+            @click="toggleTreeCollapsed"
+          >
+            <PanelLeftClose :size="16" :stroke-width="1.7" />
+          </button>
+        </header>
+
+        <div v-if="notesState.conflict || notesState.missing" class="notes-inline-warning">
+          <span>{{ notesState.conflict ? 'FILE CHANGED ON DISK' : 'FILE MISSING ON DISK' }}</span>
+          <button type="button" @click="conflictOpen = true">RESOLVE</button>
+        </div>
+
+        <div v-if="notesState.error" class="notes-inline-error">
+          <span>{{ notesState.error }}</span>
+        </div>
+
+        <div class="notes-doc-body">
+          <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
+            <span class="notes-loading__pulse" />
+            LOADING NOTES…
+          </div>
+          <template v-else-if="notesState.activeFile">
+            <NotesEditor
+              v-if="notesState.mode === 'wysiwyg'"
+              :key="notesState.activePath ?? 'note'"
+              :model-value="notesState.draft"
+              :tab-size="notesState.editor.tabSize"
+              @update:model-value="updateDraft"
+            />
+            <NotesSourceEditor
+              v-else
+              ref="sourceEditor"
+              :key="notesState.activePath ?? 'source'"
+              :model-value="notesState.draft"
+              @update:model-value="updateDraft"
+            />
+          </template>
+          <div v-else class="notes-empty">
+            <FileText :size="36" :stroke-width="1.1" />
+            <h2>No note open</h2>
+            <p>Create a note or select one from the file tree.</p>
+            <button type="button" class="notes-button is-primary" @click="openNewNote()">
+              <FilePlus2 :size="15" :stroke-width="1.7" />
+              NEW NOTE
+            </button>
+          </div>
+          <div
+            v-if="notesState.activeFile && notesState.outlineEnabled"
+            class="notes-outline-hover"
+            :class="[
+              `is-${notesState.outlineSide}`,
+              { 'is-visible': outlineVisible }
+            ]"
+            @mouseenter="showOutline"
+            @mouseleave="scheduleHideOutline"
+            @focusin="showOutline"
+            @focusout="scheduleHideOutline"
+          >
+            <button
+              type="button"
+              class="notes-outline-handle"
+              title="Show outline"
+              aria-label="Show outline"
+              @click="showOutline"
+            >
+              <span v-for="line in 4" :key="line" />
+            </button>
+            <NotesOutlinePanel
+              v-if="outlineVisible"
+              :items="outlineItems"
+              @jump="jumpToOutline"
+            />
+          </div>
+        </div>
+
+        <footer v-if="notesState.activeFile" class="notes-doc-foot">
+          <span>{{ wordStats.words }} WORDS</span>
+          <span>{{ wordStats.characters }} CHARS</span>
+          <span>{{ wordStats.lines }} LINES</span>
+          <span class="notes-doc-foot__path">{{ notesState.activePath }}</span>
+          <span>{{ saveLabel }}</span>
+        </footer>
+      </section>
+    </div>
+
+    <Teleport to="body">
+      <div
+        v-if="menu.open"
+        class="notes-menu__scrim"
+        @click="menu.open = false"
+        @contextmenu.prevent
+      />
+      <div
+        v-if="menu.open && menuEntry"
+        class="notes-menu"
+        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+        role="menu"
+        @click.stop
+      >
+        <div class="notes-menu__head">
+          <NotesTreeIcon :kind="menuEntry.kind" :icon-id="menuEntry.iconId" />
+          <span>{{ notesEntryLabel(menuEntry) }}</span>
+        </div>
+        <button type="button" class="notes-menu__item" @click="openNewNote(menuParent)">
+          <FilePlus2 :size="14" :stroke-width="1.7" />
+          NEW NOTE HERE
+        </button>
+        <button type="button" class="notes-menu__item" @click="openNewFolder(menuParent)">
+          <FolderPlus :size="14" :stroke-width="1.7" />
+          NEW FOLDER HERE
+        </button>
+        <button type="button" class="notes-menu__item" @click="renameMenuEntry">
+          <Pencil :size="14" :stroke-width="1.7" />
+          RENAME
+        </button>
+        <button type="button" class="notes-menu__item" @click="revealMenuEntry">
+          <FolderOpen :size="14" :stroke-width="1.7" />
+          SHOW IN FOLDER
+        </button>
+        <button type="button" class="notes-menu__item" @click="openIconMenu">
+          <Shapes :size="14" :stroke-width="1.7" />
+          SET ICON
+        </button>
+        <button
+          type="button"
+          class="notes-menu__item is-danger"
+          @click="deleteMenuEntry"
+        >
+          <Trash2 :size="14" :stroke-width="1.7" />
+          DELETE
+        </button>
+      </div>
+    </Teleport>
+
+    <NotesPromptModal
+      :open="prompt.open"
+      :kicker="promptKicker"
+      :title="promptTitle"
+      :label="promptLabel"
+      :initial-value="prompt.initial"
+      :submit-label="promptSubmit"
+      :busy="notesState.busy"
+      :error="prompt.error"
+      @submit="submitPrompt"
+      @close="clearPrompt"
+    />
+
+    <NotesConfirmModal
+      :open="deleteState.open"
+      kicker="NOTES / DELETE"
+      title="Move to recycle bin?"
+      :message="
+        deleteState.entry
+          ? `Move “${notesEntryLabel(deleteState.entry)}” to the recycle bin? ${
+              deleteState.entry.kind === 'folder' ? 'Every note inside moves with it.' : ''
+            }`
+          : ''
+      "
+      confirm-label="MOVE TO RECYCLE BIN"
+      :busy="notesState.busy"
+      danger
+      @confirm="confirmDelete"
+      @close="deleteState.open = false"
+    />
+
+    <NotesSettingsModal :open="notesState.settingsOpen" @close="closeNotesSettings" />
+
+    <NotesIconModal
+      :open="iconState.open"
+      :entry="iconState.entry"
+      :busy="notesState.busy"
+      @save="saveIcon"
+      @close="closeIcon"
+    />
+
+    <NotesConflictModal
+      :open="conflictOpen"
+      :mode="conflictMode"
+      :path="notesState.activePath ?? ''"
+      :busy="resolveBusy"
+      @reload="resolveReload"
+      @overwrite="resolveOverwrite"
+      @recreate="resolveRecreate"
+      @discard="resolveDiscard"
+      @close="conflictOpen = false"
+    />
+  </section>
+</template>

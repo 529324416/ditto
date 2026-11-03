@@ -309,7 +309,7 @@ watch(
             <header class="settings-section__head">
               <div>
                 <h3>Portable data</h3>
-                <small>导出整份 Workspace 或单个模块；导入会先备份当前数据。</small>
+                <small>导出整份 Workspace 或单个模块；Workspace 包含原生 Notes 文件与图标元数据。</small>
               </div>
               <span class="settings-badge">.ditto / .ditto-module</span>
             </header>
@@ -317,7 +317,7 @@ watch(
             <div class="data-portable">
               <div class="settings-card data-portable__card">
                 <strong>Workspace</strong>
-                <small>导出当前 Workspace 的模块与元数据，或在空文件夹中导入一份。</small>
+                <small>导出当前 Workspace 的模块、Notes 文件与元数据，或在空文件夹中导入一份。</small>
                 <div class="settings-actions">
                   <button type="button" class="settings-button" :disabled="state.busy" @click="runExport">
                     <Download :size="11" :stroke-width="1.6" />
@@ -359,7 +359,7 @@ watch(
             <p v-if="moduleError" class="settings-error">{{ moduleError }}</p>
             <p v-else-if="moduleNotice" class="settings-note">{{ moduleNotice }}</p>
             <p v-else class="settings-note">
-              Workspace 导出不包含本机 Git 绑定、token、Worker 配置或图标池。
+              Workspace 导出包含 modules 与 notes/（含 .ditto/notes.json 图标元数据），不包含本机 Git 绑定、token、Worker 配置或图标池。
             </p>
           </section>
         </main>

@@ -32,6 +32,7 @@ import type {
   WorkerTick
 } from '../shared/workers'
 import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
+import type { NotesEntry, NotesFile, NotesTree, NotesWriteResult } from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import type {
@@ -73,6 +74,40 @@ const bridge: DittoBridge = {
     delete: (key: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.documentsDelete, key) as Promise<void>,
     list: () => ipcRenderer.invoke(IPC_CHANNELS.documentsList) as Promise<string[]>
+  },
+  notes: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.notesList) as Promise<NotesTree>,
+    read: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesRead, path) as Promise<NotesFile>,
+    write: (path: string, content: string, expectedMtimeMs?: number | null) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesWrite,
+        path,
+        content,
+        expectedMtimeMs
+      ) as Promise<NotesWriteResult>,
+    createFile: (parentPath: string, name: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCreateFile,
+        parentPath,
+        name
+      ) as Promise<NotesEntry>,
+    createFolder: (parentPath: string, name: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCreateFolder,
+        parentPath,
+        name
+      ) as Promise<NotesEntry>,
+    rename: (path: string, nextName: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesRename, path, nextName) as Promise<NotesEntry>,
+    move: (path: string, targetFolder: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesMove, path, targetFolder) as Promise<NotesEntry>,
+    setIcon: (path: string, iconId: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesSetIcon, path, iconId) as Promise<NotesEntry>,
+    reveal: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesReveal, path) as Promise<void>,
+    remove: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesRemove, path) as Promise<void>
   },
   workspace: {
     bootstrap: () =>
@@ -162,6 +197,9 @@ const bridge: DittoBridge = {
     rename: (id: string, name: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.iconsRename, id, name) as Promise<IconImportResult>,
     remove: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.iconsRemove, id) as Promise<boolean>
+  },
+  fonts: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.fontsList) as Promise<string[]>
   },
   ai: {
     getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.aiGetConfig) as Promise<AiConfig>,

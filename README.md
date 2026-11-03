@@ -4,7 +4,7 @@
 
 1. **载体界面**：窗口、Dashboard、模块路由、主题引擎。
 2. **工具层**：JSON 文档、文件、AI、通知等跨模块通用能力。
-3. **功能层**：按模块实现具体功能，当前第一个真实模块是 Tasks / TODO。
+3. **功能层**：按模块实现具体功能，当前真实模块是 Tasks / TODO 与 Notes / Markdown 编辑器。
 
 > 开发 / AI 协作前请先读 [AGENTS.md](AGENTS.md)、[主题设计逻辑](docs/THEME-DESIGN.md) 与 [架构记录](docs/ARCHITECTURE.md)。任何 UI 改动都必须通过五主题检查：`npm run qa:themes`。
 
@@ -14,11 +14,11 @@
 
 | 主题 | 状态 | 模式 | 覆盖范围 |
 | --- | --- | --- | --- |
-| Business | 默认 | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks |
-| Sci-Fi | 当前 Reference | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、全局浮层 |
-| Hangar | 实验性 / Armor | Light only | 专属 Dashboard、HeaderBar、Library / Settings 表面与完整 Tasks 工作流；Module Shell 复用共享页面 |
-| Retro-Futurism | Engineering Paper | Light only | 专属 Dashboard、HeaderBar 与完整 Tasks 表面；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
-| Techwear | 新 / Tactical Glass | Dark only | 专属 Dashboard + 全局可替换背景图 + 磨砂玻璃 SVG 面板；HeaderBar、完整 Tasks、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 全部覆盖 |
+| Business | 默认 | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes |
+| Sci-Fi | 当前 Reference | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes、全局浮层 |
+| Hangar | 实验性 / Armor | Light only | 专属 Dashboard、HeaderBar、Library / Settings 表面、完整 Tasks 工作流与 Notes；Module Shell 复用共享页面 |
+| Retro-Futurism | Engineering Paper | Light only | 专属 Dashboard、HeaderBar、完整 Tasks 表面与 Notes；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
+| Techwear | 新 / Tactical Glass | Dark only | 专属 Dashboard + 全局可替换背景图 + 磨砂玻璃 SVG 面板；HeaderBar、完整 Tasks、Notes、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 全部覆盖 |
 
 Sci-Fi 的 Dark / Light 是同一套 HUD 的反色版本：结构、字体、间距、红色信号都保持不变，只翻转黑白明度。
 
@@ -410,6 +410,47 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar、Retro-Futuri
 
 TODO 的 AI 今日建议已移到 Dashboard，作为单一 KANBAN 入口；EDIT 页面不再显示 brief 面板或配置。刷新、数据边界和 Dashboard 呈现见上方「Today Brief / Dashboard」。
 
+### Notes / Markdown
+
+Notes 是继 Tasks 之后的第二个真实功能模块，第一阶段完成基础编辑器：左侧可拖宽 / 可折叠的原生文件树，右侧 WYSIWYG 编辑器，并且可以在 WYSIWYG / SOURCE 之间切换。当前还加入了 Visual Studio 经典配色的代码高亮、KaTeX 行内 / 块级公式、从图标池为文件 / 文件夹指定自定义图标、任意系统字体 / 代码字体 / 全局 Markdown 字号 / 代码 Tab 长度设置，以及 Workspace 导出导入与两种云同步对 Notes 的完整覆盖。
+
+| Business / Dark | Sci-Fi / Dark | Hangar / Light |
+| --- | --- | --- |
+| ![Notes business](docs/screenshots/notes-business.png) | ![Notes scifi](docs/screenshots/notes-scifi.png) | ![Notes hangar](docs/screenshots/notes-hangar.png) |
+
+| Retro-Futurism / Light | Techwear / Dark | SOURCE / Business |
+| --- | --- | --- |
+| ![Notes retro](docs/screenshots/notes-retro-futurism.png) | ![Notes techwear](docs/screenshots/notes-techwear.png) | ![Notes source](docs/screenshots/notes-source-business.png) |
+
+| Notes Settings / Hangar | 1120×720 / Business | Conflict / Business |
+| --- | --- | --- |
+| ![Notes settings](docs/screenshots/notes-settings-hangar.png) | ![Notes 1120](docs/screenshots/notes-business-1120.png) | ![Notes conflict](docs/screenshots/notes-conflict-business.png) |
+
+| Icon pool / Business | Business / Light |
+| --- | --- |
+| ![Notes icon picker](docs/screenshots/notes-icon-picker-business.png) | ![Notes business light](docs/screenshots/notes-business-light.png) |
+
+| Outline / Business | Outline / Hangar |
+| --- | --- |
+| ![Notes outline](docs/screenshots/notes-outline-business.png) | ![Notes outline Hangar](docs/screenshots/notes-outline-hangar.png) |
+
+- **数据边界**：Notes 是 `<workspace-folder>/notes/` 下的真实 `.md` / `.markdown` 文件与文件夹，不是 JSON 模块文档；不写入 `workspace.json` 的 modules 表。Workspace `.ditto` 导出 / 导入、文件夹云同步与 Git cloud 现在都包含 `notes/` 与 `.ditto/notes.json` 图标元数据。
+- **文件树**：新建笔记 / 文件夹、重命名、删除到系统回收站、拖拽移动到文件夹或根；树宽、折叠状态、展开的文件夹、上次打开文件与编辑器模式写入 localStorage。
+- **编辑器**：Tiptap 3 + `@tiptap/markdown`，支持标题、粗体 / 斜体 / 删除线、行内代码、代码块、引用、有序 / 无序 / 任务列表、链接、表格与分隔线；SOURCE 模式使用 CodeMirror 6，语法高亮只消费主题 token。
+- **代码主题**：代码块由 `CodeBlockLowlight` + lowlight 高亮，使用 Visual Studio 经典 Light / Dark 调色板（关键字、字符串、注释、数字、函数、类型、变量），代码块背景固定为 `#ffffff` / `#1e1e1e`；这是刻意独立于 Ditto 主题的“代码编辑器”表面。
+- **代码块交互**：代码块内 `Tab` / `Shift+Tab` 缩进 / 反缩进，`Enter` 保留当前行前导缩进；工具栏在光标进入代码块时显示语言选择器，可切换 JavaScript / TypeScript / HTML / CSS / JSON / Bash / Python / SQL / YAML 等 lowlight 语言。
+- **KaTeX**：Tiptap `Mathematics` 扩展渲染 `$...$` 行内公式与 `$$...$$` 块级公式；工具栏 `Σ` / `ƒx` 可插入，点击公式可编辑或删除，解析 / 序列化都走 Markdown。块级公式无边框、无背景，直接融入正文；容器与公式本身居中，超宽时容器横向滚动。KaTeX CSS 与字体随 Notes 懒加载 chunk 打包。
+- **字体 / 字号**：正文字体与代码字体是自由文本输入框，可输入任意已安装字体名；`font-list` 在主进程枚举系统字体并提供 datalist 补全，`THEME` 按钮清空回主题字体。字号 12–24px 缩放全部 Markdown 文本；代码 Tab 长度可选 2 / 4 / 6。设置实时生效并写入 `localStorage` 的 `ditto:notes:editor`。
+- **Wide mode / 大纲**：文档头可切换 Wide mode（正文 780 → 1180px，SOURCE 920 → 1400px，并减少左右留白）；文档头的 outline 按钮按笔记启用 / 关闭 hover 大纲（默认开启，短笔记可关闭）。启用时在 Settings 指定的左/右边缘出现虚线 handle，hover 显示、移出自动隐藏；面板固定 300px 宽、正文 13.5px，内容自适应高度并限制到 `min(60vh, 520px)`（超出滚动），垂直居中，按 `#` / `##` / `###` 等生成章节，点击可在 WYSIWYG / SOURCE 中跳转。大纲左右位置和每个笔记的开关写入 localStorage。
+- **文件位置**：文件 / 文件夹右键 `SHOW IN FOLDER` 通过 `shell.showItemInFolder` 打开系统文件浏览器并选中对应条目。
+- **数据 / 云同步**：Workspace `.ditto` 导出包含 Notes 文件、空文件夹、mtime 与 `.ditto/notes.json`，导入时路径 / 大小 / 图标元数据全部校验；文件夹云同步与 Git cloud 也纳入 Notes。Git 远端只接受 `notes/**/*.md` 与 `notes/.ditto/notes.json`，并受文件数 / 5MB 单文件 / 60MB 总量限制；Git 不跟踪空文件夹，这是 Git 本身的限制。
+- **文件 / 文件夹图标**：树右键 `SET ICON` 打开图标池选择器；选择结果写入 `notes/.ditto/notes.json`，重命名 / 移动会同步迁移图标键，删除会清理对应条目；无自定义图标时回退到默认文件 / 文件夹图标。
+- **保存**：800ms 防抖自动保存 + `Ctrl+S`；切换文件 / 工作区 / 隐藏窗口前 flush；保存时用 mtime 检测外部修改，冲突时暂停自动保存并提示 `RELOAD FROM DISK` / `OVERWRITE`，文件被外部删除时提示 `RECREATE` / `DISCARD`。
+- **安全**：只接受 `<workspace>/notes` 内的相对路径；拒绝绝对路径、`..`、反斜杠、隐藏项、符号链接和 Windows 保留名；单文件 5MB；写入走临时文件 + rename；删除走系统回收站。
+- **链接**：只允许 http(s)，点击用系统浏览器打开；本地链接、图片、Mermaid 留到后续轮次。
+- **编辑器偏好**：字体 / 字号 / Wide mode / 大纲左右位置 / 当前笔记的 hover 大纲开关是本地 UI 偏好，写入 `localStorage`，不写入 Markdown 文件，也不进入 `.ditto` / Git；正文设置只影响正文，标题保留主题 display face，代码字体作用于代码块、行内代码与 SOURCE。
+- **测试**：`npm run test:module -- notes`（30 条）；`npm run qa:notes` 只渲染 Notes，使用只含 `notes/` 的专用 fixture，不读取 TODO 或其他模块数据；五主题 × 10 surfaces（含图标池 / 编辑器 / 大纲 / Settings / 冲突 Modal），另有 Sci-Fi / Business Light 与 1120×720 截图。
+
 ### Workspace / Data
 
 | Workspace Switcher | Settings / Data | Sci-Fi / Light |
@@ -490,7 +531,7 @@ Workspace 现在有两种存储模式：`LOCAL` 与 `GIT CLOUD`。模式保存�
 - **崩溃恢复**：reset 前写 journal；启动或下一次同步先完成未完成的 pull；远端对象不可用时回退到 `backups/sync-*`。
 - **安全**：只接受 GitHub / Gitee 的 HTTPS 与 SSH URL，拒绝 userinfo / HTTP / 自建 host / 非 `git` SSH 用户；HTTPS token 与 generated SSH private key 加密存储，不返回 renderer、不进日志、Workspace、备份或 `.ditto` 导出；同一仓库不能绑定两个 Workspace；disconnect 不删远端 deploy key。
 - **当前边界**：不做任务级 JSON merge、云端删除、自建 Git 托管、非当前 Workspace 的后台同步；Gitee 部署公钥只读，SSH push 只能账号 key；代理暂不支持认证；Git 未安装 / token 失效 / SSH key 被移除 / 仓库被重写时停留在可恢复错误状态。
-- **验证**：`npm test` 当前 244 条，含 Provider / AuthOption、HTTPS / SSH URL、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH ProxyCommand、代理 URL 校验、同步状态机、远端校验、备份、journal、adopt / reconnect；`qa:themes` 覆盖 20 个 surface（含 HTTPS / SSH Modal、生成 key、NETWORK / PROXY）。
+- **验证**：`npm test` 共 275 条，Notes 由 `test:module -- notes` 覆盖 30 条，并含 Git cloud 的 Notes 同步测试；含 Provider / AuthOption、HTTPS / SSH URL、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH ProxyCommand、代理 URL 校验、同步状态机、远端校验、备份、journal、adopt / reconnect；`qa:themes` 覆盖 20 个 surface（含 HTTPS / SSH Modal、生成 key、NETWORK / PROXY），Notes 由 `qa:notes` 单独覆盖 10 个 surface。
 
 ### AI 工具层 / AI Console
 
@@ -569,6 +610,7 @@ npm run build       # 生成 out/ 产物
 npm run start       # 预览构建产物
 npm run qa:shots    # 启动 out/ 产物截图 + 检查渲染层错误
 npm run qa:themes   # 五主题矩阵：Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 全量截图
+npm run qa:notes    # Notes 专用门禁：五主题 × Notes surfaces，使用 notes-only fixture
 npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Project / 图标池 / tag
 ```
 
@@ -578,10 +620,16 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。当前共 244 条单测，覆盖 Tasks 的 `model`、完成历史、健康度、tag、回收站、窗口状态、热力图、Focus / Kanban、周期任务、Gantt、FLOW、Calendar、迁移链、链接、AI provider、Today Brief、Worker、图标、搜索、批量选择、模块 Merge，以及 Git cloud 的 HTTPS / SSH URL、Provider / AuthOption、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH command builder / 错误分类、代理 URL / 存储 / ProxyCommand、pull / push 状态机、远端校验、备份、journal、adopt / reconnect。
-- `npm run qa:shots`：fixture 重建 `.qa/runtime/`，启动 `out/`，通过 DevTools 协议截取 Dashboard、Tasks 七种模式、搜索 Modal、批量选择、TASK SETTINGS、Settings Appearance / Data（含 NETWORK / PROXY 与下半区）/ System（含下半区）、HTTPS Modal、SSH Modal、生成 key 界面。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。共 275 条单测，覆盖 Tasks 的 `model`、完成历史、健康度、tag、回收站、窗口状态、热力图、Focus / Kanban、周期任务、Gantt、FLOW、Calendar、迁移链、链接、AI provider、Today Brief、Worker、图标、搜索、批量选择、模块 Merge，以及 Git cloud 的 HTTPS / SSH URL、Provider / AuthOption、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH command builder / 错误分类、代理 URL / 存储 / ProxyCommand、pull / push 状态机、远端校验、备份、journal、adopt / reconnect。Notes 另有 30 条，覆盖路径 / 文件名校验、树排序、移动守卫、损坏输入、mtime 冲突、缺失文件、BOM、回收站删除、符号链接、图标 ID、图标元数据迁移、字体 / 字号 / Tab 校验、大纲解析、Notes archive 与 Workspace 导出导入；Git cloud 另有一条 Notes 同步测试。
+- `npm run qa:shots`：fixture 重建 `.qa/runtime/`，启动 `out/`，通过 DevTools 协议截取 Dashboard、Tasks 七种模式、搜索 Modal、批量选择、TASK SETTINGS、Settings Appearance / Data（含 NETWORK / PROXY 与下半区）/ System（含下半区）、HTTPS Modal、SSH Modal、生成 key 界面。Notes 由 `qa:notes` 独立截图，不在这个 TODO fixture 中运行。
 - `npm run qa:themes`：主题门禁，五主题 × 20 surfaces（Dashboard + Tasks 七种模式 + 搜索 + 批量 + TASK SETTINGS + Settings 五屏 + HTTPS / SSH Modal + generated key + NETWORK / PROXY）；任一主题有 renderer error 即非 0 退出。`--width` / `--height` 非默认尺寸时文件名带 `-<width>x<height>` 后缀。
+- `npm run qa:notes`：Notes 专用主题门禁，五主题 × 10 surfaces（WYSIWYG / 大纲 / SOURCE / Settings / Context Menu / 图标池 / 应用后图标 / 折叠树 / 新建笔记 / 冲突 Modal）；fixture 只写 `<workspace>/notes/`，不生成 TODO 文档；还会在 SOURCE 模式写入一段临时文本，验证自动保存落盘后 WYSIWYG 重新渲染同一文本，并用外部写入触发 mtime 冲突 Modal；图标流程会从图标池选择图标、保存并校验 `.ditto/notes.json`；Settings 中验证字体 / 字号 / Tab / 大纲左右位置实时生效、`localStorage` 持久化与 RESET；WYSIWYG 还会点击已有公式验证弹层回填、通过工具栏插入行内公式、切换代码块语言并验证 Tab 缩进 / Enter 保留缩进，以及按笔记启停大纲、悬停边缘显示 / 移出隐藏、Wide mode 宽度、大纲左右移动。`npm run qa:notes:shots -- --theme=scifi --mode=light` 可补跑单主题 / 单模式，`--width=1120 --height=720` 用于最小窗口。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal / 任务链接 / 回收站 / 批量 / tag / Collection / 搜索 / FLOW 恢复 / TaskGroup / Calendar reminder 等；当前共 100 条检查，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
+- 按模块限定的验证（推荐给单模块会话，避免跑到其他模块）：
+  - `npm run test:module -- notes`：只跑 Notes 的 4 个测试文件（30 条）
+  - `npm run qa:shots -- --theme=business --module=tasks`：只截该模块的表面；`--module` 支持 `dashboard` / `tasks` / `settings` 及逗号组合
+  - `npm run qa:module -- tasks`：五主题 × 只该模块，替代全量 `qa:themes`
+  - `npm run qa:notes`：Notes 使用自己的 fixture 与 `notes` 截图组，避免读写 TODO 或其他模块数据
 
 ```bash
 npm run qa:shots                      # business / dark
@@ -590,11 +638,17 @@ npm run qa:shots -- --theme=scifi --mode=light
 npm run qa:shots -- --theme=hangar --mode=light
 npm run qa:shots -- --theme=retro-futurism --mode=light
 npm run qa:shots -- --theme=retro-futurism --width=1120 --height=720
+npm run qa:shots -- --theme=business --module=tasks   # Tasks only
+npm run qa:notes                      # Notes / 五主题
+npm run qa:notes -- --width=1120 --height=720
+npm run qa:notes:shots -- --theme=scifi --mode=light  # Notes / 单主题
 ```
+
+模块范围注册在 `scripts/qa/capture.mjs` 的 `MODULE_GROUPS`；未知模块名会直接报错退出，不会静默跳过。新增模块时把 capture 段包进 `if (include('<module>'))` 并登记到该列表。Notes 是例外：它有自己的 `scripts/qa/notes.mjs` / `notes-matrix.mjs` 与 notes-only fixture，避免为了截图而读取 TODO 数据。全量 `npm test` / `npm run qa:themes` 只在改动共享层（`src/shared/*`、`src/main/tools/*`、`preload`、`stores`）或被明确要求时运行。
 
 多显示器环境下，可以设置 `DITTO_QA_DISPLAY_INDEX=1`（或 `2`）让 QA 窗口落在副屏，并使用 `showInactive` 启动，避免遮挡或抢走主屏焦点；不设置时行为不变。
 
-截图文件名固定为 `<theme>-<mode>-<surface>.png`，fixture 的时间全部相对于“今天”生成，所以统计与热力图每天都有数据。截图与报告属于本地产物（顶栏时钟每张都不同，进 git 只会制造噪音），因此 `devlog/screenshots/` 已被忽略，需要时本地重跑即可。
+截图文件名固定为 `<theme>-<mode>-<surface>.png`（Notes 使用 `notes-<theme>-<mode>-<surface>.png`），fixture 的时间全部相对于“今天”生成，所以统计与热力图每天都有数据。截图与报告属于本地产物（顶栏时钟每张都不同，进 git 只会制造噪音），因此 `devlog/screenshots/` 已被忽略，需要时本地重跑即可。
 
 > Chromium 的多进程 IPC 依赖命名管道，在受限沙箱里无法启动；脚本已经带上 `--no-sandbox`，但仍需要在普通用户会话里执行。
 
@@ -629,7 +683,8 @@ npm run qa:shots -- --theme=retro-futurism --width=1120 --height=720
 ```text
 src/
 ├─ main/               # 主进程：窗口、IPC、配置、主题背景
-│  ├─ tools/           # Workspace / JSON 文档 / 图标池 / AI provider
+│  ├─ tools/           # Workspace / JSON 文档 / Notes 文件存储 / 图标池 / AI provider
+│  │  ├─ notes-store.ts # <workspace>/notes 原生 Markdown 文件树（原子写入 / mtime 冲突 / 回收站）
 │  │  └─ git-sync/     # Git CLI / manager / auth strategies / SSH tools / key store / host key / proxy / 校验 / 备份 / journal
 │  └─ workers/         # Worker 配置、调度、状态、日志、NoticeBus
 ├─ preload/            # contextBridge 能力门面
@@ -639,6 +694,7 @@ src/
 │     ├─ components/   # 标题栏、切换器、氛围层、命令面板、Git cloud 面板 / 认证 Modal
 │     ├─ data/         # 模块展示数据 / telemetry fixtures
 │     ├─ features/     # feature store、model、feature view registry
+│     │  ├─ notes/     # Notes store / model / repository / editor-fonts / 数据 archive；
 │     │  └─ todo/      # Tasks workflow + loop.ts（周期规则）+ health/（完成历史、健康度）+ brief/（AI 今日建议纯逻辑）
 │     ├─ router/       # Hash 路由
 │     ├─ stores/       # 外观 / UI / workspace / cloudSync / gitSync 状态
@@ -648,11 +704,12 @@ src/
 │     ├─ workers/      # app 级 WorkerRuntime + todo-ai-helper 定义
 │     └─ views/
 │        ├─ dashboards/ # 各代 Dashboard；Business 是当前默认，含 Hangar / Retro-Futurism
+│        ├─ notes/      # Notes 文件树 / WYSIWYG / SOURCE / 设置 Modal
 │        ├─ scifi/      # Sci-Fi Library / Settings / Module Shell
 │        ├─ settings/   # Settings center：section registry / nav / Appearance / Data / System
 │        ├─ todo/       # Business / Sci-Fi TODO 页面（含 LOOP 配置视图；Hangar / Retro-Futurism 复用 Business）
 │        └─ workers/    # WorkerHub 配置 Modal
-└─ shared/             # 主题、模块领域 registry、文档 / AI / Worker / Notice / git-sync 契约、git-providers / git-proxy、IPC 常量
+└─ shared/             # 主题、模块领域 registry、文档 / Notes / AI / Worker / Notice / git-sync 契约、git-providers / git-proxy、IPC 常量
 ```
 
 ## 主题契约
@@ -679,12 +736,12 @@ src/
 
 ## 架构与工具层
 
-Stage 1 完成主题页面契约、模块领域/展示数据分离和最小工具层；Stage 2 已完成第一个功能模块 TODO；Stage 3 / 4 之后又加入 Hangar 完整主题作为主题引擎压力测试，并补上完成历史 / Project 健康度；Stage 5 / 6 加入无状态 AI provider 工具层与 Today Brief；之后把 Today Brief 收进 WorkerHub，新增主进程调度 + 渲染层 runtime 的隐式后台服务层；随后加入 generation 4 的 Retro-Futurism 工程图纸主题，本轮再加入 generation 5 的 Techwear 战术玻璃主题：
+Stage 1 完成主题页面契约、模块领域/展示数据分离和最小工具层；Stage 2 已完成第一个功能模块 TODO；Stage 3 / 4 之后又加入 Hangar 完整主题作为主题引擎压力测试，并补上完成历史 / Project 健康度；Stage 5 / 6 加入无状态 AI provider 工具层与 Today Brief；之后把 Today Brief 收进 WorkerHub，新增主进程调度 + 渲染层 runtime 的隐式后台服务层；随后加入 generation 4 的 Retro-Futurism 工程图纸主题，本轮再加入 generation 5 的 Techwear 战术玻璃主题与 Notes / Markdown 模块：
 
 ```text
 Renderer / Theme + Base shell（NoticeMessageBox / Command Palette）
       ↓
-Feature Layer（Tasks / TODO + completion history + project health + brief 纯逻辑）
+Feature Layer（Tasks / TODO + completion history + project health + brief 纯逻辑；Notes / Markdown）
       ↕ 窄接口
 Worker Layer（WorkerScheduler 主进程 + WorkerRuntime 渲染层 + WorkerHub UI）
       ↓ 使用窄接口
@@ -708,9 +765,12 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - 模块领域数据在 `src/shared/modules.ts`：只有 id、名称、描述、tags 和路由。
 - 展示数据（icon、指标、demo telemetry）在 `src/renderer/src/data/modules.ts`。
 - TODO 的 schema、repository、store 在 `src/renderer/src/features/todo/`；完成历史与健康度计算在 `features/todo/health/`（`model` / `repository` / `store`）；Today Brief 的纯逻辑在 `features/todo/brief/`（snapshot / fingerprint / prompt / model），执行器在 `workers/definitions/todo-ai-helper.ts`，调度与状态在 `src/main/workers/`，Dashboard 呈现是 `views/dashboards/widgets/DashboardTodoBriefWidget.vue`。
+- Notes 的纯逻辑、store 与 bridge 在 `src/renderer/src/features/notes/`；主进程文件存储在 `src/main/tools/notes-store.ts`，共享契约在 `src/shared/notes.ts`，页面在 `views/notes/`。Notes 直接读写 `<workspace>/notes/` 的原生 Markdown 文件，不经过 `JsonDocumentStore`，也不写入 `workspace.json` 的 modules 表；图标元数据存于 `notes/.ditto/notes.json`（schema 1）。
+- Notes 的编辑器是 Tiptap 3 + `@tiptap/markdown`（WYSIWYG）与 CodeMirror 6（SOURCE）；代码块用 `CodeBlockLowlight` + lowlight，公式用 `Mathematics` + KaTeX，代码块配色在 `views/notes/notes-code.css`，KaTeX CSS 随 Notes chunk 打包。Markdown 文本是唯一持久化形式。文件树、最近文件、展开状态、树宽与模式属于本机 UI 偏好，写入 localStorage；文件本身只属于 Workspace。
+- Notes 的文件 / 文件夹图标通过 `NotesTreeIcon` 统一渲染：有自定义 `iconId` 时用图标池 `AppIcon`，否则回落默认 Lucide 文件 / 文件夹图标；设置入口是树右键 `SET ICON` 与 `IconPicker`。
 - Today Brief 只读 TODO store 与健康度快照，通过 `window.ditto.ai` 调用模型；配置写入 `<userData>/workers/workers.json`，结果独立写入 `<workspace>/modules/todo-brief.json`，不向 `todos.json` 增加字段，也不执行模型返回的任何写操作。
 - WorkerHub 页面是 `views/WorkersView.vue` + `views/workers/WorkerConfigModal.vue`，路由 `#/workers`；主进程 scheduler 只发 tick / 收 report / 管配额和日志，不读取 TODO 数据。
-- 模块 feature view 契约在 `src/renderer/src/features/index.ts`，Tasks 为 Business / Sci-Fi 各提供一个页面，Hangar、Retro-Futurism 与 Techwear 复用 Business 页面。
+- 模块 feature view 契约在 `src/renderer/src/features/index.ts`，Tasks 为 Business / Sci-Fi 各提供一个页面，Hangar、Retro-Futurism 与 Techwear 复用 Business 页面；Notes 为五个主题复用同一个 Notes 页面（按需异步加载，避免把编辑器依赖打进首屏）。
 - Workspace 数据层在 `src/main/tools/workspace-manager.ts`，负责 registry、当前 Workspace、模块目录、备份与全量导入导出。
 - 模块 schema 迁移链在 `src/renderer/src/features/data/module-migrations.ts`，TODO 的 v1→v2→v3 迁移在 `features/todo/migration.ts`。
 - 文档工具契约在 `src/shared/documents.ts`，主进程实现是受控的 `JsonDocumentStore`：
@@ -751,6 +811,7 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - Techwear 默认背景图走共享 wallpaper store（`<userData>/wallpaper.json`）；Techwear 全局自定义背景在 Settings 中通过文件选择器读取，自动降采样到最长边 1920 并重新编码为 WebP / JPEG 后写入 localStorage 的 `ditto:techwear:backdrop`（输入上限 30 MB，存储前目标小于 3.5 M 字符），不进入 Workspace 或 `.ditto` 导出
 - Git cloud 的 HTTPS token 与 generated SSH private key 用 `safeStorage` 加密（`<userData>/workspaces/git.json` / `keys/`）；imported SSH key 只存路径；renderer 拿不到明文；生成的临时私钥在 Windows 上用 `icacls` 收紧 ACL，Git / ssh 使用后删除；Host key 使用独立 known_hosts 并要求首次指纹确认；网络代理是机器级 `git-proxy.json`，不接受带认证的 URL
 - 文档工具只接受扁平 key，拒绝路径穿越，并把数据限制在当前 Workspace 的 modules 目录下
+- Notes 只接受 `<workspace>/notes` 内的相对路径；拒绝绝对路径、`..`、反斜杠、隐藏项、符号链接与 Windows 保留名；只列 `.md` / `.markdown`，单文件 5MB，写入临时文件后 rename，删除走系统回收站；编辑器链接只允许 http(s)
 - 生产构建通过自定义 `ditto://` 安全协议加载资源，避免 `file://` 下 ES Module 与 CORS 限制
 
 ## 本阶段边界
@@ -758,10 +819,11 @@ EDIT 右栏 PROJECT HEALTH / STATS Health Ranking
 - 当前暴露 Business、Sci-Fi、实验性的 Hangar、Retro-Futurism 与 Techwear；其余五套主题处于 reserved，不进入 UI，也不进入 active imports。
 - Hangar 与 Retro-Futurism 只提供 Light 模式，复用 Business 工作流但已完整换肤；Hangar 的 Library / Settings 已接入 Hangar 表面系统，Retro-Futurism 的 Library / Settings 与 WorkerHub / AI Console 已接入工程图纸表面系统，Module Shell 仍复用共享页面。
 - Techwear 只提供 Dark 模式，复用 Business 工作流；Dashboard、HeaderBar、Tasks、全部 Modal、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 均已换肤，背景图与应用级 wallpaper 偏好不写入 Workspace。
-- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox；Stage 8 完成 generation 5 的 Techwear 战术玻璃主题与可替换背景图；Stage 9 完成 LOCAL / GIT CLOUD Workspace、Git CLI 同步、云端覆盖 + 本地备份、远端校验与 journal 恢复、Settings 配置中心、Provider / AuthOption / AuthStrategy、GitHub SSH deploy key、本机网络代理与 Windows SSH ACL 处理。
+- Stage 1 已完成主题页面契约、模块数据分层和 JSON 文档工具；Stage 2 已完成 Tasks / TODO；Stage 3 已完成 Workspace 数据层、迁移/备份与全量导入导出；Stage 4 完成模块导入导出、Workspace 重定位/移除、备份恢复与 Folder Cloud Sync；Stage 5 完成无状态 AI provider 工具层与 AI Console；Stage 6 完成 TODO 的 AI 今日建议；Stage 7 完成 WorkerHub 后台服务层、Worker 化迁移与基座 NoticeMessageBox；Stage 8 完成 generation 5 的 Techwear 战术玻璃主题与可替换背景图；Stage 9 完成 LOCAL / GIT CLOUD Workspace、Git CLI 同步、云端覆盖 + 本地备份、远端校验与 journal 恢复、Settings 配置中心、Provider / AuthOption / AuthStrategy、GitHub SSH deploy key、本机网络代理与 Windows SSH ACL 处理；Stage 10 完成 Notes / Markdown 第一阶段：原生文件树、WYSIWYG / SOURCE 编辑器、自动保存与冲突处理、Notes 五主题表面与专属 QA 门禁。
 - Git cloud 当前支持 GitHub / Gitee 的 HTTPS 与 SSH；不做自建 Git 托管、云端删除、任务级 JSON merge、非当前 Workspace 的后台同步；Gitee 部署公钥只读；代理不支持认证 URL。Folder Cloud Sync 与 Git cloud 互斥，Git cloud 模式会隐藏 Folder 面板。Settings 的 Data 页采用“选中即激活”。
-- Tasks 是第一个真实功能模块；Reminders、Notes、Focus、Files、System 仍是占位外壳。AI 已接入 TODO 今日建议，Hot 资讯仍待接入。
+- Tasks 与 Notes 是两个真实功能模块；Reminders、Focus、Files、System 仍是占位外壳。AI 已接入 TODO 今日建议，Hot 资讯仍待接入。
 - Tasks 现已支持 Project 外层分组、Project Collection、tag 模板、任务 tag、tag 多选筛选、任务回收站、任务外部链接、任务依赖、里程碑、日期型 `markCalendar` 任务、周期任务、FLOW 流程图视图（重启恢复 Project 与视口）、跨 Project 全局搜索、批量选择 / 批量属性修改 / 整批删除、Details 中的 TaskGroup 移动与 AI 今日建议；任务数据存于 `todos.json` schema 25，今日建议输出独立存于 `todo-brief.json`。
+- Notes 当前是第一阶段：原生 `notes/` 文件夹、文件树、WYSIWYG / SOURCE、Visual Studio 经典代码高亮、KaTeX 行内 / 块级公式、文件 / 文件夹自定义图标、任意系统字体 / 代码字体 / Markdown 字号 / 代码 Tab 设置、Wide mode、浮动大纲、在系统文件管理器中显示文件、自动保存、mtime 冲突、回收站删除与五主题表面已可用。Notes 已随 Workspace `.ditto` 导出导入、文件夹云同步与 Git cloud 同步；还没有 Mermaid、本地链接、图片附件；这些留到后续轮次。WYSIWYG 与 Typora 的完全一致是长期目标，当前只承诺基础 Markdown 的可用编辑体验。
 - WorkerHub 与 Settings 同级：主进程调度器负责唤醒、功耗、日限、日志和 NoticeBus；渲染层 WorkerRuntime 负责执行。Worker 配置和日志是机器级文件，不随 Workspace 导出；第一个 Worker 是 `todo-ai-helper`。
 - Sci-Fi 是参考图的整合还原，不是 1:1 复刻某一张图。
 - Hangar 是「白色装甲 + 近黑结构 + 85% 灰块 + 粗斜线阵列 + 软灰阴影 + 单一蓝色强调」的原创整合，结构色为 `#ffffff / #1a1a21`，灰面为 `#d9d9d9`，强调色为 `#0066ec`；Dashboard 的图示是没有主体的技术场（靶环、尺寸线、点阵、斜线、条码），不含具象机甲、中央模块堆栈或具体作品标识；字体使用已安装的 Chakra Petch 而非参考图中的棱角字型。

@@ -1,8 +1,14 @@
-import type { Component } from 'vue'
+import { defineAsyncComponent, type Component } from 'vue'
 import type { ModuleId } from '@shared/modules'
 import type { ThemeId } from '@shared/theme'
 import TodoBusinessView from '@renderer/views/todo/TodoBusinessView.vue'
 import TodoSciFiView from '@renderer/views/todo/TodoSciFiView.vue'
+
+/**
+ * Notes pulls in the Markdown editor stack (Tiptap + CodeMirror), so it is
+ * loaded on demand instead of being part of the initial renderer bundle.
+ */
+const NotesView = defineAsyncComponent(() => import('@renderer/views/notes/NotesView.vue'))
 
 /**
  * Module feature view contract.
@@ -24,6 +30,15 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       hangar: TodoBusinessView,
       'retro-futurism': TodoBusinessView,
       techwear: TodoBusinessView
+    }
+  },
+  notes: {
+    views: {
+      business: NotesView,
+      scifi: NotesView,
+      hangar: NotesView,
+      'retro-futurism': NotesView,
+      techwear: NotesView
     }
   }
 }

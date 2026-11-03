@@ -3299,3 +3299,368 @@
 :root[data-theme='hangar'] .todo-flow .flow-timeline__groups {
   border-top-color: var(--hg-hair);
 }
+
+/* Notes module ------------------------------------------------------------ */
+
+:root[data-theme='hangar'] .notes-surface {
+  gap: 8px;
+}
+
+:root[data-theme='hangar'] .notes-brand__mark {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-brand h1 {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='hangar'] .notes-action,
+:root[data-theme='hangar'] .notes-icon-button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-action:hover,
+:root[data-theme='hangar'] .notes-icon-button:hover {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tree-pane,
+:root[data-theme='hangar'] .notes-doc {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .notes-tree-head,
+:root[data-theme='hangar'] .notes-doc-head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-outline {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .notes-outline__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-outline__title {
+  color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-outline__title small {
+  color: color-mix(in srgb, var(--hg-paper) 78%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-tree-pane,
+:root[data-theme='hangar'] .notes-doc {
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .notes-tree-head span:last-child,
+:root[data-theme='hangar'] .notes-doc-path {
+  color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-doc-title h2 {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-doc-head .notes-icon-button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-doc-head .notes-icon-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='hangar'] .notes-save-state {
+  border-color: rgb(255 255 255 / 22%);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-save-state.is-saved {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-save-state.is-danger {
+  border-color: var(--hg-alert);
+  color: var(--hg-alert);
+}
+
+:root[data-theme='hangar'] .notes-mode-switch {
+  border-color: rgb(255 255 255 / 18%);
+  background: rgb(255 255 255 / 7%);
+}
+
+:root[data-theme='hangar'] .notes-mode-switch button {
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--hg-paper) 58%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-mode-switch button.is-active {
+  background: var(--hg-paper);
+  box-shadow: none;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tree-row {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .notes-tree-row:hover {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .notes-tree-row.is-active {
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .notes-tree-row.is-folder .notes-entry-icon,
+:root[data-theme='hangar'] .notes-tree-row.is-folder .notes-tree-row__name {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tree-row.is-active .notes-tree-row__name {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tree-row__chevron {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .notes-tree-resizer::after {
+  background: transparent;
+}
+
+:root[data-theme='hangar'] .notes-tree-resizer:hover::after {
+  background: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .notes-tree__foot {
+  border-top: 0;
+  background: var(--hg-soft-2);
+  box-shadow: 0 -1px 0 var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .notes-tree__foot-button {
+  border-radius: 4px;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tree__foot-button:hover {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-toolbar {
+  border-bottom: 0;
+  background: var(--hg-paper);
+  box-shadow: 0 1px 0 var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .notes-toolbar__select,
+:root[data-theme='hangar'] .notes-settings__select,
+:root[data-theme='hangar'] .notes-settings__font-input,
+:root[data-theme='hangar'] .notes-link-popover__input,
+:root[data-theme='hangar'] .notes-field__input {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tool {
+  border-radius: 4px;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tool:hover {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-tool.is-active {
+  background: var(--hg-accent-soft-strong);
+  color: var(--hg-accent-ink);
+}
+
+:root[data-theme='hangar'] .notes-link-popover {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .notes-prose a {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .notes-prose code,
+:root[data-theme='hangar'] .notes-prose pre {
+  border-color: var(--hg-hair);
+  border-radius: 4px;
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .notes-prose th {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .notes-source .cm-gutters {
+  border-right-color: var(--hg-hair);
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .notes-doc-foot {
+  border-top: 1px solid var(--hg-hair);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-inline-warning {
+  background: var(--hg-alert-soft);
+  color: var(--hg-alert-ink);
+}
+
+:root[data-theme='hangar'] .notes-empty {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .notes-empty h2 {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-modal {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .notes-modal__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-modal__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-modal__kicker {
+  color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-modal__close {
+  border-radius: 4px;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-modal__close:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='hangar'] .notes-modal__message {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-field__label,
+:root[data-theme='hangar'] .notes-settings__contract dt {
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .notes-settings__contract > div {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .notes-settings__contract dd {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-settings__empty {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-button:hover {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-button.is-primary,
+:root[data-theme='hangar'] .notes-link-popover__button.is-primary {
+  border: 0;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-button.is-danger {
+  color: var(--hg-alert);
+}
+
+:root[data-theme='hangar'] .notes-menu {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .notes-menu__head {
+  border-bottom-color: var(--hg-hair);
+  color: var(--text-muted);
+}
+
+:root[data-theme='hangar'] .notes-menu__item {
+  border-radius: 4px;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-menu__item:hover {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-menu__item.is-danger {
+  color: var(--hg-alert);
+}
+
+:root[data-theme='hangar'] .notes-conflict__banner {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-alert-soft);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-alert-ink);
+}

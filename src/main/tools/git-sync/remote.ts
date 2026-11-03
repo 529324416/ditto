@@ -1,11 +1,20 @@
 import {
   GIT_SYNC_MAX_MODULE_COUNT,
+  GIT_SYNC_MAX_NOTES_FILES,
   GIT_SYNC_MAX_REMOTE_FILE_BYTES,
   GIT_SYNC_MAX_REMOTE_TOTAL_BYTES,
+  GIT_SYNC_SYNC_PATH_MODULES,
+  GIT_SYNC_SYNC_PATH_NOTES,
   GIT_SYNC_SYNC_PATH_ROOT,
   isExcludedModuleKey,
   isValidModuleDocumentKey
 } from '../../../shared/git-sync'
+import {
+  NOTES_META_SCHEMA_VERSION,
+  isNotesFilePath,
+  isValidNotesIconId,
+  normalizeNotesPath
+} from '../../../shared/notes'
 import { WORKSPACE_MANIFEST_SCHEMA_VERSION } from '../../../shared/workspace'
 import { GitSyncError } from './errors'
 import type { GitSyncEngine, GitTreeEntry } from './git-engine'
@@ -59,7 +68,8 @@ export async function validateRemoteWorkspace(
   oid: string,
   options: RemoteValidationOptions = {}
 ): Promise<RemoteWorkspaceInfo> {
-  const maxFiles = options.maxFiles ?? GIT_SYNC_MAX_MODULE_COUNT + 1
+  const maxFiles =
+    options.maxFiles ?? GIT_SYNC_MAX_MODULE_COUNT + GIT_SYNC_MAX_NOTES_FILES + 3
   const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? GIT_SYNC_MAX_REMOTE_TOTAL_BYTES
   const known = options.knownModuleVersions ?? {}
@@ -70,6 +80,8 @@ export async function validateRemoteWorkspace(
 
   let totalBytes = 0
   let manifestEntry: GitTreeEntry | null = null
+  let notesMetaEntry: GitTreeEntry | null = null
+  let notesFileCount = 0
   const moduleEntries = new Map<string, GitTreeEntry>()
   const seenPaths = new Set<string>()
 
@@ -96,7 +108,26 @@ export async function validateRemoteWorkspace(
       continue
     }
 
-    const match = /^modules\/([a-z0-9][a-z0-9._-]{0,63})\.json$/.exec(entry.path)
+    if (entry.path === `${GIT_SYNC_SYNC_PATH_NOTES}/.ditto/notes.json`) {
+      notesMetaEntry = entry
+      continue
+    }
+
+    if (entry.path.startsWith(`${GIT_SYNC_SYNC_PATH_NOTES}/`)) {
+      const relative = entry.path.slice(GIT_SYNC_SYNC_PATH_NOTES.length + 1)
+      if (normalizeNotesPath(relative) !== relative || !isNotesFilePath(relative)) {
+        invalid(`Unsupported Notes file: ${entry.path}.`)
+      }
+      notesFileCount += 1
+      if (notesFileCount > GIT_SYNC_MAX_NOTES_FILES) {
+        invalid('The remote workspace contains too many Notes files.')
+      }
+      continue
+    }
+
+    const match = new RegExp(
+      `^${GIT_SYNC_SYNC_PATH_MODULES}/([a-z0-9][a-z0-9._-]{0,63})\\.json$`
+    ).exec(entry.path)
     if (!match) invalid(`Unsupported remote file: ${entry.path}.`)
     const moduleId = match[1] ?? ''
     if (!isValidModuleDocumentKey(moduleId)) invalid(`Invalid remote module: ${moduleId}.`)
@@ -150,6 +181,24 @@ export async function validateRemoteWorkspace(
       'WORKSPACE_MISMATCH',
       'The remote repository belongs to a different workspace.'
     )
+  }
+
+  if (notesMetaEntry) {
+    const metaRaw = parseJson(
+      await engine.showFile(gitDir, oid, notesMetaEntry.path),
+      'notes metadata'
+    )
+    if (metaRaw.schemaVersion !== NOTES_META_SCHEMA_VERSION) {
+      invalid('Notes metadata has an unsupported schema version.')
+    }
+    if (!metaRaw.icons || typeof metaRaw.icons !== 'object' || Array.isArray(metaRaw.icons)) {
+      invalid('Notes metadata is missing its icon table.')
+    }
+    for (const [path, iconId] of Object.entries(metaRaw.icons as Record<string, unknown>)) {
+      if (normalizeNotesPath(path) === null || !isValidNotesIconId(iconId)) {
+        invalid('Notes metadata contains an invalid icon entry.')
+      }
+    }
   }
 
   const modules: RemoteModuleInfo[] = []

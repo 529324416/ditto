@@ -1,0 +1,646 @@
+import { randomUUID } from 'node:crypto'
+import type { Stats } from 'node:fs'
+import {
+  copyFile,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile
+} from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import {
+  NOTES_DIR_NAME,
+  NOTES_MAX_DEPTH,
+  NOTES_MAX_ENTRIES,
+  NOTES_MAX_FILE_BYTES,
+  NOTES_MAX_META_BYTES,
+  NOTES_META_DIR_NAME,
+  NOTES_META_FILE_NAME,
+  NOTES_META_SCHEMA_VERSION,
+  canMoveNotesEntry,
+  countNotesFiles,
+  ensureNotesFileExtension,
+  isNotesFilePath,
+  isSafeNotesSegment,
+  isValidNotesIconId,
+  joinNotesPath,
+  findNotesEntry,
+  normalizeNotesName,
+  normalizeNotesPath,
+  notesBaseName,
+  notesFileExtension,
+  notesParentPath,
+  sortNotesEntries,
+  type NotesEntry,
+  type NotesFile,
+  type NotesTree,
+  type NotesWriteResult
+} from '../../shared/notes'
+
+interface NotesMetaFile {
+  schemaVersion: number
+  icons: Record<string, string>
+}
+
+interface NotesStoreOptions {
+  /** Resolved lazily so a workspace switch is picked up without re-creating the store. */
+  getWorkspaceRoot: () => string
+  /** Injected from Electron so deletes go to the OS recycle bin. */
+  trashItem?: (absolutePath: string) => Promise<void>
+  /** Touch the workspace manifest so folder-cloud sync sees native note changes. */
+  onNotesChanged?: () => Promise<void> | void
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error
+}
+
+/**
+ * Native Markdown file store for the Notes module.
+ *
+ * - root: `<workspace>/notes/`
+ * - only `.md` / `.markdown` files are listed
+ * - hidden names, symlinks, absolute paths and `..` are rejected
+ * - writes are temp-file + rename and can detect external modification by mtime
+ * - deletes are delegated to the OS recycle bin when available
+ */
+export class NotesStore {
+  private readonly getWorkspaceRoot: () => string
+  private readonly trashItem?: (absolutePath: string) => Promise<void>
+  private readonly onNotesChanged?: () => Promise<void> | void
+
+  constructor(options: NotesStoreOptions) {
+    this.getWorkspaceRoot = options.getWorkspaceRoot
+    this.trashItem = options.trashItem
+    this.onNotesChanged = options.onNotesChanged
+  }
+
+  private async notifyChanged(): Promise<void> {
+    try {
+      await this.onNotesChanged?.()
+    } catch (error) {
+      console.warn('[ditto] notes change could not touch the workspace manifest', error)
+    }
+  }
+
+  private notesRoot(): string {
+    return join(this.getWorkspaceRoot(), NOTES_DIR_NAME)
+  }
+
+  private async ensureRoot(): Promise<string> {
+    const root = this.notesRoot()
+    const info = await lstat(root).catch((error: unknown) => {
+      if (isNodeError(error) && error.code === 'ENOENT') return null
+      throw error
+    })
+    if (info) {
+      if (info.isSymbolicLink()) throw new Error('The notes folder must not be a symbolic link')
+      if (!info.isDirectory()) throw new Error('The notes path is not a folder')
+      return root
+    }
+    await mkdir(root, { recursive: true })
+    return root
+  }
+
+  private absolutePath(relativePath: string): string {
+    const root = this.notesRoot()
+    const absolute = resolve(root, ...relativePath.split('/'))
+    const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`
+    if (absolute !== root && !absolute.startsWith(rootPrefix)) {
+      throw new Error('Notes path escapes the notes folder')
+    }
+    return absolute
+  }
+
+  private requirePath(value: unknown, allowRoot = false): string {
+    const path = normalizeNotesPath(value, { allowRoot })
+    if (path === null) throw new Error('Invalid notes path')
+    if (!allowRoot && !path) throw new Error('Invalid notes path')
+    return path
+  }
+
+  /**
+   * Reject symlinked components so a link inside the notes folder can never
+   * point outside the workspace. Missing components are allowed when the caller
+   * is about to create them.
+   */
+  private async assertNoSymlink(relativePath: string, allowMissing = false): Promise<void> {
+    if (!relativePath) return
+    const segments = relativePath.split('/')
+    let current = ''
+    for (const segment of segments) {
+      current = current ? `${current}/${segment}` : segment
+      const info = await lstat(this.absolutePath(current)).catch((error: unknown) => {
+        if (isNodeError(error) && error.code === 'ENOENT') return null
+        throw error
+      })
+      if (!info) {
+        if (allowMissing) return
+        throw new Error(`Notes path not found: ${relativePath}`)
+      }
+      if (info.isSymbolicLink()) {
+        throw new Error('Symbolic links are not supported inside the notes folder')
+      }
+    }
+  }
+
+  private async folderInfo(relativePath: string): Promise<Stats> {
+    await this.assertNoSymlink(relativePath)
+    const info = await lstat(this.absolutePath(relativePath))
+    if (!info.isDirectory()) throw new Error(`Not a folder: ${relativePath}`)
+    return info
+  }
+
+  private entry(
+    relativePath: string,
+    info: Stats,
+    children?: NotesEntry[],
+    iconId: string | null = null
+  ): NotesEntry {
+    return {
+      path: relativePath,
+      name: notesBaseName(relativePath),
+      kind: children ? 'folder' : 'file',
+      updatedAt: info.mtime.toISOString(),
+      mtimeMs: info.mtimeMs,
+      size: info.size,
+      iconId,
+      ...(children ? { children } : {})
+    }
+  }
+
+  private async readFileAt(relativePath: string): Promise<NotesFile> {
+    const absolute = this.absolutePath(relativePath)
+    const info = await stat(absolute).catch((error: unknown) => {
+      if (isNodeError(error) && error.code === 'ENOENT') {
+        throw new Error(`Note not found: ${relativePath}`)
+      }
+      throw error
+    })
+    if (!info.isFile()) throw new Error(`Not a file: ${relativePath}`)
+    if (info.size > NOTES_MAX_FILE_BYTES) throw new Error('Note exceeds the 5 MB limit')
+
+    const raw = await readFile(absolute, 'utf8')
+    if (raw.includes('\u0000')) throw new Error('Note is not a text file')
+    const content = raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw
+    return {
+      path: relativePath,
+      name: notesBaseName(relativePath),
+      content,
+      updatedAt: info.mtime.toISOString(),
+      mtimeMs: info.mtimeMs,
+      size: info.size
+    }
+  }
+
+  private async writeAtomic(absolute: string, content: string): Promise<void> {
+    const tempPath = `${absolute}.${randomUUID()}.tmp`
+    await writeFile(tempPath, content, 'utf8')
+    try {
+      await rename(tempPath, absolute)
+    } catch {
+      // Windows can reject replacing an existing target; copy is the fallback.
+      await copyFile(tempPath, absolute)
+      await rm(tempPath, { force: true })
+    }
+  }
+
+  private metaDir(): string {
+    return join(this.notesRoot(), NOTES_META_DIR_NAME)
+  }
+
+  private metaPath(): string {
+    return join(this.metaDir(), NOTES_META_FILE_NAME)
+  }
+
+  private emptyMeta(): NotesMetaFile {
+    return { schemaVersion: NOTES_META_SCHEMA_VERSION, icons: {} }
+  }
+
+  private async readMeta(): Promise<NotesMetaFile> {
+    try {
+      await this.ensureRoot()
+      await this.assertNoSymlink(`${NOTES_META_DIR_NAME}/${NOTES_META_FILE_NAME}`, true)
+      const raw = await readFile(this.metaPath(), 'utf8')
+      if (Buffer.byteLength(raw, 'utf8') > NOTES_MAX_META_BYTES) return this.emptyMeta()
+      const parsed: unknown = JSON.parse(raw)
+      if (!parsed || typeof parsed !== 'object') return this.emptyMeta()
+      const record = parsed as Record<string, unknown>
+      if (record.schemaVersion !== NOTES_META_SCHEMA_VERSION) return this.emptyMeta()
+      const source = record.icons
+      if (!source || typeof source !== 'object') return this.emptyMeta()
+
+      const icons: Record<string, string> = {}
+      for (const [path, iconId] of Object.entries(source as Record<string, unknown>)) {
+        if (normalizeNotesPath(path) === null) continue
+        if (!isValidNotesIconId(iconId)) continue
+        icons[path] = iconId
+      }
+      return { schemaVersion: NOTES_META_SCHEMA_VERSION, icons }
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOENT') return this.emptyMeta()
+      console.warn('[ditto] notes metadata could not be read', error)
+      return this.emptyMeta()
+    }
+  }
+
+  private async writeMeta(meta: NotesMetaFile): Promise<void> {
+    await this.ensureRoot()
+    const directory = this.metaDir()
+    const info = await lstat(directory).catch((error: unknown) => {
+      if (isNodeError(error) && error.code === 'ENOENT') return null
+      throw error
+    })
+    if (info) {
+      if (info.isSymbolicLink()) throw new Error('The Notes metadata folder must not be a link')
+      if (!info.isDirectory()) throw new Error('The Notes metadata path is not a folder')
+    } else {
+      await mkdir(directory, { recursive: true })
+    }
+    await this.assertNoSymlink(`${NOTES_META_DIR_NAME}/${NOTES_META_FILE_NAME}`, true)
+
+    const serialized = JSON.stringify(meta, null, 2)
+    if (Buffer.byteLength(serialized, 'utf8') > NOTES_MAX_META_BYTES) {
+      throw new Error('Notes metadata exceeds the 2 MB limit')
+    }
+    await this.writeAtomic(this.metaPath(), serialized)
+  }
+
+  async resolvePath(path: unknown): Promise<string> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    await this.assertNoSymlink(relativePath)
+    await lstat(this.absolutePath(relativePath))
+    return this.absolutePath(relativePath)
+  }
+
+  async setIcon(path: unknown, iconId: unknown): Promise<NotesEntry> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    const value = iconId === null || iconId === '' ? null : iconId
+    if (value !== null && !isValidNotesIconId(value)) {
+      throw new Error('Invalid icon id')
+    }
+
+    await this.assertNoSymlink(relativePath)
+    const info = await lstat(this.absolutePath(relativePath))
+    if (!info.isFile() && !info.isDirectory()) throw new Error('Unsupported notes entry')
+
+    const meta = await this.readMeta()
+    if (value) meta.icons[relativePath] = value
+    else delete meta.icons[relativePath]
+    await this.writeMeta(meta)
+    await this.notifyChanged()
+
+    return this.entry(
+      relativePath,
+      info,
+      info.isDirectory() ? await this.childrenOf(relativePath) : undefined,
+      value
+    )
+  }
+
+  private async remapIcons(source: string, target: string): Promise<string | null> {
+    const meta = await this.readMeta()
+    const icons: Record<string, string> = {}
+    let changed = false
+    for (const [key, value] of Object.entries(meta.icons)) {
+      if (key === source) {
+        icons[target] = value
+        changed = true
+      } else if (key.startsWith(`${source}/`)) {
+        icons[`${target}${key.slice(source.length)}`] = value
+        changed = true
+      } else {
+        icons[key] = value
+      }
+    }
+    if (!changed) return meta.icons[target] ?? null
+    const next: NotesMetaFile = { schemaVersion: NOTES_META_SCHEMA_VERSION, icons }
+    try {
+      await this.writeMeta(next)
+    } catch (error) {
+      console.warn('[ditto] notes icons could not be remapped', error)
+    }
+    return next.icons[target] ?? null
+  }
+
+  private async clearIcons(path: string): Promise<void> {
+    const meta = await this.readMeta()
+    const icons: Record<string, string> = {}
+    let changed = false
+    for (const [key, value] of Object.entries(meta.icons)) {
+      if (key === path || key.startsWith(`${path}/`)) {
+        changed = true
+      } else {
+        icons[key] = value
+      }
+    }
+    if (!changed) return
+    try {
+      await this.writeMeta({ schemaVersion: NOTES_META_SCHEMA_VERSION, icons })
+    } catch (error) {
+      console.warn('[ditto] notes icons could not be cleaned up', error)
+    }
+  }
+
+  async list(): Promise<NotesTree> {
+    const root = await this.ensureRoot()
+    let entryCount = 0
+    const meta = await this.readMeta()
+
+    const walk = async (directory: string, depth: number): Promise<NotesEntry[]> => {
+      if (depth > NOTES_MAX_DEPTH) throw new Error('Notes folder is nested too deeply')
+      const dirents = await readdir(directory, { withFileTypes: true })
+      const entries: NotesEntry[] = []
+
+      for (const dirent of dirents) {
+        if (dirent.name.startsWith('.')) continue
+        if (!isSafeNotesSegment(dirent.name)) continue
+        if (dirent.isSymbolicLink()) continue
+
+        entryCount += 1
+        if (entryCount > NOTES_MAX_ENTRIES) {
+          throw new Error('Notes folder contains too many entries')
+        }
+
+        const absolute = join(directory, dirent.name)
+        const relative = joinNotesPath(
+          relativePathOf(root, directory),
+          dirent.name
+        )
+
+        if (dirent.isDirectory()) {
+          const info = await lstat(absolute)
+          const children = await walk(absolute, depth + 1)
+          entries.push(this.entry(relative, info, children, meta.icons[relative] ?? null))
+          continue
+        }
+
+        if (!dirent.isFile() || !isNotesFilePath(dirent.name)) continue
+        const info = await stat(absolute)
+        entries.push(this.entry(relative, info, undefined, meta.icons[relative] ?? null))
+      }
+
+      return sortNotesEntries(entries)
+    }
+
+    const entries = await walk(root, 0)
+    return { entries, totalFiles: countNotesFiles(entries) }
+  }
+
+  async read(path: unknown): Promise<NotesFile> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    if (!isNotesFilePath(relativePath)) throw new Error('Only Markdown notes can be opened')
+    await this.assertNoSymlink(relativePath)
+    return this.readFileAt(relativePath)
+  }
+
+  async write(
+    path: unknown,
+    content: unknown,
+    expectedMtimeMs?: unknown
+  ): Promise<NotesWriteResult> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    if (!isNotesFilePath(relativePath)) throw new Error('Only Markdown notes can be saved')
+    if (typeof content !== 'string') throw new Error('Note content must be a string')
+    if (Buffer.byteLength(content, 'utf8') > NOTES_MAX_FILE_BYTES) {
+      throw new Error('Note exceeds the 5 MB limit')
+    }
+
+    await this.assertNoSymlink(relativePath, true)
+    const expected =
+      typeof expectedMtimeMs === 'number' && Number.isFinite(expectedMtimeMs)
+        ? expectedMtimeMs
+        : null
+
+    const absolute = this.absolutePath(relativePath)
+    const current = await stat(absolute).catch((error: unknown) => {
+      if (isNodeError(error) && error.code === 'ENOENT') return null
+      throw error
+    })
+
+    if (current && !current.isFile()) throw new Error(`Not a file: ${relativePath}`)
+
+    if (!current && expected !== null) {
+      return { status: 'missing' }
+    }
+
+    if (current && expected !== null && Math.abs(current.mtimeMs - expected) > 1) {
+      return { status: 'conflict' }
+    }
+
+    const parentPath = notesParentPath(relativePath)
+    if (parentPath) {
+      await this.folderInfo(parentPath)
+    }
+
+    await this.writeAtomic(absolute, content)
+    await this.notifyChanged()
+    return { status: 'saved', file: await this.readFileAt(relativePath) }
+  }
+
+  async createFile(parentPath: unknown, name: unknown): Promise<NotesEntry> {
+    await this.ensureRoot()
+    const parent = this.requirePath(parentPath, true)
+    const normalizedName = normalizeNotesName(name)
+    if (!normalizedName) throw new Error('Invalid note name')
+    const fileName = ensureNotesFileExtension(normalizedName)
+    if (!isNotesFilePath(fileName)) throw new Error('Only Markdown notes can be created')
+
+    if (parent) await this.folderInfo(parent)
+    await this.assertNoSymlink(joinNotesPath(parent, fileName), true)
+
+    const relativePath = joinNotesPath(parent, fileName)
+    const absolute = this.absolutePath(relativePath)
+    try {
+      await writeFile(absolute, '', { encoding: 'utf8', flag: 'wx' })
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'EEXIST') {
+        throw new Error(`A note named "${fileName}" already exists`)
+      }
+      throw error
+    }
+    const info = await stat(absolute)
+    await this.notifyChanged()
+    return this.entry(relativePath, info)
+  }
+
+  async createFolder(parentPath: unknown, name: unknown): Promise<NotesEntry> {
+    await this.ensureRoot()
+    const parent = this.requirePath(parentPath, true)
+    const normalizedName = normalizeNotesName(name)
+    if (!normalizedName) throw new Error('Invalid folder name')
+    if (notesFileExtension(normalizedName)) {
+      throw new Error('A folder name must not end with a Markdown extension')
+    }
+    if (parent) await this.folderInfo(parent)
+    await this.assertNoSymlink(joinNotesPath(parent, normalizedName), true)
+
+    const relativePath = joinNotesPath(parent, normalizedName)
+    try {
+      await mkdir(this.absolutePath(relativePath))
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'EEXIST') {
+        throw new Error(`A folder named "${normalizedName}" already exists`)
+      }
+      throw error
+    }
+    const info = await stat(this.absolutePath(relativePath))
+    await this.notifyChanged()
+    return this.entry(relativePath, info, [])
+  }
+
+  async rename(path: unknown, nextName: unknown): Promise<NotesEntry> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    const normalizedName = normalizeNotesName(nextName)
+    if (!normalizedName) throw new Error('Invalid name')
+    await this.assertNoSymlink(relativePath)
+
+    const info = await lstat(this.absolutePath(relativePath))
+    const isFolder = info.isDirectory()
+    const finalName = isFolder ? normalizedName : ensureNotesFileExtension(normalizedName)
+    if (isFolder && notesFileExtension(finalName)) {
+      throw new Error('A folder name must not end with a Markdown extension')
+    }
+
+    const parent = notesParentPath(relativePath)
+    const targetPath = joinNotesPath(parent, finalName)
+    if (targetPath === relativePath) {
+      const iconId = (await this.readMeta()).icons[relativePath] ?? null
+      return this.entry(
+        relativePath,
+        info,
+        isFolder ? await this.childrenOf(relativePath) : undefined,
+        iconId
+      )
+    }
+
+    await this.assertNoSymlink(targetPath, true)
+    const targetAbsolute = this.absolutePath(targetPath)
+    const targetExists = await lstat(targetAbsolute).then(
+      () => true,
+      (error: unknown) => {
+        if (isNodeError(error) && error.code === 'ENOENT') return false
+        throw error
+      }
+    )
+    if (targetExists) throw new Error(`"${finalName}" already exists`)
+
+    const sourceAbsolute = this.absolutePath(relativePath)
+    if (targetPath.toLowerCase() === relativePath.toLowerCase()) {
+      // Case-only rename on a case-insensitive filesystem needs a stopover.
+      const temp = `${sourceAbsolute}.${randomUUID()}.rename`
+      await rename(sourceAbsolute, temp)
+      try {
+        await rename(temp, targetAbsolute)
+      } catch (error) {
+        await rename(temp, sourceAbsolute).catch(() => undefined)
+        throw error
+      }
+    } else {
+      await rename(sourceAbsolute, targetAbsolute)
+    }
+
+    const iconId = await this.remapIcons(relativePath, targetPath)
+    await this.notifyChanged()
+    const nextInfo = await stat(targetAbsolute)
+    return this.entry(
+      targetPath,
+      nextInfo,
+      isFolder ? await this.childrenOf(targetPath) : undefined,
+      iconId
+    )
+  }
+
+  private async childrenOf(relativePath: string): Promise<NotesEntry[]> {
+    const tree = await this.list()
+    return findNotesEntry(tree.entries, relativePath)?.children ?? []
+  }
+
+  async move(path: unknown, targetFolder: unknown): Promise<NotesEntry> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    const target = this.requirePath(targetFolder, true)
+    await this.assertNoSymlink(relativePath)
+    if (target) await this.folderInfo(target)
+
+    const info = await lstat(this.absolutePath(relativePath))
+    const isFolder = info.isDirectory()
+    if (target === notesParentPath(relativePath)) {
+      const iconId = (await this.readMeta()).icons[relativePath] ?? null
+      return this.entry(
+        relativePath,
+        info,
+        isFolder ? await this.childrenOf(relativePath) : undefined,
+        iconId
+      )
+    }
+    if (!canMoveNotesEntry(relativePath, target)) {
+      throw new Error('Cannot move a note into its own folder')
+    }
+
+    const targetPath = joinNotesPath(target, notesBaseName(relativePath))
+    if (targetPath === relativePath) {
+      const iconId = (await this.readMeta()).icons[relativePath] ?? null
+      return this.entry(
+        relativePath,
+        info,
+        isFolder ? await this.childrenOf(relativePath) : undefined,
+        iconId
+      )
+    }
+
+    await this.assertNoSymlink(targetPath, true)
+    const targetExists = await lstat(this.absolutePath(targetPath)).then(
+      () => true,
+      (error: unknown) => {
+        if (isNodeError(error) && error.code === 'ENOENT') return false
+        throw error
+      }
+    )
+    if (targetExists) throw new Error(`"${notesBaseName(relativePath)}" already exists there`)
+
+    await rename(this.absolutePath(relativePath), this.absolutePath(targetPath))
+    const iconId = await this.remapIcons(relativePath, targetPath)
+    await this.notifyChanged()
+    const nextInfo = await stat(this.absolutePath(targetPath))
+    return this.entry(
+      targetPath,
+      nextInfo,
+      isFolder ? await this.childrenOf(targetPath) : undefined,
+      iconId
+    )
+  }
+
+  async remove(path: unknown): Promise<void> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    await this.assertNoSymlink(relativePath)
+    const absolute = this.absolutePath(relativePath)
+    const info = await lstat(absolute)
+    if (!info.isFile() && !info.isDirectory()) throw new Error('Unsupported notes entry')
+
+    if (this.trashItem) {
+      await this.trashItem(absolute)
+    } else {
+      await rm(absolute, { recursive: info.isDirectory(), force: false })
+    }
+    await this.clearIcons(relativePath)
+    await this.notifyChanged()
+  }
+}
+
+function relativePathOf(root: string, directory: string): string {
+  if (directory === root) return ''
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`
+  if (!directory.startsWith(prefix)) return ''
+  return directory.slice(prefix.length).split(sep).join('/')
+}

@@ -50,9 +50,9 @@ async function pruneSyncBackups(root: string, keep = SYNC_BACKUP_LIMIT): Promise
 }
 
 /**
- * Snapshots workspace.json + modules before a destructive cloud pull. The full
- * snapshot lives in backups/sync-<stamp>/; each module is also copied to
- * backups/<key>-sync-<stamp>.json so the existing BACKUPS UI can restore it.
+ * Snapshots workspace.json + modules + notes before a destructive cloud pull.
+ * The full snapshot lives in backups/sync-<stamp>/; each module is also copied
+ * to backups/<key>-sync-<stamp>.json so the existing BACKUPS UI can restore it.
  */
 export async function backupWorkspace(
   root: string,
@@ -89,6 +89,11 @@ export async function backupWorkspace(
     }
   }
 
+  const notesDir = join(root, 'notes')
+  if (await isDirectory(notesDir)) {
+    await cp(notesDir, join(directory, 'notes'), { recursive: true, force: true })
+  }
+
   await pruneSyncBackups(root)
   return { directory, files, createdAt: date.toISOString() }
 }
@@ -111,5 +116,10 @@ export async function restoreWorkspaceBackup(root: string, directory: string): P
   if (await isDirectory(backupModules)) {
     await rm(join(root, 'modules'), { recursive: true, force: true })
     await cp(backupModules, join(root, 'modules'), { recursive: true, force: true })
+  }
+  const backupNotes = join(target, 'notes')
+  if (await isDirectory(backupNotes)) {
+    await rm(join(root, 'notes'), { recursive: true, force: true })
+    await cp(backupNotes, join(root, 'notes'), { recursive: true, force: true })
   }
 }

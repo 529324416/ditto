@@ -11,6 +11,7 @@ import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
 import '@fontsource/chakra-petch/700.css'
 import '@renderer/styles/base.css'
+import '@renderer/views/notes/notes.css'
 import '@renderer/themes/business.css'
 import '@renderer/themes/scifi.css'
 import '@renderer/themes/hangar.css'
@@ -22,6 +23,7 @@ import '@renderer/themes/retro-futurism-pages.css'
 import '@renderer/themes/techwear.css'
 import '@renderer/themes/techwear-ui.css'
 import '@renderer/themes/techwear-pages.css'
+import '@renderer/views/notes/notes-code.css'
 import '@renderer/styles/settings.css'
 import App from './App.vue'
 import router from './router'
@@ -38,6 +40,7 @@ import { TODO_HEALTH_SCHEMA_VERSION } from './features/todo/health/model'
 import { reloadOutputs, startWorkerRuntime } from './workers/runtime'
 import { startNoticeBridge } from './stores/notices'
 import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
+import { flushNotesStore, hasNotesUnresolvedConflict, isNotesStoreHydrated, reloadNotesStore } from './features/notes/store'
 import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
 import {
@@ -53,14 +56,23 @@ async function bootstrap(): Promise<void> {
     beforeSwitch: async () => {
       await waitForGitSyncIdle()
       await flushTodoStore()
+      await flushNotesStore()
+      if (hasNotesUnresolvedConflict()) {
+        throw new Error('Resolve the Notes file conflict before switching workspaces.')
+      }
     },
     afterSwitch: async () => {
       await reloadTodoStore()
+      if (isNotesStoreHydrated()) await reloadNotesStore()
       await onGitSyncWorkspaceChanged()
     },
     beforeSnapshot: async () => {
       await waitForGitSyncIdle()
       await flushTodoStore()
+      await flushNotesStore()
+      if (hasNotesUnresolvedConflict()) {
+        throw new Error('Resolve the Notes file conflict before exporting or syncing.')
+      }
     }
   })
   setModuleDataLifecycle({
@@ -69,12 +81,29 @@ async function bootstrap(): Promise<void> {
     }
   })
   setCloudSyncLifecycle({
-    reloadModules: reloadTodoStore
+    beforeSnapshot: async () => {
+      await flushTodoStore()
+      await flushNotesStore()
+      if (hasNotesUnresolvedConflict()) {
+        throw new Error('Resolve the Notes file conflict before syncing.')
+      }
+    },
+    reloadModules: async () => {
+      await reloadTodoStore()
+      if (isNotesStoreHydrated()) await reloadNotesStore()
+    }
   })
   setGitSyncLifecycle({
-    beforeSync: flushTodoStore,
+    beforeSync: async () => {
+      await flushTodoStore()
+      await flushNotesStore()
+      if (hasNotesUnresolvedConflict()) {
+        throw new Error('Resolve the Notes file conflict before syncing.')
+      }
+    },
     afterSync: async () => {
       await reloadTodoStore()
+      if (isNotesStoreHydrated()) await reloadNotesStore()
       await reloadOutputs()
     },
     refreshWorkspace: hydrateWorkspaceStore,
