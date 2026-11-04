@@ -1,14 +1,17 @@
 import {
+  GIT_SYNC_MAX_FILES_ENTRIES,
   GIT_SYNC_MAX_MODULE_COUNT,
   GIT_SYNC_MAX_NOTES_FILES,
   GIT_SYNC_MAX_REMOTE_FILE_BYTES,
   GIT_SYNC_MAX_REMOTE_TOTAL_BYTES,
+  GIT_SYNC_SYNC_PATH_FILES,
   GIT_SYNC_SYNC_PATH_MODULES,
   GIT_SYNC_SYNC_PATH_NOTES,
   GIT_SYNC_SYNC_PATH_ROOT,
   isExcludedModuleKey,
   isValidModuleDocumentKey
 } from '../../../shared/git-sync'
+import { validateRemoteFiles, type RemoteFilesInfo } from './files-remote'
 import {
   NOTES_META_SCHEMA_VERSION,
   isNotesFilePath,
@@ -29,6 +32,8 @@ export interface RemoteWorkspaceInfo {
   workspaceId: string
   manifestSchemaVersion: number
   modules: RemoteModuleInfo[]
+  files: RemoteFilesInfo | null
+  hasLfs: boolean
 }
 
 export interface RemoteValidationOptions {
@@ -69,7 +74,11 @@ export async function validateRemoteWorkspace(
   options: RemoteValidationOptions = {}
 ): Promise<RemoteWorkspaceInfo> {
   const maxFiles =
-    options.maxFiles ?? GIT_SYNC_MAX_MODULE_COUNT + GIT_SYNC_MAX_NOTES_FILES + 3
+    options.maxFiles ??
+    GIT_SYNC_MAX_MODULE_COUNT +
+      GIT_SYNC_MAX_NOTES_FILES +
+      GIT_SYNC_MAX_FILES_ENTRIES +
+      4
   const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? GIT_SYNC_MAX_REMOTE_TOTAL_BYTES
   const known = options.knownModuleVersions ?? {}
@@ -81,8 +90,10 @@ export async function validateRemoteWorkspace(
   let totalBytes = 0
   let manifestEntry: GitTreeEntry | null = null
   let notesMetaEntry: GitTreeEntry | null = null
+  let filesManifestEntry: GitTreeEntry | null = null
   let notesFileCount = 0
   const moduleEntries = new Map<string, GitTreeEntry>()
+  const filesEntries: GitTreeEntry[] = []
   const seenPaths = new Set<string>()
 
   for (const entry of entries) {
@@ -99,6 +110,17 @@ export async function validateRemoteWorkspace(
     seenPaths.add(lowerPath)
 
     if (entry.size === null) invalid(`Remote file size is unknown: ${entry.path}.`)
+    if (
+      entry.path.startsWith(`${GIT_SYNC_SYNC_PATH_FILES}/`) ||
+      entry.path === GIT_SYNC_SYNC_PATH_FILES
+    ) {
+      if (entry.path === `${GIT_SYNC_SYNC_PATH_FILES}/.ditto/files.json`) {
+        filesManifestEntry = entry
+      } else {
+        filesEntries.push(entry)
+      }
+      continue
+    }
     if (entry.size > maxFileBytes) invalid(`Remote file is too large: ${entry.path}.`)
     totalBytes += entry.size
     if (totalBytes > maxTotalBytes) invalid('The remote workspace is too large.')
@@ -231,10 +253,24 @@ export async function validateRemoteWorkspace(
     modules.push({ id: moduleId, schemaVersion })
   }
 
+  const files = filesManifestEntry
+    ? await validateRemoteFiles(
+        engine,
+        gitDir,
+        oid,
+        filesEntries,
+        filesManifestEntry
+      )
+    : filesEntries.length > 0
+      ? invalid('The remote workspace has Files data without a manifest.')
+      : null
+
   return {
     oid,
     workspaceId,
     manifestSchemaVersion,
-    modules: modules.sort((a, b) => a.id.localeCompare(b.id))
+    modules: modules.sort((a, b) => a.id.localeCompare(b.id)),
+    files,
+    hasLfs: files?.hasLfs ?? false
   }
 }

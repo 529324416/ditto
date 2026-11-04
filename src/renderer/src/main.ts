@@ -12,6 +12,8 @@ import '@fontsource/chakra-petch/600.css'
 import '@fontsource/chakra-petch/700.css'
 import '@renderer/styles/base.css'
 import '@renderer/views/notes/notes.css'
+import '@renderer/views/files/files.css'
+import '@renderer/styles/file-picker.css'
 import '@renderer/themes/business.css'
 import '@renderer/themes/scifi.css'
 import '@renderer/themes/hangar.css'
@@ -41,6 +43,7 @@ import { reloadOutputs, startWorkerRuntime } from './workers/runtime'
 import { startNoticeBridge } from './stores/notices'
 import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
 import { flushNotesStore, hasNotesUnresolvedConflict, isNotesStoreHydrated, reloadNotesStore } from './features/notes/store'
+import { isFilesStoreHydrated, reloadFilesStore } from './features/files/store'
 import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
 import {
@@ -64,6 +67,7 @@ async function bootstrap(): Promise<void> {
     afterSwitch: async () => {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
+      if (isFilesStoreHydrated()) await reloadFilesStore()
       await onGitSyncWorkspaceChanged()
     },
     beforeSnapshot: async () => {
@@ -91,6 +95,7 @@ async function bootstrap(): Promise<void> {
     reloadModules: async () => {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
+      if (isFilesStoreHydrated()) await reloadFilesStore()
     }
   })
   setGitSyncLifecycle({
@@ -104,6 +109,7 @@ async function bootstrap(): Promise<void> {
     afterSync: async () => {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
+      if (isFilesStoreHydrated()) await reloadFilesStore()
       await reloadOutputs()
     },
     refreshWorkspace: hydrateWorkspaceStore,

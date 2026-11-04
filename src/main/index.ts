@@ -1,7 +1,8 @@
 import { getFonts } from 'font-list'
-import { readFileSync } from 'node:fs'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { createReadStream, readFileSync } from 'node:fs'
+import { readFile, open, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
+import { Readable } from 'node:stream'
 import {
   app,
   BrowserWindow,
@@ -22,13 +23,14 @@ import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
 import trayIconPath from '../../build/tray.png?asset'
 import { APP_ID, APP_NAME } from '../shared/app'
 import { IPC_CHANNELS } from '../shared/ipc'
+import { isInlineSafeFilesMime, parseFilesProtocolId, parseFilesThumbnailProtocolId, FILES_THUMBNAIL_MAX_SIZE, type FilesThumbnailKind } from '../shared/files'
 import { sanitizeExternalUrl } from '../shared/links'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import {
   MODULE_EXPORT_FORMAT,
   MODULE_EXPORT_FORMAT_VERSION,
   MODULE_FILE_EXTENSION,
-  WORKSPACE_EXPORT_FORMAT_VERSION,
+  WORKSPACE_ARCHIVE_MAX_BYTES,
   WORKSPACE_MAX_IMPORT_BYTES,
   isModuleBundle,
   isWorkspaceBundle,
@@ -50,6 +52,7 @@ import { NoticeBus } from './notices'
 import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
 import { NotesStore } from './tools/notes-store'
+import { FilesStore } from './tools/files-store'
 import { GitSyncConfigStore } from './tools/git-sync/config-store'
 import { GitEngine } from './tools/git-sync/git-engine'
 import { GitSshKeyStore } from './tools/git-sync/key-store'
@@ -70,6 +73,26 @@ app.setName(APP_NAME)
 protocol.registerSchemesAsPrivileged([
   {
     scheme: 'ditto',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  },
+  {
+    scheme: 'ditto-file',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  },
+  {
+    scheme: 'ditto-thumb',
     privileges: {
       standard: true,
       secure: true,
@@ -201,6 +224,145 @@ function registerRendererProtocol(): void {
   })
 }
 
+/**
+ * Serve Files blobs through a workspace-scoped protocol. The renderer only ever
+ * receives a `ditto-file://asset/<fileId>` URL; the main process resolves the
+ * current workspace manifest and validates the blob path before streaming.
+ */
+function registerFilesProtocol(files: FilesStore): void {
+  protocol.handle('ditto-file', async (request) => {
+    try {
+      const id = parseFilesProtocolId(request.url)
+      if (!id) return new Response('Forbidden', { status: 403 })
+      const blob = await files.readBlob(id)
+      const info = await stat(blob.path)
+      const headers = new Headers({
+        'Content-Type': blob.file.mime,
+        'Content-Length': String(info.size),
+        'Cache-Control': 'private, max-age=3600',
+        'Accept-Ranges': 'bytes'
+      })
+      headers.set(
+        'Content-Disposition',
+        isInlineSafeFilesMime(blob.file.mime) ? 'inline' : 'attachment'
+      )
+      const range = request.headers.get('range')
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim())
+        if (!match) {
+          return new Response('Range not satisfiable', {
+            status: 416,
+            headers: { 'Content-Range': `bytes */${info.size}` }
+          })
+        }
+        let start = match[1] ? Number(match[1]) : 0
+        let end = match[2] ? Number(match[2]) : info.size - 1
+        if (!match[1] && match[2]) {
+          start = Math.max(0, info.size - Number(match[2]))
+          end = info.size - 1
+        }
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= info.size || end < start) {
+          return new Response('Range not satisfiable', {
+            status: 416,
+            headers: { 'Content-Range': `bytes */${info.size}` }
+          })
+        }
+        end = Math.min(end, info.size - 1)
+        const partial = new Headers(headers)
+        partial.set('Content-Length', String(end - start + 1))
+        partial.set('Content-Range', `bytes ${start}-${end}/${info.size}`)
+        const stream = Readable.toWeb(
+          createReadStream(blob.path, { start, end })
+        ) as ReadableStream
+        return new Response(stream, { status: 206, headers: partial })
+      }
+      const stream = Readable.toWeb(createReadStream(blob.path)) as ReadableStream
+      return new Response(stream, { status: 200, headers })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+
+  protocol.handle('ditto-thumb', async (request) => {
+    try {
+      const id = parseFilesThumbnailProtocolId(request.url)
+      if (!id) return new Response('Forbidden', { status: 403 })
+      const thumbnail = await files.thumbnailFor(id)
+      if (!thumbnail) {
+        // File cards request a thumbnail optimistically; a transparent 200 keeps
+        // a missing preview from turning into a broken image / console error.
+        const fallback = Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAALSURBVBhXY2AAAgAABQABqtXIUQAAAABJRU5ErkJggg==',
+          'base64'
+        )
+        return new Response(fallback, {
+          status: 200,
+          headers: {
+            'Content-Type': 'image/png',
+            'Content-Length': String(fallback.byteLength),
+            'Cache-Control': 'no-store'
+          }
+        })
+      }
+      const body = await readFile(thumbnail.path)
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/png',
+          'Content-Length': String(body.byteLength),
+          'Cache-Control': 'private, max-age=3600'
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+/**
+ * Generate a low-resolution preview for image / video / PDF files. Images use
+ * nativeImage directly; videos and PDFs use the Windows/macOS shell thumbnail
+ * provider. Failures are cached by the store so a scan does not retry forever.
+ */
+async function createFilesThumbnail(
+  sourcePath: string,
+  targetPath: string,
+  kind: FilesThumbnailKind
+): Promise<boolean> {
+  try {
+    if (kind === 'image') {
+      const direct = nativeImage.createFromPath(sourcePath)
+      if (!direct.isEmpty()) {
+        const size = direct.getSize()
+        const scale = Math.min(1, FILES_THUMBNAIL_MAX_SIZE / Math.max(size.width, size.height))
+        const image =
+          scale < 1
+            ? direct.resize({
+                width: Math.max(1, Math.round(size.width * scale)),
+                height: Math.max(1, Math.round(size.height * scale)),
+                quality: 'good'
+              })
+            : direct
+        await writeFile(targetPath, image.toPNG())
+        return true
+      }
+    }
+    if (typeof nativeImage.createThumbnailFromPath === 'function') {
+      const thumbnail = await nativeImage.createThumbnailFromPath(sourcePath, {
+        width: FILES_THUMBNAIL_MAX_SIZE,
+        height: FILES_THUMBNAIL_MAX_SIZE
+      })
+      if (!thumbnail.isEmpty()) {
+        await writeFile(targetPath, thumbnail.toPNG())
+        return true
+      }
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 function gitSyncConnectionInput(value: unknown): GitSyncConnectionInput {
   const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const rawSsh =
@@ -255,6 +417,7 @@ function gitSyncRunInput(value: unknown): GitSyncSyncInput {
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
   notes: NotesStore,
+  files: FilesStore,
   icons: IconLibrary,
   ai: AiService,
   workers: WorkerService,
@@ -335,6 +498,62 @@ function registerIpc(
     shell.showItemInFolder(absolute)
   })
   ipcMain.handle(IPC_CHANNELS.notesRemove, (_event, path: unknown) => notes.remove(path))
+
+  ipcMain.handle(IPC_CHANNELS.filesList, () => files.list())
+  ipcMain.handle(IPC_CHANNELS.filesTrash, () => files.listTrash())
+  ipcMain.handle(IPC_CHANNELS.filesScanThumbnails, () => files.scanThumbnails())
+  ipcMain.handle(IPC_CHANNELS.filesImport, (_event, folderId: unknown) =>
+    files.importFiles(typeof folderId === 'string' ? folderId : null)
+  )
+  ipcMain.handle(IPC_CHANNELS.filesImportPaths, (_event, paths: unknown, folderId: unknown) => {
+    const list = Array.isArray(paths)
+      ? paths.filter((value): value is string => typeof value === 'string').slice(0, 200)
+      : []
+    return files.importPaths(list, typeof folderId === 'string' ? folderId : null)
+  })
+  ipcMain.handle(IPC_CHANNELS.filesCreateFolder, (_event, parentId: unknown, name: unknown) =>
+    files.createFolder(typeof parentId === 'string' ? parentId : null, name)
+  )
+  ipcMain.handle(IPC_CHANNELS.filesRenameFile, (_event, id: unknown, name: unknown) =>
+    files.renameFile(String(id ?? ''), name)
+  )
+  ipcMain.handle(IPC_CHANNELS.filesRenameFolder, (_event, id: unknown, name: unknown) =>
+    files.renameFolder(String(id ?? ''), name)
+  )
+  ipcMain.handle(IPC_CHANNELS.filesMove, (_event, ids: unknown, folderId: unknown) => {
+    const list = Array.isArray(ids)
+      ? ids.filter((value): value is string => typeof value === 'string')
+      : []
+    return files.move(list, typeof folderId === 'string' ? folderId : null)
+  })
+  ipcMain.handle(IPC_CHANNELS.filesRemove, (_event, ids: unknown) => {
+    const list = Array.isArray(ids)
+      ? ids.filter((value): value is string => typeof value === 'string')
+      : []
+    return files.remove(list)
+  })
+  ipcMain.handle(IPC_CHANNELS.filesRestore, (_event, trashId: unknown) =>
+    files.restore(String(trashId ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.filesDeletePermanently, (_event, trashId: unknown) =>
+    files.deletePermanently(String(trashId ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.filesEmptyTrash, () => files.emptyTrash())
+  ipcMain.handle(IPC_CHANNELS.filesSearch, (_event, query: unknown) =>
+    files.search(typeof query === 'string' ? query : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.filesSaveAs, (_event, id: unknown) =>
+    files.saveAs(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.filesOpen, (_event, id: unknown) =>
+    files.open(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.filesReveal, (_event, id: unknown) =>
+    files.reveal(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.filesRefs, (_event, id: unknown) =>
+    files.refs(String(id ?? ''))
+  )
 
   ipcMain.handle(IPC_CHANNELS.workspaceBootstrap, () => workspace.getState())
   ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async (event) => {
@@ -426,14 +645,11 @@ function registerIpc(
 
   ipcMain.handle(IPC_CHANNELS.workspaceExport, async (event) => {
     try {
-      const bundle = await workspace.exportCurrent()
-      if (bundle.formatVersion !== WORKSPACE_EXPORT_FORMAT_VERSION) {
-        return { canceled: false, error: 'Unsupported workspace format' }
-      }
+      const name = workspace.getState().current.name
       const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
       const options: SaveDialogOptions = {
         title: 'Export Workspace',
-        defaultPath: join(app.getPath('documents'), workspaceExportFileName(bundle.workspace.name)),
+        defaultPath: join(app.getPath('documents'), workspaceExportFileName(name)),
         filters: [{ name: 'Ditto Workspace', extensions: ['ditto'] }]
       }
       const result = owner
@@ -443,7 +659,7 @@ function registerIpc(
       const target = result.filePath.endsWith('.ditto')
         ? result.filePath
         : `${result.filePath}.ditto`
-      await writeFile(target, JSON.stringify(bundle, null, 2), 'utf8')
+      await workspace.exportArchive(target)
       return { canceled: false, path: target }
     } catch (error) {
       return {
@@ -468,6 +684,25 @@ function registerIpc(
       if (result.canceled || !filePath) return { canceled: true }
 
       const info = await stat(filePath)
+      if (info.size > WORKSPACE_ARCHIVE_MAX_BYTES) {
+        return { canceled: false, error: 'Workspace file is too large' }
+      }
+      const handle = await open(filePath, 'r')
+      let header: Buffer
+      try {
+        header = Buffer.alloc(4)
+        await handle.read(header, 0, 4, 0)
+      } finally {
+        await handle.close()
+      }
+      if (header[0] === 0x50 && header[1] === 0x4b) {
+        return {
+          canceled: false,
+          path: filePath,
+          fileName: basename(filePath),
+          archivePath: filePath
+        }
+      }
       if (info.size > WORKSPACE_MAX_IMPORT_BYTES) {
         return { canceled: false, error: 'Workspace file is too large' }
       }
@@ -486,6 +721,32 @@ function registerIpc(
       return {
         canceled: false,
         error: error instanceof Error ? error.message : 'Import failed'
+      }
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.workspaceImportArchive, async (event, archivePath: unknown) => {
+    try {
+      if (typeof archivePath !== 'string' || !archivePath) {
+        return { canceled: false, error: 'Invalid workspace archive path' }
+      }
+      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+      const options: OpenDialogOptions = {
+        title: 'Choose an Empty Folder for the Imported Workspace',
+        properties: ['openDirectory', 'createDirectory']
+      }
+      const result = owner
+        ? await dialog.showOpenDialog(owner, options)
+        : await dialog.showOpenDialog(options)
+      const folderPath = result.filePaths[0]
+      if (result.canceled || !folderPath) return { canceled: true }
+      const state = await workspace.importArchive(archivePath, folderPath)
+      gitSync.onWorkspaceChanged()
+      return { canceled: false, state }
+    } catch (error) {
+      return {
+        canceled: false,
+        error: error instanceof Error ? error.message : 'Workspace import failed'
       }
     }
   })
@@ -1116,6 +1377,41 @@ if (!singleInstance) {
       trashItem: (absolutePath) => shell.trashItem(absolutePath),
       onNotesChanged: () => workspace.touchCurrent()
     })
+    const files = new FilesStore({
+      getWorkspaceRoot: () => workspace.getCurrentRootPath(),
+      pickFiles: async () => {
+        const owner = mainWindow ?? undefined
+        const options: OpenDialogOptions = {
+          title: 'Add Files',
+          properties: ['openFile', 'multiSelections']
+        }
+        const result = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+        return result.canceled ? [] : result.filePaths
+      },
+      pickSavePath: async (defaultName) => {
+        const owner = mainWindow ?? undefined
+        const options: SaveDialogOptions = {
+          title: 'Save File As',
+          defaultPath: join(app.getPath('downloads'), defaultName)
+        }
+        const result = owner
+          ? await dialog.showSaveDialog(owner, options)
+          : await dialog.showSaveDialog(options)
+        return result.canceled || !result.filePath ? null : result.filePath
+      },
+      openPath: (absolutePath) => shell.openPath(absolutePath),
+      showItemInFolder: (absolutePath) => shell.showItemInFolder(absolutePath),
+      onFilesChanged: () => workspace.touchCurrent(),
+      getThumbnailRoot: () =>
+        join(
+          app.getPath('userData'),
+          'files-thumbnails',
+          workspace.getState().current?.id ?? 'default'
+        ),
+      createThumbnail: createFilesThumbnail
+    })
     const ai = new AiService(userDataPath)
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     const workers = new WorkerService({
@@ -1126,7 +1422,7 @@ if (!singleInstance) {
     })
     workerService = workers
     ai.setUsageGuard((consumerId) => workers.consumeAiCall(consumerId))
-    registerIpc(workspace, notes, iconLibrary, ai, workers, gitSync, gitProxyStore)
+    registerIpc(workspace, notes, files, iconLibrary, ai, workers, gitSync, gitProxyStore)
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()
       gitSyncService?.handlePowerResume()
@@ -1136,6 +1432,7 @@ if (!singleInstance) {
       callback(false)
     })
     registerRendererProtocol()
+    registerFilesProtocol(files)
 
     createWindow()
     createTray()

@@ -65,8 +65,8 @@ const MODULE_PRESENTATION: Record<ModuleId, ModulePresentation> = {
   files: {
     index: '05',
     icon: FolderOpen,
-    metric: '24',
-    metricLabel: 'RECENT FILES'
+    metric: '—',
+    metricLabel: 'ASSETS'
   },
   system: {
     index: '06',

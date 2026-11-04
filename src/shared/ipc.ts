@@ -1,6 +1,7 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
 import type { DocumentTool } from './documents'
+import type { FilesBridge } from './files'
 import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
@@ -27,6 +28,24 @@ export const IPC_CHANNELS = {
   notesSetIcon: 'ditto:notes:set-icon',
   notesReveal: 'ditto:notes:reveal',
   notesRemove: 'ditto:notes:remove',
+  filesList: 'ditto:files:list',
+  filesTrash: 'ditto:files:trash',
+  filesScanThumbnails: 'ditto:files:scan-thumbnails',
+  filesImport: 'ditto:files:import',
+  filesImportPaths: 'ditto:files:import-paths',
+  filesCreateFolder: 'ditto:files:create-folder',
+  filesRenameFile: 'ditto:files:rename-file',
+  filesRenameFolder: 'ditto:files:rename-folder',
+  filesMove: 'ditto:files:move',
+  filesRemove: 'ditto:files:remove',
+  filesRestore: 'ditto:files:restore',
+  filesDeletePermanently: 'ditto:files:delete-permanently',
+  filesEmptyTrash: 'ditto:files:empty-trash',
+  filesSearch: 'ditto:files:search',
+  filesSaveAs: 'ditto:files:save-as',
+  filesOpen: 'ditto:files:open',
+  filesReveal: 'ditto:files:reveal',
+  filesRefs: 'ditto:files:refs',
   workspaceBootstrap: 'ditto:workspace:bootstrap',
   workspaceOpenFolder: 'ditto:workspace:open-folder',
   workspaceSwitch: 'ditto:workspace:switch',
@@ -35,6 +54,7 @@ export const IPC_CHANNELS = {
   workspaceExport: 'ditto:workspace:export',
   workspaceImportPick: 'ditto:workspace:import-pick',
   workspaceImportBundle: 'ditto:workspace:import-bundle',
+  workspaceImportArchive: 'ditto:workspace:import-archive',
   moduleExport: 'ditto:module:export',
   moduleImportPick: 'ditto:module:import-pick',
   moduleImportMode: 'ditto:module:import-mode',
@@ -115,6 +135,7 @@ export interface DittoBridge {
   }
   documents: DocumentTool
   notes: NotesBridge
+  files: FilesBridge
   workspace: WorkspaceBridge
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge

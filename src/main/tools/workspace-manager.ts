@@ -29,6 +29,21 @@ import {
 } from '../../shared/workspace'
 import { JsonDocumentStore } from './json-document-store'
 import { exportNotesArchive, importNotesArchive } from './notes-archive'
+import {
+  applyFolderSnapshot,
+  folderSnapshotDir,
+  folderSnapshotManifestPath,
+  readFolderSnapshot,
+  writeFolderSnapshot,
+  type FolderSnapshotManifest
+} from './folder-snapshot'
+import { backupWorkspace, restoreWorkspaceBackup } from './git-sync/backup'
+import {
+  buildWorkspaceArchiveManifest,
+  extractWorkspaceArchive,
+  validateWorkspaceArchive,
+  writeWorkspaceArchive
+} from './workspace-archive'
 
 interface RegistryEntry {
   id: string
@@ -105,7 +120,9 @@ export interface WorkspaceRepository {
   listBackups(): Promise<ModuleBackupEntry[]>
   restoreBackup(fileName: string): Promise<string>
   exportCurrent(): Promise<WorkspaceBundle>
+  exportArchive(targetPath: string): Promise<void>
   importIntoFolder(bundle: unknown, rootPath: string): Promise<WorkspaceState>
+  importArchive(archivePath: string, rootPath: string): Promise<WorkspaceState>
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
@@ -412,6 +429,18 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     }
   }
 
+  async exportArchive(targetPath: string): Promise<void> {
+    await this.initialize()
+    const entry = this.currentEntry()
+    const manifest = await buildWorkspaceArchiveManifest(
+      entry.rootPath,
+      this.appId,
+      this.appVersion,
+      cleanFolderName(entry.rootPath)
+    )
+    await writeWorkspaceArchive(entry.rootPath, targetPath, manifest)
+  }
+
   async importIntoFolder(value: unknown, rootPath: string): Promise<WorkspaceState> {
     await this.initialize()
     if (!isWorkspaceBundle(value)) throw new Error('Unsupported workspace file')
@@ -462,6 +491,68 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     return this.stateFromEntries(registry)
   }
 
+  async importArchive(archivePath: string, rootPath: string): Promise<WorkspaceState> {
+    await this.initialize()
+    const root = resolve(rootPath)
+    await this.assertDirectory(root)
+    const entries = await readdir(root)
+    if (entries.length > 0) throw new Error('Import destination must be an empty folder')
+    const registry = this.requireRegistry()
+    if (registry.workspaces.some((item) => pathKey(item.rootPath) === pathKey(root))) {
+      throw new Error('This folder is already registered as a Workspace')
+    }
+
+    const temp = join(this.workspacesRoot, `import-tmp-${randomUUID()}`)
+    try {
+      const archive = await extractWorkspaceArchive(archivePath, temp)
+      await validateWorkspaceArchive(temp, archive, this.appId)
+      const manifest = await this.initializeWorkspaceAt(root)
+      const store = new JsonDocumentStore(this.modulesDir(root))
+      const moduleFiles = await readdir(join(temp, 'modules')).catch(() => [] as string[])
+      for (const name of moduleFiles) {
+        if (!name.endsWith('.json')) continue
+        const moduleId = name.slice(0, -5)
+        if (!isValidDocumentKey(moduleId)) throw new Error(`Invalid module id: ${moduleId}`)
+        const document = JSON.parse(await readFile(join(temp, 'modules', name), 'utf8')) as {
+          schemaVersion: number
+          data: unknown
+        }
+        const written = await store.write(moduleId, document.data, {
+          schemaVersion: document.schemaVersion
+        })
+        manifest.modules[moduleId] = {
+          schemaVersion: written.schemaVersion,
+          updatedAt: written.updatedAt
+        }
+      }
+      const notes = join(temp, NOTES_DIR_NAME)
+      if (await stat(notes).then((info) => info.isDirectory(), () => false)) {
+        await cp(notes, join(root, NOTES_DIR_NAME), { recursive: true, force: true })
+      }
+      const files = join(temp, 'files')
+      if (await stat(files).then((info) => info.isDirectory(), () => false)) {
+        await cp(files, join(root, 'files'), { recursive: true, force: true })
+      }
+      manifest.updatedAt = nowISO()
+      await this.writeManifest(root, manifest)
+      const entry: RegistryEntry = {
+        id: manifest.id,
+        rootPath: root,
+        lastOpenedAt: nowISO(),
+        mode: 'local'
+      }
+      registry.workspaces.push(entry)
+      registry.currentWorkspaceId = entry.id
+      await this.persistRegistry()
+      return this.stateFromEntries(registry)
+    } catch (error) {
+      await this.cleanupFailedWorkspace(root)
+      throw error
+    } finally {
+      await rm(temp, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+
   async status(): Promise<CloudSyncStatus> {
     await this.initialize()
     const entry = this.currentEntry()
@@ -488,9 +579,25 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
       }
     }
 
+    let remoteUpdatedAt: string | null = null
     let remote: WorkspaceBundle | null = null
     try {
-      remote = await this.readCloudBundle(this.cloudFilePath(folderPath, entry.id))
+      const snapshotPath = folderSnapshotManifestPath(folderPath, entry.id)
+      const snapshotInfo = await stat(snapshotPath).catch(() => null)
+      if (snapshotInfo?.isFile()) {
+        const snapshot = await readFolderSnapshot(folderPath, entry.id)
+        if (!snapshot || snapshot.appId !== this.appId) {
+          throw new Error('Cloud directory snapshot is invalid or incompatible')
+        }
+        remoteUpdatedAt = snapshot.workspace.updatedAt
+      } else {
+        const directory = await stat(folderSnapshotDir(folderPath, entry.id)).catch(() => null)
+        if (directory?.isDirectory()) {
+          throw new Error('Cloud directory snapshot is missing its manifest')
+        }
+        remote = await this.readCloudBundle(this.cloudFilePath(folderPath, entry.id))
+        remoteUpdatedAt = remote?.workspace.updatedAt ?? null
+      }
     } catch (error) {
       return {
         linked: true,
@@ -502,7 +609,7 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
       }
     }
 
-    if (!remote) {
+    if (!remoteUpdatedAt) {
       return {
         linked: true,
         state: 'local-only',
@@ -512,7 +619,6 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
       }
     }
 
-    const remoteUpdatedAt = remote.workspace.updatedAt
     const lastLocal = link.lastLocalUpdatedAt
     const lastRemote = link.lastRemoteUpdatedAt
     let state: CloudSyncStatus['state']
@@ -576,10 +682,19 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     const link = sync.workspaces[entry.id]
     if (!link) throw new Error('Link a cloud folder first')
 
-    const bundle = await this.exportCurrent()
-    await this.writeJson(this.cloudFilePath(link.folderPath, entry.id), bundle)
-    link.lastLocalUpdatedAt = bundle.workspace.updatedAt
-    link.lastRemoteUpdatedAt = bundle.workspace.updatedAt
+    const snapshot = await writeFolderSnapshot(
+      entry.rootPath,
+      link.folderPath,
+      entry.id,
+      {
+        appId: this.appId,
+        appVersion: this.appVersion,
+        workspaceName: cleanFolderName(entry.rootPath)
+      }
+    )
+    await rm(this.cloudFilePath(link.folderPath, entry.id), { force: true }).catch(() => undefined)
+    link.lastLocalUpdatedAt = snapshot.workspace.updatedAt
+    link.lastRemoteUpdatedAt = snapshot.workspace.updatedAt
     link.lastSyncedAt = nowISO()
     await this.persistSyncConfig(sync)
     return this.status()
@@ -590,6 +705,25 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     const entry = this.currentEntry()
     const status = await this.status()
     if (!status.linked || !status.folderPath) throw new Error('Link a cloud folder first')
+    const snapshotManifestPath = folderSnapshotManifestPath(status.folderPath, entry.id)
+    const snapshotInfo = await stat(snapshotManifestPath).catch(() => null)
+    if (snapshotInfo?.isFile()) {
+      const snapshot = await readFolderSnapshot(status.folderPath, entry.id)
+      if (!snapshot || snapshot.appId !== this.appId) {
+        throw new Error('Cloud directory snapshot is invalid or incompatible')
+      }
+      if (snapshot.workspace.id !== entry.id) {
+        throw new Error('Cloud snapshot belongs to a different workspace')
+      }
+      return await this.pullFolderSnapshot(entry, status.folderPath, snapshot)
+    }
+    if (await stat(folderSnapshotDir(status.folderPath, entry.id)).then(
+      (info) => info.isDirectory(),
+      () => false
+    )) {
+      throw new Error('Cloud directory snapshot is missing its manifest')
+    }
+
     const remote = await this.readCloudBundle(this.cloudFilePath(status.folderPath, entry.id))
     if (!remote) throw new Error('No cloud snapshot exists yet')
     if (remote.appId !== this.appId) throw new Error('Cloud snapshot belongs to another application')
@@ -659,6 +793,47 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
     link.lastRemoteUpdatedAt = remote.workspace.updatedAt
     link.lastSyncedAt = nowISO()
     await this.persistSyncConfig(sync)
+    return { status: await this.status(), moduleIds }
+  }
+
+  private async pullFolderSnapshot(
+    entry: RegistryEntry,
+    folderPath: string,
+    snapshot: FolderSnapshotManifest
+  ): Promise<{ status: CloudSyncStatus; moduleIds: string[] }> {
+    const moduleIds: string[] = []
+    const nextModules: Record<string, ModuleEntry> = {}
+    for (const module of snapshot.modules) {
+      if (!isValidDocumentKey(module.id)) throw new Error(`Invalid module id: ${module.id}`)
+      moduleIds.push(module.id)
+      nextModules[module.id] = {
+        schemaVersion: module.schemaVersion,
+        updatedAt: module.updatedAt
+      }
+    }
+
+    const root = entry.rootPath
+    const backup = await backupWorkspace(root, new Date())
+    try {
+      await applyFolderSnapshot(folderSnapshotDir(folderPath, entry.id), root)
+      const manifest = await this.requireManifest(root)
+      manifest.modules = nextModules
+      manifest.updatedAt = nowISO()
+      await this.writeManifest(root, manifest)
+      const sync = await this.readSyncConfig()
+      const link = sync.workspaces[entry.id]
+      if (!link) throw new Error('Cloud folder link was lost')
+      link.lastLocalUpdatedAt = manifest.updatedAt
+      link.lastRemoteUpdatedAt = snapshot.workspace.updatedAt
+      link.lastSyncedAt = nowISO()
+      await this.persistSyncConfig(sync)
+      const state = await this.refreshCurrent()
+      void state
+    } catch (error) {
+      await restoreWorkspaceBackup(root, backup.directory)
+      throw error
+    }
+
     return { status: await this.status(), moduleIds }
   }
 

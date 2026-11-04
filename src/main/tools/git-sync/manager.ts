@@ -98,6 +98,7 @@ interface ParsedConnection {
 interface PullOptions {
   current: WorkspaceSummary
   binding: GitSyncBinding
+  auth: GitAuth
   gitDir: string
   remoteOid: string
   knownModuleVersions: Record<string, number>
@@ -110,6 +111,22 @@ const IN_FLIGHT_PHASES: ReadonlySet<GitSyncPhase> = new Set([
   'pulling',
   'pushing'
 ])
+
+async function hasLocalLfsFiles(rootPath: string): Promise<boolean> {
+  const directory = join(rootPath, 'files', 'lfs')
+  try {
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (entry.isFile()) return true
+      if (entry.isDirectory()) {
+        const nested = await readdir(join(directory, entry.name)).catch(() => [])
+        if (nested.length > 0) return true
+      }
+    }
+  } catch {
+    // no LFS directory
+  }
+  return false
+}
 
 /**
  * Owns the Git sync state machine and the workspace-mode transitions. It is
@@ -279,6 +296,11 @@ export class GitSyncManager {
         try {
           await mkdir(join(current.rootPath, 'modules'), { recursive: true })
           await this.engine.initRepo(gitDir, current.rootPath)
+          const hasLfs = await hasLocalLfsFiles(current.rootPath)
+          if (hasLfs) {
+            await this.engine.ensureLfs()
+            await this.engine.installLfs(gitDir, current.rootPath)
+          }
           await this.engine.addRemote(gitDir, parsed.info.url)
           await this.engine.setBranch(gitDir, parsed.branch)
           await this.engine.stage(gitDir, current.rootPath)
@@ -294,6 +316,7 @@ export class GitSyncManager {
           if (!head) throw new GitSyncError('GIT_FAILED', 'Baseline commit was not created.')
 
           this.operationPhase = 'pushing'
+          if (hasLfs) await this.engine.lfsPushAll(gitDir, current.rootPath, prepared.auth)
           await this.engine.push(gitDir, parsed.branch, prepared.auth)
 
           const binding = this.createBinding(current.id, parsed, parsed.branch, head, prepared)
@@ -374,6 +397,11 @@ export class GitSyncManager {
           expectedWorkspaceId: null,
           knownModuleVersions: parsed.knownModuleVersions
         })
+        if (info.hasLfs) {
+          await this.engine.ensureLfs()
+          await this.engine.installLfs(tempGitDir, folder)
+          await this.engine.lfsFetch(tempGitDir, folder, branch, prepared.auth)
+        }
         workspaceId = info.workspaceId
         if (this.workspace.getWorkspaceById(workspaceId)) {
           throw new GitSyncError(
@@ -507,6 +535,11 @@ export class GitSyncManager {
           expectedWorkspaceId: current.id,
           knownModuleVersions: parsed.knownModuleVersions
         })
+        if (info.hasLfs) {
+          await this.engine.ensureLfs()
+          await this.engine.installLfs(gitDir, current.rootPath)
+          await this.engine.lfsFetch(gitDir, current.rootPath, branch, prepared.auth)
+        }
 
         this.operationPhase = 'pulling'
         const backup = await backupWorkspace(current.rootPath, this.now())
@@ -588,6 +621,11 @@ export class GitSyncManager {
           'Local cloud repository data is missing. Reconnect the repository.'
         )
       }
+      const localLfs = await hasLocalLfsFiles(current.rootPath)
+      if (localLfs) {
+        await this.engine.ensureLfs()
+        await this.engine.installLfs(gitDir, current.rootPath)
+      }
 
       await this.recoverJournalFor(current.id, current.rootPath)
       this.operationPhase = 'checking'
@@ -645,6 +683,7 @@ export class GitSyncManager {
         return await this.pullRemote({
           current,
           binding,
+          auth: prepared.auth,
           gitDir,
           remoteOid,
           knownModuleVersions,
@@ -655,6 +694,7 @@ export class GitSyncManager {
       return await this.pullRemote({
         current,
         binding,
+        auth: prepared.auth,
         gitDir,
         remoteOid,
         knownModuleVersions,
@@ -732,6 +772,11 @@ export class GitSyncManager {
     }
     this.operationPhase = 'pushing'
     try {
+      if (await hasLocalLfsFiles(current.rootPath)) {
+        await this.engine.ensureLfs()
+        await this.engine.installLfs(gitDir, current.rootPath)
+        await this.engine.lfsPushAll(gitDir, current.rootPath, auth)
+      }
       await this.engine.push(gitDir, binding.branch, auth)
     } catch (error) {
       if (isNonFastForwardError(error)) {
@@ -744,6 +789,7 @@ export class GitSyncManager {
           return await this.pullRemote({
             current,
             binding,
+            auth,
             gitDir,
             remoteOid: nextRemote,
             knownModuleVersions,
@@ -762,7 +808,7 @@ export class GitSyncManager {
   }
 
   private async pullRemote(options: PullOptions): Promise<GitSyncResult> {
-    const { current, binding, gitDir, remoteOid, knownModuleVersions, backupLocal } = options
+    const { current, binding, auth, gitDir, remoteOid, knownModuleVersions, backupLocal } = options
     const info: RemoteWorkspaceInfo = await validateRemoteWorkspace(
       this.engine,
       gitDir,
@@ -779,6 +825,11 @@ export class GitSyncManager {
     }
 
     this.operationPhase = 'pulling'
+    if (info.hasLfs) {
+      await this.engine.ensureLfs()
+      await this.engine.installLfs(gitDir, current.rootPath)
+      await this.engine.lfsFetch(gitDir, current.rootPath, binding.branch, auth)
+    }
     this.writeJournal(current.id, current.rootPath, remoteOid, binding.branch, backup?.directory ?? null)
     await this.resetToRemote(gitDir, current.rootPath, remoteOid)
     this.journalStore.clear(current.id)
@@ -1233,6 +1284,11 @@ export class GitSyncManager {
     if (notesInfo?.isDirectory()) {
       await cp(notesDir, join(folder, 'notes'), { recursive: true, force: true })
     }
+    const filesDir = join(stagingDir, 'files')
+    const filesInfo = await stat(filesDir).catch(() => null)
+    if (filesInfo?.isDirectory()) {
+      await cp(filesDir, join(folder, 'files'), { recursive: true, force: true })
+    }
     await mkdir(join(folder, 'backups'), { recursive: true })
   }
 
@@ -1240,6 +1296,7 @@ export class GitSyncManager {
     await rm(join(folder, 'workspace.json'), { force: true }).catch(() => undefined)
     await rm(join(folder, 'modules'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'notes'), { recursive: true, force: true }).catch(() => undefined)
+    await rm(join(folder, 'files'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'backups'), { recursive: true, force: true }).catch(() => undefined)
   }
 

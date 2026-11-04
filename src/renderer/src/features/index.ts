@@ -11,6 +11,12 @@ import TodoSciFiView from '@renderer/views/todo/TodoSciFiView.vue'
 const NotesView = defineAsyncComponent(() => import('@renderer/views/notes/NotesView.vue'))
 
 /**
+ * Files owns a content-addressed library page; it is loaded on demand so the
+ * module stays out of the initial renderer chunk.
+ */
+const FilesView = defineAsyncComponent(() => import('@renderer/views/files/FilesView.vue'))
+
+/**
  * Module feature view contract.
  *
  * A module can provide a complete page for a theme. If no view exists for the
@@ -39,6 +45,15 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       hangar: NotesView,
       'retro-futurism': NotesView,
       techwear: NotesView
+    }
+  },
+  files: {
+    views: {
+      business: FilesView,
+      scifi: FilesView,
+      hangar: FilesView,
+      'retro-futurism': FilesView,
+      techwear: FilesView
     }
   }
 }

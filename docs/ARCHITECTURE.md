@@ -25,20 +25,20 @@ Notes-only QA gate.
 
 Five theme experiences are exposed:
 
-- Business — default; shared Library / Settings / Module Shell, plus its TODO and Notes pages.
+- Business — default; shared Library / Settings / Module Shell, plus its TODO, Notes and Files pages.
 - Sci-Fi — dedicated Dashboard, Library, Settings, Module Shell and TODO page;
-  Notes uses the shared Notes page under Sci-Fi tokens.
+  Notes and Files use their shared pages under Sci-Fi tokens.
 - Hangar — experimental light-only Dashboard, Library / Settings surfaces,
   Module Shell fallback, and the Business TODO page under Hangar tokens; Notes
-  uses the shared Notes page with `hangar-ui.css` overrides.
+  and Files use the shared pages with `hangar-ui.css` overrides.
 - Retro-Futurism — light-only engineering-paper Dashboard, shared Library /
   Settings / WorkerHub / AI Console restyled by `retro-futurism-pages.css`, and
-  the Business TODO page under Retro-Futurism tokens; Notes uses the shared
-  Notes page with `retro-futurism-ui.css` overrides.
+  the Business TODO page under Retro-Futurism tokens; Notes and Files use the
+  shared pages with `retro-futurism-ui.css` overrides.
 - Techwear — dark-only tactical-glass Dashboard with a replaceable backdrop;
   shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool
   restyled by `techwear-pages.css`, and the Business TODO page under Techwear
-  tokens; Notes uses the shared Notes page with `techwear-ui.css` overrides.
+  tokens; Notes and Files use the shared pages with `techwear-ui.css` overrides.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and
 Dashboard components are no longer imported by the active renderer entry. They
@@ -117,6 +117,9 @@ Feature layer
     └─ today brief (AI) → todo-brief.json
   Notes (implemented)
     └─ <workspace>/notes/ native Markdown tree (no JSON module document)
+  Files (page + data layer + Folder cloud / Git sync implemented)
+    ├─ files/.ditto/files.json (schema 2 manifest)
+    └─ files/blobs + files/lfs (content-addressed binaries)
   reminders / focus (next)
         ↓ uses narrow contracts
 Worker layer (implicit background services)
@@ -205,7 +208,9 @@ Files:
   `SystemSettings.vue`; shell files `views/SettingsView.vue` and `views/scifi/SciFiSettings.vue`;
   shared type scale / panel styles `src/renderer/src/styles/settings.css`
 - Git cloud contracts: `src/shared/git-sync.ts`; engine / manager / validation / service:
-  `src/main/tools/git-sync/{git-engine,manager,remote,backup,journal,config-store,service}.ts`;
+  `src/main/tools/git-sync/{git-engine,manager,remote,files-remote,backup,journal,config-store,service}.ts`;
+  Folder cloud incremental directory helper: `src/main/tools/folder-snapshot.ts`;
+  `.ditto` ZIP v2 writer / validator: `src/main/tools/workspace-archive.ts`;
   renderer state / runtime: `src/renderer/src/stores/gitSync.ts`;
   UI: `src/renderer/src/components/GitSyncPanel.vue`, `GitSyncModal.vue`
 
@@ -227,6 +232,8 @@ Local layout:
     state.json             # daily AI-call counters + last run / failures / next run
     logs.json              # bounded mechanical Worker logs (no AI output)
   icons/                   # user icon pool (index.json + SVGs)
+  files-thumbnails/
+    <workspace-id>/<file-id>/<hash>.png  # derived previews; machine-local
   workspaces/
     registry.json
     sync.json
@@ -249,6 +256,13 @@ Local layout:
       Capture.md
     .ditto/
       notes.json           # Notes metadata (schema 1: per-path icon-pool ids)
+  files/                   # Files module asset store (page + data layer; not yet exported)
+    .ditto/
+      files.json           # logical tree (schema 2; includes uploadedAt)
+    blobs/
+      <2 hex>/<sha256>     # immutable blobs <= 5 MB
+    lfs/
+      <2 hex>/<sha256>     # immutable blobs > 5 MB (Git LFS target)
   backups/
     todos-18-<timestamp>.json
     sync-<timestamp>/      # pre-pull / pre-reconnect snapshot
@@ -307,7 +321,7 @@ Persistence and migration:
 - TODO still normalizes internal references during migration, but this is not a
   promise to repair hand-edited files
 
-Workspace bundle:
+Workspace bundle (legacy JSON v1 import only):
 
 ```json
 {
@@ -331,13 +345,32 @@ Workspace bundle:
 }
 ```
 
-- exports contain every module in the current workspace and record the folder
-  name as the workspace name; `notes` is optional for backward compatibility
-  with older `.ditto` files
+- current export is a `.ditto` **ZIP v2**:
+  - `bundle.json`: `format: 'ditto.workspace'`, `formatVersion: 2`,
+    app id / version, export time, workspace name / timestamps, module
+    metadata, Notes count and Files stats. It does not duplicate module data.
+  - `workspace.json`; `modules/<id>.json`; `notes/...` including empty
+    directory entries and `notes/.ditto/notes.json`; `files/.ditto/files.json`,
+    `files/blobs/<2>/<sha256>`, `files/lfs/<2>/<sha256>`.
+  - `yazl`/`yauzl` provide ZIP (and ZIP64) streaming; no file is buffered whole.
 - imports create a workspace in the selected empty folder; the current workspace
-  is never overwritten. The Notes snapshot is validated (paths, extensions,
-  duplicate case-insensitive paths, icon ids, file / total size) before it is
-  staged and swapped into `<root>/notes/`
+  is never overwritten. ZIP v2 is extracted to a temporary directory, then
+  validated before the destination is initialized:
+  - safe paths only (`bundle.json`, `workspace.json`, `modules/`, `notes/`,
+    `files/`), no traversal / symlink / duplicate path / oversized entry /
+    too many entries
+  - `workspace.json`, module envelopes and manifest schema; module files must
+    match `bundle.json`
+  - Notes paths / Markdown extensions / `.ditto/notes.json` icon metadata and
+    empty folders
+  - Files manifest sanitizer; every blob / LFS object must exist with the
+    manifest size and matching SHA-256; tier must match the 5 MB threshold
+  - only after validation are modules written through `JsonDocumentStore`,
+    Notes / Files copied, and the destination registered
+- legacy `.ditto` JSON v1 files remain importable: they contain module data and
+  an optional `notes` archive; the renderer migrates old module schemas before
+  calling the main process. The v1 Notes archive helper lives in
+  `src/main/tools/notes-archive.ts`.
 - known older module schemas migrate before the main process writes anything
 - unknown modules, future schema versions, malformed envelopes and non-empty
   destination folders fail the import and leave no partial workspace
@@ -346,12 +379,99 @@ Workspace bundle:
 - module storage layout inside `modules/` is module-owned; the shared JSON
   document adapter currently uses flat `<module>.json` files, and a future
   module may introduce its own layout behind a module adapter
-- Notes archive helpers live in `src/main/tools/notes-archive.ts`; exports walk
-  the native tree, include folders even when empty, skip hidden / symlink /
-  non-Markdown entries and keep `mtimeMs`. Imports write a sibling temp tree and
-  rename it over the existing `notes/`, restoring the previous directory if the
-  swap fails. Empty folders are preserved by `.ditto`; Git cannot track empty
-  directories
+- ZIP v2 preserves empty Notes folders explicitly through directory entries;
+  Git cannot track empty directories, so Git cloud still loses them by design
+
+Files (asset module, page + data layer implemented):
+
+- Files is an independent workspace module, not a Notes attachment area. Notes /
+  Tasks are consumers: they store a stable workspace-relative reference
+  `files/ref/<fileId>.<ext>` and resolve it through the Files module.
+- contract: `src/shared/files.ts` (schema 2, Windows name rules, manifest
+  sanitizer, tree / search, reference paths, MIME, storage tier, LFS pointers)
+- main store: `src/main/tools/files-store.ts`
+  - logical tree: `<workspace>/files/.ditto/files.json` (`schemaVersion: 2`,
+    16 MB cap); folders use stable ids + `parentId`, files carry `fileId`,
+    `folderId`, name / ext / mime / size / sha256 / tier, `uploadedAt` (Unix
+    seconds) and timestamps
+  - `uploadedAt` is persisted in the manifest so it travels with Git sync; a
+    schema 1 document is migrated on load by deriving it from `createdAt`
+  - content-addressed blobs: `files/blobs/<2 hex>/<sha256>` for `<= 5 MB` and
+    `files/lfs/<2 hex>/<sha256>` for larger files. The manifest is the source of
+    truth; blobs are immutable and extensionless
+  - import streams the source into a temp file while hashing, then atomically
+    renames it to the blob path; an existing blob is reused (dedupe). The
+    manifest is written after the blob, so a crash leaves at most an orphan blob
+  - delete first writes a trash snapshot (30 days, 200 entries); blobs are
+    collected only after a permanent delete, with a 24 hour grace period.
+    Trash entries keep the deletion-time `parentId` so restore returns a file /
+    folder to its original location when it still exists
+  - limits: 2 GB per file, 50 GB per workspace, 50,000 entries, depth 32
+  - `refs(fileId)` scans `notes/**/*.md` and `modules/*.json` on demand for
+    `files/ref/<id>` references; no cross-module index is persisted
+- typed bridge: `window.ditto.files` via `src/shared/ipc.ts` /
+  `src/preload/index.ts`; `src/main/index.ts` validates every argument and
+  registers the handlers. `pathForFile(File)` uses Electron `webUtils` and
+  `importPaths(paths, folderId)` imports OS-dropped files; both are main-process
+  validated, and drag-drop never hands an unvalidated path to the renderer.
+- rendering protocol: `ditto-file://asset/<fileId>` is registered as a
+  privileged scheme. The main process parses the id, resolves the current
+  workspace manifest, validates the blob path and streams the file with the
+  manifest MIME. It advertises `Accept-Ranges: bytes` and answers a valid
+  `Range` header with `206 Partial Content` + `Content-Range`, which lets
+  Notes' native video element stream and seek. The protocol URL is never stored
+  in user data; Markdown / Task data keeps the workspace-relative path
+- thumbnails: image / video / PDF files get a derived preview in
+  `<userData>/files-thumbnails/<workspaceId>/<fileId>/<hash>.png`, capped at
+  320px on the long edge. It is machine-local and never part of the workspace,
+  `.ditto`, Folder cloud or Git. `FilesStore.scanThumbnails()` is serialized and
+  runs after import, page reload, workspace switch, Folder cloud pull and Git
+  sync; it reuses existing previews, generates missing ones, writes a
+  `<hash>.failed` marker when the OS thumbnail provider has nothing, removes
+  stale hashes, and drops cache directories for permanently deleted files.
+  `permanent delete` and `empty trash` remove the corresponding cache entries.
+  The manifest/tree never stores thumbnail bytes; `FilesEntry.thumbnail` is a
+  derived availability flag used by the page to avoid 404 image requests.
+  `ditto-thumb://asset/<fileId>?v=<hash>` serves the cache; images use
+  `nativeImage` directly, videos / PDFs use the Windows/macOS shell thumbnail
+  provider, and unsupported files fall back to their type icon. When a preview
+  is missing, `ditto-thumb` returns a transparent PNG (200) so optimistic file
+  cards do not trigger broken-image / 404 noise; the Files page and FilePicker
+  still use the derived flag and normally do not request it.
+- page: `src/renderer/src/views/files/FilesView.vue` is the shared five-theme
+  page. It has a folder rail (`ALL FILES` + nested folders), a grid / list main
+  area with 96px preview tiles, a details panel with a preview block, breadcrumbs,
+  debounced search, trash modal, prompt / confirm modals, upload / new folder /
+  rename / move / open / save-as / reveal / copy-link / reference-scan actions,
+  and `F2` / `Delete` / `Esc` keyboard handling. OS drops upload to the target
+  folder; internal drag uses `application/x-ditto-files` and moves the node to a
+  rail folder, folder card, or back to root. `files.css` owns the semantic-token
+  base; Hangar, Retro-Futurism and Techwear add their Files sections in the
+  existing `*-ui.css` files. The renderer state is
+  `features/files/{store,model,repository}.ts`; the page is loaded on demand
+  through `features/index.ts`
+- FilePicker: `components/FilePicker.vue` is a low-coupling shared modal that
+  reads through `window.ditto.files` only. `features/files/picker.ts` owns the
+  pure filter / ranking:
+  - filters: title search, type (`all` / images / videos / PDF / documents /
+    sheets / archives / audio / code / other)
+  - ranking: title match quality first (exact > prefix > contains; title weight
+    above type), then `uploadedAt` descending, then name
+  - list: thumbnail + name + type + upload date; `mode="image"` locks the type
+    to images, removes the type control and switches to a larger image grid
+  - `styles/file-picker.css` provides the base modal; Hangar / Retro-Futurism /
+    Techwear add their FilePicker overrides in the existing `*-ui.css` files
+  - first consumer: Notes `INSERT FILE` opens file mode and inserts a
+    `files/ref/<fileId>.<ext>` link; Notes allows that path in the link mark and
+    opens the file through `window.ditto.files.open` on click. Image mode is
+    wired to the Notes `IMAGE` toolbar button; video mode locks VIDEOS.
+- status: page, thumbnails, drag-drop, FilePicker, Notes multimedia integration,
+  data layer, IPC and the rendering protocols are implemented and tested
+  (`tests/files.test.ts`, `tests/files-ui.test.ts`,
+  `tests/files-picker.test.ts`). Folder cloud uses an incremental directory
+  snapshot, Git cloud uses normal blobs / LFS for `files/`, and `.ditto` ZIP v2
+  includes Files manifest / blobs / lfs with SHA-256 validation. Tasks picker and
+  cloud quota UI remain open.
 
 Module data bundle:
 
@@ -390,21 +510,29 @@ Cloud sync:
 - `CloudSyncAdapter` is implemented by the current workspace manager
 - the implemented adapter is a **folder adapter**, so a OneDrive/Dropbox synced
   folder works without a vendor SDK
-- sync config lives in `<userData>/workspaces/sync.json`; remote snapshots are
-  `ditto-workspace-<workspace-id>.ditto` in the linked folder
+- sync config lives in `<userData>/workspaces/sync.json`; the current cloud
+  snapshot is a directory `ditto-workspace-<workspace-id>/` in the linked
+  folder, with `snapshot.json`, `workspace.json`, `modules/`, `notes/` and
+  `files/` (`files/.ditto/files.json` + immutable `blobs/` / `lfs/` content).
+  Legacy single-file `ditto-workspace-<id>.ditto` snapshots remain readable and
+  are removed on the next push.
 - modes are manual Push / Pull; no background daemon
-- status is derived from local manifest timestamp, remote snapshot timestamp and
-  the last common sync baseline:
+- status is derived from local manifest timestamp, remote `snapshot.json`
+  `workspace.updatedAt` and the last common sync baseline:
   - `local-only`, `clean`, `local-ahead`, `remote-ahead`, `conflict`, `error`
-- Push overwrites the cloud snapshot after native confirmation; the snapshot is
-  the full `WorkspaceBundle`, including `notes`
-- Pull replaces current modules and (when the snapshot has a `notes` section)
-  the native Notes tree after native confirmation. The entire previous
-  `modules/` and `notes/` directories are copied to
-  `backups/cloud-<timestamp>/`; a failure restores both
-- Pull returns module ids and reloads registered modules plus Notes (when the
-  Notes store is hydrated). `beforeSnapshot` flushes TODO and Notes and refuses
-  an unresolved Notes conflict
+- Push updates the directory incrementally: modules / notes are copied only
+  when content changes, Files blobs are skipped when the existing path already
+  has the same size, and `snapshot.json` is written last as the commit marker.
+  Stale modules / notes are removed from the snapshot; Files blobs are retained
+  because they are immutable and may still be referenced by trash / backups.
+- Pull applies the snapshot directory after native confirmation: modules /
+  notes are replaced, Files content is copied additively, and
+  `workspace.json.modules` / `updatedAt` are rewritten locally. The previous
+  modules / notes and Files manifest are copied to
+  `backups/sync-<timestamp>/`; a failure restores them.
+- Pull returns module ids and reloads registered modules, Notes and the Files
+  page. `beforeSnapshot` flushes TODO / Notes / Files and refuses an unresolved
+  Notes conflict
 - a hosted provider (WebDAV/S3/custom API) can implement `CloudSyncAdapter`
   without changing the UI or module contracts
 
@@ -505,16 +633,30 @@ Git cloud workspaces (Stage 9):
     match; local data is backed up before a cloud-wins reset
   - **disconnect**: the registry mode becomes `local`, the binding and app-managed
     Git directory are removed. The workspace folder and remote repository are kept
-- data scope: `workspace.json`, `modules/*.json` and the native `notes/` tree.
+- data scope: `workspace.json`, `modules/*.json`, the native `notes/` tree and
+  `files/` (Files manifest + content-addressed `blobs/` / `lfs/`).
   Excluded: `todo-brief.json` (regenerable Worker output), `backups/`, `*.bak`,
-  `*.tmp`, including `notes/**/*.tmp`. A pull deletes the local `todo-brief.json`
-  so it regenerates from the new data; `notes/` follows cloud-wins like modules
+  `*.tmp`, `files/tmp/`, including `notes/**/*.tmp`. A pull deletes the local
+  `todo-brief.json` so it regenerates from the new data; `notes/` follows
+  cloud-wins like modules. Files blobs are immutable and additive on pull, so a
+  local-only blob is not removed by `git clean`.
+- Git LFS: Files objects larger than 5 MB live in `files/lfs/<2>/<sha256>` and
+  are staged through the LFS clean filter. `GitEngine.ensureLfs()` probes
+  `git lfs version` (`GIT_LFS_MISSING` when unavailable);
+  `installLfs()` writes `$GIT_DIR/info/attributes`
+  (`files/lfs/** filter=lfs diff=lfs merge=lfs -text`) and the standard
+  `filter.lfs.*` config. `lfsPushAll()` uploads all local LFS objects before the
+  Git ref push; `lfsFetch()` downloads objects for the selected branch before a
+  pull / adopt / reconnect. LFS is only required when the local or remote tree
+  actually contains LFS pointers.
 - remote preflight (`validateRemoteWorkspace`):
   - refs / tree: only regular `100644` blobs at `workspace.json`,
     `modules/<valid-key>.json`, `notes/**/*.md` / `.markdown` or
-    `notes/.ditto/notes.json`; symlinks, submodules, executables, unknown root
-    files, hidden non-metadata Notes paths, `todo-brief`, duplicate
-    case-insensitive paths and oversized files are rejected
+    `notes/.ditto/notes.json`, `files/.ditto/files.json`,
+    `files/blobs/<2>/<sha256>` or `files/lfs/<2>/<sha256>`; symlinks,
+    submodules, executables, unknown root files, hidden non-metadata Notes
+    paths, `todo-brief`, duplicate case-insensitive paths and oversized files
+    are rejected
   - manifest: schema ≤ `WORKSPACE_MANIFEST_SCHEMA_VERSION`, valid id and
     timestamps, module table present; the id must match the bound workspace
   - modules: valid document envelopes; the renderer supplies its current schema
@@ -522,18 +664,25 @@ Git cloud workspaces (Stage 9):
   - Notes: paths pass `normalizeNotesPath`, files use Markdown extensions, icon
     metadata has schema 1, valid paths / icon ids; limits are 5000 Notes files,
     5 MB per file and 60 MB total
+  - Files: schema 1/2 manifest sanitizes without dropping entries; every active
+    / trash record has a valid hash, size, tier and folder; blob paths match
+    the manifest hash and size (≤5 MB), LFS paths are ≤1 KB pointers whose
+    `oid sha256` / `size` match the manifest and are >5 MB; orphan / unknown
+    blobs are rejected. Limits: 50k entries, 50 GB workspace, 2 GB normal blobs
   - nothing is applied until the whole tree validates
 - sync state machine (`GitSyncManager.sync`):
   - compare the fetched remote ref (`R`) with the local `HEAD` (`L`), and check
     whether the synced paths are dirty
-  - `R == L` and clean → none; dirty → commit + push
+  - `R == L` and clean → none; dirty → commit + push (LFS push first when the
+    local tree has LFS objects)
   - `R` is an ancestor of `L` → local ahead; commit any dirty files and push
   - `L` is an ancestor of `R` and clean → preflight, journal, hard reset to `R`,
-    clean untracked module / Notes files, reload; notes are backed up first
+    clean untracked module / Notes files, reload; notes are backed up first and
+    LFS objects are fetched before the reset
   - `L` is an ancestor of `R` but dirty, or histories diverge → **cloud wins**:
-    preflight, snapshot to `backups/sync-<stamp>/` (modules + notes, plus restore
-    entries in `backups/`), journal, hard reset, clean, reload. Local changes are
-    not pushed in this case
+    preflight, snapshot to `backups/sync-<stamp>/` (modules + notes + Files
+    manifest, plus restore entries in `backups/`), journal, hard reset, clean,
+    reload. Local changes are not pushed in this case
   - push rejected because the remote moved → fetch again and handle the new
     remote as a cloud-wins pull
   - an empty or missing remote branch is an error; the app never silently
@@ -668,8 +817,9 @@ configuration list.
 - The QA capture now covers `settings-appearance`, `settings-data`,
   `settings-data-proxy`, `settings-data-lower`, `settings-system`,
   `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and
-  `git-sync-modal-ssh-key`, so the theme gate covers 20 surfaces per theme
-  instead of 11.
+  `git-sync-modal-ssh-key`, plus the Files `files-library`, `files-details`,
+  `files-search` and `files-trash` surfaces; the theme gate covers 24 surfaces
+  per theme.
 
 Adding a theme now means:
 
@@ -997,6 +1147,15 @@ Notes provides one shared page for every theme:
   `views/notes/NotesView.vue` (loaded on demand so Tiptap + CodeMirror stay out
   of the initial renderer chunk); `themes/hangar-ui.css`,
   `retro-futurism-ui.css` and `techwear-ui.css` only restyle it
+
+Files provides one shared page for every theme:
+
+- business / scifi / hangar / retro-futurism / techwear → async
+  `views/files/FilesView.vue` (loaded on demand through `features/index.ts`).
+  `views/files/files.css` owns the semantic-token surface; the three material
+  themes add a Files section to `hangar-ui.css`, `retro-futurism-ui.css` and
+  `techwear-ui.css`. State / pure model / bridge live in
+  `features/files/{store,model,repository}.ts`; there is no per-theme fork.
 
 ## Feature: Tasks / TODO
 
@@ -2240,13 +2399,50 @@ Editor:
   `HighlightStyle` uses only theme tokens (`--text`, `--text-soft`, `--text-faint`,
   `--accent`, `--danger`) so Retro-Futurism stays within its three colours and
   Techwear stays neutral
-- links allow absolute `http(s)` only; clicking opens the system browser through
-  `window.ditto.shell.openExternal`. Relative links, images, Mermaid and local
-  attachments are not part of this stage
-- toolbar actions go through Tiptap commands; the link popover inserts a link or
-  applies it to a selection, and the math popover inserts or updates an inline /
-  block formula. Ctrl+B/I and other standard ProseMirror/CodeMirror bindings
-  remain available
+- multimedia: three Tiptap extensions in `views/notes/extensions/`:
+  - `FileImage` is a block atom stored as standard Markdown
+    `![alt](files/ref/<id>.<ext>)`. It renders through `ditto-file`; missing or
+    external images are not loaded.
+  - `FileVideo` is a block atom stored as a `ditto-video` fenced block:
+    ````text
+    ```ditto-video
+    files/ref/<id>.<ext>
+    ```
+    ````
+    It renders a native `<video controls preload="metadata">` through
+    `ditto-file`; no media library is added. `ditto-file` now answers Range
+    requests with 206 so Chromium can seek / stream video. The fenced form is
+    used because Markdown has no standard video syntax; SOURCE mode shows the
+    path and WYSIWYG / SOURCE round-trip through `parseMarkdown` /
+    `renderMarkdown`. Only known video extensions (`mp4` / `webm` / `mov` /
+    `m4v` / `ogv` / `mkv`) create this node; an invalid / empty `src` renders a
+    hidden span instead of a zero-length `<video>`. `stripEmptyVideoBlocks`
+    removes empty `ditto-video` fences on load, so old notes with the
+    zero-length video bug self-heal and autosave without the empty fence.
+  - `FilesLink` extends Link. Links whose destination parses as
+    `files/ref/<id>.<ext>` render as `a.notes-file-link` cards with a 42px
+    `ditto-thumb` thumbnail, type badge, border and background; ordinary
+    http(s) links keep the Link mark appearance. `renderHTML` sets
+    `--notes-file-thumb`; CSS uses `ditto-thumb` plus a document-icon fallback
+    layer. `ditto-thumb` returns a transparent PNG when a preview is missing,
+    so the card/fallback never produces a broken image or 404 console error.
+- multimedia context menu: `.notes-editor` handles `contextmenu`; a right-click
+  on `.notes-file-image`, `video.notes-file-video` or `a.notes-file-link`
+  opens the shared `.notes-menu` popover with a `DELETE` item. Image / video
+  atoms are removed with a transaction at their node position; a file link is
+  removed by deleting its text range. The scrim closes on outside click. The
+  menu reuses the Notes tree context-menu theme surface.
+- links allow absolute `http(s)` and workspace-relative `files/ref/...`;
+  clicking a normal link opens the system browser through
+  `window.ditto.shell.openExternal`, while a file link is intercepted by
+  `handleClick` and opened through `window.ditto.files.open`. Relative links
+  other than `files/ref`, remote images and Mermaid are not part of this stage
+- toolbar actions go through Tiptap commands; the toolbar has `IMAGE`, `VIDEO`
+  and `FILE` buttons that open the shared FilePicker (`mode="image"` for
+  images, locked `video` type for video, file mode for attachments). The link
+  popover inserts a link or applies it to a selection, and the math popover
+  inserts or updates an inline / block formula. Ctrl+B/I and other standard
+  ProseMirror/CodeMirror bindings remain available
 - editor font family / size are controlled by `state.editor` and the Notes
   settings modal. File/folder icons are provided by `NotesTreeIcon`, which
   renders `AppIcon` for an `iconId` and falls back to Lucide file/folder icons
@@ -2563,6 +2759,12 @@ Unit tests:
   real Git CLI engine is verified in app-level QA because this repo's test runner cannot rely on
   the local Git transport in a confined Windows session; the fake keeps the state machine,
   backups, journal and validation deterministic
+- `tests/git-lfs.test.ts` validates remote Files manifests / normal blobs / LFS pointers,
+  `GIT_LFS_MISSING`, the generated `$GIT_DIR/info/attributes`, and a real local Git repo where a
+  >5 MB `files/lfs` object is committed as an LFS pointer. It skips the real-git case when
+  `git lfs` is unavailable; `tests/folder-cloud.test.ts` covers incremental directory push /
+  pull without rewriting immutable blobs, and `tests/workspace-archive.test.ts` covers ZIP v2
+  export / import, empty Notes folders and Files SHA-256 rejection.
 - `--test-isolation=none` keeps the run in one process: the default per-file
   child process needs piped stdio, which restricted Windows sandboxes reject. The Git process
   runner also redirects stdout/stderr to temporary files instead of pipes for the same reason
@@ -2595,10 +2797,10 @@ Screenshot harness:
   Tasks modes, Task Settings, batch selection, global search, the Settings
   center pages (Appearance / Data & Storage with its lower backups / portable
   section / System & About with its lower About / Developer section), the
-  NETWORK / PROXY panel, the HTTPS and SSH authentication modals and the
-  generated-SSH-key view, pins the viewport to 1440x920, captures PNGs and fails
-  on any renderer console error, uncaught exception, or surface that never
-  appears. It
+  NETWORK / PROXY panel, the HTTPS and SSH authentication modals, the
+  generated-SSH-key view and the Files library / details / search / trash
+  surfaces, pins the viewport to 1440x920, captures PNGs and fails on any
+  renderer console error, uncaught exception, or surface that never appears. It
   accepts `business`, `scifi`, `hangar`, `retro-futurism` and `techwear`; Hangar
   and Retro-Futurism default to `light`, Techwear to `dark`, and they use
   `.hg-dashboard` / `.rtf-dashboard` / `.tw-dashboard` plus `.todo-biz` as surface
@@ -2607,8 +2809,13 @@ Screenshot harness:
 - the shared Settings surfaces are captured as `settings-appearance`,
   `settings-data`, `settings-data-proxy`, `settings-data-lower`,
   `settings-system`, `settings-system-lower`, `git-sync-modal`,
-  `git-sync-modal-ssh` and `git-sync-modal-ssh-key`. The theme gate therefore
-  covers 20 surfaces per theme instead of 11.
+  `git-sync-modal-ssh` and `git-sync-modal-ssh-key`; the Files module adds
+  `files-library`, `files-details`, `files-search` and `files-trash`. The theme
+  gate therefore covers 24 surfaces per theme.
+- `capture.mjs` registers `dashboard`, `tasks`, `settings` and `files` in
+  `MODULE_GROUPS`; `--module=files` only walks the Files block. The full
+  `qa:themes` walk includes Files by default. Notes stays on its own fixture /
+  gate.
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus
   `<theme>-<mode>-report.json`); a non-default `--width` / `--height` adds a
   `-<width>x<height>` suffix so minimum-window captures do not overwrite the
@@ -2620,17 +2827,25 @@ Screenshot harness:
   sequentially and fails if any theme reports a renderer error. UI changes must
   use it together with the checklist in `docs/THEME-DESIGN.md`
 - Notes has its own gate: `scripts/qa/notes-fixture.mjs` writes
-  `.qa/notes-runtime/` with a profile, a valid workspace and a `notes/` tree but
-  **no module documents**. `scripts/qa/notes.mjs` launches against that cwd,
-  captures `notes-<theme>-<mode>-<surface>.png` for WYSIWYG, SOURCE, Settings,
-  context menu, collapsed tree, New Note and the conflict modal, and then
-  performs an end-to-end autosave check: insert text in SOURCE, poll the real
-  `Welcome.md` until it contains the marker, switch to WYSIWYG and assert the
-  marker is rendered. It then writes the file externally, types again, waits for
-  the mtime conflict modal and reloads from disk. `scripts/qa/notes-matrix.mjs`
-  (`npm run qa:notes`) runs the five themes and forwards `--width` / `--height`;
-  `npm run qa:notes:shots -- --theme=...` runs one case (for example Sci-Fi
-  Light). Any renderer error fails the run.
+  `.qa/notes-runtime/` with a profile, a valid workspace, a `notes/` tree and a
+  minimal Files manifest / blobs (PNG / WebM / PDF / TXT) for the picker and
+  multimedia surfaces, but **no TODO module document**. `scripts/qa/notes.mjs`
+  launches against that cwd, captures
+  `notes-<theme>-<mode>-<surface>.png` for WYSIWYG, SOURCE, Settings, context
+  menu, collapsed tree, New Note, the conflict modal, FilePicker, the
+  multimedia note and the multimedia context menu, and then performs an
+  end-to-end autosave check: insert text in SOURCE, poll the real `Welcome.md`
+  until it contains the marker, switch to WYSIWYG and assert the marker is
+  rendered. It then writes the file externally, types again, waits for the
+  mtime conflict modal and reloads from disk. The multimedia pass opens a note
+  with a real PNG, VP9 WebM, an empty `ditto-video` fence and file links,
+  asserts image load, card render, video metadata / seek, that the empty fence
+  produces no second video, then returns to `Welcome`. The context-menu pass
+  right-clicks the image, video and file card and asserts each `DELETE`.
+  `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the five themes × 13
+  surfaces and forwards
+  `--width` / `--height`; `npm run qa:notes:shots -- --theme=...` runs one case
+  (for example Sci-Fi Light). Any renderer error fails the run.
 - Notes screenshots and reports live under `devlog/screenshots/` with the
   `notes-` prefix so they never collide with the Tasks/Settings matrix
 - Chromium's IPC needs named pipes; the launcher adds `--no-sandbox` and must run
@@ -2709,10 +2924,10 @@ screenshots are ignored.
 - notification / alarm scheduler (the Worker scheduler and NoticeMessageBox are a foundation, not the
   final reminder UI)
 - arbitrary filesystem browsing or editing
-- functional Reminders / Focus / Files / System modules
-- Notes advanced editor features: Mermaid, local links / attachments, image
-  paste, search / index, background file watching, and richer conflict resolution
-  for concurrent note trees
+- functional Reminders / Focus / System modules
+- Notes advanced editor features: Mermaid, remote URL images, image / video
+  paste into Files, search / index, background file watching, and richer
+  conflict resolution for concurrent note trees
 - deletion of checkpoint themes
 
 ## Next stage

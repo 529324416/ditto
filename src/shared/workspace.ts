@@ -4,6 +4,10 @@ export const WORKSPACE_REGISTRY_SCHEMA_VERSION = 3
 export const WORKSPACE_MANIFEST_SCHEMA_VERSION = 1
 export const WORKSPACE_EXPORT_FORMAT = 'ditto.workspace'
 export const WORKSPACE_EXPORT_FORMAT_VERSION = 1
+export const WORKSPACE_ARCHIVE_FORMAT_VERSION = 2
+export const WORKSPACE_ARCHIVE_ENTRY = 'bundle.json'
+export const WORKSPACE_ARCHIVE_MAX_BYTES = 52 * 1024 * 1024 * 1024
+export const WORKSPACE_ARCHIVE_MAX_ENTRIES = 60_000
 export const WORKSPACE_FILE_EXTENSION = '.ditto'
 export const WORKSPACE_MAX_IMPORT_BYTES = 60 * 1024 * 1024
 export const MODULE_EXPORT_FORMAT = 'ditto.module'
@@ -51,6 +55,38 @@ export interface WorkspaceBundle {
   notes?: NotesArchive
 }
 
+export interface WorkspaceArchiveModule {
+  id: string
+  schemaVersion: number
+  updatedAt: string
+}
+
+/**
+ * `bundle.json` inside a `.ditto` ZIP v2. Module / Notes / Files content lives
+ * in archive entries; this manifest only carries metadata and counts.
+ */
+export interface WorkspaceArchiveManifest {
+  format: typeof WORKSPACE_EXPORT_FORMAT
+  formatVersion: typeof WORKSPACE_ARCHIVE_FORMAT_VERSION
+  appId: string
+  appVersion: string
+  exportedAt: string
+  workspace: {
+    name: string
+    createdAt: string
+    updatedAt: string
+  }
+  modules: WorkspaceArchiveModule[]
+  notes: {
+    files: number
+  }
+  files: {
+    schemaVersion: number
+    files: number
+    bytes: number
+  } | null
+}
+
 export interface WorkspaceExportResult {
   canceled: boolean
   path?: string
@@ -62,6 +98,8 @@ export interface WorkspaceImportPickResult {
   path?: string
   fileName?: string
   bundle?: unknown
+  /** Present for a `.ditto` ZIP v2; main process extracts it after folder pick. */
+  archivePath?: string
   error?: string
 }
 
@@ -180,6 +218,7 @@ export interface WorkspaceBridge {
   exportCurrent(): Promise<WorkspaceExportResult>
   pickImport(): Promise<WorkspaceImportPickResult>
   importBundle(bundle: WorkspaceBundle): Promise<WorkspaceImportResult>
+  importArchive(archivePath: string): Promise<WorkspaceImportResult>
 }
 
 const MODULE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/
@@ -215,6 +254,66 @@ export function isWorkspaceBundle(value: unknown): value is WorkspaceBundle {
     if (typeof module.updatedAt !== 'string' || !('data' in module)) return false
   }
   if (bundle.notes !== undefined && !isNotesArchive(bundle.notes)) return false
+  return true
+}
+
+export function isWorkspaceArchiveManifest(
+  value: unknown
+): value is WorkspaceArchiveManifest {
+  if (!value || typeof value !== 'object') return false
+  const raw = value as Record<string, unknown>
+  if (raw.format !== WORKSPACE_EXPORT_FORMAT) return false
+  if (raw.formatVersion !== WORKSPACE_ARCHIVE_FORMAT_VERSION) return false
+  if (typeof raw.appId !== 'string' || typeof raw.appVersion !== 'string') return false
+  if (typeof raw.exportedAt !== 'string') return false
+  if (!raw.workspace || typeof raw.workspace !== 'object') return false
+  const workspace = raw.workspace as Record<string, unknown>
+  if (typeof workspace.name !== 'string' || !workspace.name.trim()) return false
+  if (typeof workspace.createdAt !== 'string' || typeof workspace.updatedAt !== 'string') {
+    return false
+  }
+  if (!Array.isArray(raw.modules)) return false
+  const ids = new Set<string>()
+  for (const module of raw.modules) {
+    if (!module || typeof module !== 'object') return false
+    const item = module as Record<string, unknown>
+    if (typeof item.id !== 'string' || !MODULE_ID_PATTERN.test(item.id)) return false
+    if (ids.has(item.id)) return false
+    ids.add(item.id)
+    if (
+      typeof item.schemaVersion !== 'number' ||
+      !Number.isInteger(item.schemaVersion) ||
+      item.schemaVersion < 1 ||
+      typeof item.updatedAt !== 'string'
+    ) {
+      return false
+    }
+  }
+  if (!raw.notes || typeof raw.notes !== 'object') return false
+  if (
+    typeof (raw.notes as Record<string, unknown>).files !== 'number' ||
+    !Number.isInteger((raw.notes as Record<string, unknown>).files) ||
+    (raw.notes as Record<string, number>).files < 0
+  ) {
+    return false
+  }
+  if (raw.files !== null) {
+    if (!raw.files || typeof raw.files !== 'object') return false
+    const files = raw.files as Record<string, unknown>
+    if (
+      typeof files.schemaVersion !== 'number' ||
+      !Number.isInteger(files.schemaVersion) ||
+      files.schemaVersion < 1 ||
+      typeof files.files !== 'number' ||
+      !Number.isInteger(files.files) ||
+      files.files < 0 ||
+      typeof files.bytes !== 'number' ||
+      !Number.isFinite(files.bytes) ||
+      files.bytes < 0
+    ) {
+      return false
+    }
+  }
   return true
 }
 

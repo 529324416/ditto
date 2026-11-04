@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC_CHANNELS, type DittoBridge, type WallpaperState } from '../shared/ipc'
 import type {
   AiChatRequest,
@@ -32,6 +32,14 @@ import type {
   WorkerTick
 } from '../shared/workers'
 import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
+import type {
+  FilesFile,
+  FilesFolder,
+  FilesImportResult,
+  FilesReference,
+  FilesTrashEntry,
+  FilesTree
+} from '../shared/files'
 import type { NotesEntry, NotesFile, NotesTree, NotesWriteResult } from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
@@ -109,6 +117,43 @@ const bridge: DittoBridge = {
     remove: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesRemove, path) as Promise<void>
   },
+  files: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.filesList) as Promise<FilesTree>,
+    listTrash: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesTrash) as Promise<FilesTrashEntry[]>,
+    scanThumbnails: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesScanThumbnails) as Promise<number>,
+    pathForFile: (file: unknown) => webUtils.getPathForFile(file as File),
+    importFiles: (folderId: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesImport, folderId) as Promise<FilesImportResult>,
+    importPaths: (paths: string[], folderId: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesImportPaths, paths, folderId) as Promise<FilesImportResult>,
+    createFolder: (parentId: string | null, name: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesCreateFolder, parentId, name) as Promise<FilesFolder>,
+    renameFile: (id: string, name: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesRenameFile, id, name) as Promise<FilesFile>,
+    renameFolder: (id: string, name: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesRenameFolder, id, name) as Promise<FilesFolder>,
+    move: (ids: string[], folderId: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesMove, ids, folderId) as Promise<void>,
+    remove: (ids: string[]) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesRemove, ids) as Promise<void>,
+    restore: (trashId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesRestore, trashId) as Promise<void>,
+    deletePermanently: (trashId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesDeletePermanently, trashId) as Promise<void>,
+    emptyTrash: () => ipcRenderer.invoke(IPC_CHANNELS.filesEmptyTrash) as Promise<void>,
+    search: (query: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesSearch, query) as Promise<FilesFile[]>,
+    saveAs: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesSaveAs, id) as Promise<boolean>,
+    open: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesOpen, id) as Promise<void>,
+    reveal: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesReveal, id) as Promise<void>,
+    refs: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesRefs, id) as Promise<FilesReference[]>
+  },
   workspace: {
     bootstrap: () =>
       ipcRenderer.invoke(IPC_CHANNELS.workspaceBootstrap) as Promise<WorkspaceState>,
@@ -125,7 +170,9 @@ const bridge: DittoBridge = {
     pickImport: () =>
       ipcRenderer.invoke(IPC_CHANNELS.workspaceImportPick) as Promise<WorkspaceImportPickResult>,
     importBundle: (bundle: WorkspaceBundle) =>
-      ipcRenderer.invoke(IPC_CHANNELS.workspaceImportBundle, bundle) as Promise<WorkspaceImportResult>
+      ipcRenderer.invoke(IPC_CHANNELS.workspaceImportBundle, bundle) as Promise<WorkspaceImportResult>,
+    importArchive: (archivePath: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.workspaceImportArchive, archivePath) as Promise<WorkspaceImportResult>
   },
   moduleData: {
     export: (moduleId: string) =>

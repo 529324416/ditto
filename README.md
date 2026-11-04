@@ -4,7 +4,7 @@
 
 1. **载体界面**：窗口、Dashboard、模块路由、主题引擎。
 2. **工具层**：JSON 文档、文件、AI、通知等跨模块通用能力。
-3. **功能层**：按模块实现具体功能，当前真实模块是 Tasks / TODO 与 Notes / Markdown 编辑器。
+3. **功能层**：按模块实现具体功能，当前真实模块是 Tasks / TODO、Notes / Markdown 编辑器与 Files / 资产库。
 
 > 开发 / AI 协作前请先读 [AGENTS.md](AGENTS.md)、[主题设计逻辑](docs/THEME-DESIGN.md) 与 [架构记录](docs/ARCHITECTURE.md)。任何 UI 改动都必须通过五主题检查：`npm run qa:themes`。
 
@@ -14,11 +14,11 @@
 
 | 主题 | 状态 | 模式 | 覆盖范围 |
 | --- | --- | --- | --- |
-| Business | 默认 | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes |
-| Sci-Fi | 当前 Reference | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes、全局浮层 |
-| Hangar | 实验性 / Armor | Light only | 专属 Dashboard、HeaderBar、Library / Settings 表面、完整 Tasks 工作流与 Notes；Module Shell 复用共享页面 |
-| Retro-Futurism | Engineering Paper | Light only | 专属 Dashboard、HeaderBar、完整 Tasks 表面与 Notes；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
-| Techwear | 新 / Tactical Glass | Dark only | 专属 Dashboard + 全局可替换背景图 + 磨砂玻璃 SVG 面板；HeaderBar、完整 Tasks、Notes、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 全部覆盖 |
+| Business | 默认 | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes、Files |
+| Sci-Fi | 当前 Reference | Dark / Light | Dashboard、Library、Settings、Module Shell、Tasks、Notes、Files、全局浮层 |
+| Hangar | 实验性 / Armor | Light only | 专属 Dashboard、HeaderBar、Library / Settings 表面、完整 Tasks 工作流、Notes 与 Files；Module Shell 复用共享页面 |
+| Retro-Futurism | Engineering Paper | Light only | 专属 Dashboard、HeaderBar、完整 Tasks 表面、Notes 与 Files；Library / Settings 共享页面经 `retro-futurism-pages.css` 换肤 |
+| Techwear | 新 / Tactical Glass | Dark only | 专属 Dashboard + 全局可替换背景图 + 磨砂玻璃 SVG 面板；HeaderBar、完整 Tasks、Notes、Files、Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool 全部覆盖 |
 
 Sci-Fi 的 Dark / Light 是同一套 HUD 的反色版本：结构、字体、间距、红色信号都保持不变，只翻转黑白明度。
 
@@ -410,7 +410,7 @@ Tasks 是第一个真实功能模块。Business、Sci-Fi、Hangar、Retro-Futuri
 
 TODO 的 AI 今日建议已移到 Dashboard，作为单一 KANBAN 入口；EDIT 页面不再显示 brief 面板或配置。刷新、数据边界和 Dashboard 呈现见上方「Today Brief / Dashboard」。
 
-### Notes / Markdown
+### Notes / Markdown 编辑器
 
 Notes 是继 Tasks 之后的第二个真实功能模块，第一阶段完成基础编辑器：左侧可拖宽 / 可折叠的原生文件树，右侧 WYSIWYG 编辑器，并且可以在 WYSIWYG / SOURCE 之间切换。当前还加入了 Visual Studio 经典配色的代码高亮、KaTeX 行内 / 块级公式、从图标池为文件 / 文件夹指定自定义图标、任意系统字体 / 代码字体 / 全局 Markdown 字号 / 代码 Tab 长度设置，以及 Workspace 导出导入与两种云同步对 Notes 的完整覆盖。
 
@@ -434,7 +434,12 @@ Notes 是继 Tasks 之后的第二个真实功能模块，第一阶段完成基�
 | --- | --- |
 | ![Notes outline](docs/screenshots/notes-outline-business.png) | ![Notes outline Hangar](docs/screenshots/notes-outline-hangar.png) |
 
-- **数据边界**：Notes 是 `<workspace-folder>/notes/` 下的真实 `.md` / `.markdown` 文件与文件夹，不是 JSON 模块文档；不写入 `workspace.json` 的 modules 表。Workspace `.ditto` 导出 / 导入、文件夹云同步与 Git cloud 现在都包含 `notes/` 与 `.ditto/notes.json` 图标元数据。
+| Multimedia / Business | File picker / Business | Context menu / Business |
+| --- | --- | --- |
+| ![Notes multimedia](docs/screenshots/notes-business-dark-multimedia.png) | ![File picker](docs/screenshots/notes-business-dark-file-picker.png) | ![Multimedia context menu](docs/screenshots/notes-business-dark-multimedia-menu.png) |
+
+- **多媒体**：图片按标准 `![alt](files/ref/<id>.<ext>)` 存储；视频按 `ditto-video` fenced block 存储并渲染原生 `<video controls>`；`files/ref` 链接渲染为缩略图 + 类型徽标 + 边框文件卡片。右键图片 / 视频 / 文件卡片可 `DELETE`，空 `ditto-video` fence 在加载时清理。Notes 的图片 / 视频 / 文件三入口都走共享 FilePicker。
+- **数据边界**：Notes 是 `<workspace-folder>/notes/` 下的真实 `.md` / `.markdown` 文件与文件夹，不是 JSON 模块文档；不写入 `workspace.json` 的 modules 表。Workspace `.ditto` ZIP v2、Folder cloud 与 Git cloud 都包含 `notes/` 与 `.ditto/notes.json` 图标元数据。
 - **文件树**：新建笔记 / 文件夹、重命名、删除到系统回收站、拖拽移动到文件夹或根；树宽、折叠状态、展开的文件夹、上次打开文件与编辑器模式写入 localStorage。
 - **编辑器**：Tiptap 3 + `@tiptap/markdown`，支持标题、粗体 / 斜体 / 删除线、行内代码、代码块、引用、有序 / 无序 / 任务列表、链接、表格与分隔线；SOURCE 模式使用 CodeMirror 6，语法高亮只消费主题 token。
 - **代码主题**：代码块由 `CodeBlockLowlight` + lowlight 高亮，使用 Visual Studio 经典 Light / Dark 调色板（关键字、字符串、注释、数字、函数、类型、变量），代码块背景固定为 `#ffffff` / `#1e1e1e`；这是刻意独立于 Ditto 主题的“代码编辑器”表面。
@@ -443,13 +448,42 @@ Notes 是继 Tasks 之后的第二个真实功能模块，第一阶段完成基�
 - **字体 / 字号**：正文字体与代码字体是自由文本输入框，可输入任意已安装字体名；`font-list` 在主进程枚举系统字体并提供 datalist 补全，`THEME` 按钮清空回主题字体。字号 12–24px 缩放全部 Markdown 文本；代码 Tab 长度可选 2 / 4 / 6。设置实时生效并写入 `localStorage` 的 `ditto:notes:editor`。
 - **Wide mode / 大纲**：文档头可切换 Wide mode（正文 780 → 1180px，SOURCE 920 → 1400px，并减少左右留白）；文档头的 outline 按钮按笔记启用 / 关闭 hover 大纲（默认开启，短笔记可关闭）。启用时在 Settings 指定的左/右边缘出现虚线 handle，hover 显示、移出自动隐藏；面板固定 300px 宽、正文 13.5px，内容自适应高度并限制到 `min(60vh, 520px)`（超出滚动），垂直居中，按 `#` / `##` / `###` 等生成章节，点击可在 WYSIWYG / SOURCE 中跳转。大纲左右位置和每个笔记的开关写入 localStorage。
 - **文件位置**：文件 / 文件夹右键 `SHOW IN FOLDER` 通过 `shell.showItemInFolder` 打开系统文件浏览器并选中对应条目。
-- **数据 / 云同步**：Workspace `.ditto` 导出包含 Notes 文件、空文件夹、mtime 与 `.ditto/notes.json`，导入时路径 / 大小 / 图标元数据全部校验；文件夹云同步与 Git cloud 也纳入 Notes。Git 远端只接受 `notes/**/*.md` 与 `notes/.ditto/notes.json`，并受文件数 / 5MB 单文件 / 60MB 总量限制；Git 不跟踪空文件夹，这是 Git 本身的限制。
+- **数据 / 云同步**：Workspace `.ditto` ZIP v2 包含 Notes 文件、空文件夹、mtime 与 `.ditto/notes.json`，导入时路径 / 大小 / 图标元数据全部校验；Folder cloud 与 Git cloud 也纳入 Notes。Git 远端只接受 `notes/**/*.md` 与 `notes/.ditto/notes.json`，并受文件数 / 5MB 单文件 / 60MB 总量限制；Git 不跟踪空文件夹，这是 Git 本身的限制。
 - **文件 / 文件夹图标**：树右键 `SET ICON` 打开图标池选择器；选择结果写入 `notes/.ditto/notes.json`，重命名 / 移动会同步迁移图标键，删除会清理对应条目；无自定义图标时回退到默认文件 / 文件夹图标。
 - **保存**：800ms 防抖自动保存 + `Ctrl+S`；切换文件 / 工作区 / 隐藏窗口前 flush；保存时用 mtime 检测外部修改，冲突时暂停自动保存并提示 `RELOAD FROM DISK` / `OVERWRITE`，文件被外部删除时提示 `RECREATE` / `DISCARD`。
 - **安全**：只接受 `<workspace>/notes` 内的相对路径；拒绝绝对路径、`..`、反斜杠、隐藏项、符号链接和 Windows 保留名；单文件 5MB；写入走临时文件 + rename；删除走系统回收站。
-- **链接**：只允许 http(s)，点击用系统浏览器打开；本地链接、图片、Mermaid 留到后续轮次。
+- **链接**：普通链接只允许 http(s)，点击用系统浏览器打开；`files/ref` 链接打开 Files 文件并渲染卡片；本地链接与 Mermaid 留到后续轮次。
 - **编辑器偏好**：字体 / 字号 / Wide mode / 大纲左右位置 / 当前笔记的 hover 大纲开关是本地 UI 偏好，写入 `localStorage`，不写入 Markdown 文件，也不进入 `.ditto` / Git；正文设置只影响正文，标题保留主题 display face，代码字体作用于代码块、行内代码与 SOURCE。
-- **测试**：`npm run test:module -- notes`（30 条）；`npm run qa:notes` 只渲染 Notes，使用只含 `notes/` 的专用 fixture，不读取 TODO 或其他模块数据；五主题 × 10 surfaces（含图标池 / 编辑器 / 大纲 / Settings / 冲突 Modal），另有 Sci-Fi / Business Light 与 1120×720 截图。
+- **测试**：`npm run test:module -- notes`（36 条）；`npm run qa:notes` 只渲染 Notes，使用只含 `notes/` 的专用 fixture，不读取 TODO 或其他模块数据；五主题 × 13 surfaces（含图标池 / 编辑器 / 大纲 / Settings / 冲突 / FilePicker / 多媒体 / 右键菜单），另有 Sci-Fi / Business Light 与 1120×720 截图。
+
+### Files / 资产库
+
+| Library / Business | Details / Business | Search / Business | Trash / Business |
+| --- | --- | --- | --- |
+| ![Files library](docs/screenshots/business-dark-files-library.png) | ![Files details](docs/screenshots/business-dark-files-details.png) | ![Files search](docs/screenshots/business-dark-files-search.png) | ![Files trash](docs/screenshots/business-dark-files-trash.png) |
+
+Files 是独立的 Workspace 模块，不是 Notes 的附件目录；Notes / Tasks 只保存 `files/ref/<fileId>.<ext>` 引用。当前页面、数据层、typed IPC、缩略图、拖拽与只读渲染协议已落地。
+
+- **页面**：左侧文件夹 rail（`ALL FILES` + 嵌套文件夹）、中间网格 / 列表、右侧详情；上传、新建文件夹、重命名、移动、回收站、打开、另存为、在文件夹中显示、复制引用、引用扫描、F2 / Delete / Esc。
+- **缩略图**：图片 / 视频 / PDF 生成最长边 320px 的预览，存 `<userData>/files-thumbnails/<workspaceId>/<fileId>/<hash>.png`；不进入 Workspace、`.ditto`、Folder cloud 或 Git。失败写入 `<hash>.failed` 避免重试；无缩略图回退类型图标。
+- **拖拽**：OS 拖入文件通过 `webUtils.getPathForFile` + `importPaths` 导入当前文件夹；内部拖拽使用 `application/x-ditto-files`，拖到 rail 行 / 文件夹卡 / 根区域移动。
+- **清单** `<workspace>/files/.ditto/files.json`（schema 2）：文件夹 / 文件 / 回收站；名称、扩展名、MIME、大小、SHA-256、`uploadedAt` 秒级时间。旧 schema 1 读取时由 `createdAt` 派生并写回。
+- **内容寻址**：`files/blobs/<2 hex>/<sha256>`（≤5 MB）与 `files/lfs/<2 hex>/<sha256>`（>5 MB）；同内容只存一份，写入走临时文件 + rename。
+- **稳定引用**：`files/ref/<fileId>.<ext>`；改名、移动、替换内容都不改变链接；绝对路径不会写入用户数据。
+- **删除**：先进入模块回收站（30 天 / 200 条），永久删除后才按引用清理 blob；`refs` 按需扫描 Notes 与模块 JSON 中的引用。
+- **限制**：单文件 2 GB、工作区 50 GB、50,000 条目；`ditto-file://asset/<fileId>` 与 `ditto-thumb://asset/<fileId>` 只用于渲染。
+- **云 / 导出**：Folder cloud 使用增量目录快照；Git cloud 将 Files 纳入同步，>5 MB 对象使用 Git LFS；`.ditto` ZIP v2 包含 `files/` manifest、blobs 与 lfs，并逐个 blob 校验 SHA-256。
+- **测试**：`npm run test:module -- files` 22 条；`npm run qa:module -- files` 五主题 × 4 surfaces，全量 `qa:themes` 含 Files 四屏。
+
+### FilePicker / 文件选择器
+
+FilePicker 是共享组件（`components/FilePicker.vue`），不依赖 Files 页面 store，只通过 `window.ditto.files` 取数；Notes 的图片 / 视频 / 文件三个入口是第一批消费者。
+
+- **过滤器**：标题搜索 + 类型约束（ALL / IMAGES / VIDEOS / PDF / DOCUMENTS / SHEETS / ARCHIVES / AUDIO / CODE / OTHER）。
+- **排序**：标题匹配度 exact 100 / prefix 60 / contains 30，标题权重高于类型；同分按 `uploadedAt` 倒序。
+- **列表**：缩略图 + 文件名 + 类型 + 上传日期；无缩略图回退类型图标。
+- **ImagePicker**：`mode="image"` 固定 IMAGES、移除类型控件并切换为图片网格；视频入口锁定 VIDEOS。
+- **测试**：`tests/files-picker.test.ts` 5 条；Notes QA 含 `file-picker` surface。
 
 ### Workspace / Data
 
@@ -468,6 +502,11 @@ Workspace 是数据访问层的逻辑边界，不是某个具体数据库。每�
   workspace.json
   modules/
     todos.json
+  notes/                  # Notes Markdown tree + .ditto/notes.json
+  files/
+    .ditto/files.json     # schema 2
+    blobs/<2 hex>/<sha256>
+    lfs/<2 hex>/<sha256>
   backups/
 ```
 
@@ -486,9 +525,10 @@ Workspace 是数据访问层的逻辑边界，不是某个具体数据库。每�
 - 每个 Workspace 的模块数据位于 `<workspace-folder>/modules/`；当前 TODO 使用 `modules/todos.json`
 - 模块内部的单文件/文件夹布局由模块适配层决定，App 只负责 Workspace 边界与模块目录
 - `window.ditto.documents` 自动作用于当前 Workspace；切换前会 flush 待写入数据，切换后重载模块
-- 全量导出格式为 `.ditto` JSON bundle，包含 Workspace 名称、模块 schemaVersion、updatedAt 和 data
+- 全量导出现在是 `.ditto` ZIP v2：`bundle.json`（formatVersion 2 元数据）+ `workspace.json` + `modules/` + `notes/`（含空文件夹）+ `files/`（manifest / blobs / lfs）
 - 导出时才记录 Workspace 名称；Workspace 文件夹本身不保存名称
-- 导入先选择 `.ditto` 文件，再选择一个空文件夹；目录名成为新 Workspace 名
+- 导入先选择 `.ditto` 文件（ZIP v2 或旧 JSON v1），再选择一个空文件夹；目录名成为新 Workspace 名
+- ZIP v2 导入会校验 ZIP 路径 / 数量 / 大小、workspace.json、模块 envelope、Notes 路径 / 图标元数据，以及 Files manifest 与每个 blob / LFS 对象的 SHA-256；旧 JSON v1 继续走原有迁移链
 - 导入支持已知的旧模块 schema，通过迁移链升级；未知模块、未来版本、损坏文件或非空目标目录直接失败
 - Settings 的 `MODULE DATA` 支持 TODO 单模块导出为 `.ditto-module`
 - 模块导入会询问 `Merge` 还是 `Replace`：
@@ -502,9 +542,10 @@ Workspace 是数据访问层的逻辑边界，不是某个具体数据库。每�
 - 本地存储通过 `WorkspaceRepository` 接口封装；云端同步通过 `CloudSyncAdapter` 接口接入
 - 当前 Cloud Sync 有 **Folder adapter**（OneDrive / Dropbox 等同步文件夹，手动 Push / Pull）与 **Git cloud**（GitHub / Gitee，外部 Git 目录 + 云端覆盖策略）两种；Folder adapter 只对 `LOCAL` Workspace 开放，Git cloud 使用下方 `GIT CLOUD` 模式
 - 云同步状态包括 Local Only / Clean / Local Ahead / Cloud Ahead / Conflict；Push / Pull 都有原生确认
-- Pull 会先把当前模块目录整体备份到 Workspace 的 `backups/cloud-<timestamp>/`
+- Pull 会先把当前模块 / 笔记与 Files manifest 备份到 Workspace 的 `backups/sync-<timestamp>/`
 - 手动修改 JSON 视为非法操作；格式损坏或结构不合法时应用会报错，不承诺自动修复
 - 当前阶段尚未实现云厂商 API、后台自动同步与冲突自动合并
+- **Folder cloud 增量目录**：云文件夹中的 `ditto-workspace-<id>/` 包含 `snapshot.json` + `workspace.json` + `modules/` + `notes/` + `files/`；push 只复制内容变化的模块 / 笔记和缺失的 Files blob，`snapshot.json` 最后原子写；pull 增量应用并先备份到 `backups/sync-<stamp>/`。旧单文件 `.ditto` 快照仍可读取。
 
 ### Git Cloud Sync / 云端 Workspace
 
@@ -524,14 +565,15 @@ Workspace 现在有两种存储模式：`LOCAL` 与 `GIT CLOUD`。模式保存�
 - **Git 引擎**：系统 Git CLI；HTTPS token 通过环境变量交给 credential helper，不出现在命令行；SSH 使用 Git for Windows / Windows OpenSSH，独立 known_hosts、`BatchMode=yes`、`IdentitiesOnly=yes`。
 - **SSH key**：Generated Ed25519 私钥用 `safeStorage` 加密存 `<userData>/workspaces/git/keys/`，Git 操作时解密到临时文件（Windows 上用 `icacls` 收紧 ACL，否则 OpenSSH 会拒绝）、GIT_SSH_COMMAND 执行后删除。Imported key 只存路径，不复制；带 passphrase 时必须已在 OpenSSH agent 中。首次 SSH 连接必须确认 SHA256 host-key 指纹，之后 `StrictHostKeyChecking=yes`；host key 变化时阻断。
 - **网络代理**：Data & Storage → `NETWORK / PROXY`，机器级保存到 `<userData>/workspaces/git-proxy.json`；支持 HTTP / HTTPS / SOCKS5，不允许代理认证 URL。HTTPS 用 Git `http.proxy` / `https.proxy`；SSH 用 Git for Windows 的 `connect.exe` 作为 `ProxyCommand`；host-key 扫描在代理场景改用一次性 `ssh` 探针 + 临时 known_hosts。
-- **同步范围**：`workspace.json` + `modules/*.json`；排除 `todo-brief.json`、`backups/`、`*.bak`、`*.tmp`。pull 后删除本地 brief，让 Worker 重新生成。
+- **同步范围**：`workspace.json` + `modules/*.json` + `notes/**` + `files/**`；排除 `todo-brief.json`、`backups/`、`*.bak`、`*.tmp`、`files/tmp/`。pull 后删除本地 brief，让 Worker 重新生成。
+- **Git LFS**：`files/lfs/**` 中 >5 MB 的对象通过 LFS clean filter 写成 pointer；`installLfs` 写 `$GIT_DIR/info/attributes`（`filter=lfs diff=lfs merge=lfs -text`）与 `filter.lfs.*`，push 前 `git lfs push --all origin`，pull / adopt / reconnect 先 `git lfs fetch origin <branch>` 再 reset。没有 LFS 对象时不强制安装；缺少 git-lfs 时返回 `GIT_LFS_MISSING`。
 - **自动同步**：只同步当前 Workspace；启动、切换到 cloud Workspace、窗口聚焦、系统 resume、手动 `SYNC NOW`、默认 5 分钟（1–60）间隔；非当前 cloud Workspace 在切过去时同步。
 - **同步策略（v1）**：远端无变化 + 本地有改动 → commit + push；远端有变化 + 本地无改动 → 校验后 reset + reload；双方都改 → 云端整份覆盖，本地先备份到 `backups/sync-<stamp>/`，不推送；push 被拒时重新 fetch 并按双方都改处理。远端分支丢失 / 为空时报错，不静默重推。
-- **远端校验**：pull 前只接受普通文件形式的 `workspace.json` 与 `modules/<key>.json`，拒绝 symlink / submodule / executable / 未知根文件 / `todo-brief.json`，限制大小并校验 Workspace id、manifest schema、已知 module schema；任何失败都不动本地数据。
+- **远端校验**：pull 前只接受普通文件形式的 `workspace.json`、`modules/<key>.json`、Notes 文件、`files/.ditto/files.json`、`files/blobs/<2>/<sha256>` 与 `files/lfs/<2>/<sha256>`，拒绝 symlink / submodule / executable / 未知文件 / `todo-brief.json`。Files manifest 必须可 sanitize 且每个记录有对应 blob；LFS pointer 的 `oid sha256` / `size` 必须匹配 manifest，原文件 >5 MB；普通 blob ≤5 MB 且 size 匹配；任何失败都不动本地数据。
 - **崩溃恢复**：reset 前写 journal；启动或下一次同步先完成未完成的 pull；远端对象不可用时回退到 `backups/sync-*`。
 - **安全**：只接受 GitHub / Gitee 的 HTTPS 与 SSH URL，拒绝 userinfo / HTTP / 自建 host / 非 `git` SSH 用户；HTTPS token 与 generated SSH private key 加密存储，不返回 renderer、不进日志、Workspace、备份或 `.ditto` 导出；同一仓库不能绑定两个 Workspace；disconnect 不删远端 deploy key。
 - **当前边界**：不做任务级 JSON merge、云端删除、自建 Git 托管、非当前 Workspace 的后台同步；Gitee 部署公钥只读，SSH push 只能账号 key；代理暂不支持认证；Git 未安装 / token 失效 / SSH key 被移除 / 仓库被重写时停留在可恢复错误状态。
-- **验证**：`npm test` 共 275 条，Notes 由 `test:module -- notes` 覆盖 30 条，并含 Git cloud 的 Notes 同步测试；含 Provider / AuthOption、HTTPS / SSH URL、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH ProxyCommand、代理 URL 校验、同步状态机、远端校验、备份、journal、adopt / reconnect；`qa:themes` 覆盖 20 个 surface（含 HTTPS / SSH Modal、生成 key、NETWORK / PROXY），Notes 由 `qa:notes` 单独覆盖 10 个 surface。
+- **验证**：`npm run typecheck`；定向测试 `git-lfs` 6 条、`folder-cloud` 2 条、`workspace-archive` 2 条、`git-sync` 21 条；Notes 36 条、Files 22 条。按本轮要求未重跑全量 `npm test` / `qa:themes`。
 
 ### AI 工具层 / AI Console
 
@@ -620,15 +662,18 @@ npm run qa:flows    # 行为回归：Modal / 完成态 / 筛选 / 拖拽 / Proje
 
 三层验证都不引入运行时依赖：
 
-- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。共 275 条单测，覆盖 Tasks 的 `model`、完成历史、健康度、tag、回收站、窗口状态、热力图、Focus / Kanban、周期任务、Gantt、FLOW、Calendar、迁移链、链接、AI provider、Today Brief、Worker、图标、搜索、批量选择、模块 Merge，以及 Git cloud 的 HTTPS / SSH URL、Provider / AuthOption、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH command builder / 错误分类、代理 URL / 存储 / ProxyCommand、pull / push 状态机、远端校验、备份、journal、adopt / reconnect。Notes 另有 30 条，覆盖路径 / 文件名校验、树排序、移动守卫、损坏输入、mtime 冲突、缺失文件、BOM、回收站删除、符号链接、图标 ID、图标元数据迁移、字体 / 字号 / Tab 校验、大纲解析、Notes archive 与 Workspace 导出导入；Git cloud 另有一条 Notes 同步测试。
-- `npm run qa:shots`：fixture 重建 `.qa/runtime/`，启动 `out/`，通过 DevTools 协议截取 Dashboard、Tasks 七种模式、搜索 Modal、批量选择、TASK SETTINGS、Settings Appearance / Data（含 NETWORK / PROXY 与下半区）/ System（含下半区）、HTTPS Modal、SSH Modal、生成 key 界面。Notes 由 `qa:notes` 独立截图，不在这个 TODO fixture 中运行。
-- `npm run qa:themes`：主题门禁，五主题 × 20 surfaces（Dashboard + Tasks 七种模式 + 搜索 + 批量 + TASK SETTINGS + Settings 五屏 + HTTPS / SSH Modal + generated key + NETWORK / PROXY）；任一主题有 renderer error 即非 0 退出。`--width` / `--height` 非默认尺寸时文件名带 `-<width>x<height>` 后缀。
-- `npm run qa:notes`：Notes 专用主题门禁，五主题 × 10 surfaces（WYSIWYG / 大纲 / SOURCE / Settings / Context Menu / 图标池 / 应用后图标 / 折叠树 / 新建笔记 / 冲突 Modal）；fixture 只写 `<workspace>/notes/`，不生成 TODO 文档；还会在 SOURCE 模式写入一段临时文本，验证自动保存落盘后 WYSIWYG 重新渲染同一文本，并用外部写入触发 mtime 冲突 Modal；图标流程会从图标池选择图标、保存并校验 `.ditto/notes.json`；Settings 中验证字体 / 字号 / Tab / 大纲左右位置实时生效、`localStorage` 持久化与 RESET；WYSIWYG 还会点击已有公式验证弹层回填、通过工具栏插入行内公式、切换代码块语言并验证 Tab 缩进 / Enter 保留缩进，以及按笔记启停大纲、悬停边缘显示 / 移出隐藏、Wide mode 宽度、大纲左右移动。`npm run qa:notes:shots -- --theme=scifi --mode=light` 可补跑单主题 / 单模式，`--width=1120 --height=720` 用于最小窗口。
+- `npm run test`：`tsc -p tsconfig.test.json` 把纯逻辑模块和 `tests/` 编译到 `.test-build/`，再用 Node 自带的 `node:test` 跑。此前全量 303 条；本轮新增 10 条定向测试，未重跑全量，覆盖 Tasks 的 `model`、完成历史、健康度、tag、回收站、窗口状态、热力图、Focus / Kanban、周期任务、Gantt、FLOW、Calendar、迁移链、链接、AI provider、Today Brief、Worker、图标、搜索、批量选择、模块 Merge，以及 Git cloud 的 HTTPS / SSH URL、Provider / AuthOption、token 加密、generated SSH key 生成/加密/`ssh-keygen` 预检、SSH command builder / 错误分类、代理 URL / 存储 / ProxyCommand、pull / push 状态机、远端校验、备份、journal、adopt / reconnect。Notes 另有 36 条，覆盖路径 / 文件名校验、树排序、移动守卫、损坏输入、mtime 冲突、缺失文件、BOM、回收站删除、符号链接、图标 ID、图标元数据迁移、字体 / 字号 / Tab 校验、大纲解析、Notes archive 与 Workspace 导出导入，以及图片 / 视频 / 文件卡片的解析与序列化；Files 有 22 条；Git cloud 另有一条 Notes 同步测试。
+- `npm run qa:shots`：fixture 重建 `.qa/runtime/`，启动 `out/`，通过 DevTools 协议截取 Dashboard、Tasks 七种模式、搜索 Modal、批量选择、TASK SETTINGS、Settings Appearance / Data（含 NETWORK / PROXY 与下半区）/ System（含下半区）、HTTPS Modal、SSH Modal、生成 key 界面，以及 Files 四屏。Notes 由 `qa:notes` 独立截图，不在这个 TODO fixture 中运行。
+- `npm run qa:themes`：主题门禁，五主题 × 24 surfaces（Dashboard + Tasks 七种模式 + 搜索 + 批量 + TASK SETTINGS + Settings 五屏 + HTTPS / SSH Modal + generated key + NETWORK / PROXY + Files 四屏）；任一主题有 renderer error 即非 0 退出。`--width` / `--height` 非默认尺寸时文件名带 `-<width>x<height>` 后缀。
+- `npm run qa:notes`：Notes 专用主题门禁，五主题 × 13 surfaces（WYSIWYG / 大纲 / SOURCE / Settings / Context Menu / 图标池 / 应用后图标 / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / 右键菜单）；fixture 只写 `<workspace>/notes/`，不生成 TODO 文档；还会在 SOURCE 模式写入一段临时文本，验证自动保存落盘后 WYSIWYG 重新渲染同一文本，并用外部写入触发 mtime 冲突 Modal；图标流程会从图标池选择图标、保存并校验 `.ditto/notes.json`；Settings 中验证字体 / 字号 / Tab / 大纲左右位置实时生效、`localStorage` 持久化与 RESET；WYSIWYG 还会点击已有公式验证弹层回填、通过工具栏插入行内公式、切换代码块语言并验证 Tab 缩进 / Enter 保留缩进，以及按笔记启停大纲、悬停边缘显示 / 移出隐藏、Wide mode 宽度、大纲左右移动。`npm run qa:notes:shots -- --theme=scifi --mode=light` 可补跑单主题 / 单模式，`--width=1120 --height=720` 用于最小窗口。
 - `npm run qa:flows`：同一套 launcher 驱动真实界面做行为回归，覆盖单测够不到的流程——Project Modal / 任务链接 / 回收站 / 批量 / tag / Collection / 搜索 / FLOW 恢复 / TaskGroup / Calendar reminder 等；当前共 100 条检查，失败会存 `devlog/screenshots/qa-flows-failure.png` 并非 0 退出。
 - 按模块限定的验证（推荐给单模块会话，避免跑到其他模块）：
-  - `npm run test:module -- notes`：只跑 Notes 的 4 个测试文件（30 条）
-  - `npm run qa:shots -- --theme=business --module=tasks`：只截该模块的表面；`--module` 支持 `dashboard` / `tasks` / `settings` 及逗号组合
+  - `npm run test:module -- notes`：只跑 Notes 的 5 个测试文件（36 条）
+  - `npm run test:module -- files`：只跑 Files 的 3 个测试文件（22 条）
+  - 数据 / 同步定向：`git-lfs` 6 条、`folder-cloud` 2 条、`workspace-archive` 2 条、`git-sync` 21 条；需先 `npm run test:build`，再对 `.test-build/tests/*.test.js` 执行 `node --test`
+  - `npm run qa:shots -- --theme=business --module=tasks`：只截该模块的表面；`--module` 支持 `dashboard` / `tasks` / `settings` / `files` 及逗号组合
   - `npm run qa:module -- tasks`：五主题 × 只该模块，替代全量 `qa:themes`
+  - `npm run qa:module -- files`：五主题 × Files 四屏
   - `npm run qa:notes`：Notes 使用自己的 fixture 与 `notes` 截图组，避免读写 TODO 或其他模块数据
 
 ```bash
@@ -640,11 +685,12 @@ npm run qa:shots -- --theme=retro-futurism --mode=light
 npm run qa:shots -- --theme=retro-futurism --width=1120 --height=720
 npm run qa:shots -- --theme=business --module=tasks   # Tasks only
 npm run qa:notes                      # Notes / 五主题
+npm run qa:module -- files             # Files / 五主题
 npm run qa:notes -- --width=1120 --height=720
 npm run qa:notes:shots -- --theme=scifi --mode=light  # Notes / 单主题
 ```
 
-模块范围注册在 `scripts/qa/capture.mjs` 的 `MODULE_GROUPS`；未知模块名会直接报错退出，不会静默跳过。新增模块时把 capture 段包进 `if (include('<module>'))` 并登记到该列表。Notes 是例外：它有自己的 `scripts/qa/notes.mjs` / `notes-matrix.mjs` 与 notes-only fixture，避免为了截图而读取 TODO 数据。全量 `npm test` / `npm run qa:themes` 只在改动共享层（`src/shared/*`、`src/main/tools/*`、`preload`、`stores`）或被明确要求时运行。
+模块范围注册在 `scripts/qa/capture.mjs` 的 `MODULE_GROUPS`（dashboard / tasks / settings / files）；未知模块名会直接报错退出，不会静默跳过。新增模块时把 capture 段包进 `if (include('<module>'))` 并登记到该列表。Notes 是例外：它有自己的 `scripts/qa/notes.mjs` / `notes-matrix.mjs` 与 notes-only fixture，避免为了截图而读取 TODO 数据。全量 `npm test` / `npm run qa:themes` 只在改动共享层（`src/shared/*`、`src/main/tools/*`、`preload`、`stores`）或被明确要求时运行。
 
 多显示器环境下，可以设置 `DITTO_QA_DISPLAY_INDEX=1`（或 `2`）让 QA 窗口落在副屏，并使用 `showInactive` 启动，避免遮挡或抢走主屏焦点；不设置时行为不变。
 

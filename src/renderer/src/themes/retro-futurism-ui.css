@@ -1442,3 +1442,91 @@
   background: color-mix(in srgb, var(--rtf-red) 10%, transparent);
   color: var(--rtf-red);
 }
+
+/* Files module ------------------------------------------------------------ */
+
+:root[data-theme='retro-futurism'] .files-brand__mark { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-ink); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-brand h1 { font-weight: 400; letter-spacing: -0.03em; }
+:root[data-theme='retro-futurism'] .files-action,
+:root[data-theme='retro-futurism'] .files-icon-button,
+:root[data-theme='retro-futurism'] .files-button { border: 1px solid var(--rtf-ink); border-radius: 0; background: transparent; color: var(--rtf-ink); font-family: var(--font-mono); }
+:root[data-theme='retro-futurism'] .files-action:hover,
+:root[data-theme='retro-futurism'] .files-icon-button:hover,
+:root[data-theme='retro-futurism'] .files-button:hover { background: var(--rtf-ink); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-action.is-primary,
+:root[data-theme='retro-futurism'] .files-button.is-primary { border-color: var(--rtf-red); background: var(--rtf-red); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-rail,
+:root[data-theme='retro-futurism'] .files-main,
+:root[data-theme='retro-futurism'] .files-details { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper); box-shadow: none; }
+:root[data-theme='retro-futurism'] .files-panel-head,
+:root[data-theme='retro-futurism'] .files-main__head { border-bottom: 1px solid var(--rtf-ink); background: var(--rtf-ink); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-panel-head span:last-child,
+:root[data-theme='retro-futurism'] .files-main__kicker,
+:root[data-theme='retro-futurism'] .files-main__meta { color: color-mix(in srgb, var(--rtf-paper-hi) 58%, transparent); }
+:root[data-theme='retro-futurism'] .files-main__identity h2 { color: var(--rtf-paper-hi); font-weight: 400; }
+:root[data-theme='retro-futurism'] .files-rail__foot { border-top: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-rail-row { border-radius: 0; }
+:root[data-theme='retro-futurism'] .files-rail-row:hover { background: color-mix(in srgb, var(--rtf-ink) 7%, transparent); color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-rail-row.is-active { background: var(--rtf-ink); box-shadow: inset 3px 0 0 var(--rtf-red); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-breadcrumb { border-radius: 0; color: var(--rtf-ink-soft); }
+:root[data-theme='retro-futurism'] .files-breadcrumb.is-current { color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-search,
+:root[data-theme='retro-futurism'] .files-view-toggle { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-search input { color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-view-toggle button { border-right: 1px solid var(--rtf-ink); background: transparent; color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-view-toggle button.is-active { background: var(--rtf-red); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .file-card { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper); }
+:root[data-theme='retro-futurism'] .file-card:hover { background: color-mix(in srgb, var(--rtf-ink) 7%, transparent); }
+:root[data-theme='retro-futurism'] .file-card.is-selected { background: var(--rtf-ink); box-shadow: inset 3px 0 0 var(--rtf-red); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .file-card__icon { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .file-card__glyph { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .file-card__copy strong { color: inherit; }
+:root[data-theme='retro-futurism'] .files-details__icon { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .files-meta > div { border-bottom: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-meta dd { color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-move select,
+:root[data-theme='retro-futurism'] .files-field__input { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-refs li { border: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-details__summary code { border: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-modal { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); box-shadow: 7px 7px 0 rgb(var(--rtf-ink-rgb) / 24%); }
+:root[data-theme='retro-futurism'] .files-modal__head { border-bottom: 1px solid var(--rtf-ink); background: var(--rtf-ink); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-modal__title { color: var(--rtf-paper-hi); font-weight: 400; }
+:root[data-theme='retro-futurism'] .files-modal__kicker { color: color-mix(in srgb, var(--rtf-paper-hi) 58%, transparent); }
+:root[data-theme='retro-futurism'] .files-modal__close { border-radius: 0; color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-modal__message { color: var(--rtf-ink-soft); }
+:root[data-theme='retro-futurism'] .files-trash-row { border: 1px solid var(--rtf-ink); border-radius: 0; }
+:root[data-theme='retro-futurism'] .files-trash-row__icon { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .files-trash-row__actions button { border: 1px solid var(--rtf-ink); border-radius: 0; background: transparent; color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-button.is-danger,
+:root[data-theme='retro-futurism'] .files-trash-row__actions button.is-danger { color: var(--rtf-red); }
+
+:root[data-theme='retro-futurism'] .file-card__icon.has-preview { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-lo); }
+:root[data-theme='retro-futurism'] .files-details__preview { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-lo); }
+:root[data-theme='retro-futurism'] .files-picker { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); box-shadow: 7px 7px 0 rgb(var(--rtf-ink-rgb) / 24%); }
+:root[data-theme='retro-futurism'] .files-picker__head { border-bottom: 1px solid var(--rtf-ink); background: var(--rtf-ink); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-picker__head h2 { color: var(--rtf-paper-hi); font-weight: 400; }
+:root[data-theme='retro-futurism'] .files-picker__kicker { color: color-mix(in srgb, var(--rtf-paper-hi) 58%, transparent); }
+:root[data-theme='retro-futurism'] .files-picker__close { border-radius: 0; color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-picker__filters { border-bottom: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-picker__search,
+:root[data-theme='retro-futurism'] .files-picker__type select { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-picker__row,
+:root[data-theme='retro-futurism'] .files-picker__image { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper); }
+:root[data-theme='retro-futurism'] .files-picker__row:hover,
+:root[data-theme='retro-futurism'] .files-picker__image:hover { background: color-mix(in srgb, var(--rtf-ink) 7%, transparent); }
+:root[data-theme='retro-futurism'] .files-picker__row.is-selected,
+:root[data-theme='retro-futurism'] .files-picker__image.is-selected { background: var(--rtf-ink); box-shadow: inset 3px 0 0 var(--rtf-red); color: var(--rtf-paper-hi); }
+:root[data-theme='retro-futurism'] .files-picker__thumb,
+:root[data-theme='retro-futurism'] .files-picker__image-frame { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-lo); color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .files-picker__foot { border-top: 1px solid var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-picker__button { border: 1px solid var(--rtf-ink); border-radius: 0; background: transparent; color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .files-picker__button.is-primary { border-color: var(--rtf-red); background: var(--rtf-red); color: var(--rtf-paper-hi); }
+
+/* Notes multimedia -------------------------------------------------------- */
+:root[data-theme='retro-futurism'] .notes-file-image,
+:root[data-theme='retro-futurism'] .notes-file-video { border: 1px solid var(--rtf-ink); border-radius: 0; }
+:root[data-theme='retro-futurism'] .notes-file-link { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper); color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .notes-prose a.notes-file-link { color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .notes-file-link:hover { background: color-mix(in srgb, var(--rtf-ink) 7%, transparent); color: var(--rtf-ink); }
+:root[data-theme='retro-futurism'] .notes-file-link::before { border: 1px solid var(--rtf-ink); border-radius: 0; background-color: var(--rtf-paper-lo); }
+:root[data-theme='retro-futurism'] .notes-file-link::after { color: var(--rtf-red); }

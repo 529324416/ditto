@@ -49,9 +49,10 @@ Keep a module session inside its own surface and test files:
 
 | Goal | Command |
 | --- | --- |
-| Unit tests for one module | `npm run test:module -- tasks` / `-- notes` |
+| Unit tests for one module | `npm run test:module -- tasks` / `-- notes` / `-- files` |
 | One-theme screenshots for one module | `npm run qa:shots -- --theme=business --module=tasks` |
 | Every active theme, one module | `npm run qa:module -- tasks` |
+| Files, every active theme | `npm run qa:module -- files` |
 | Notes, every active theme | `npm run qa:notes` |
 | Notes, one theme / mode / size | `npm run qa:notes:shots -- --theme=scifi --mode=light` |
 
@@ -60,12 +61,12 @@ Rules:
 - Do not run `npm test` or `npm run qa:themes` just because you changed one
   module. They execute and capture every other module (the TODO feature alone
   owns 15 test files, and the theme matrix renders Dashboard + seven Tasks
-  modes + Settings for each theme).
+  modes + Files four surfaces + Settings for each theme).
 - The full gate is required only when the change touches shared layers or the
   data contracts, or when the user asks for it. A full UI run still needs the
   user's explicit permission and must run on display index `1`.
 - `scripts/qa/capture.mjs` registers module groups in `MODULE_GROUPS`
-  (`dashboard`, `tasks`, `settings`). A new module adds its capture block under
+  (`dashboard`, `tasks`, `settings`, `files`). A new module adds its capture block under
   `if (include('<module>')) { ... }`, lists the group there, and documents the
   command in `README.md`. An unknown group is a hard error, never a silent
   no-op.
@@ -73,7 +74,9 @@ Rules:
   `notes-matrix.mjs` and a notes-only fixture that does not seed TODO data.
   Keep Notes out of the shared TODO fixture; use `npm run qa:notes` for its
   theme gate and document any new Notes surface in `README.md` /
-  `docs/THEME-DESIGN.md`.
+  `docs/THEME-DESIGN.md`. The Notes fixture also seeds a minimal Files library
+  (including a tiny WebM) for the `file-picker` and `multimedia` surfaces; do
+  not add Files data to the shared TODO fixture just for Notes.
 - A module without a capture group can still run unit tests with
   `npm run test:module -- <module>` (files are matched by name); add the capture
   group when its UI lands.

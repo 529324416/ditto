@@ -463,6 +463,8 @@ function errorTitle(code: GitSyncErrorCode): string {
       return 'SSH HOST KEY'
     case 'GIT_MISSING':
       return 'GIT NOT FOUND'
+    case 'GIT_LFS_MISSING':
+      return 'GIT LFS REQUIRED'
     case 'REPO_NOT_EMPTY':
       return 'REPOSITORY NOT EMPTY'
     case 'REPO_EMPTY':

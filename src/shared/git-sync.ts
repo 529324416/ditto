@@ -24,9 +24,13 @@ export const GIT_SYNC_MAX_MODULE_COUNT = 64
 export const GIT_SYNC_MAX_NOTES_FILES = 5000
 export const GIT_SYNC_MAX_REMOTE_FILE_BYTES = 5 * 1024 * 1024
 export const GIT_SYNC_MAX_REMOTE_TOTAL_BYTES = 60 * 1024 * 1024
+export const GIT_SYNC_MAX_FILES_ENTRIES = 50_000
+export const GIT_SYNC_MAX_FILES_NORMAL_TOTAL_BYTES = 2 * 1024 * 1024 * 1024
+export const GIT_SYNC_MAX_LFS_POINTER_BYTES = 1024
 export const GIT_SYNC_SYNC_PATH_ROOT = 'workspace.json'
 export const GIT_SYNC_SYNC_PATH_MODULES = 'modules'
 export const GIT_SYNC_SYNC_PATH_NOTES = 'notes'
+export const GIT_SYNC_SYNC_PATH_FILES = 'files'
 export const GIT_SYNC_EXCLUDED_MODULE_KEYS = ['todo-brief'] as const
 
 export type GitSyncPhase =
@@ -50,6 +54,7 @@ export type GitSyncErrorCode =
   | 'WORKSPACE_MISMATCH'
   | 'WORKSPACE_NOT_FOUND'
   | 'GIT_MISSING'
+  | 'GIT_LFS_MISSING'
   | 'GIT_FAILED'
   | 'TOKEN_UNAVAILABLE'
   | 'SSH_KEY_MISSING'
@@ -70,6 +75,7 @@ const GIT_SYNC_ERROR_CODES: ReadonlySet<string> = new Set<GitSyncErrorCode>([
   'WORKSPACE_MISMATCH',
   'WORKSPACE_NOT_FOUND',
   'GIT_MISSING',
+  'GIT_LFS_MISSING',
   'GIT_FAILED',
   'TOKEN_UNAVAILABLE',
   'SSH_KEY_MISSING',

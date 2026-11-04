@@ -49,9 +49,9 @@ export const MODULE_DEFINITIONS: readonly ModuleDefinition[] = [
   {
     id: 'files',
     name: 'Files',
-    nameZh: '最近文件',
-    description: '快速回到最近打开或收藏的文件，减少在目录里迷路的时间。',
-    tags: ['LOCAL', 'INDEX']
+    nameZh: '资产库',
+    description: '工作区内的文件与资产库：图片、文档、音视频与压缩包统一存放、搜索和引用。',
+    tags: ['ASSETS', 'LIBRARY']
   },
   {
     id: 'system',

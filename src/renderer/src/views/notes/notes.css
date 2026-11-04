@@ -1,4 +1,89 @@
-/* Notes module surface — semantic tokens only, theme overrides live in themes/*-ui.css. */
+/* Notes multimedia ---------------------------------------------------------- */
+
+.notes-file-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 14px auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  object-fit: contain;
+}
+
+.notes-file-video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 320px;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: #000;
+  object-fit: contain;
+}
+
+.notes-file-video.is-invalid {
+  display: none;
+}
+
+.notes-file-link {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 5px 9px 5px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.notes-prose a.notes-file-link,
+.notes-prose a.notes-file-link:hover {
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.notes-file-link:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-file-link::before {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background-color: var(--surface-raised);
+  background-image:
+    var(--notes-file-thumb),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888888' stroke-width='1.5'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 2v6h6'/%3E%3C/svg%3E");
+  background-position: center, center;
+  background-repeat: no-repeat;
+  background-size: cover, 18px 18px;
+  content: '';
+}
+
+.notes-file-link::after {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  content: attr(data-file-ext);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
 
 .notes-view {
   --notes-editor-font: var(--font-body);

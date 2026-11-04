@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
@@ -18,22 +18,33 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  Image as ImageIcon,
   Italic,
   Link2,
   List,
   ListChecks,
   ListOrdered,
   Minus,
+  Paperclip,
   Quote,
   Redo2,
   Sigma,
   SquareFunction,
   Strikethrough,
   Table2,
+  Trash2,
   Undo2,
+  Video,
   X
 } from '@lucide/vue'
 import { sanitizeExternalUrl } from '@shared/links'
+import { filesRefPath, parseFilesRefPath, type FilesEntry } from '@shared/files'
+import type { FilesPickerType } from '@renderer/features/files/picker'
+import FilePicker from '@renderer/components/FilePicker.vue'
+import { FileImage } from './extensions/FileImage'
+import { FileVideo } from './extensions/FileVideo'
+import { FilesLink } from './extensions/FilesLink'
+import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 
 const props = defineProps<{ modelValue: string; tabSize: number }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -42,7 +53,7 @@ const lowlight = createLowlight(common)
 
 type MathMode = 'inline' | 'block'
 
-const lastEmitted = ref(props.modelValue)
+const lastEmitted = ref(stripEmptyVideoBlocks(props.modelValue))
 const linkOpen = ref(false)
 const linkValue = ref('')
 const linkError = ref<string | null>(null)
@@ -53,22 +64,60 @@ const mathValue = ref('')
 const mathError = ref<string | null>(null)
 const mathPos = ref<number | null>(null)
 const mathInput = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
+type PickerPurpose = 'file' | 'image' | 'video'
+const picker = reactive<{
+  open: boolean
+  purpose: PickerPurpose
+  mode: 'file' | 'image'
+  type: FilesPickerType
+}>({
+  open: false,
+  purpose: 'file',
+  mode: 'file',
+  type: 'all'
+})
+
+type MediaKind = 'image' | 'video' | 'file'
+const mediaMenu = reactive<{
+  open: boolean
+  x: number
+  y: number
+  label: string
+  kind: MediaKind
+  pos: number
+  size: number
+  from: number
+  to: number
+}>({
+  open: false,
+  x: 0,
+  y: 0,
+  label: '',
+  kind: 'image',
+  pos: 0,
+  size: 0,
+  from: 0,
+  to: 0
+})
 
 const editor = useEditor({
-  content: props.modelValue,
+  content: stripEmptyVideoBlocks(props.modelValue),
   contentType: 'markdown',
   extensions: [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
       codeBlock: false,
-      link: {
-        openOnClick: false,
-        autolink: true,
-        linkOnPaste: true,
-        markdownLinks: true,
-        HTMLAttributes: { rel: 'noopener noreferrer nofollow' },
-        isAllowedUri: (url, ctx) => /^https?:\/\//i.test(url) && ctx.defaultValidate(url)
-      }
+      link: false
+    }),
+    FilesLink.configure({
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+      markdownLinks: true,
+      HTMLAttributes: { rel: 'noopener noreferrer nofollow' },
+      isAllowedUri: (url, ctx) =>
+        (/^https?:\/\//i.test(url) || url.startsWith('files/ref/')) &&
+        (url.startsWith('files/ref/') || ctx.defaultValidate(url))
     }),
     CodeBlockLowlight.configure({
       lowlight,
@@ -91,7 +140,10 @@ const editor = useEditor({
       blockOptions: {
         onClick: (node, pos) => openMath('block', node, pos)
       }
-    })
+    }),
+    FileImage,
+    FileVideo,
+    FilesLink
   ],
   editorProps: {
     attributes: {
@@ -105,6 +157,12 @@ const editor = useEditor({
       const href = anchor.getAttribute('href') ?? ''
       if (!href) return false
       event.preventDefault()
+      const fileId = parseFilesRefPath(href)
+      if (fileId) {
+        void window.ditto?.files?.open(fileId)
+        return true
+      }
+      if (!/^https?:\/\//i.test(href)) return false
       void window.ditto?.shell.openExternal(href)
       return true
     },
@@ -131,6 +189,10 @@ const editor = useEditor({
       view.dispatch(view.state.tr.insertText(`\n${indent}`).scrollIntoView())
       return true
     }
+  },
+  onCreate: () => {
+    const cleaned = stripEmptyVideoBlocks(props.modelValue)
+    if (cleaned !== props.modelValue) emit('update:modelValue', cleaned)
   },
   onUpdate: ({ editor: instance }) => {
     const markdown = instance.getMarkdown()
@@ -254,6 +316,106 @@ function removeLink(): void {
   closeLink()
 }
 
+function openPicker(purpose: PickerPurpose): void {
+  picker.open = true
+  picker.purpose = purpose
+  picker.mode = purpose === 'image' ? 'image' : 'file'
+  picker.type = purpose === 'video' ? 'video' : 'all'
+}
+
+function insertPicked(entry: FilesEntry): void {
+  const instance = editor.value
+  if (!instance) return
+  const src = filesRefPath(entry)
+  if (picker.purpose === 'image') {
+    instance
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'fileImage',
+        attrs: { src, alt: entry.name, title: null }
+      })
+      .run()
+  } else if (picker.purpose === 'video') {
+    instance
+      .chain()
+      .focus()
+      .insertContent({ type: 'fileVideo', attrs: { src, title: null } })
+      .run()
+  } else {
+    instance
+      .chain()
+      .focus()
+      .insertContent({
+        type: 'text',
+        text: entry.name,
+        marks: [{ type: 'link', attrs: { href: src } }]
+      })
+      .run()
+  }
+  picker.open = false
+}
+
+function onEditorContextMenu(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  const media = target.closest<HTMLElement>(
+    'video.notes-file-video, img.notes-file-image, a.notes-file-link'
+  )
+  if (!media) return
+  const instance = editor.value
+  if (!instance) return
+  const view = instance.view
+  event.preventDefault()
+  if (media.matches('a.notes-file-link')) {
+    const from = view.posAtDOM(media, 0)
+    let to = view.posAtDOM(media, media.childNodes.length)
+    if (to <= from) to = from + (media.textContent?.length ?? 0)
+    if (to <= from) return
+    mediaMenu.kind = 'file'
+    mediaMenu.from = from
+    mediaMenu.to = to
+    mediaMenu.label = media.textContent?.trim() || 'FILE'
+  } else {
+    let pos = view.posAtDOM(media, 0)
+    let node = view.state.doc.nodeAt(pos)
+    if (!node || (node.type.name !== 'fileImage' && node.type.name !== 'fileVideo')) {
+      pos = Math.max(0, pos - 1)
+      node = view.state.doc.nodeAt(pos)
+    }
+    if (!node || (node.type.name !== 'fileImage' && node.type.name !== 'fileVideo')) return
+    mediaMenu.kind = node.type.name === 'fileVideo' ? 'video' : 'image'
+    mediaMenu.pos = pos
+    mediaMenu.size = node.nodeSize
+    mediaMenu.label =
+      node.type.name === 'fileVideo'
+        ? 'VIDEO'
+        : String(node.attrs.alt || 'IMAGE')
+  }
+  mediaMenu.x = Math.min(event.clientX, Math.max(8, window.innerWidth - 240))
+  mediaMenu.y = Math.min(event.clientY, Math.max(8, window.innerHeight - 120))
+  mediaMenu.open = true
+}
+
+function deleteMedia(): void {
+  const instance = editor.value
+  if (!instance) return
+  if (mediaMenu.kind === 'file') {
+    if (mediaMenu.to > mediaMenu.from) {
+      instance.view.dispatch(instance.state.tr.delete(mediaMenu.from, mediaMenu.to))
+    }
+  } else {
+    const node = instance.state.doc.nodeAt(mediaMenu.pos)
+    if (node && (node.type.name === 'fileImage' || node.type.name === 'fileVideo')) {
+      instance.view.dispatch(
+        instance.state.tr.delete(mediaMenu.pos, mediaMenu.pos + node.nodeSize)
+      )
+    }
+  }
+  instance.view.focus()
+  mediaMenu.open = false
+}
+
 function insertTable(): void {
   const instance = editor.value
   if (!instance) return
@@ -339,19 +501,21 @@ watch(
   (value) => {
     const instance = editor.value
     if (!instance) return
-    if (value === lastEmitted.value) return
-    if (value === instance.getMarkdown()) {
-      lastEmitted.value = value
+    const cleaned = stripEmptyVideoBlocks(value)
+    if (cleaned === lastEmitted.value) return
+    if (cleaned === instance.getMarkdown()) {
+      lastEmitted.value = cleaned
       return
     }
-    instance.commands.setContent(value, { contentType: 'markdown', emitUpdate: false })
-    lastEmitted.value = value
+    instance.commands.setContent(cleaned, { contentType: 'markdown', emitUpdate: false })
+    lastEmitted.value = cleaned
+    if (cleaned !== value) emit('update:modelValue', cleaned)
   }
 )
 </script>
 
 <template>
-  <div class="notes-editor">
+  <div class="notes-editor" @contextmenu="onEditorContextMenu">
     <div class="notes-toolbar" role="toolbar" aria-label="Markdown formatting">
       <div class="notes-toolbar__group">
         <select
@@ -412,6 +576,30 @@ watch(
           @click="openLink"
         >
           <Link2 :size="16" :stroke-width="1.8" />
+        </button>
+        <button
+          type="button"
+          class="notes-tool"
+          title="Insert image from Files"
+          @click="openPicker('image')"
+        >
+          <ImageIcon :size="16" :stroke-width="1.8" />
+        </button>
+        <button
+          type="button"
+          class="notes-tool"
+          title="Insert video from Files"
+          @click="openPicker('video')"
+        >
+          <Video :size="16" :stroke-width="1.8" />
+        </button>
+        <button
+          type="button"
+          class="notes-tool"
+          title="Insert file from Files"
+          @click="openPicker('file')"
+        >
+          <Paperclip :size="16" :stroke-width="1.8" />
         </button>
       </div>
 
@@ -647,5 +835,46 @@ watch(
     <div class="notes-editor__scroll">
       <EditorContent class="notes-editor__content" :editor="editor" />
     </div>
+
+    <FilePicker
+      :open="picker.open"
+      :mode="picker.mode"
+      :initial-type="picker.type"
+      :lock-type="picker.purpose === 'video'"
+      :title="
+        picker.purpose === 'image'
+          ? 'Insert an image'
+          : picker.purpose === 'video'
+            ? 'Insert a video'
+            : 'Insert a file'
+      "
+      empty-label="ADD FILES IN THE FILES MODULE FIRST"
+      @select="insertPicked"
+      @close="picker.open = false"
+    />
+
+    <Teleport to="body">
+      <div
+        v-if="mediaMenu.open"
+        class="notes-menu__scrim"
+        @click="mediaMenu.open = false"
+        @contextmenu.prevent
+      />
+      <div
+        v-if="mediaMenu.open"
+        class="notes-menu"
+        :style="{ left: `${mediaMenu.x}px`, top: `${mediaMenu.y}px` }"
+        role="menu"
+        @click.stop
+      >
+        <div class="notes-menu__head">
+          <span>{{ mediaMenu.label }}</span>
+        </div>
+        <button type="button" class="notes-menu__item is-danger" @click="deleteMedia">
+          <Trash2 :size="14" :stroke-width="1.7" />
+          DELETE
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>

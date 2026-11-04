@@ -184,6 +184,13 @@ export async function importWorkspace(): Promise<boolean> {
     return false
   }
 
+  if (picked.archivePath) {
+    return folderTransition(
+      () => window.ditto!.workspace.importArchive(picked.archivePath!),
+      'Workspace imported.'
+    )
+  }
+
   let bundle: WorkspaceBundle
   try {
     bundle = migrateWorkspaceBundle(picked.bundle)

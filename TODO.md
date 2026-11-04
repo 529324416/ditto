@@ -67,26 +67,19 @@
 
 ---
 
+## Files — 资产库（独立模块）
+
+> 数据层 + 页面 + 缩略图 + 拖拽 + FilePicker + Notes 多媒体 + Folder cloud 增量目录 + Git LFS + `.ditto` ZIP v2 已落地：`files/.ditto/files.json`（schema 2，含 `uploadedAt`）+ 内容寻址 blob + typed IPC + `ditto-file`（Range）/ `ditto-thumb` 渲染协议 + 文件夹 rail / 网格 / 详情 / 搜索 / 回收站 / 移动 / 引用扫描；Files 页面五主题已接入全量 `qa:themes`，FilePicker 与 Notes 多媒体已接入 Notes QA。Tasks picker、外部 URL 媒体与配额 UI 待接。
+
+### 10. Files 收尾
+
+- [ ] Git cloud 配额提示（`files/lfs` 对象大小 / 工作区 50 GB 超限 UI）
+- [ ] Files 模块导入 / 合并 / 备份；引用计数与回收站清理 UI
+- [ ] 迁移：扫描已有 Markdown 外链图片 / 附件，确认后导入 Files 并重写为 `files/ref` 引用
+
 ## Notes — 下一阶段（待确认）
 
-> Notes 已完成基础编辑器、Visual Studio 经典代码高亮、代码块 Tab / Enter 缩进与语言切换、KaTeX、文件 / 文件夹图标、任意系统字体 / 代码字体 / Markdown 字号 / Tab 长度、Wide mode、按笔记启停的浮动大纲、系统文件管理器定位，以及 Workspace `.ditto` 导出导入、文件夹云同步与 Git cloud 同步；以下条目按“数据完整性优先、编辑体验随后”的顺序排列，实际轮次由用户确认。
-
-### 10. Notes 资产库 / 附件系统（优先）
-
-目标：Notes 的 Markdown 只引用工作区级资产库，图片和其他附件都不和 `notes/` 混放。资产由应用自动管理，不暴露成通用文件管理器。
-
-- 存储：`<workspace>/assets/notes/<hash 分片>/<sha256>.<ext>`；`notes/` 只保留 Markdown；`.ditto/notes-assets.json` 保存索引 / 缓存，磁盘文件与 Markdown 引用才是真相
-- 内容寻址：同一文件只存一份，天然去重、不可变、共享引用；替换时写入新 hash 并更新引用
-- Markdown 引用：使用标准相对链接，图片为 `![alt](relative-path)`，其他附件为 `[filename](relative-path)`；不使用 Obsidian `![[...]]`，保持外部 Markdown 可读
-- 渲染策略：图片在编辑器内渲染；视频、音频、PDF、表格和其他文件以附件卡片 / 链接插入，点击用系统默认程序打开；只有明确安全的查看器才提供内置预览，不强制把所有类型嵌入正文
-- 导入：剪贴板粘贴、拖拽、文件选择；用 magic bytes 判断真实类型；限制单文件大小和图片像素；SVG 默认拒绝或严格 sanitize；默认剥离 EXIF / GPS；远程图片不自动加载
-- 安全：`ditto-asset://` 自定义协议 + 主进程路径校验 + CSP；不把任意宿主路径暴露给 renderer；临时文件写完原子 rename
-- 生命周期：扫描 Markdown 引用、共享引用计数、未使用资产清理、回收站 / 延迟删除、缺失文件占位与重新链接；存在未保存 draft / 冲突时禁止清理
-- 移动 / 重命名：笔记或文件夹移动时自动重写图片 / 附件相对路径；为后续笔记间本地链接复用同一套 link resolver
-- 同步 / 导出：`.ditto` 导出导入包含资产；文件夹云同步包含 `assets/notes/`；Git cloud 需要明确 LFS 或“大文件只走文件夹云同步”的策略，不能直接塞进现有 60MB 普通 Git 通道
-- 迁移：扫描已有 Markdown 中的外链图片 / 附件，确认后复制到资产库并重写链接，避免继续混在 `notes/` 里
-- 管理 UI：插入图片 / 附件菜单、附件列表、存储占用、清理未使用、在系统文件管理器中显示、替换 / 打开 / 复制路径
-- 测试：去重、共享引用、移动重写、损坏 / 超大文件、SVG、EXIF、缺失恢复、未使用清理、`.ditto` / 文件夹云 / Git roundtrip、五主题与 1120×720
+> Notes 已完成基础编辑器、Visual Studio 经典代码高亮、代码块 Tab / Enter 缩进与语言切换、KaTeX、文件 / 文件夹图标、任意系统字体 / 代码字体 / Markdown 字号 / Tab 长度、Wide mode、按笔记启停的浮动大纲、系统文件管理器定位、Files 多媒体（图片 / 原生视频 / 文件卡片）、Workspace `.ditto` 导出导入、文件夹云同步与 Git cloud 同步；以下条目按“数据完整性优先、编辑体验随后”的顺序排列，实际轮次由用户确认。
 
 ### 11. Notes 数据完整性
 
@@ -108,7 +101,7 @@
 
 ## 后续实现顺序
 
-1. Notes 资产库 / 附件系统
+1. Notes 媒体粘贴 / 拖拽导入 / Git LFS 配额 UI / Folder cloud 并发冲突细化
 2. 每日自动备份
 3. 通知
 4. Dashboard 有限配置框架
@@ -116,12 +109,11 @@
 
 ---
 
-## 需要先确认的设计问题
+## 已确认 / 仍需确认
 
-- 资产库根目录使用 `assets/notes/` 还是隐藏的 `.ditto/assets/`？前者便于备份 / 外部检查，后者对用户更“无感”。
-- 哪些类型允许内置预览，哪些只提供“用系统默认程序打开”？视频 / PDF / 表格的第一版边界需要明确。
-- Git cloud 接 Git LFS，还是明确资产只走文件夹云同步 / `.ditto`？
-- 图片是否默认压缩 / 裁剪 EXIF，是否保留原始文件？动图、SVG、HEIC 的支持边界。
+- 已确认：Files 独立模块；内容寻址 + 清单虚拟树；`files/ref/<fileId>.<ext>`；`.ditto` ZIP v2 + Folder cloud 增量目录；Git LFS 分层；单文件 2 GB / 工作区 50 GB；回收站 30 天 / 200 条。
+- 仍需确认：图片是否默认压缩 / 裁剪 EXIF，是否保留原始文件；动图、SVG、HEIC 的支持边界。
+- 仍需确认：Git LFS 配额不足时是阻止同步并保留本地，还是允许“仅本地资产”；Files 删除时引用占用的确认策略。
 - 未使用资产的清理宽限期、回收站保留时间与跨云删除策略。
 - Dashboard 是只做显示/隐藏，还是允许固定槽位重排？
 - 模式切换保持当前 7 个按钮，还是改成下拉 / 图标菜单？

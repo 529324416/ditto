@@ -74,6 +74,10 @@ export interface GitRemoteInfo {
 
 export interface GitSyncEngine {
   ensureAvailable(): Promise<string>
+  ensureLfs(): Promise<string>
+  installLfs(gitDir: string, worktree: string): Promise<void>
+  lfsFetch(gitDir: string, worktree: string, branch: string, auth?: GitAuth): Promise<void>
+  lfsPushAll(gitDir: string, worktree: string, auth?: GitAuth): Promise<void>
   pathExists(path: string): boolean
   initRepo(gitDir: string, worktree: string): Promise<void>
   moveRepo(from: string, to: string): Promise<void>
@@ -320,6 +324,8 @@ export function friendlyGitError(code: GitSyncErrorCode, stderr = ''): string {
       return 'The remote repository is not empty. Choose an empty repository or reconnect to an existing workspace.'
     case 'GIT_MISSING':
       return 'Git is not installed or not available on PATH.'
+    case 'GIT_LFS_MISSING':
+      return 'Git LFS is required for Files larger than 5 MB. Install Git LFS (git lfs) and try again.'
     default: {
       const detail = firstLine(stderr)
       return detail ? `Git operation failed: ${detail}` : 'Git operation failed.'
@@ -346,6 +352,7 @@ export class GitEngine implements GitSyncEngine {
   private readonly networkTimeoutMs: number
   private resolvedPath: string | null = null
   private resolving: Promise<string> | null = null
+  private lfsVersion: string | null = null
 
   constructor(options: {
     gitPath?: string | null
@@ -370,6 +377,74 @@ export class GitEngine implements GitSyncEngine {
     } finally {
       this.resolving = null
     }
+  }
+
+  async ensureLfs(): Promise<string> {
+    if (this.lfsVersion) return this.lfsVersion
+    const result = await this.run(['lfs', 'version'])
+    const version = result.stdout.trim().split(/\r?\n/)[0] ?? ''
+    if (result.code !== 0 || !/^git-lfs\//i.test(version)) {
+      throw new GitSyncError(
+        'GIT_LFS_MISSING',
+        friendlyGitError('GIT_LFS_MISSING'),
+        result.stderr
+      )
+    }
+    this.lfsVersion = version
+    return version
+  }
+
+  async installLfs(gitDir: string, worktree: string): Promise<void> {
+    await this.ensureLfs()
+    const infoDir = join(gitDir, 'info')
+    mkdirSync(infoDir, { recursive: true })
+    const attributesPath = join(infoDir, 'attributes')
+    const rule = 'files/lfs/** filter=lfs diff=lfs merge=lfs -text'
+    let attributes = ''
+    try {
+      attributes = readFileSync(attributesPath, 'utf8')
+    } catch {
+      // no attributes yet
+    }
+    if (!attributes.split(/\r?\n/).includes(rule)) {
+      writeFileSync(
+        attributesPath,
+        `${attributes.replace(/\s*$/, '')}${attributes.trim() ? '\n' : ''}${rule}\n`,
+        'utf8'
+      )
+    }
+    await this.repoRun(gitDir, worktree, ['config', 'filter.lfs.clean', 'git-lfs clean -- %f'])
+    await this.repoRun(gitDir, worktree, [
+      'config',
+      'filter.lfs.smudge',
+      'git-lfs smudge -- %f'
+    ])
+    await this.repoRun(gitDir, worktree, [
+      'config',
+      'filter.lfs.process',
+      'git-lfs filter-process'
+    ])
+    await this.repoRun(gitDir, worktree, ['config', 'filter.lfs.required', 'true'])
+  }
+
+  async lfsFetch(
+    gitDir: string,
+    worktree: string,
+    branch: string,
+    auth?: GitAuth
+  ): Promise<void> {
+    await this.repoRun(gitDir, worktree, ['lfs', 'fetch', 'origin', branch], {
+      auth,
+      timeoutMs: this.networkTimeoutMs
+    })
+  }
+
+  async lfsPushAll(gitDir: string, worktree: string, auth?: GitAuth): Promise<void> {
+    await this.ensureLfs()
+    await this.repoRun(gitDir, worktree, ['lfs', 'push', '--all', 'origin'], {
+      auth,
+      timeoutMs: this.networkTimeoutMs
+    })
   }
 
   private async resolvePath(): Promise<string> {
@@ -496,7 +571,7 @@ export class GitEngine implements GitSyncEngine {
     mkdirSync(infoDir, { recursive: true })
     writeFileSync(
       join(infoDir, 'exclude'),
-      ['backups/', 'modules/todo-brief.json', 'modules/*.bak', 'modules/*.tmp', 'notes/*.tmp', 'notes/**/*.tmp', ''].join('\n'),
+      ['backups/', 'files/tmp/', 'modules/todo-brief.json', 'modules/*.bak', 'modules/*.tmp', 'notes/*.tmp', 'notes/**/*.tmp', ''].join('\n'),
       'utf8'
     )
   }
@@ -528,7 +603,7 @@ export class GitEngine implements GitSyncEngine {
     const result = await this.repoRun(
       gitDir,
       worktree,
-      ['status', '--porcelain=v1', '--untracked-files=all', '--', 'workspace.json', 'modules', 'notes'],
+      ['status', '--porcelain=v1', '--untracked-files=all', '--', 'workspace.json', 'modules', 'notes', 'files'],
       { timeoutMs: this.localTimeoutMs }
     )
     return result.stdout.trim().length > 0
@@ -537,6 +612,7 @@ export class GitEngine implements GitSyncEngine {
   async stage(gitDir: string, worktree: string): Promise<void> {
     const paths = ['workspace.json', 'modules']
     if (existsSync(join(worktree, 'notes'))) paths.push('notes')
+    if (existsSync(join(worktree, 'files'))) paths.push('files')
     await this.repoRun(gitDir, worktree, ['add', '-A', '--', ...paths])
   }
 
@@ -551,7 +627,8 @@ export class GitEngine implements GitSyncEngine {
         '--',
         'workspace.json',
         'modules',
-        'notes'
+        'notes',
+        'files'
       ],
       { cwd: worktree }
     )
