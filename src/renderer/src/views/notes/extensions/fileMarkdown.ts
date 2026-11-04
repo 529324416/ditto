@@ -5,6 +5,7 @@ import {
   guessFilesMime,
   parseFilesRefPath
 } from '@shared/files'
+import type { DOMOutputSpec } from '@tiptap/pm/model'
 
 export function fileRefId(ref: unknown): string | null {
   return typeof ref === 'string' ? parseFilesRefPath(ref) : null
@@ -41,6 +42,66 @@ const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'])
 
 export function isVideoRef(ref: unknown): boolean {
   return Boolean(fileRefId(ref)) && VIDEO_EXTENSIONS.has(fileRefExt(ref))
+}
+
+/**
+ * Hover action shared by the image / video nodes. The actual opening is handled
+ * by the Notes editor click handler, which reads `data-file-ref` from the
+ * wrapping `.notes-media` node and asks the tool-layer media viewer to open it.
+ */
+export function mediaExpandButtonSpec(): DOMOutputSpec {
+  return [
+    'button',
+    {
+      type: 'button',
+      class: 'notes-media__expand',
+      'data-media-viewer': 'expand',
+      contenteditable: 'false',
+      'aria-label': 'Open in media viewer',
+      title: 'Open in media viewer'
+    },
+    [
+      'svg',
+      {
+        xmlns: 'http://www.w3.org/2000/svg',
+        viewBox: '0 0 24 24',
+        width: '14',
+        height: '14',
+        fill: 'none',
+        stroke: 'currentColor',
+        'stroke-width': '1.8',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        'aria-hidden': 'true'
+      },
+      ['path', { d: 'M15 3h6v6' }],
+      ['path', { d: 'M9 21H3v-6' }],
+      ['path', { d: 'M21 3l-7 7' }],
+      ['path', { d: 'M3 21l7-7' }]
+    ],
+    ['span', { class: 'notes-media__expand-label' }, 'EXPAND']
+  ]
+}
+
+/**
+ * Invisible hit target placed over Chromium's native video fullscreen button.
+ * The native controls live in a closed shadow root, so the only reliable way to
+ * make that icon open the Media Viewer is a transparent sibling above it. The
+ * visible custom EXPAND button stays available at the top-right.
+ */
+export function mediaFullscreenHotspotSpec(): DOMOutputSpec {
+  return [
+    'button',
+    {
+      type: 'button',
+      class: 'notes-media__fullscreen-hotspot',
+      'data-media-viewer': 'expand',
+      contenteditable: 'false',
+      tabindex: '-1',
+      'aria-hidden': 'true',
+      title: 'Open in media viewer'
+    }
+  ]
 }
 
 /**

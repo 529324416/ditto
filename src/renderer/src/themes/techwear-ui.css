@@ -1470,6 +1470,13 @@
   color: var(--text);
 }
 
+/* The contenteditable host is the text column, not a control: the global
+ * :focus-visible neon ring would draw a border around the table / editor. */
+:root[data-theme='techwear'] .notes-prose:focus,
+:root[data-theme='techwear'] .notes-prose:focus-visible {
+  outline: none;
+}
+
 :root[data-theme='techwear'] .notes-prose code,
 :root[data-theme='techwear'] .notes-prose pre {
   border-color: var(--tw-hair);
@@ -1721,3 +1728,31 @@
 :root[data-theme='techwear'] .notes-file-link:hover { background: rgb(255 255 255 / 6%); color: var(--text); }
 :root[data-theme='techwear'] .notes-file-link::before { border: 1px solid var(--tw-hair); border-radius: 2px; background-color: var(--tw-glass-soft); }
 :root[data-theme='techwear'] .notes-file-link::after { color: var(--text-faint); }
+
+/* Media viewer ------------------------------------------------------------ */
+:root[data-theme='techwear'] .media-viewer { border: 1px solid var(--tw-hair-strong); border-radius: 18px 2px 18px 2px; corner-shape: bevel; background: var(--tw-glass-strong); box-shadow: var(--tw-shadow-panel); backdrop-filter: blur(18px); }
+:root[data-theme='techwear'] .media-viewer__head { border-bottom: 1px solid var(--tw-hair); background: var(--tw-paper-strong); }
+:root[data-theme='techwear'] .media-viewer__name { color: var(--text); font-weight: 700; text-transform: uppercase; }
+:root[data-theme='techwear'] .media-viewer__kicker,
+:root[data-theme='techwear'] .media-viewer__meta { color: var(--text-faint); }
+:root[data-theme='techwear'] .media-viewer__tool,
+:root[data-theme='techwear'] .media-viewer__zoom { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass-soft); color: var(--text-soft); }
+:root[data-theme='techwear'] .media-viewer__zoom-button,
+:root[data-theme='techwear'] .media-viewer__zoom-value { border-radius: 0; color: var(--text-soft); }
+:root[data-theme='techwear'] .media-viewer__tool:hover,
+:root[data-theme='techwear'] .media-viewer__zoom-button:hover:not(:disabled),
+:root[data-theme='techwear'] .media-viewer__zoom-value:hover { background: rgb(255 255 255 / 6%); color: var(--text); }
+:root[data-theme='techwear'] .media-viewer__close { border-radius: 2px; color: var(--text-muted); }
+:root[data-theme='techwear'] .media-viewer__foot { border-top: 1px solid var(--tw-hair); background: var(--tw-paper-strong); color: var(--text-faint); }
+:root[data-theme='techwear'] .media-viewer__audio { border: 1px solid var(--tw-hair); border-radius: 12px 2px 12px 2px; corner-shape: bevel; background: var(--tw-glass-soft); color: var(--text-soft); }
+:root[data-theme='techwear'] .media-viewer__audio-mark { border: 1px solid var(--tw-hair); background: var(--tw-glass); color: var(--text-soft); }
+:root[data-theme='techwear'] .media-viewer__button { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass-soft); color: var(--text-soft); }
+:root[data-theme='techwear'] .notes-media__expand { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass); color: var(--text-soft); backdrop-filter: blur(10px); }
+:root[data-theme='techwear'] .notes-media__expand:hover { background: rgb(255 255 255 / 8%); color: var(--text); }
+
+/* Notes slash insert menu -------------------------------------------------- */
+:root[data-theme='techwear'] .notes-slash { border: 1px solid var(--tw-hair-strong); border-radius: 12px 2px 12px 2px; corner-shape: bevel; background: var(--tw-glass-strong); box-shadow: var(--tw-shadow-panel); backdrop-filter: blur(18px); }
+:root[data-theme='techwear'] .notes-slash__search { border-bottom: 1px solid var(--tw-hair); }
+:root[data-theme='techwear'] .notes-slash__item.is-active { background: rgb(255 255 255 / 9%); color: var(--text); }
+:root[data-theme='techwear'] .notes-slash__item:hover { background: rgb(255 255 255 / 6%); }
+:root[data-theme='techwear'] .notes-slash__close { border-top: 1px solid var(--tw-hair); }

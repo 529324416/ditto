@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import AppStatusBar from '@renderer/components/AppStatusBar.vue'
 import AppTitleBar from '@renderer/components/AppTitleBar.vue'
 import CommandPalette from '@renderer/components/CommandPalette.vue'
+import MediaViewer from '@renderer/components/MediaViewer.vue'
 import NoticeMessageBox from '@renderer/components/NoticeMessageBox.vue'
 import ThemeAtmosphere from '@renderer/components/ThemeAtmosphere.vue'
 import { toggleMode } from '@renderer/stores/appearance'
@@ -53,6 +54,7 @@ onBeforeUnmount(() => {
     </main>
     <AppStatusBar />
     <CommandPalette />
+    <MediaViewer />
     <NoticeMessageBox />
   </div>
 </template>

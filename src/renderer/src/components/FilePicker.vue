@@ -43,6 +43,7 @@ const query = ref('')
 const type = ref<FilesPickerType>('all')
 const selectedId = ref<string | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
+const imageGrid = ref<HTMLElement | null>(null)
 const failedPreviews = reactive(new Set<string>())
 
 const visible = computed(() =>
@@ -116,6 +117,70 @@ function close(): void {
   emit('close')
 }
 
+function imageButtons(): HTMLButtonElement[] {
+  return imageGrid.value
+    ? [...imageGrid.value.querySelectorAll<HTMLButtonElement>('.files-picker__image')]
+    : []
+}
+
+function focusImage(id: string): void {
+  void nextTick(() => {
+    imageButtons()
+      .find((button) => button.dataset.entryId === id)
+      ?.focus()
+  })
+}
+
+function selectImage(entry: FilesEntry): void {
+  select(entry)
+  focusImage(entry.id)
+}
+
+function enterImageGrid(): void {
+  if (visible.value.length === 0) return
+  selectImage(selected.value ?? visible.value[0])
+}
+
+function focusSearch(): void {
+  searchInput.value?.focus()
+}
+
+function onImageFocus(entry: FilesEntry): void {
+  selectedId.value = entry.id
+}
+
+function moveImage(delta: number): void {
+  const entries = visible.value
+  if (entries.length === 0) return
+  const current = entries.findIndex((entry) => entry.id === selectedId.value)
+  const index = current >= 0 ? current : 0
+  const next = Math.max(0, Math.min(entries.length - 1, index + delta))
+  const entry = entries[next]
+  if (entry) selectImage(entry)
+}
+
+function moveImageRow(delta: number): void {
+  const buttons = imageButtons()
+  const first = buttons[0]
+  if (!first) return
+  const firstTop = first.offsetTop
+  const columns = Math.max(
+    1,
+    buttons.filter((button) => button.offsetTop === firstTop).length
+  )
+  const current = buttons.find((button) => button.dataset.entryId === selectedId.value) ?? first
+  const index = buttons.indexOf(current)
+  const nextIndex = index + delta * columns
+  if (delta < 0 && nextIndex < 0) {
+    focusSearch()
+    return
+  }
+  const target = buttons[nextIndex]
+  if (!target) return
+  const entry = visible.value.find((item) => item.id === target.dataset.entryId)
+  if (entry) selectImage(entry)
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (!props.open) return
   if (event.key === 'Escape') {
@@ -123,9 +188,38 @@ function onKeydown(event: KeyboardEvent): void {
     close()
     return
   }
+
+  if (props.mode === 'image') {
+    const target = event.target as HTMLElement | null
+    const inSearch =
+      target === searchInput.value || Boolean(target?.closest('.files-picker__search'))
+    if (inSearch && event.key === 'ArrowDown') {
+      if (visible.value.length > 0) {
+        event.preventDefault()
+        enterImageGrid()
+      }
+      return
+    }
+    if (target?.closest('.files-picker__image')) {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        moveImage(event.key === 'ArrowLeft' ? -1 : 1)
+        return
+      }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault()
+        moveImageRow(event.key === 'ArrowUp' ? -1 : 1)
+        return
+      }
+    }
+  }
+
   if (event.key === 'Enter' && selected.value) {
-    event.preventDefault()
-    confirm()
+    const target = event.target as HTMLElement | null
+    if (target?.closest('.files-picker__image, .files-picker__row')) {
+      event.preventDefault()
+      confirm()
+    }
   }
 }
 
@@ -228,13 +322,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </li>
           </ul>
 
-          <div v-else class="files-picker__grid">
+          <div v-else class="files-picker__grid" ref="imageGrid">
             <button
               v-for="entry in visible"
               :key="entry.id"
               type="button"
               class="files-picker__image"
               :class="{ 'is-selected': selectedId === entry.id }"
+              :data-entry-id="entry.id"
+              @focus="onImageFocus(entry)"
               @click="select(entry)"
               @dblclick="confirm(entry)"
             >

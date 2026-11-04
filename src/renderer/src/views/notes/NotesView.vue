@@ -721,6 +721,8 @@ onBeforeUnmount(() => {
               :key="notesState.activePath ?? 'note'"
               :model-value="notesState.draft"
               :tab-size="notesState.editor.tabSize"
+              :show-toolbar="notesState.editor.showToolbar"
+              :slash-menu="notesState.editor.slashMenu"
               @update:model-value="updateDraft"
             />
             <NotesSourceEditor

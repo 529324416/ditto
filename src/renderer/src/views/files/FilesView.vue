@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   Link2,
   List,
+  Maximize2,
   Pencil,
   RefreshCw,
   Search,
@@ -28,6 +29,7 @@ import {
   X
 } from '@lucide/vue'
 import type { FilesEntry, FilesReference } from '@shared/files'
+import { mediaViewerKind } from '@shared/media'
 import {
   filesDateLabel,
   filesIconKind,
@@ -111,6 +113,11 @@ const dropTarget = ref<string | null>(null)
 const selectedPreview = computed(() => {
   const entry = selectedEntry.value
   return entry ? previewUrl(entry) : null
+})
+
+const selectedIsMedia = computed(() => {
+  const entry = selectedEntry.value
+  return Boolean(entry && entry.kind === 'file' && mediaViewerKind(entry.mime, entry.ext))
 })
 
 const ICONS: Record<FilesIconKind, Component> = {
@@ -773,8 +780,20 @@ onBeforeUnmount(() => {
           </dl>
 
           <div class="files-details__actions">
-            <button type="button" class="files-button is-primary" @click="openEntry(selectedEntry)">
-              <ExternalLink :size="13" :stroke-width="1.7" />
+            <button
+              type="button"
+              class="files-button is-primary"
+              :title="
+                selectedEntry.kind === 'folder'
+                  ? 'Open folder'
+                  : selectedIsMedia
+                    ? 'Open in the Ditto media viewer'
+                    : 'Open with the system application'
+              "
+              @click="openEntry(selectedEntry)"
+            >
+              <Maximize2 v-if="selectedIsMedia" :size="13" :stroke-width="1.7" />
+              <ExternalLink v-else :size="13" :stroke-width="1.7" />
               {{ selectedEntry.kind === 'folder' ? 'OPEN FOLDER' : 'OPEN' }}
             </button>
             <button

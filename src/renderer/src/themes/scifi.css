@@ -179,3 +179,10 @@
   border-color: color-mix(in srgb, var(--accent) 84%, var(--text));
   background: color-mix(in srgb, var(--accent) 84%, var(--text));
 }
+
+/* Media viewer: Michroma is too wide for a filename at the shared 20px size. */
+:root[data-theme='scifi'] .media-viewer__name {
+  font-family: var(--font-body);
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}

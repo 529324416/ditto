@@ -135,6 +135,7 @@ Tool layer
   JsonDocumentStore (implemented; todos + todo-health + todo-brief)
   NotesStore (implemented; native notes folder, atomic writes, mtime conflicts)
   IconLibrary (implemented)
+  Media viewer (implemented; renderer tool surface for image / video / audio)
   AI provider (implemented; stateless chat + streaming + provider queue)
   File / Notifier / Timer (later)
         ↓ implemented by
@@ -450,6 +451,12 @@ Files (asset module, page + data layer implemented):
   existing `*-ui.css` files. The renderer state is
   `features/files/{store,model,repository}.ts`; the page is loaded on demand
   through `features/index.ts`
+- open behavior: double-click and the details `OPEN` action both go through
+  `features/files/store.ts#openEntry`. Image / video / audio entries call the
+  tool-layer `openMediaViewer` instead of materializing a temporary file; folders
+  navigate; every other type keeps `window.ditto.files.open` (system
+  application). The details button shows `Maximize2` for media and `ExternalLink`
+  for the rest; the viewer keeps an explicit `OPEN EXTERNALLY` action
 - FilePicker: `components/FilePicker.vue` is a low-coupling shared modal that
   reads through `window.ditto.files` only. `features/files/picker.ts` owns the
   pure filter / ranking:
@@ -459,15 +466,22 @@ Files (asset module, page + data layer implemented):
     above type), then `uploadedAt` descending, then name
   - list: thumbnail + name + type + upload date; `mode="image"` locks the type
     to images, removes the type control and switches to a larger image grid
+  - image keyboard flow: the search input starts focused; ArrowDown selects the
+    current / first image and focuses its grid button; ArrowLeft / ArrowRight
+    move the selection, ArrowUp / ArrowDown move by grid row, ArrowUp on the top
+    row returns focus to the search input, and Enter confirms the focused image.
+    While the search input is focused, Left / Right keep their native caret
+    behavior
   - `styles/file-picker.css` provides the base modal; Hangar / Retro-Futurism /
     Techwear add their FilePicker overrides in the existing `*-ui.css` files
   - first consumer: Notes `INSERT FILE` opens file mode and inserts a
-    `files/ref/<fileId>.<ext>` link; Notes allows that path in the link mark and
-    opens the file through `window.ditto.files.open` on click. Image mode is
+    `files/ref/<fileId>.<ext>` link; Notes allows that path in the link mark.
+    Clicking the card opens image / video / audio in the tool-layer media viewer
+    and keeps `window.ditto.files.open` for other types. Image mode is
     wired to the Notes `IMAGE` toolbar button; video mode locks VIDEOS.
 - status: page, thumbnails, drag-drop, FilePicker, Notes multimedia integration,
-  data layer, IPC and the rendering protocols are implemented and tested
-  (`tests/files.test.ts`, `tests/files-ui.test.ts`,
+  tool-layer media viewer, data layer, IPC and the rendering protocols are
+  implemented and tested (`tests/files.test.ts`, `tests/files-ui.test.ts`,
   `tests/files-picker.test.ts`). Folder cloud uses an incremental directory
   snapshot, Git cloud uses normal blobs / LFS for `files/`, and `.ditto` ZIP v2
   includes Files manifest / blobs / lfs with SHA-256 validation. Tasks picker and
@@ -818,8 +832,8 @@ configuration list.
   `settings-data-proxy`, `settings-data-lower`, `settings-system`,
   `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and
   `git-sync-modal-ssh-key`, plus the Files `files-library`, `files-details`,
-  `files-search` and `files-trash` surfaces; the theme gate covers 24 surfaces
-  per theme.
+  `files-media-viewer`, `files-search` and `files-trash` surfaces; the theme
+  gate covers 25 surfaces per theme.
 
 Adding a theme now means:
 
@@ -2322,8 +2336,8 @@ IPC / renderer state:
   `ditto:notes:wide-mode`, `ditto:notes:outline-side`,
   `ditto:notes:outline-enabled` (per-note map),
   `ditto:notes:expanded`, and
-  `ditto:notes:editor` (body family, code family, font size, tab size). They
-  never enter the Workspace or the Markdown files
+  `ditto:notes:editor` (body family, code family, font size, tab size, toolbar
+  and slash-menu switches). They never enter the Workspace or the Markdown files
 - opening a note flushes the previous draft; switching files/workspaces and
   hiding the window flush pending edits. The store serialises saves through one
   promise chain, debounces edits by 800 ms and keeps `saved / dirty / saving /
@@ -2367,9 +2381,16 @@ Editor:
   `codeBlock.language`, which also updates the Markdown fence
 - math: `@tiptap/extension-mathematics` + KaTeX. It parses `$...$` inline and
   `$$...$$` block math from Markdown, serializes back to the same syntax, and
-  renders through KaTeX node views. The toolbar has inline/block math buttons;
-  a click on a math node opens the math popover (`insertInlineMath` /
-  `updateInlineMath` / `deleteInlineMath` and block equivalents).
+  renders through KaTeX node views. The toolbar has inline/block math buttons
+  that insert an empty formula node and enter the in-place editor; editing an
+  existing formula is also in place. Inline math uses
+  `extensions/EditableInlineMath.ts`: clicking swaps the
+  rendered KaTeX for a small inline input; Enter or blur commits, Esc cancels.
+  Block math uses `extensions/EditableBlockMath.ts`: clicking keeps the block in
+  place and reveals a textarea under the live KaTeX preview; Enter or blur
+  commits, Shift+Enter inserts a newline, Esc cancels, and the inline REMOVE
+  action deletes the node. Slash-menu math items insert an empty node and enter
+  these editors directly instead of opening a popover.
   `katexOptions` uses `throwOnError: false`, `strict: 'ignore'`, `trust: false`.
   The block wrapper is a transparent, borderless centered
   `width: 100%; max-width: 780px` surface with `margin: auto`;
@@ -2384,17 +2405,58 @@ Editor:
   `window.ditto.fonts.list()` (main-process `font-list`; 190 fonts on the QA
   machine) and feeds them to native `<datalist>` suggestions; users can also type
   any family. The store persists
-  `{ bodyFont, codeFont, fontSize, tabSize }` under `ditto:notes:editor`;
-  `NotesView` maps it to `--notes-editor-font`, `--notes-code-font` and
-  `--notes-editor-size`. Body font applies to prose, code font applies to inline
-  code / code blocks / SOURCE, and the single size scales every Markdown text
-  size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the
+  `{ bodyFont, codeFont, fontSize, tabSize, showToolbar, slashMenu }` under
+  `ditto:notes:editor`; `NotesView` maps typography to `--notes-editor-font`,
+  `--notes-code-font` and `--notes-editor-size`, and passes `showToolbar` /
+  `slashMenu` to `NotesEditor`. Body font applies to prose, code font applies to
+  inline code / code blocks / SOURCE, and the single size scales every Markdown
+  text size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the
   theme display face on purpose.
+- `/` insert menu: typing `/` in a non-code paragraph inserts the slash and opens
+  a floating command menu anchored to the caret. The query is the text between
+  the slash and the cursor, and filtering is English-only: stable ids such as
+  `text`, `header1`–`header4`, `table`, `image`, `video`, `file`, `math-block`
+  plus English keywords match; Chinese labels are display-only. Arrow Up/Down
+  wraps the active row, Enter applies it, Esc or a click outside closes the menu
+  and removes the `/query` trigger. Applying an item deletes the trigger and runs
+  the same Tiptap command as the toolbar (headings, lists, quote, code, table,
+  divider, media picker); `math-inline` / `math-block` instead insert an empty
+  `inlineMath` / `blockMath` node and immediately enter its in-place editor, with
+  no floating math panel. `NotesSlashMenu.vue` owns presentation and
+  `slash-menu.ts` owns the pure list / filter / navigation helpers; the menu and
+  the formatting toolbar are independent, so users can enable either or both.
 - Markdown text is the single persisted form. The editor serializes on every
   transaction (`editor.getMarkdown()`), then the store debounces the disk write;
   loading a file parses Markdown into Tiptap. Markdown syntax that Tiptap does
   not model can be normalized when switching from SOURCE to WYSIWYG; SOURCE
   edits themselves are saved verbatim
+- draft echo guard: the `watch` compares the raw `modelValue` with the last
+  emitted Markdown before running `stripEmptyVideoBlocks`. That helper also
+  collapses 3+ newlines, which is legitimate inside table Markdown; applying it
+  to every echoed prop called `setContent` on each keystroke and moved the caret
+  to the end of the document. Empty drafts initialize from an explicit paragraph
+  document instead of `''`, because the Markdown extension leaves an empty
+  string as empty HTML and the editor could keep a stale media atom
+- editor layout: horizontal padding lives on `.notes-editor__scroll`, while
+  `.notes-prose` is the centered 780px (wide mode 1180px) content column. Padding
+  inside the contenteditable surface let clicks in the wide margin put a caret
+  at document start; keeping it outside means those clicks no longer focus a
+  caret in the text column
+- table cell clicks: the Markdown table is a ProseMirror NodeView, and its default
+  mouseup path does not update the selection when the click lands in another cell.
+  `NotesEditor` resolves table-cell mousedown with `view.posAtCoords` and
+  dispatches `TextSelection.near` before the regular mouse flow. QA clicks the
+  first, third and second cells, adds a row and asserts the caret follows each
+  cell
+- Techwear focus ring: the theme's global `:focus-visible` uses `--tw-neon`; the
+  Notes contenteditable host is a text surface, so `techwear-ui.css` explicitly
+  clears `.notes-prose:focus` / `.notes-prose:focus-visible` outlines. QA asserts
+  the computed outline style is `none` while editing a table
+- block media / formula Enter: when a `fileImage`, `fileVideo` or `blockMath`
+  atom is selected as a NodeSelection, Enter creates or reuses an empty
+  paragraph at the selection's `to` position and places the caret inside it.
+  This prevents ProseMirror's default split from inserting the paragraph above
+  the atom; typed text always starts below the selected block
 - SOURCE: CodeMirror 6 `basicSetup` + `markdown()` + line wrapping. A custom
   `HighlightStyle` uses only theme tokens (`--text`, `--text-soft`, `--text-faint`,
   `--accent`, `--danger`) so Retro-Futurism stays within its three colours and
@@ -2402,7 +2464,11 @@ Editor:
 - multimedia: three Tiptap extensions in `views/notes/extensions/`:
   - `FileImage` is a block atom stored as standard Markdown
     `![alt](files/ref/<id>.<ext>)`. It renders through `ditto-file`; missing or
-    external images are not loaded.
+    external images are not loaded. `renderHTML` wraps the `<img>` in
+    `.notes-media.notes-media--image` and appends the shared `.notes-media__expand`
+    button (inline Lucide SVG). The wrapper is presentation only: Markdown
+    serialization still uses `renderMarkdown`, and `parseHTML` still matches
+    `img[data-file-ref]`.
   - `FileVideo` is a block atom stored as a `ditto-video` fenced block:
     ````text
     ```ditto-video
@@ -2411,7 +2477,8 @@ Editor:
     ````
     It renders a native `<video controls preload="metadata">` through
     `ditto-file`; no media library is added. `ditto-file` now answers Range
-    requests with 206 so Chromium can seek / stream video. The fenced form is
+    requests with 206 so Chromium can seek / stream video. It uses the same
+    `.notes-media.notes-media--video` wrapper + `EXPAND` button. The fenced form is
     used because Markdown has no standard video syntax; SOURCE mode shows the
     path and WYSIWYG / SOURCE round-trip through `parseMarkdown` /
     `renderMarkdown`. Only known video extensions (`mp4` / `webm` / `mov` /
@@ -2426,22 +2493,32 @@ Editor:
     `--notes-file-thumb`; CSS uses `ditto-thumb` plus a document-icon fallback
     layer. `ditto-thumb` returns a transparent PNG when a preview is missing,
     so the card/fallback never produces a broken image or 404 console error.
+- media viewer entry: `.notes-editor` also handles `click`. A click on
+  `.notes-media__expand` reads `data-file-ref` from the wrapper, parses the
+  stable id and calls `openMediaViewer({ fileId, ext })`; the tool-layer viewer
+  then resolves the real name / MIME / size from the Files manifest. ProseMirror
+  would otherwise move the caret or start a node drag on the button, so
+  `editorProps.handleDOMEvents.mousedown` prevents the default for that button.
+  The image / video `EXPAND` label appears on hover and on keyboard focus.
 - multimedia context menu: `.notes-editor` handles `contextmenu`; a right-click
-  on `.notes-file-image`, `video.notes-file-video` or `a.notes-file-link`
-  opens the shared `.notes-menu` popover with a `DELETE` item. Image / video
-  atoms are removed with a transaction at their node position; a file link is
-  removed by deleting its text range. The scrim closes on outside click. The
-  menu reuses the Notes tree context-menu theme surface.
+  on `.notes-media`, `.notes-file-image`, `video.notes-file-video` or
+  `a.notes-file-link` opens the shared `.notes-menu` popover with a `DELETE`
+  item. Because the image / video node's DOM root is now the `.notes-media`
+  wrapper, the handler calls `posAtDOM` on that wrapper (with the old `pos - 1`
+  fallback) before deleting the atom. A file link is removed by deleting its
+  text range; the expand button itself does not open the menu. The scrim closes
+  on outside click and the menu reuses the Notes tree context-menu theme surface.
 - links allow absolute `http(s)` and workspace-relative `files/ref/...`;
   clicking a normal link opens the system browser through
-  `window.ditto.shell.openExternal`, while a file link is intercepted by
-  `handleClick` and opened through `window.ditto.files.open`. Relative links
-  other than `files/ref`, remote images and Mermaid are not part of this stage
+  `window.ditto.shell.openExternal`. A `files/ref` link is intercepted by
+  `handleClick`: image / video / audio open in the tool-layer media viewer,
+  other types keep `window.ditto.files.open`. Relative links other than
+  `files/ref`, remote images and Mermaid are not part of this stage
 - toolbar actions go through Tiptap commands; the toolbar has `IMAGE`, `VIDEO`
   and `FILE` buttons that open the shared FilePicker (`mode="image"` for
   images, locked `video` type for video, file mode for attachments). The link
-  popover inserts a link or applies it to a selection, and the math popover
-  inserts or updates an inline / block formula. Ctrl+B/I and other standard
+  popover inserts a link or applies it to a selection; math buttons insert an
+  empty inline / block formula and edit it in place. Ctrl+B/I and other standard
   ProseMirror/CodeMirror bindings remain available
 - editor font family / size are controlled by `state.editor` and the Notes
   settings modal. File/folder icons are provided by `NotesTreeIcon`, which
@@ -2484,19 +2561,23 @@ Surface:
 - the Notes settings modal has a typography group: free-text body / code font
   inputs with installed-system-font datalists and `THEME` clear buttons, code tab
   size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live
-  preview, and a compact RESET action in the group head. It writes family names,
-  size and tab size to `localStorage`; changing a control applies immediately
-  behind the modal. File/folder icons live in the tree context menu. A compact
-  scope line explains `<workspace>/notes/` and Workspace export / cloud
-  inclusion; the old empty-state contract card was removed so the modal fits
-  1120×720
+  preview, and a compact RESET action in the group head. An INSERTION group
+  exposes independent FORMATTING TOOLBAR and SLASH MENU OFF / ON controls. It
+  writes family names, size, tab size and both insertion switches to
+  `localStorage`; changing a control applies immediately behind the modal.
+  File/folder icons live in the tree context menu. A compact scope line explains
+  `<workspace>/notes/` and Workspace export / cloud inclusion; the old
+  empty-state contract card was removed so the modal fits 1120×720
 - theme material: Business/Sci-Fi use semantic tokens; Hangar gets white plates,
   black header bars, 6px radii and soft shadows; Retro-Futurism gets paper, 1px
   ink rules, square controls and red signals; Techwear gets glass, bevel
   corners and neutral selection, with neon reserved for the primary action.
   These live in `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css`;
-  no page or workflow is forked. The VS code block palette is the one explicit
-  independent surface; math nodes and the icon modal use theme tokens
+  no page or workflow is forked. The slash menu follows the same materials:
+  Hangar white plate + black search bar, Retro paper + ink rules, Techwear glass
+  + clipped corners; Business / Sci-Fi use the token popover. The VS code block
+  palette is the one explicit independent surface; math nodes and the icon modal
+  use theme tokens
 
 Tests / QA:
 
@@ -2511,26 +2592,46 @@ Tests / QA:
   metadata and traversal rejection; `tests/workspace-notes.test.ts` verifies
   `.ditto` export/import round-trips the Notes tree. `tests/git-sync.test.ts`
   covers Git staging, remote validation and pull of `notes/`.
+  `tests/notes-multimedia.test.ts` covers the FileImage / FileVideo / FilesLink
+  Markdown round-trip; `tests/notes-table.test.ts` covers table Markdown
+  round-trip and the empty-Markdown document shape; `tests/notes-slash.test.ts`
+  covers English id / keyword filtering, Chinese-label non-matching, wrapping
+  arrow navigation and group order.
 - `npm run qa:notes` uses `scripts/qa/notes-fixture.mjs` to write a workspace
-  containing only `notes/` (no `todos.json`) and renders ten surfaces per
+  containing only `notes/` (no `todos.json`) and renders eighteen surfaces per
   theme: WYSIWYG, hovered outline, icon pool picker, applied custom icon, SOURCE,
-  Settings, context menu, collapsed tree, New Note and the conflict modal. The fixture
+  Settings, context menu, collapsed tree, New Note, the conflict modal, the
+  FilePicker, the multimedia note, the image Media Viewer, the video Media Viewer,
+  the multimedia context menu, the empty-note caret, the table-editing view and
+  the slash insert menu. The fixture
   contains a fenced JS block and inline / block KaTeX expressions so the code
   palette and math rendering are visible in the standard editor shot. It also
   inserts text in SOURCE, waits for the on-disk file to contain it, checks that
   WYSIWYG renders it, writes the file externally, types again and waits for the
   conflict modal; the icon flow selects a pool icon and verifies the
   `notes/.ditto/notes.json` entry, the math flow clicks an existing formula,
-  checks the popover value, then inserts another inline formula through the
-  toolbar and checks the KaTeX node count, the Settings flow types an arbitrary
+  checks the inline editor value, closes it with Esc, then inserts another inline
+  formula through the toolbar and checks the KaTeX node count, the Settings flow
+  types an arbitrary
   `Arial` body font / `Cascadia Code` code font, sets tab size 4 and 20px,
-  switches the outline side left then right, verifies computed styles and the
-  persisted localStorage value and panel side class, then resets, and the code /
-  outline flow toggles the per-note outline off (handle removed) and on again,
-  hovers the edge to show the outline, leaves to hide it, checks Wide mode's
-  1180px / 780px max width, switches the fence language, checks Tab indentation
-  and Enter auto-indent. The fixture is disposable and never touches another
-  module's data.
+  switches the outline side left then right, toggles the formatting toolbar and
+  slash menu off / on and checks both DOM state and localStorage, verifies
+  computed styles and the persisted localStorage value and panel side class, then
+  resets, and the code / outline flow toggles the per-note outline off (handle
+  removed) and on again, hovers the edge to show the outline, leaves to hide it,
+  checks Wide mode's 1180px / 780px max width, switches the fence language,
+  checks Tab indentation and Enter auto-indent. The multimedia flow clicks the
+  image / video `.notes-media__expand` buttons, double-clicks the inline video,
+  clicks the native fullscreen hotspot, waits for the decoded image or video
+  metadata and captures `media-viewer` / `media-viewer-video`. The table flow
+  inserts a table, types into the first, third and second header/cell positions,
+  adds a row, asserts the caret never leaves the table, asserts the editor host
+  has no focus outline, and captures `table-editing`; the slash flow types `/`,
+  checks the menu, filters `header`, moves with ArrowDown, closes with Esc,
+  closes with an outside click, then filters `table` and inserts a table, and
+  captures `slash-menu`; the empty-note flow creates a note and asserts the first
+  block is a centered paragraph and the first typed character stays in that
+  column. The fixture is disposable and never touches another module's data.
 - Notes is not registered in `capture.mjs`'s `MODULE_GROUPS`: it has its own
   gate because the shared Tasks fixture seeds TODO data. `npm run qa:notes`
   remains the module gate; shared-layer changes still require the full
@@ -2703,6 +2804,53 @@ Notes:
   references a missing icon keeps the id and renders the fallback until the user re-adds it
 - the tool deliberately exposes no "resize SVG string" API; callers pass a size to `AppIcon`
 
+### Media viewer
+
+- contract: `src/shared/media.ts` (`MediaViewerKind`, `MediaViewerRequest`, `MediaViewerItem`,
+  `mediaViewerKind`, `mediaViewerItem`, `mediaViewerSource`, `mediaViewerRef`,
+  `mediaViewerSizeLabel`)
+- renderer state: `src/renderer/src/stores/media-viewer.ts` (`openMediaViewer`,
+  `closeMediaViewer`, one app-global `state`); host: `src/renderer/src/components/MediaViewer.vue`
+  mounted once in `App.vue`; base surface: `src/renderer/src/styles/media-viewer.css`
+- ownership: this is a **tool-layer** surface, a sibling of the FilePicker / Icon Pool / AI
+  Console. Files and Notes only pass a stable id; neither module owns viewer state and the viewer
+  does not import a module store
+- supported kinds: image (`image/*` plus common image extensions), video (`video/*` plus
+  `mp4` / `webm` / `mov` / `m4v` / `ogv` / `mkv` / ...), audio (`audio/*` plus
+  `mp3` / `wav` / `ogg` / `flac` / `m4a` / ...). PDF / Office / archives / unknown types are not
+  claimed by the viewer and keep the existing "open with the system application" path
+- source: the renderer only receives `ditto-file://asset/<fileId>` via
+  `mediaViewerSource`; the main process resolves the active workspace manifest and streams the
+  blob, including HTTP Range for video seeking. No host path enters the viewer
+- metadata: Files passes `{ fileId, name, mime, ext, size }` directly. Notes stores only
+  `files/ref/<fileId>.<ext>`, so it passes `{ fileId, ext }` and the store asynchronously fills the
+  real name / MIME / size from `window.ditto.files.list()`. A stale async result is ignored by a
+  request sequence counter, so opening another file never applies the previous lookup
+- entry points: Files double-click / details `OPEN`; Notes media `EXPAND`; Notes image / video
+  double-click; and the native video fullscreen button. Chromium's media controls live in a
+  closed shadow root, so `.notes-media__fullscreen-hotspot` is a transparent sibling button
+  positioned over that icon; it shares `data-media-viewer` with the visible `EXPAND` button.
+  Double-clicking media opens the viewer in `NotesEditor`'s `dblclick` handler; the second
+  mousedown is prevented so ProseMirror's leaf-selection path cannot throw
+- presentation: one full-window modal with `role="dialog"` and `aria-modal="true"`; header shows
+  kind / size / extension and `OPEN EXTERNALLY`, footer shows the `files/ref` path and the
+  Esc / outside-click hint. Images render FIT inside the stage with 1–4× zoom (the stage switches
+  to a scroll container when zoomed); video uses a native `<video controls autoplay>`; audio uses
+  a native `<audio controls autoplay>` with a centered glyph card
+- accessibility / lifecycle: opening focuses the close button and remembers the previous active
+  element; `Esc` and the scrim close the viewer; unmounting the conditional content releases the
+  video / audio element. Closing bumps the request sequence so an in-flight metadata lookup cannot
+  reopen content
+- theming: the base uses semantic `surface*` / `line*` / `text*` / `accent` / `radius*` /
+  `shadow-popover` tokens. Hangar, Retro-Futurism and Techwear add their material blocks in
+  `*-ui.css`; Sci-Fi overrides the filename to the mono face because Michroma is too wide at the
+  shared 20px display size
+- screenshots / tests: Notes QA captures `media-viewer` (image), `media-viewer-video` and the
+  empty-note caret; it also double-clicks the inline video and clicks the native fullscreen
+  hotspot. Files QA captures `files-media-viewer` and double-clicks a file card.
+  `tests/media-viewer.test.ts` covers kind resolution, request normalization, invalid ids, ref /
+  size labels; `scripts/test-module.mjs` runs that file for both `notes` and `files` modules
+
 
 ## Windows distribution
 
@@ -2755,6 +2903,10 @@ Unit tests:
   engine, remote tree / manifest / schema validation), and Notes (path / file name
   validation, tree ordering, move guards, word stats, the real fs store's mtime
   conflict / missing-file / BOM / hidden-entry / rename / move / trash behaviour)
+- `tests/media-viewer.test.ts` is the shared tool-layer test: MIME-first image / video / audio
+  detection with extension fallback, request normalization, invalid id / unsupported type
+  rejection, and `files/ref` / size labels. `scripts/test-module.mjs` runs it for both `notes`
+  and `files`, so a module session verifies the contract it consumes.
 - `tests/git-sync.test.ts` uses `tests/helpers/fake-git-engine.ts` for the manager flows. The
   real Git CLI engine is verified in app-level QA because this repo's test runner cannot rely on
   the local Git transport in a confined Windows session; the fake keeps the state machine,
@@ -2774,7 +2926,7 @@ Unit tests:
 Screenshot harness:
 
 - module scoping: `scripts/qa/capture.mjs` registers capture groups in
-  `MODULE_GROUPS` (`dashboard`, `tasks`, `settings`) and accepts
+  `MODULE_GROUPS` (`dashboard`, `tasks`, `settings`, `files`) and accepts
   `--module=<group>[,<group>]`; `scripts/qa/theme-matrix.mjs` forwards it, so
   `npm run qa:module -- tasks` renders only that module across the five themes.
   An unknown group exits with code 2 instead of silently capturing nothing.
@@ -2783,7 +2935,8 @@ Screenshot harness:
   another module's documents
 - `scripts/test-module.mjs` (`npm run test:module -- tasks`) runs one module's
   test files; the TODO feature keeps an explicit file map because its test names
-  are not prefixed. The full `npm test` remains the release gate
+  are not prefixed. `notes` and `files` additionally run the shared
+  `media-viewer` test. The full `npm test` remains the release gate
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile
   (`settings.json` theme/mode + one-entry workspace registry), a valid
   `workspace.json` manifest, and a schema 25 `todos.json` with three user projects
@@ -2798,8 +2951,8 @@ Screenshot harness:
   center pages (Appearance / Data & Storage with its lower backups / portable
   section / System & About with its lower About / Developer section), the
   NETWORK / PROXY panel, the HTTPS and SSH authentication modals, the
-  generated-SSH-key view and the Files library / details / search / trash
-  surfaces, pins the viewport to 1440x920, captures PNGs and fails on any
+  generated-SSH-key view and the Files library / details / media viewer / search /
+  trash surfaces, pins the viewport to 1440x920, captures PNGs and fails on any
   renderer console error, uncaught exception, or surface that never appears. It
   accepts `business`, `scifi`, `hangar`, `retro-futurism` and `techwear`; Hangar
   and Retro-Futurism default to `light`, Techwear to `dark`, and they use
@@ -2810,8 +2963,8 @@ Screenshot harness:
   `settings-data`, `settings-data-proxy`, `settings-data-lower`,
   `settings-system`, `settings-system-lower`, `git-sync-modal`,
   `git-sync-modal-ssh` and `git-sync-modal-ssh-key`; the Files module adds
-  `files-library`, `files-details`, `files-search` and `files-trash`. The theme
-  gate therefore covers 24 surfaces per theme.
+  `files-library`, `files-details`, `files-media-viewer`, `files-search` and
+  `files-trash`. The theme gate therefore covers 25 surfaces per theme.
 - `capture.mjs` registers `dashboard`, `tasks`, `settings` and `files` in
   `MODULE_GROUPS`; `--module=files` only walks the Files block. The full
   `qa:themes` walk includes Files by default. Notes stays on its own fixture /

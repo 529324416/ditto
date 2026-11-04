@@ -14,6 +14,8 @@ import {
   setEditorBodyFont,
   setEditorCodeFont,
   setEditorFontSize,
+  setEditorShowToolbar,
+  setEditorSlashMenu,
   setEditorTabSize,
   setOutlineSide,
   state as notesState
@@ -38,6 +40,8 @@ const codeStack = computed(() =>
 )
 const fontSize = computed(() => notesState.editor.fontSize)
 const tabSize = computed(() => notesState.editor.tabSize)
+const showToolbar = computed(() => notesState.editor.showToolbar)
+const slashMenu = computed(() => notesState.editor.slashMenu)
 const previewCodeSize = computed(() =>
   Math.max(10, Math.round(fontSize.value * 0.92))
 )
@@ -157,7 +161,7 @@ const fontHint = computed(() => {
                 <button
                   type="button"
                   class="notes-settings__reset"
-                  title="Reset fonts, Markdown size and code tab size"
+                  title="Reset editor preferences"
                   @click="resetTypography"
                 >
                   <RotateCcw :size="12" :stroke-width="1.8" />
@@ -283,6 +287,63 @@ const fontHint = computed(() => {
               </div>
             </div>
 
+          </div>
+
+          <div class="notes-settings__group">
+            <div class="notes-settings__group-head">
+              <span>INSERTION</span>
+              <p>Choose one or both</p>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>FORMATTING TOOLBAR</span>
+                <small>Show the formatting controls above the editor.</small>
+              </span>
+              <div class="notes-side-select" role="group" aria-label="Formatting toolbar">
+                <button
+                  type="button"
+                  :class="{ 'is-active': !showToolbar }"
+                  :aria-pressed="!showToolbar"
+                  @click="setEditorShowToolbar(false)"
+                >
+                  OFF
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': showToolbar }"
+                  :aria-pressed="showToolbar"
+                  @click="setEditorShowToolbar(true)"
+                >
+                  ON
+                </button>
+              </div>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>SLASH MENU</span>
+                <small>Type / to insert a block; filter with English ids.</small>
+              </span>
+              <div class="notes-side-select" role="group" aria-label="Slash insert menu">
+                <button
+                  type="button"
+                  :class="{ 'is-active': !slashMenu }"
+                  :aria-pressed="!slashMenu"
+                  @click="setEditorSlashMenu(false)"
+                >
+                  OFF
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': slashMenu }"
+                  :aria-pressed="slashMenu"
+                  @click="setEditorSlashMenu(true)"
+                >
+                  ON
+                </button>
+              </div>
+            </div>
           </div>
 
           <p class="notes-settings__font-hint">{{ fontHint }}</p>

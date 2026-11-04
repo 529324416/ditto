@@ -27,6 +27,242 @@
   display: none;
 }
 
+.notes-media {
+  position: relative;
+  display: block;
+  margin: 14px 0;
+}
+
+.notes-media--image {
+  text-align: center;
+}
+
+.notes-media .notes-file-image {
+  margin: 0 auto;
+}
+
+.notes-media .notes-file-video {
+  margin: 0;
+}
+
+.notes-media__expand {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--surface-raised) 86%, transparent);
+  color: var(--text-soft);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  opacity: 0;
+  backdrop-filter: blur(6px);
+  transition:
+    opacity 0.14s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.notes-media:hover .notes-media__expand,
+.notes-media__expand:focus-visible {
+  opacity: 1;
+}
+
+.notes-media__expand:hover {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.notes-media__expand-label {
+  display: inline;
+}
+
+.notes-media__fullscreen-hotspot {
+  position: absolute;
+  z-index: 3;
+  right: 48px;
+  bottom: 0;
+  width: 46px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* Slash insert menu -------------------------------------------------------- */
+
+.notes-slash {
+  position: fixed;
+  z-index: 340;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: min(360px, calc(100vh - 24px));
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+}
+
+.notes-slash__search {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.notes-slash__slash {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.notes-slash__query {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-slash__placeholder {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-slash__esc {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.04em;
+}
+
+.notes-slash__list {
+  min-height: 0;
+  padding: 4px;
+  overflow: auto;
+}
+
+.notes-slash__group {
+  padding: 7px 8px 3px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.notes-slash__item {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+}
+
+.notes-slash__item:hover {
+  background: var(--surface-hover);
+}
+
+.notes-slash__item.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.notes-slash__item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.notes-slash__item-copy strong {
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-slash__item-copy small {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-slash__id {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  letter-spacing: 0.03em;
+}
+
+.notes-slash__empty {
+  padding: 18px 10px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.notes-slash__close {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+  padding: 9px 8px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.notes-slash__close:hover {
+  color: var(--text);
+}
+
+.notes-slash__close kbd {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+}
+
 .notes-file-link {
   display: inline-flex;
   gap: 9px;
@@ -1054,6 +1290,7 @@ body.notes-resizing {
 .notes-editor__scroll {
   flex: 1;
   min-height: 0;
+  padding: 0 54px;
   overflow: auto;
 }
 
@@ -1062,8 +1299,11 @@ body.notes-resizing {
 }
 
 .notes-prose {
+  width: 100%;
+  max-width: 780px;
   min-height: 100%;
-  padding: 38px 54px 80px;
+  margin: 0 auto;
+  padding: 38px 0 80px;
   color: var(--text-soft);
   font-family: var(--notes-editor-font);
   font-size: var(--notes-editor-size);
@@ -1078,9 +1318,12 @@ body.notes-resizing {
   margin-left: auto;
 }
 
+.notes-view.is-wide .notes-editor__scroll {
+  padding: 0 34px;
+}
+
 .notes-view.is-wide .notes-prose {
-  padding-right: 34px;
-  padding-left: 34px;
+  max-width: 1180px;
 }
 
 .notes-view.is-wide .notes-prose > * {
@@ -2170,6 +2413,67 @@ body.notes-icon-picker-open .icon-picker__panel {
   outline: 2px solid var(--accent);
 }
 
+.notes-prose .notes-math-block__editor {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  text-align: left;
+}
+
+.notes-prose .notes-math-block__input {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 9px;
+  resize: vertical;
+  line-height: 1.55;
+  cursor: text;
+}
+
+.notes-prose .notes-math-block__actions {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes-prose .notes-math-block__hint {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.notes-prose .notes-math-block.is-editing .block-math-inner {
+  opacity: 0.72;
+}
+
+.notes-prose .notes-inline-math__render[hidden] {
+  display: none;
+}
+
+.notes-prose .notes-inline-math__input[hidden] {
+  display: none;
+}
+
+.notes-prose .notes-inline-math__input {
+  display: inline-block;
+  height: 1.9em;
+  padding: 0 5px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 1.6;
+  vertical-align: middle;
+  cursor: text;
+}
+
+.notes-prose .notes-inline-math.is-editing {
+  padding: 0;
+  background: transparent;
+}
+
 @media (max-width: 1240px) {
   .notes-view {
     gap: 10px;
@@ -2181,8 +2485,12 @@ body.notes-icon-picker-open .icon-picker__panel {
     font-size: 9px;
   }
 
+  .notes-editor__scroll {
+    padding: 0 34px;
+  }
+
   .notes-prose {
-    padding: 30px 34px 60px;
+    padding: 30px 0 60px;
   }
 
   .notes-source .cm-content {

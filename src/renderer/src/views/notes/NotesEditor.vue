@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
+import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
-import { Mathematics } from '@tiptap/extension-mathematics'
 import { Markdown } from '@tiptap/markdown'
 import { Placeholder } from '@tiptap/extensions'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import { common, createLowlight } from 'lowlight'
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import 'katex/dist/katex.min.css'
 import {
   Bold,
@@ -38,15 +38,42 @@ import {
   X
 } from '@lucide/vue'
 import { sanitizeExternalUrl } from '@shared/links'
-import { filesRefPath, parseFilesRefPath, type FilesEntry } from '@shared/files'
+import {
+  filesExtension,
+  filesRefPath,
+  guessFilesMime,
+  parseFilesRefPath,
+  type FilesEntry
+} from '@shared/files'
+import { mediaViewerKind } from '@shared/media'
 import type { FilesPickerType } from '@renderer/features/files/picker'
 import FilePicker from '@renderer/components/FilePicker.vue'
+import { openMediaViewer } from '@renderer/stores/media-viewer'
 import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
+import { EditableBlockMath } from './extensions/EditableBlockMath'
+import { EditableInlineMath } from './extensions/EditableInlineMath'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
+import {
+  filterNotesSlashItems,
+  moveNotesSlashSelection,
+  type NotesSlashItem
+} from '@renderer/features/notes/slash-menu'
+import NotesSlashMenu from './NotesSlashMenu.vue'
 
-const props = defineProps<{ modelValue: string; tabSize: number }>()
+const props = withDefaults(
+  defineProps<{
+    modelValue: string
+    tabSize: number
+    showToolbar?: boolean
+    slashMenu?: boolean
+  }>(),
+  {
+    showToolbar: true,
+    slashMenu: true
+  }
+)
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const lowlight = createLowlight(common)
@@ -58,12 +85,6 @@ const linkOpen = ref(false)
 const linkValue = ref('')
 const linkError = ref<string | null>(null)
 const linkInput = ref<HTMLInputElement | null>(null)
-const mathOpen = ref(false)
-const mathMode = ref<MathMode>('inline')
-const mathValue = ref('')
-const mathError = ref<string | null>(null)
-const mathPos = ref<number | null>(null)
-const mathInput = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
 type PickerPurpose = 'file' | 'image' | 'video'
 const picker = reactive<{
   open: boolean
@@ -100,8 +121,36 @@ const mediaMenu = reactive<{
   to: 0
 })
 
+const slash = reactive({
+  open: false,
+  from: 0,
+  to: 0,
+  query: '',
+  active: 0,
+  left: 0,
+  top: 0
+})
+const slashItems = computed(() => filterNotesSlashItems(slash.query))
+const slashMenuOpen = computed(() => props.slashMenu && slash.open)
+
+const EMPTY_EDITOR_DOC = {
+  type: 'doc',
+  content: [{ type: 'paragraph' }]
+}
+
+/**
+ * Empty Markdown is not a valid initial editor document: the Markdown extension
+ * leaves the empty string in place, Tiptap parses it as empty HTML, and the
+ * resulting editor state can keep a stale/empty media atom. Start empty notes
+ * from an explicit paragraph instead.
+ */
+function initialEditorContent(value: string): string | typeof EMPTY_EDITOR_DOC {
+  const cleaned = stripEmptyVideoBlocks(value)
+  return cleaned.trim() ? cleaned : EMPTY_EDITOR_DOC
+}
+
 const editor = useEditor({
-  content: stripEmptyVideoBlocks(props.modelValue),
+  content: initialEditorContent(props.modelValue),
   contentType: 'markdown',
   extensions: [
     StarterKit.configure({
@@ -132,14 +181,11 @@ const editor = useEditor({
     TableHeader,
     TableCell,
     Placeholder.configure({ placeholder: 'Start writing…' }),
-    Mathematics.configure({
-      katexOptions: { throwOnError: false, strict: 'ignore', trust: false },
-      inlineOptions: {
-        onClick: (node, pos) => openMath('inline', node, pos)
-      },
-      blockOptions: {
-        onClick: (node, pos) => openMath('block', node, pos)
-      }
+    EditableBlockMath.configure({
+      katexOptions: { throwOnError: false, strict: 'ignore', trust: false }
+    }),
+    EditableInlineMath.configure({
+      katexOptions: { throwOnError: false, strict: 'ignore', trust: false }
     }),
     FileImage,
     FileVideo,
@@ -150,6 +196,37 @@ const editor = useEditor({
       class: 'notes-prose',
       spellcheck: 'false'
     },
+    handleDOMEvents: {
+      mousedown: (view, event) => {
+        const target = event.target as HTMLElement | null
+        if (!target) return false
+        if (target.closest('[data-media-viewer]')) {
+          // Keep ProseMirror from moving the caret / starting a node drag when
+          // the user presses the in-content expand button or the native
+          // fullscreen hotspot.
+          event.preventDefault()
+          return true
+        }
+        if (event.detail >= 2 && target.closest('.notes-media')) {
+          // The second press of a media double-click must not run ProseMirror's
+          // leaf-selection path; the dblclick handler opens the viewer instead.
+          event.preventDefault()
+          return true
+        }
+        // Chromium/ProseMirror can leave a table cell click on the previously
+        // focused cell. Resolve the click position ourselves, then let the
+        // normal ProseMirror mouse flow continue.
+        if (event.button === 0 && !event.shiftKey && target.closest('.notes-prose table td, .notes-prose table th')) {
+          const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })
+          if (pos) {
+            const selection = TextSelection.near(view.state.doc.resolve(pos.pos))
+            view.dispatch(view.state.tr.setSelection(selection).setMeta('pointer', true))
+            view.focus()
+          }
+        }
+        return false
+      }
+    },
     handleClick: (_view, _pos, event) => {
       const target = event.target as HTMLElement | null
       const anchor = target?.closest('a')
@@ -159,7 +236,12 @@ const editor = useEditor({
       event.preventDefault()
       const fileId = parseFilesRefPath(href)
       if (fileId) {
-        void window.ditto?.files?.open(fileId)
+        const ext = filesExtension(href)
+        if (mediaViewerKind(guessFilesMime(ext), ext)) {
+          openMediaViewer({ fileId, ext })
+        } else {
+          void window.ditto?.files?.open(fileId)
+        }
         return true
       }
       if (!/^https?:\/\//i.test(href)) return false
@@ -167,6 +249,77 @@ const editor = useEditor({
       return true
     },
     handleKeyDown: (view, event) => {
+      if (props.slashMenu && slash.open && !event.isComposing) {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          closeSlash(true)
+          return true
+        }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          const delta = event.key === 'ArrowDown' ? 1 : -1
+          slash.active = moveNotesSlashSelection(slash.active, delta, slashItems.value.length)
+          positionSlashMenu()
+          return true
+        }
+        if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+          event.preventDefault()
+          const item = slashItems.value[slash.active]
+          if (item) applySlashItem(item)
+          return true
+        }
+      }
+
+      if (
+        event.key === '/' &&
+        props.slashMenu &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.isComposing &&
+        view.state.selection.empty &&
+        view.state.selection.$from.parent.type.name !== 'codeBlock'
+      ) {
+        event.preventDefault()
+        const from = view.state.selection.from
+        view.dispatch(view.state.tr.insertText('/').scrollIntoView())
+        openSlash(from)
+        return true
+      }
+
+      const selectedBlock = view.state.selection
+      if (
+        event.key === 'Enter' &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.isComposing &&
+        selectedBlock instanceof NodeSelection &&
+        (selectedBlock.node.type.name === 'fileImage' ||
+          selectedBlock.node.type.name === 'fileVideo' ||
+          selectedBlock.node.type.name === 'blockMath')
+      ) {
+        // A selected block-level atom must always grow downward. ProseMirror's
+        // default Enter can insert the paragraph before the atom depending on
+        // the surrounding document, which puts the caret above the block.
+        const selection = selectedBlock
+        const paragraph = view.state.schema.nodes.paragraph
+        if (!paragraph) return false
+        event.preventDefault()
+        const nodeAfter = view.state.doc.nodeAt(selection.to)
+        const tr = view.state.tr
+        if (nodeAfter?.type.name === 'paragraph' && nodeAfter.content.size === 0) {
+          tr.setSelection(TextSelection.create(tr.doc, selection.to + 1))
+        } else {
+          tr.insert(selection.to, paragraph.create())
+          tr.setSelection(TextSelection.create(tr.doc, selection.to + 1))
+        }
+        view.dispatch(tr.scrollIntoView())
+        return true
+      }
+
       if (
         event.key !== 'Enter' ||
         event.shiftKey ||
@@ -198,6 +351,12 @@ const editor = useEditor({
     const markdown = instance.getMarkdown()
     lastEmitted.value = markdown
     emit('update:modelValue', markdown)
+    refreshSlash(instance)
+  },
+  onSelectionUpdate: ({ editor: instance }) => {
+    if (!slash.open) return
+    const { selection } = instance.state
+    if (!selection.empty || selection.from < slash.from) closeSlash(true)
   }
 })
 
@@ -268,8 +427,6 @@ function setBlock(value: string): void {
 function openLink(): void {
   const instance = editor.value
   if (!instance) return
-  mathOpen.value = false
-  mathError.value = null
   linkOpen.value = true
   linkError.value = null
   linkValue.value = (instance.getAttributes('link').href as string | undefined) ?? ''
@@ -356,11 +513,192 @@ function insertPicked(entry: FilesEntry): void {
   picker.open = false
 }
 
+function insertEmptyMath(mode: MathMode): void {
+  const instance = editor.value
+  if (!instance) return
+  instance
+    .chain()
+    .focus()
+    .insertContent({
+      type: mode === 'inline' ? 'inlineMath' : 'blockMath',
+      attrs: { latex: '\\text{}' }
+    })
+    .run()
+}
+
+function positionSlashMenu(): void {
+  const instance = editor.value
+  if (!instance || !slash.open) return
+  const position = Math.min(slash.from + 1, instance.state.doc.content.size)
+  const coords = instance.view.coordsAtPos(position)
+  const width = 300
+  const estimatedHeight = 360
+  const left = Math.max(12, Math.min(window.innerWidth - width - 12, coords.left - 4))
+  let top = coords.bottom + 8
+  if (top + estimatedHeight > window.innerHeight - 12) {
+    top = Math.max(12, coords.top - estimatedHeight - 8)
+  }
+  slash.left = left
+  slash.top = top
+}
+
+function openSlash(from: number): void {
+  slash.open = true
+  slash.from = from
+  slash.to = from + 1
+  slash.query = ''
+  slash.active = 0
+  void nextTick(positionSlashMenu)
+}
+
+function closeSlash(removeTrigger: boolean): void {
+  if (!slash.open) return
+  const instance = editor.value
+  const from = slash.from
+  const to = slash.to
+  slash.open = false
+  slash.query = ''
+  slash.active = 0
+  if (!removeTrigger || !instance) return
+  const doc = instance.state.doc
+  const safeFrom = Math.max(0, Math.min(from, doc.content.size))
+  const safeTo = Math.max(safeFrom, Math.min(to, doc.content.size))
+  if (safeTo <= safeFrom) return
+  const trigger = doc.textBetween(safeFrom, safeTo, '\n', '\n')
+  if (!trigger.startsWith('/')) return
+  instance.chain().focus().deleteRange({ from: safeFrom, to: safeTo }).run()
+}
+
+function refreshSlash(instance: Editor): void {
+  if (!slash.open) return
+  const { selection, doc } = instance.state
+  if (!selection.empty) {
+    closeSlash(true)
+    return
+  }
+  const cursor = selection.from
+  if (cursor <= slash.from || cursor > doc.content.size) {
+    closeSlash(true)
+    return
+  }
+  const raw = doc.textBetween(slash.from, cursor, '\n', '\n')
+  if (!raw.startsWith('/') || raw.includes('\n') || raw.length > 60) {
+    closeSlash(raw.startsWith('/'))
+    return
+  }
+  const query = raw.slice(1)
+  if (query !== slash.query) slash.active = 0
+  slash.query = query
+  slash.to = cursor
+  positionSlashMenu()
+}
+
+function applySlashItem(item: NotesSlashItem): void {
+  const instance = editor.value
+  if (!instance) return
+  const doc = instance.state.doc
+  const from = Math.max(0, Math.min(slash.from, doc.content.size))
+  const to = Math.max(from, Math.min(slash.to, doc.content.size))
+  slash.open = false
+  slash.query = ''
+  slash.active = 0
+
+  instance.chain().focus().deleteRange({ from, to }).run()
+
+  if (item.id === 'text') {
+    instance.chain().focus().setParagraph().run()
+  } else if (item.id.startsWith('header')) {
+    const level = Number(item.id.slice('header'.length)) as 1 | 2 | 3 | 4
+    instance.chain().focus().setHeading({ level }).run()
+  } else if (item.id === 'bullet') {
+    instance.chain().focus().toggleBulletList().run()
+  } else if (item.id === 'ordered') {
+    instance.chain().focus().toggleOrderedList().run()
+  } else if (item.id === 'task') {
+    instance.chain().focus().toggleTaskList().run()
+  } else if (item.id === 'quote') {
+    instance.chain().focus().toggleBlockquote().run()
+  } else if (item.id === 'code') {
+    instance.chain().focus().toggleCodeBlock().run()
+  } else if (item.id === 'table') {
+    instance.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+  } else if (item.id === 'divider') {
+    instance.chain().focus().setHorizontalRule().run()
+  } else if (item.id === 'image') {
+    openPicker('image')
+  } else if (item.id === 'video') {
+    openPicker('video')
+  } else if (item.id === 'file') {
+    openPicker('file')
+  } else if (item.id === 'math-inline') {
+    insertEmptyMath('inline')
+  } else if (item.id === 'math-block') {
+    insertEmptyMath('block')
+  }
+}
+
+function onDocumentMousedown(event: MouseEvent): void {
+  if (!slash.open) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.notes-slash')) return
+  closeSlash(true)
+}
+
+function onWindowScroll(): void {
+  if (slash.open) positionSlashMenu()
+}
+
+watch(
+  () => props.slashMenu,
+  (enabled) => {
+    if (!enabled) closeSlash(true)
+  }
+)
+
+onMounted(() => {
+  document.addEventListener('mousedown', onDocumentMousedown)
+  window.addEventListener('resize', positionSlashMenu)
+  window.addEventListener('scroll', onWindowScroll, true)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentMousedown)
+  window.removeEventListener('resize', positionSlashMenu)
+  window.removeEventListener('scroll', onWindowScroll, true)
+})
+
+function onEditorClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  const button = target?.closest<HTMLElement>(
+    '.notes-media__expand, .notes-media__fullscreen-hotspot'
+  )
+  if (!button) return
+  event.preventDefault()
+  const host = button.closest<HTMLElement>('[data-file-ref]')
+  const ref = host?.getAttribute('data-file-ref') ?? ''
+  const fileId = parseFilesRefPath(ref)
+  if (!fileId) return
+  openMediaViewer({ fileId, ext: filesExtension(ref) })
+}
+
+function onEditorDoubleClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (!target || target.closest('[data-media-viewer]')) return
+  const host = target.closest<HTMLElement>('.notes-media[data-file-ref]')
+  if (!host) return
+  const ref = host.getAttribute('data-file-ref') ?? ''
+  const fileId = parseFilesRefPath(ref)
+  if (!fileId) return
+  event.preventDefault()
+  openMediaViewer({ fileId, ext: filesExtension(ref) })
+}
+
 function onEditorContextMenu(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
   if (!target) return
+  if (target.closest('[data-media-viewer]')) return
   const media = target.closest<HTMLElement>(
-    'video.notes-file-video, img.notes-file-image, a.notes-file-link'
+    '.notes-media, video.notes-file-video, img.notes-file-image, a.notes-file-link'
   )
   if (!media) return
   const instance = editor.value
@@ -377,7 +715,8 @@ function onEditorContextMenu(event: MouseEvent): void {
     mediaMenu.to = to
     mediaMenu.label = media.textContent?.trim() || 'FILE'
   } else {
-    let pos = view.posAtDOM(media, 0)
+    const host = media.closest<HTMLElement>('.notes-media') ?? media
+    let pos = view.posAtDOM(host, 0)
     let node = view.state.doc.nodeAt(pos)
     if (!node || (node.type.name !== 'fileImage' && node.type.name !== 'fileVideo')) {
       pos = Math.max(0, pos - 1)
@@ -422,92 +761,23 @@ function insertTable(): void {
   instance.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
 }
 
-function focusMathInput(): void {
-  requestAnimationFrame(() => {
-    mathInput.value?.focus()
-    mathInput.value?.select()
-  })
-}
-
-function openMathInsert(mode: MathMode): void {
-  const instance = editor.value
-  if (!instance) return
-  linkOpen.value = false
-  linkError.value = null
-  mathMode.value = mode
-  mathValue.value = ''
-  mathPos.value = null
-  mathError.value = null
-  mathOpen.value = true
-  focusMathInput()
-}
-
-function openMath(mode: MathMode, node: ProseMirrorNode, pos: number): void {
-  linkOpen.value = false
-  linkError.value = null
-  mathMode.value = mode
-  mathValue.value = (node.attrs.latex as string | undefined) ?? ''
-  mathPos.value = pos
-  mathError.value = null
-  mathOpen.value = true
-  focusMathInput()
-}
-
-function closeMath(): void {
-  mathOpen.value = false
-  mathError.value = null
-}
-
-function applyMath(): void {
-  const instance = editor.value
-  if (!instance) return
-  const latex = mathValue.value.trim()
-  if (!latex) {
-    mathError.value = 'Enter a LaTeX expression.'
-    return
-  }
-  const position = mathPos.value
-  if (position !== null) {
-    if (mathMode.value === 'inline') {
-      instance.chain().focus().updateInlineMath({ latex, pos: position }).run()
-    } else {
-      instance.chain().focus().updateBlockMath({ latex, pos: position }).run()
-    }
-  } else if (mathMode.value === 'inline') {
-    instance.chain().focus().insertInlineMath({ latex }).run()
-  } else {
-    instance.chain().focus().insertBlockMath({ latex }).run()
-  }
-  closeMath()
-}
-
-function removeMath(): void {
-  const instance = editor.value
-  if (!instance || mathPos.value === null) {
-    closeMath()
-    return
-  }
-  const position = mathPos.value
-  if (mathMode.value === 'inline') {
-    instance.chain().focus().deleteInlineMath({ pos: position }).run()
-  } else {
-    instance.chain().focus().deleteBlockMath({ pos: position }).run()
-  }
-  closeMath()
-}
-
 watch(
   () => props.modelValue,
   (value) => {
     const instance = editor.value
     if (!instance) return
+    // The parent echoes every emitted draft back as a prop. Compare the raw
+    // value first: running the empty-video cleanup / newline collapse here
+    // would mutate legitimate table markdown and force a setContent on every
+    // keystroke, moving the caret to the end of the document.
+    if (value === lastEmitted.value) return
     const cleaned = stripEmptyVideoBlocks(value)
     if (cleaned === lastEmitted.value) return
-    if (cleaned === instance.getMarkdown()) {
-      lastEmitted.value = cleaned
-      return
+    if (cleaned.trim()) {
+      instance.commands.setContent(cleaned, { contentType: 'markdown', emitUpdate: false })
+    } else {
+      instance.commands.setContent(EMPTY_EDITOR_DOC, { emitUpdate: false })
     }
-    instance.commands.setContent(cleaned, { contentType: 'markdown', emitUpdate: false })
     lastEmitted.value = cleaned
     if (cleaned !== value) emit('update:modelValue', cleaned)
   }
@@ -515,8 +785,13 @@ watch(
 </script>
 
 <template>
-  <div class="notes-editor" @contextmenu="onEditorContextMenu">
-    <div class="notes-toolbar" role="toolbar" aria-label="Markdown formatting">
+  <div
+    class="notes-editor"
+    @click="onEditorClick"
+    @dblclick="onEditorDoubleClick"
+    @contextmenu="onEditorContextMenu"
+  >
+    <div v-if="showToolbar" class="notes-toolbar" role="toolbar" aria-label="Markdown formatting">
       <div class="notes-toolbar__group">
         <select
           class="notes-toolbar__select"
@@ -682,7 +957,7 @@ watch(
           type="button"
           class="notes-tool"
           title="Inline math"
-          @click="openMathInsert('inline')"
+          @click="insertEmptyMath('inline')"
         >
           <Sigma :size="16" :stroke-width="1.8" />
         </button>
@@ -690,7 +965,7 @@ watch(
           type="button"
           class="notes-tool"
           title="Block math"
-          @click="openMathInsert('block')"
+          @click="insertEmptyMath('block')"
         >
           <SquareFunction :size="16" :stroke-width="1.8" />
         </button>
@@ -786,52 +1061,6 @@ watch(
       </div>
     </div>
 
-    <div v-if="mathOpen" class="notes-link-popover notes-link-popover--math">
-      <div class="notes-link-popover__head">
-        <span>MATH / {{ mathMode.toUpperCase() }}</span>
-        <button type="button" class="notes-tool" title="Close" @click="closeMath">
-          <X :size="15" :stroke-width="1.8" />
-        </button>
-      </div>
-      <textarea
-        v-if="mathMode === 'block'"
-        ref="mathInput"
-        v-model="mathValue"
-        class="notes-link-popover__input notes-link-popover__textarea"
-        rows="5"
-        spellcheck="false"
-        placeholder="\\int_0^1 x^2\\,dx = \\frac{1}{3}"
-        @keydown.ctrl.enter.prevent="applyMath"
-        @keydown.meta.enter.prevent="applyMath"
-        @keydown.esc.prevent="closeMath"
-      />
-      <input
-        v-else
-        ref="mathInput"
-        v-model="mathValue"
-        class="notes-link-popover__input"
-        type="text"
-        spellcheck="false"
-        placeholder="E = mc^2"
-        @keydown.enter.prevent="applyMath"
-        @keydown.esc.prevent="closeMath"
-      />
-      <p v-if="mathError" class="notes-link-popover__error">{{ mathError }}</p>
-      <div class="notes-link-popover__actions">
-        <button
-          v-if="mathPos !== null"
-          type="button"
-          class="notes-link-popover__button"
-          @click="removeMath"
-        >
-          REMOVE
-        </button>
-        <button type="button" class="notes-link-popover__button is-primary" @click="applyMath">
-          APPLY
-        </button>
-      </div>
-    </div>
-
     <div class="notes-editor__scroll">
       <EditorContent class="notes-editor__content" :editor="editor" />
     </div>
@@ -876,5 +1105,17 @@ watch(
         </button>
       </div>
     </Teleport>
+
+    <NotesSlashMenu
+      :open="slashMenuOpen"
+      :query="slash.query"
+      :items="slashItems"
+      :active-index="slash.active"
+      :left="slash.left"
+      :top="slash.top"
+      @select="applySlashItem"
+      @hover="slash.active = $event"
+      @close="closeSlash(true)"
+    />
   </div>
 </template>

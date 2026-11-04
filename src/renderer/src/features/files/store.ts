@@ -6,7 +6,9 @@ import {
   type FilesReference,
   type FilesTrashEntry
 } from '@shared/files'
+import { mediaViewerKind } from '@shared/media'
 import { notify } from '@renderer/stores/notices'
+import { openMediaViewer } from '@renderer/stores/media-viewer'
 import {
   filesBreadcrumbs,
   filesChildrenAt,
@@ -406,6 +408,16 @@ export async function emptyTrash(): Promise<boolean> {
 export async function openEntry(entry: FilesEntry): Promise<void> {
   if (entry.kind === 'folder') {
     setFolder(entry.id)
+    return
+  }
+  if (mediaViewerKind(entry.mime, entry.ext)) {
+    openMediaViewer({
+      fileId: entry.id,
+      name: entry.name,
+      mime: entry.mime,
+      ext: entry.ext,
+      size: entry.size
+    })
     return
   }
   try {

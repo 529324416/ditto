@@ -1,5 +1,11 @@
 import { mergeAttributes, Node } from '@tiptap/core'
-import { fileRefSource, isVideoRef } from './fileMarkdown'
+import type { DOMOutputSpec } from '@tiptap/pm/model'
+import {
+  fileRefSource,
+  isVideoRef,
+  mediaExpandButtonSpec,
+  mediaFullscreenHotspotSpec
+} from './fileMarkdown'
 
 /**
  * Playable local video. Markdown has no standard video syntax, so Ditto stores
@@ -41,22 +47,28 @@ export const FileVideo = Node.create({
     ]
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ HTMLAttributes }): DOMOutputSpec {
     const ref = String(HTMLAttributes.src ?? '')
     if (!isVideoRef(ref)) {
       return ['span', { class: 'notes-file-video is-invalid', 'data-file-ref': ref }]
     }
     return [
-      'video',
-      mergeAttributes(HTMLAttributes, {
-        class: 'notes-file-video',
-        'data-file-ref': ref,
-        src: fileRefSource(ref) ?? '',
-        controls: 'true',
-        preload: 'metadata',
-        playsinline: 'true',
-        title: HTMLAttributes.title ?? undefined
-      })
+      'div',
+      { class: 'notes-media notes-media--video', 'data-file-ref': ref },
+      [
+        'video',
+        mergeAttributes(HTMLAttributes, {
+          class: 'notes-file-video',
+          'data-file-ref': ref,
+          src: fileRefSource(ref) ?? '',
+          controls: 'true',
+          preload: 'metadata',
+          playsinline: 'true',
+          title: HTMLAttributes.title ?? undefined
+        })
+      ],
+      mediaExpandButtonSpec(),
+      mediaFullscreenHotspotSpec()
     ]
   },
 

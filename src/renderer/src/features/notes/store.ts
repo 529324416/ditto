@@ -45,6 +45,10 @@ export interface NotesEditorPreferences {
   /** Spaces inserted by Tab inside a code block. */
   tabSize: NotesTabSize
   lineHeight: number
+  /** Show the WYSIWYG formatting toolbar. */
+  showToolbar: boolean
+  /** Enable the `/` insert menu. */
+  slashMenu: boolean
 }
 
 export interface NotesState {
@@ -185,7 +189,9 @@ function defaultEditorPreferences(): NotesEditorPreferences {
     codeFont: NOTES_THEME_FONT,
     fontSize: NOTES_FONT_SIZE_DEFAULT,
     tabSize: NOTES_TAB_SIZE_DEFAULT,
-    lineHeight: 1.78
+    lineHeight: 1.78,
+    showToolbar: true,
+    slashMenu: true
   }
 }
 
@@ -202,7 +208,9 @@ function readEditorPreferences(): NotesEditorPreferences {
       codeFont: normalizeNotesFontFamily(record.codeFont),
       fontSize: clampNotesFontSize(record.fontSize),
       tabSize: normalizeNotesTabSize(record.tabSize),
-      lineHeight: fallback.lineHeight
+      lineHeight: fallback.lineHeight,
+      showToolbar: record.showToolbar !== false,
+      slashMenu: record.slashMenu !== false
     }
   } catch {
     return fallback
@@ -789,6 +797,16 @@ export function setEditorFontSize(size: number): void {
 
 export function setEditorTabSize(size: number): void {
   state.editor.tabSize = normalizeNotesTabSize(size)
+  persistEditorPreferences()
+}
+
+export function setEditorShowToolbar(show: boolean): void {
+  state.editor.showToolbar = Boolean(show)
+  persistEditorPreferences()
+}
+
+export function setEditorSlashMenu(enabled: boolean): void {
+  state.editor.slashMenu = Boolean(enabled)
   persistEditorPreferences()
 }
 

@@ -1,6 +1,7 @@
 import { mergeAttributes, Node } from '@tiptap/core'
+import type { DOMOutputSpec } from '@tiptap/pm/model'
 import { parseFilesRefPath } from '@shared/files'
-import { escapeMarkdownAlt, fileRefSource } from './fileMarkdown'
+import { escapeMarkdownAlt, fileRefSource, mediaExpandButtonSpec } from './fileMarkdown'
 
 /**
  * Block image stored as standard Markdown: `![alt](files/ref/<id>.<ext>)`.
@@ -36,18 +37,23 @@ export const FileImage = Node.create({
     ]
   },
 
-  renderHTML({ HTMLAttributes }) {
+  renderHTML({ HTMLAttributes }): DOMOutputSpec {
     const ref = String(HTMLAttributes.src ?? '')
     const source = fileRefSource(ref)
     return [
-      'img',
-      mergeAttributes(HTMLAttributes, {
-        class: 'notes-file-image',
-        'data-file-ref': ref,
-        src: source ?? ref,
-        alt: HTMLAttributes.alt ?? '',
-        title: HTMLAttributes.title ?? undefined
-      })
+      'div',
+      { class: 'notes-media notes-media--image', 'data-file-ref': ref },
+      [
+        'img',
+        mergeAttributes(HTMLAttributes, {
+          class: 'notes-file-image',
+          'data-file-ref': ref,
+          src: source ?? ref,
+          alt: HTMLAttributes.alt ?? '',
+          title: HTMLAttributes.title ?? undefined
+        })
+      ],
+      mediaExpandButtonSpec()
     ]
   },
 
