@@ -717,6 +717,83 @@ export function canvasVisibleEdges(
   )
 }
 
+/** One hidden card of a stashed subtree, positioned relative to its list card. */
+export interface CanvasStashItem {
+  id: string
+  /** Offset from the owning list card's top-left when it was folded. */
+  dx: number
+  dy: number
+}
+
+/**
+ * A subtree folded *into* a list row. Unlike `collapsed` (which keeps a `… n`
+ * stub as the edge endpoint), a stash hides every node completely and records
+ * the offset so a release can rebase it around the list card's current position.
+ * Machine-local UI state, like collapse.
+ */
+export interface CanvasStash {
+  /** List card that hides the subtree. */
+  nodeId: string
+  /** Row of that list card whose link(s) were folded. */
+  rowId: string
+  items: CanvasStashItem[]
+}
+
+export function canvasStashKey(nodeId: string, rowId: string): string {
+  return `${nodeId}:${rowId}`
+}
+
+/**
+ * Every node folded by one list row: each link target plus its whole subtree.
+ * The list card itself is removed, so a cycle back to the owner never hides it.
+ */
+export function canvasRowSubtree(
+  edges: readonly CanvasEdge[],
+  nodeId: string,
+  rowId: string
+): Set<string> {
+  const hidden = new Set<string>()
+  for (const edge of edges) {
+    if (edge.fromNode !== nodeId || edge.fromRow !== rowId) continue
+    hidden.add(edge.toNode)
+    for (const id of canvasDescendants(edges, edge.toNode)) hidden.add(id)
+  }
+  hidden.delete(nodeId)
+  return hidden
+}
+
+export interface CanvasStashView {
+  /** Nodes hidden by a stash (no stub is rendered for them). */
+  hidden: Set<string>
+  /** `canvasStashKey(nodeId, rowId)` → hidden card count for the `(n)` badge. */
+  counts: Map<string, number>
+}
+
+/**
+ * Resolves stash records against the current document. Records for deleted
+ * cards are skipped (and produce no count), so a stale stash can never hide a
+ * card that has since been removed.
+ */
+export function canvasStashView(
+  document: NotesCanvasDocument,
+  stashes: readonly CanvasStash[]
+): CanvasStashView {
+  const nodeIds = new Set(document.nodes.map((node) => node.id))
+  const hidden = new Set<string>()
+  const counts = new Map<string, number>()
+  for (const stash of stashes) {
+    if (!nodeIds.has(stash.nodeId)) continue
+    let count = 0
+    for (const item of stash.items) {
+      if (item.id === stash.nodeId || !nodeIds.has(item.id) || hidden.has(item.id)) continue
+      hidden.add(item.id)
+      count += 1
+    }
+    if (count > 0) counts.set(canvasStashKey(stash.nodeId, stash.rowId), count)
+  }
+  return { hidden, counts }
+}
+
 export function canvasNodeLabel(node: CanvasNode): string {
   if (node.type === 'file') return node.file || 'FILE'
   if (node.type === 'group') return node.label || 'GROUP'

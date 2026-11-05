@@ -1,6 +1,6 @@
 # Notes tests and QA
 
-Notes has unit coverage for the contracts and a dedicated Electron gate, `npm run qa:notes`, that renders twenty-one surfaces per theme and drives the editor and the canvas end to end. This page lists the tests, the fixture, the surface set and every flow assertion; the shared harness mechanics are documented in the [QA harness](../../desktop/qa-harness.md).
+Notes has unit coverage for the contracts and a dedicated Electron gate, `npm run qa:notes`, that renders twenty-six surfaces per theme and drives the editor and the canvas end to end. This page lists the tests, the fixture, the surface set and every flow assertion; the shared harness mechanics are documented in the [QA harness](../../desktop/qa-harness.md).
 
 ## Unit tests
 
@@ -24,7 +24,7 @@ Notes has unit coverage for the contracts and a dedicated Electron gate, `npm ru
 
 ## Surfaces
 
-The gate renders twenty-four surfaces per theme:
+The gate renders twenty-six surfaces per theme:
 
 - WYSIWYG
 - hovered outline
@@ -32,6 +32,7 @@ The gate renders twenty-four surfaces per theme:
 - applied custom icon
 - SOURCE
 - Settings
+- the font picker popover (open, filtered)
 - context menu
 - collapsed tree
 - New Note
@@ -45,6 +46,7 @@ The gate renders twenty-four surfaces per theme:
 - the table-editing view
 - the slash insert menu
 - the canvas board
+- the WYSIWYG card editor (with the WYSIWYG / SOURCE header switch)
 - a collapsed canvas subtree
 - a canvas marquee selection
 - snap-to-grid on
@@ -62,10 +64,10 @@ The gate renders twenty-four surfaces per theme:
   - clicks an existing formula, checks the inline editor value and closes it with Esc
   - inserts another inline formula through the toolbar and checks the KaTeX node count
 - settings
-  - types an arbitrary `Arial` body font / `Cascadia Code` code font
+  - picks `Arial` in the `BODY / FONT` picker and `Cascadia Code` in `CODE / FONT` through the themed combobox (open, type to filter, click the row)
   - sets tab size 4 and 20px, then switches the outline side left and right
   - toggles the formatting toolbar and slash menu off / on and checks both DOM state and localStorage
-  - verifies computed styles and the persisted localStorage value and panel side class, then resets
+  - verifies computed styles and the persisted localStorage value (including both per-role fallback fields) and panel side class, captures the open, filtered `font-picker`, then resets
 - code / outline
   - toggles the per-note outline off (handle removed) and on again, hovers the edge to show the outline, leaves to hide it
   - checks Wide mode's 1180px / 780px max width
@@ -84,7 +86,7 @@ The gate renders twenty-four surfaces per theme:
   - creates a note and asserts the first block is a centered paragraph and the first typed character stays in that column
 - canvas
   - opens the fixture canvas, asserts four cards and three links, and captures `canvas`
-  - creates a card from the toolbar, types into it, blurs, and waits for the text in `Boards/Canvas Demo.canvas`
+  - creates a card from the toolbar, waits for the WYSIWYG card editor and captures `canvas-editing`, types into it, blurs, and waits for the text in `Boards/Canvas Demo.canvas`
   - right-clicks a link, collapses downstream, checks the stub and the reduced card count, and captures `canvas-collapsed`
   - expands the stub again and checks the cards return
   - drags a marquee across the board and checks at least three cards are selected, capturing `canvas-selection`

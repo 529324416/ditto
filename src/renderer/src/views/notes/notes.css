@@ -1912,8 +1912,45 @@ body.notes-resizing {
   width: 246px;
 }
 
-.notes-settings__font-input {
+.notes-settings__font-hint {
+  margin: 7px 0 0;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+
+/* Typography subgroups (BODY / CODE) and the shared font picker ------------- */
+
+.notes-settings__subgroup {
+  padding: 6px 0 2px;
+}
+
+.notes-settings__subgroup + .notes-settings__subgroup {
+  margin-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.notes-settings__subgroup-title {
+  display: block;
+  padding: 2px 0 4px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+}
+
+.notes-font-picker {
+  display: flex;
   flex: 1;
+  min-width: 0;
+}
+
+.notes-font-picker__trigger {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   min-width: 0;
   padding: 7px 9px;
   border: 1px solid var(--line);
@@ -1922,41 +1959,157 @@ body.notes-resizing {
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 11px;
-}
-
-.notes-settings__font-input:focus-visible {
-  outline: 1px solid var(--accent-focus);
-  outline-offset: 1px;
-}
-
-.notes-settings__font-theme {
-  flex: 0 0 auto;
-  padding: 7px 6px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.04em;
+  text-align: left;
   cursor: pointer;
 }
 
-.notes-settings__font-theme:hover {
-  border-color: var(--accent);
-  color: var(--text);
+.notes-font-picker__trigger:hover {
+  border-color: var(--line-strong);
 }
 
-.notes-settings__font-theme:focus-visible {
+.notes-font-picker__trigger:focus-visible {
   outline: 1px solid var(--accent-focus);
   outline-offset: 1px;
 }
 
-.notes-settings__font-hint {
-  margin: 7px 0 0;
+.notes-font-picker__trigger.is-empty .notes-font-picker__value {
+  color: var(--text-faint);
+}
+
+.notes-font-picker__trigger.is-open {
+  border-color: var(--accent);
+}
+
+.notes-font-picker__value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-font-picker__chevron {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  transition: transform 120ms var(--ease-out);
+}
+
+.notes-font-picker__trigger.is-open .notes-font-picker__chevron {
+  color: var(--accent);
+  transform: rotate(180deg);
+}
+
+.notes-font-picker__panel {
+  position: fixed;
+  z-index: 380;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+
+.notes-font-picker__panel.is-above {
+  transform: translateY(-100%);
+}
+
+.notes-font-picker__search-row {
+  flex: 0 0 auto;
+  padding: 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.notes-font-picker__search {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.notes-font-picker__search:focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
+.notes-font-picker__search::placeholder {
+  color: var(--text-faint);
+}
+
+.notes-font-picker__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.notes-font-picker__option {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-font-picker__option.is-active {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-font-picker__option.is-current {
+  color: var(--accent);
+}
+
+.notes-font-picker__option.is-empty .notes-font-picker__option-label {
+  color: var(--text-faint);
+  font-style: italic;
+}
+
+/* A highlighted row keeps the inverted / raised text colour, even on the
+   "Theme default" / "None" row (themes invert the row background). */
+.notes-font-picker__option.is-active .notes-font-picker__option-label {
+  color: inherit;
+}
+
+.notes-font-picker__option.is-custom .notes-font-picker__option-label {
+  color: var(--accent);
+}
+
+.notes-font-picker__option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-font-picker__check {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.notes-font-picker__use {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.notes-font-picker__empty {
+  margin: 0;
+  padding: 10px 8px;
   color: var(--text-faint);
   font-size: 10.5px;
-  line-height: 1.45;
 }
 
 .notes-tab-sizes {

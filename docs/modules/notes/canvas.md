@@ -11,6 +11,7 @@ but rendered as a pannable canvas instead of a text editor.
 - document model, sanitizer, geometry and collapse: `src/renderer/src/features/notes/canvas.ts`
 - machine-local view state and canvas settings: `src/renderer/src/features/notes/canvas-storage.ts`
 - page: `src/renderer/src/views/notes/NotesCanvasView.vue`
+- card WYSIWYG editor: `src/renderer/src/views/notes/CanvasCardEditor.vue`
 - static Markdown → HTML for cards: `src/renderer/src/views/notes/canvas-markdown.ts`
 - canvas-only settings modal: `src/renderer/src/views/notes/NotesCanvasSettingsModal.vue`
 - surface styles: `src/renderer/src/views/notes/notes-canvas.css`
@@ -113,6 +114,11 @@ Markdown-only assumptions that remain are documented under
   `Space` + left-drag pans, middle-drag pans, and the toolbar has `−` /
   percentage / `+` (`100%` resets). `FIT` frames every visible card, never
   zooming past 100%.
+  - A card that is being edited owns the wheel: while the Markdown `textarea` or
+    the list row editor is open, the wheel scrolls that editor and the canvas
+    does not zoom. A tall card body or a code block also scrolls itself first;
+    the canvas zooms only once that surface cannot move further in that
+    direction.
 - A **minimap** sits in the bottom-right corner: cards, links and the current
   viewport rectangle. Clicking or dragging inside it moves the view. It can be
   turned off in Canvas settings; the choice is machine-local.
@@ -132,9 +138,17 @@ Markdown-only assumptions that remain are documented under
   (`views/notes/canvas-markdown.ts`) serializes the card's Markdown with the same
   schema as the Markdown editor, then KaTeX fills in the formula placeholders.
   Headings, lists, task lists, tables, blockquotes, code blocks, links and
-  formulas render like they do in the editor. Editing still edits the raw
-  Markdown: double-clicking a text card opens an inline `<textarea>`, `Esc`
-  cancels, Ctrl/Cmd+Enter or blur commits.
+  formulas render like they do in the editor.
+- Editing a text card opens the **WYSIWYG card editor** by default
+  (`views/notes/CanvasCardEditor.vue`, see [Card editing](#card-editing)); the
+  card header switches to `SOURCE` for the raw-Markdown textarea. `Esc` cancels,
+  Ctrl/Cmd+Enter or blur commits.
+- Card typography follows the Notes settings through `--notes-editor-font` /
+  `--notes-code-font`: card bodies, rich headings and list rows use the body
+  font, code blocks / inline code and the card's Markdown `textarea` use the code
+  font, and glyphs missing from the chosen family fall back to the shared
+  fallback chain and then the theme stack. Canvas chrome (card type label,
+  `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face.
 - **Images and videos use the same `files/ref` nodes as Notes** (`FileImage` /
   `FileVideo`), resolved through the `ditto-file://` protocol, so no separate
   media pipeline exists. Clicking an image or video opens the tool-layer Media
@@ -142,7 +156,10 @@ Markdown-only assumptions that remain are documented under
   and links keep their own pointer behaviour and never start a card drag.
 - Rendering is cached per Markdown string, so dragging a card or panning does not
   re-parse its content. Code blocks render monochrome inside a card: the Visual
-  Studio syntax palette stays scoped to the Notes editor.
+  Studio syntax palette stays scoped to the Notes editor. They also **soft-wrap
+  to the card width** (`white-space: pre-wrap` + `overflow-wrap: anywhere`)
+  instead of adding a horizontal scrollbar; the fenced language only chooses
+  highlight tokens, it does not affect layout.
 - Creating: right-click empty canvas → `ADD CARD`, double-click empty canvas,
   or the toolbar `CARD` button. The new card is placed at the pointer / viewport
   centre and immediately enters edit mode.
@@ -159,6 +176,19 @@ Markdown-only assumptions that remain are documented under
   - Double-clicking a **connected** row (view mode) centres its target and
     selects it, expanding any collapsed parent that hid the target; a row without
     a link opens row editing instead.
+  - The card menu's `EDIT LIST` enters row editing from a list card (same state
+    as double-clicking its header); text cards show `EDIT CARD` instead, and
+    read-only `file` / `group` / `link` cards show no edit entry at all.
+  - `COLLAPSE LIST` in a list card's menu folds the whole list in one action:
+    every outgoing link of the card gets the same treatment as
+    `COLLAPSE DOWNSTREAM`, so each target becomes a `… n` stub (see
+    [Collapse](#collapse)). It is hidden when the card has no outgoing link.
+  - A row with an outgoing link shows a small **fold button** on its right edge
+    (a themed icon, not a label). Clicking it folds that row's whole subtree into
+    the list: the cards disappear completely (no stub) and the button shows
+    `(n)`, the number of hidden cards counted recursively. Clicking it again
+    restores the subtree around the list card's current position (see
+    [Stash](#stash)).
   - Removing a row removes that row's outgoing links; rows are plain text (no
     inline Markdown), single-level, and the card height always follows the row
     count (`2 + 24 + rows × 24`), so only the width is resizable.
@@ -169,6 +199,44 @@ Markdown-only assumptions that remain are documented under
   a removed card goes with it.
 - Saved pan / zoom / collapse are restored per canvas; the first time a canvas is
   opened (no stored view state) the view fits automatically.
+
+## Card editing
+
+A text card is edited in place, inside the card box. Double-clicking the card
+mounts `CanvasCardEditor.vue` (WYSIWYG) — the card is **not** turned into a page
+editor:
+
+- The editor is a small sibling of `NotesEditor`: same Markdown schema
+  (`StarterKit` minus its code block / link, `FilesLink`, `CodeBlockLowlight`,
+  `TaskList` / `TaskItem`, tables, the editable KaTeX nodes and the
+  `FileImage` / `FileVideo` media nodes). Headings, lists, task lists, tables,
+  quotes, code, links, media and formulas therefore render and edit exactly like
+  the Notes editor, and `getMarkdown()` is what gets committed.
+- **Slash menu**: typing `/` at an empty selection opens the same
+  `NotesSlashMenu` used by Markdown notes, with the same English-id filtering and
+  keyboard control (`↑` / `↓`, `Enter`, `Esc`). The basic blocks act on the
+  current block; the media items open the shared `FilePicker`; the math items
+  insert an empty editable formula. The `/query` text is removed before the
+  command runs.
+- The card header shows a `WYSIWYG` / `SOURCE` switch while editing. `SOURCE` is
+  the raw-Markdown `<textarea>` (the previous behaviour); `WYSIWYG` is the
+  default for every new edit session.
+- Commit: clicking outside the card, `Ctrl`/`Cmd`+`Enter` or blur (after 140 ms,
+  and only if the editor actually had focus). The draft Markdown is mirrored to
+  the canvas as it is typed, so a canvas-initiated commit (clicking another card
+  or the background) always writes the current content. `Esc` discards the draft
+  and closes the editor. An untouched card is never rewritten — the editor does
+  not emit on create.
+- Media inside the editor keep the Notes pointer rules: the `EXPAND` button and
+  the video fullscreen hotspot open the tool-layer Media Viewer, media never
+  starts a card drag, and `mousedown` on the editor never reaches the canvas
+  selection / drag path.
+- The editor inherits the card's typography through
+  `.notes-canvas__node-body.is-rich`; only the in-place math widgets get a
+  card-scoped compact style, because the Notes versions are scoped to
+  `.notes-prose`.
+- While a card is being edited it cannot be dragged or resized; the row / port /
+  link machinery stays untouched. The list card keeps its own row editor.
 
 ## Links
 
@@ -203,6 +271,9 @@ Markdown-only assumptions that remain are documented under
   hides every node reachable through outgoing edges (`canvasDescendants`, cycle
   safe). The root itself stays as a small `… n` stub so incoming links still
   have an endpoint; `n` is the number of hidden cards.
+- `COLLAPSE LIST` (list card menu) applies that rule to every link leaving the
+  card, so each target becomes its own collapsed root. A node that is already a
+  collapsed root is not recorded twice, and a repeated click is a no-op.
 - Clicking the stub expands it. Collapse state is recorded per node id, so a
   nested collapse survives: expanding an outer subtree does not expand a
   subtree that was collapsed on its own.
@@ -211,14 +282,68 @@ Markdown-only assumptions that remain are documented under
 - Hidden edges are not rendered; a link into a collapsed root is kept and points
   at the stub.
 
+## Stash
+
+The row fold button is a second, stronger kind of folding. It is deliberately
+**not** `COLLAPSE DOWNSTREAM`:
+
+- A stash hides the direct target and every card reachable from it, completely —
+  no `… n` stub is drawn, so the visible board only keeps the list card and the
+  row button. The row itself stays; its port and its link records are untouched.
+- While folded, the button shows `(n)` where `n` is the number of hidden cards
+  (the link targets plus all their descendants, counted recursively).
+- Every hidden card records its **offset from the list card's top-left**. On
+  release the card is placed at `list.x + dx` / `list.y + dy`, so the subtree
+  follows the list wherever it was moved while folded. Releasing is a document
+  edit (positions change) and is written to the `.canvas` file; folding itself
+  only changes machine-local view state.
+- Cards already owned by another row's stash are not recorded twice; a card that
+  is also a `COLLAPSE DOWNSTREAM` root keeps its collapse record, so after a
+  release it comes back as a stub until expanded.
+- The stash is dropped (and its cards released) when the owning list card, the
+  folded row, or one of the hidden cards is deleted — nothing stays invisible
+  without a way back. Removing a row inside the list row editor releases that
+  row's stash before its links are removed.
+- Double-clicking a connected row whose target is folded releases the stash first
+  and then centres the target, exactly like expanding a collapsed parent.
+
+## History
+
+Undo / redo is document-level and snapshot based: every mutation that reaches
+`commit()` pushes the previous serialized `.canvas` text, so reverting restores
+the whole board rather than replaying inverse commands.
+
+- Bounded to **200 actions** (fixed, not configurable). A new edit clears the
+  redo stack; the oldest entry falls off when the limit is reached.
+- Recorded: creating cards (text / list), moving and resizing cards, deleting
+  cards or a multi-selection, editing card content (WYSIWYG or `SOURCE` commit),
+  list row edits and height changes, creating / deleting links, releasing a
+  stash (it changes positions), and `ADD CARD` / `ADD LIST CARD`.
+- Not recorded: pan / zoom, selection, collapse state, stash folding, minimap,
+  snap or the WYSIWYG / SOURCE switch — those are view state and never call
+  `commit()`.
+- Shortcuts: `Ctrl`/`Cmd`+`Z` undoes, `Ctrl`/`Cmd`+`Shift`+`Z` or `Ctrl`+`Y`
+  redoes. While a card editor or the SOURCE textarea has focus its own undo
+  stack owns the shortcut; the canvas handler only reacts when the canvas (or its
+  toolbar) has focus. The toolbar also has Undo / Redo icon buttons that disable
+  themselves when their stack is empty.
+- An open card / list editor is committed before a history step, so undo can
+  never apply a snapshot underneath a live draft. Applying a snapshot closes the
+  editor, clears the selection and writes the restored document through the
+  normal autosave path (the file is updated like any other edit).
+- History is per session: switching canvas files or reloading the draft from
+  disk / cloud starts a fresh history. It is not persisted in `localStorage`.
+
 ## Stored UI state
 
 The `.canvas` file stays a clean JSON Canvas document; per-machine UI state lives
 in `localStorage`:
 
 - `ditto:notes:canvas-view:<workspaceId>:<path>` — `{ viewport: { x, y, scale },
-  collapsed: string[] }`. Documents written before zoom existed have no `scale`
-  and open at 100%.
+  collapsed: string[], stashes: CanvasStash[] }`, where a stash is
+  `{ nodeId, rowId, items: [{ id, dx, dy }] }`. Documents written before zoom
+  existed have no `scale` and open at 100%; documents without `stashes` open
+  with none.
 - `ditto:notes:canvas-settings` — `{ tension, minimap, snapGrid }`, shared by
   every canvas. `minimap` defaults to `true`, `snapGrid` to `false`.
 
@@ -248,6 +373,12 @@ change.
   Obsidian is one-way, and Obsidian does not render Ditto list cards.
 - List rows are single-level plain text; there is no row-level Markdown and no
   automatic child layout (children are placed by hand).
+- The card editor has no formatting toolbar or link popover — those stay in the
+  Notes page. Code-block language switching and raw HTML / frontmatter edits
+  still require `SOURCE` mode. Only one card editor is mounted at a time.
+- Collapse and stashes are machine-local view state; they do not travel with the
+  file, and a stash only rebases positions on release in the same session /
+  browser profile, because the hidden offsets live in `localStorage`.
 - Code blocks inside a card render without the editor's syntax palette.
 - Collapse, pan, zoom, snap and minimap visibility are machine-local; they do not
   travel with the file.

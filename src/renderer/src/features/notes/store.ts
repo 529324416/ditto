@@ -13,10 +13,12 @@ import {
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import {
+  NOTES_FONT_FALLBACK_DEFAULT,
   NOTES_FONT_SIZE_DEFAULT,
   NOTES_THEME_FONT,
   NOTES_TAB_SIZE_DEFAULT,
   clampNotesFontSize,
+  normalizeNotesFontFallbacks,
   normalizeNotesFontFamily,
   normalizeNotesTabSize,
   type NotesTabSize
@@ -42,8 +44,12 @@ export type NotesOutlineSide = 'left' | 'right'
 export interface NotesEditorPreferences {
   /** Body font family, or an empty string for the theme default. */
   bodyFont: string
+  /** Per-glyph fallback for the body font (empty = theme stack only). */
+  bodyFontFallback: string
   /** Code font family, or an empty string for the theme default. */
   codeFont: string
+  /** Per-glyph fallback for the code font (empty = theme stack only). */
+  codeFontFallback: string
   fontSize: number
   /** Spaces inserted by Tab inside a code block. */
   tabSize: NotesTabSize
@@ -189,7 +195,9 @@ function persistOutlineEnabled(path: string, enabled: boolean): void {
 function defaultEditorPreferences(): NotesEditorPreferences {
   return {
     bodyFont: NOTES_THEME_FONT,
+    bodyFontFallback: NOTES_FONT_FALLBACK_DEFAULT,
     codeFont: NOTES_THEME_FONT,
+    codeFontFallback: NOTES_FONT_FALLBACK_DEFAULT,
     fontSize: NOTES_FONT_SIZE_DEFAULT,
     tabSize: NOTES_TAB_SIZE_DEFAULT,
     lineHeight: 1.78,
@@ -208,7 +216,20 @@ function readEditorPreferences(): NotesEditorPreferences {
     const record = value as Record<string, unknown>
     return {
       bodyFont: normalizeNotesFontFamily(record.bodyFont),
+      bodyFontFallback: readFontFallback(
+        record,
+        'bodyFontFallback',
+        normalizeNotesFontFallbacks(record.fontFallbacks),
+        fallback.bodyFontFallback
+      ),
       codeFont: normalizeNotesFontFamily(record.codeFont),
+      codeFontFallback: readFontFallback(
+        record,
+        'codeFontFallback',
+        normalizeNotesFontFallbacks(record.fontFallbacks),
+        fallback.codeFontFallback,
+        1
+      ),
       fontSize: clampNotesFontSize(record.fontSize),
       tabSize: normalizeNotesTabSize(record.tabSize),
       lineHeight: fallback.lineHeight,
@@ -218,6 +239,24 @@ function readEditorPreferences(): NotesEditorPreferences {
   } catch {
     return fallback
   }
+}
+
+/**
+ * Reads one per-role fallback slot. A pre-per-role document (the short-lived
+ * shared `fontFallbacks` array) is migrated by slot: index 0 → body, index 1 →
+ * code. Documents without either field keep the default family; an explicitly
+ * cleared slot stays empty.
+ */
+function readFontFallback(
+  record: Record<string, unknown>,
+  key: 'bodyFontFallback' | 'codeFontFallback',
+  legacy: string[],
+  defaultValue: string,
+  legacyIndex = 0
+): string {
+  if (key in record) return normalizeNotesFontFamily(record[key])
+  const migrated = legacy[legacyIndex]
+  return migrated ?? defaultValue
 }
 
 function persistEditorPreferences(): void {
@@ -822,8 +861,18 @@ export function setEditorBodyFont(family: string): void {
   persistEditorPreferences()
 }
 
+export function setEditorBodyFontFallback(family: string): void {
+  state.editor.bodyFontFallback = normalizeNotesFontFamily(family)
+  persistEditorPreferences()
+}
+
 export function setEditorCodeFont(family: string): void {
   state.editor.codeFont = normalizeNotesFontFamily(family)
+  persistEditorPreferences()
+}
+
+export function setEditorCodeFontFallback(family: string): void {
+  state.editor.codeFontFallback = normalizeNotesFontFamily(family)
   persistEditorPreferences()
 }
 

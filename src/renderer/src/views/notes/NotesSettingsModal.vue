@@ -9,10 +9,13 @@ import {
   NOTES_TAB_SIZES,
   notesFontStack
 } from '@renderer/features/notes/editor-fonts'
+import { loadSystemFonts } from '@renderer/features/notes/font-catalog'
 import {
   resetEditorPreferences,
   setEditorBodyFont,
+  setEditorBodyFontFallback,
   setEditorCodeFont,
+  setEditorCodeFontFallback,
   setEditorFontSize,
   setEditorShowToolbar,
   setEditorSlashMenu,
@@ -20,6 +23,7 @@ import {
   setOutlineSide,
   state as notesState
 } from '@renderer/features/notes/store'
+import NotesFontPicker from './NotesFontPicker.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -29,14 +33,20 @@ const OUTLINE_SIDES = ['left', 'right'] as const
 const systemFonts = ref<string[]>([])
 const fontsLoading = ref(false)
 const fontsLoaded = ref(false)
-const bodyFontDraft = ref(notesState.editor.bodyFont)
-const codeFontDraft = ref(notesState.editor.codeFont)
 
 const bodyStack = computed(() =>
-  notesFontStack(bodyFontDraft.value, 'var(--font-body)')
+  notesFontStack(
+    notesState.editor.bodyFont,
+    'var(--font-body)',
+    notesState.editor.bodyFontFallback
+  )
 )
 const codeStack = computed(() =>
-  notesFontStack(codeFontDraft.value, 'var(--font-mono)')
+  notesFontStack(
+    notesState.editor.codeFont,
+    'var(--font-mono)',
+    notesState.editor.codeFontFallback
+  )
 )
 const fontSize = computed(() => notesState.editor.fontSize)
 const tabSize = computed(() => notesState.editor.tabSize)
@@ -71,13 +81,11 @@ watch(
   (open) => {
     if (!open || fontsLoading.value || fontsLoaded.value) return
     fontsLoading.value = true
-    void window.ditto?.fonts
-      .list()
+    // One catalogue per app run; the main process reads the OS font table once
+    // at startup, so this resolves immediately after the first call.
+    void loadSystemFonts()
       .then((fonts) => {
         systemFonts.value = uniqueFonts(fonts)
-      })
-      .catch(() => {
-        systemFonts.value = []
       })
       .finally(() => {
         fontsLoading.value = false
@@ -86,40 +94,6 @@ watch(
   },
   { immediate: true }
 )
-
-watch(
-  () => notesState.editor.bodyFont,
-  (value) => {
-    bodyFontDraft.value = value
-  }
-)
-
-watch(
-  () => notesState.editor.codeFont,
-  (value) => {
-    codeFontDraft.value = value
-  }
-)
-
-function onBodyFontInput(event: Event): void {
-  bodyFontDraft.value = (event.target as HTMLInputElement).value
-  setEditorBodyFont(bodyFontDraft.value)
-}
-
-function onCodeFontInput(event: Event): void {
-  codeFontDraft.value = (event.target as HTMLInputElement).value
-  setEditorCodeFont(codeFontDraft.value)
-}
-
-function clearBodyFont(): void {
-  bodyFontDraft.value = ''
-  setEditorBodyFont('')
-}
-
-function clearCodeFont(): void {
-  codeFontDraft.value = ''
-  setEditorCodeFont('')
-}
 
 function onFontSize(event: Event): void {
   setEditorFontSize(Number((event.target as HTMLInputElement).value))
@@ -132,9 +106,9 @@ function resetTypography(): void {
 const fontHint = computed(() => {
   if (fontsLoading.value) return 'Loading installed fonts…'
   if (systemFonts.value.length === 0) {
-    return 'Type any installed font family; the suggestions are optional.'
+    return 'No installed font could be read. Type a family name to use it anyway.'
   }
-  return `${systemFonts.value.length} installed fonts available. Type any family name or pick a suggestion.`
+  return `${systemFonts.value.length} installed families, read once at startup. Restart Ditto after installing a new font.`
 })
 </script>
 
@@ -170,65 +144,71 @@ const fontHint = computed(() => {
               </div>
             </div>
 
-            <label class="notes-settings__row">
-              <span class="notes-settings__label">
-                <span>BODY FONT</span>
-                <small>Paragraphs, lists and tables.</small>
-              </span>
-              <span class="notes-settings__font-control">
-                <input
-                  class="notes-settings__font-input"
-                  :value="bodyFontDraft"
-                  list="notes-body-fonts"
-                  placeholder="Theme default"
-                  spellcheck="false"
-                  aria-label="Body font family"
-                  @input="onBodyFontInput"
-                  @change="onBodyFontInput"
-                />
-                <button
-                  type="button"
-                  class="notes-settings__font-theme"
-                  title="Use the theme body font"
-                  @click="clearBodyFont"
-                >
-                  THEME
-                </button>
-              </span>
-              <datalist id="notes-body-fonts">
-                <option v-for="font in bodyFontOptions" :key="font" :value="font" />
-              </datalist>
-            </label>
+            <div class="notes-settings__subgroup">
+              <span class="notes-settings__subgroup-title">BODY</span>
+              <div class="notes-settings__row">
+                <span class="notes-settings__label">
+                  <span>FONT</span>
+                  <small>Paragraphs, lists and tables.</small>
+                </span>
+                <span class="notes-settings__font-control">
+                  <NotesFontPicker
+                    :value="notesState.editor.bodyFont"
+                    :options="bodyFontOptions"
+                    label="Body font family"
+                    @update:value="setEditorBodyFont"
+                  />
+                </span>
+              </div>
+              <div class="notes-settings__row">
+                <span class="notes-settings__label">
+                  <span>FALLBACK</span>
+                  <small>Fills glyphs the body font lacks.</small>
+                </span>
+                <span class="notes-settings__font-control">
+                  <NotesFontPicker
+                    :value="notesState.editor.bodyFontFallback"
+                    :options="bodyFontOptions"
+                    label="Body fallback font family"
+                    empty-label="None"
+                    @update:value="setEditorBodyFontFallback"
+                  />
+                </span>
+              </div>
+            </div>
 
-            <label class="notes-settings__row">
-              <span class="notes-settings__label">
-                <span>CODE FONT</span>
-                <small>Code blocks, inline code and SOURCE.</small>
-              </span>
-              <span class="notes-settings__font-control">
-                <input
-                  class="notes-settings__font-input"
-                  :value="codeFontDraft"
-                  list="notes-code-fonts"
-                  placeholder="Theme default"
-                  spellcheck="false"
-                  aria-label="Code font family"
-                  @input="onCodeFontInput"
-                  @change="onCodeFontInput"
-                />
-                <button
-                  type="button"
-                  class="notes-settings__font-theme"
-                  title="Use the theme code font"
-                  @click="clearCodeFont"
-                >
-                  THEME
-                </button>
-              </span>
-              <datalist id="notes-code-fonts">
-                <option v-for="font in codeFontOptions" :key="font" :value="font" />
-              </datalist>
-            </label>
+            <div class="notes-settings__subgroup">
+              <span class="notes-settings__subgroup-title">CODE</span>
+              <div class="notes-settings__row">
+                <span class="notes-settings__label">
+                  <span>FONT</span>
+                  <small>Code blocks, inline code and SOURCE.</small>
+                </span>
+                <span class="notes-settings__font-control">
+                  <NotesFontPicker
+                    :value="notesState.editor.codeFont"
+                    :options="codeFontOptions"
+                    label="Code font family"
+                    @update:value="setEditorCodeFont"
+                  />
+                </span>
+              </div>
+              <div class="notes-settings__row">
+                <span class="notes-settings__label">
+                  <span>FALLBACK</span>
+                  <small>Fills glyphs the code font lacks.</small>
+                </span>
+                <span class="notes-settings__font-control">
+                  <NotesFontPicker
+                    :value="notesState.editor.codeFontFallback"
+                    :options="codeFontOptions"
+                    label="Code fallback font family"
+                    empty-label="None"
+                    @update:value="setEditorCodeFontFallback"
+                  />
+                </span>
+              </div>
+            </div>
 
             <div class="notes-settings__row">
               <span class="notes-settings__label">
@@ -363,6 +343,7 @@ const fontHint = computed(() => {
             </code>
             <span class="notes-type-preview__hint">
               Headings keep the theme display face; code uses the selected code font.
+              A fallback only fills glyphs the main family lacks; the rest comes from the theme stack.
             </span>
           </div>
 

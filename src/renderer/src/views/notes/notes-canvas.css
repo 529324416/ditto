@@ -163,7 +163,8 @@
   min-height: 0;
   padding: 9px 11px;
   overflow-y: auto;
-  font-family: var(--font-body);
+  /* Card text follows the Notes typography settings, not the raw theme font. */
+  font-family: var(--notes-editor-font, var(--font-body));
   font-size: 12px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -197,7 +198,7 @@
 .notes-canvas__node-body.is-rich h6 {
   margin: 8px 0 4px;
   color: var(--text);
-  font-family: var(--font-body);
+  font-family: var(--notes-editor-font, var(--font-body));
   font-weight: 600;
   line-height: 1.25;
 }
@@ -265,7 +266,7 @@
   border-radius: 3px;
   background: var(--surface);
   color: var(--text-soft);
-  font-family: var(--font-mono);
+  font-family: var(--notes-code-font, var(--font-mono));
   font-size: 0.92em;
 }
 
@@ -283,7 +284,12 @@
   border: 0;
   background: none;
   color: var(--text);
-  white-space: pre;
+  /* Cards are narrow: soft-wrap instead of growing a horizontal scrollbar.
+     `pre-wrap` keeps the code's own line breaks and indentation; the break
+     rules let CJK text and long tokens wrap at the card width. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .notes-canvas__node-body.is-rich table {
@@ -380,7 +386,8 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  font-family: var(--font-mono);
+  /* Editing a card shows its Markdown source, so it uses the code font. */
+  font-family: var(--notes-code-font, var(--font-mono));
   font-size: 12px;
   line-height: 1.55;
   resize: none;
@@ -410,7 +417,7 @@
   border-bottom: 1px solid var(--line-soft);
   color: var(--text);
   box-sizing: border-box;
-  font-family: var(--font-body);
+  font-family: var(--notes-editor-font, var(--font-body));
   font-size: 12px;
   line-height: 1;
   overflow: hidden;
@@ -422,6 +429,7 @@
 }
 
 .notes-canvas__row-text {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -433,6 +441,166 @@
   letter-spacing: 0.08em;
 }
 
+/* Fold / restore the subtree linked from this row. The row port straddles the
+   card border with a 13px inner hit box, so the button keeps clear of it. */
+.notes-canvas__row-stash {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 1px;
+  align-items: center;
+  height: 16px;
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.notes-canvas__row:hover .notes-canvas__row-stash,
+.notes-canvas__row-stash:focus-visible,
+.notes-canvas__row-stash.is-stashed {
+  opacity: 1;
+}
+
+.notes-canvas__row-stash:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.notes-canvas__row-stash:focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
+.notes-canvas__row-stash.is-stashed {
+  border-color: var(--line);
+  color: var(--accent);
+}
+
+.notes-canvas__row-stash-count {
+  letter-spacing: 0.02em;
+}
+
+/* WYSIWYG card editor ------------------------------------------------------ */
+
+.notes-canvas__edit-modes {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: center;
+}
+
+.notes-canvas__edit-modes button {
+  height: 15px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+
+.notes-canvas__edit-modes button:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.notes-canvas__edit-modes button.is-active {
+  border-color: var(--line);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-canvas__card-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.notes-canvas__card-editor .notes-canvas__card-editor-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.notes-canvas__card-editor .notes-canvas__prose {
+  flex: 1;
+  min-height: 100%;
+  outline: none;
+  cursor: text;
+  user-select: text;
+}
+
+/* In-place math editing uses the Notes editor markup, re-scoped for a card. */
+.notes-canvas__card-editor [data-type='block-math'] .block-math-inner,
+.notes-canvas__card-editor [data-type='block-math'] .katex-display,
+.notes-canvas__card-editor [data-type='block-math'] .katex-display > .katex {
+  width: 100%;
+  text-align: center;
+}
+
+.notes-canvas__card-editor .notes-math-block__editor {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  text-align: left;
+}
+
+.notes-canvas__card-editor .notes-math-block__input {
+  height: auto;
+  min-height: 54px;
+  padding: 6px 7px;
+  resize: vertical;
+  line-height: 1.5;
+  cursor: text;
+}
+
+.notes-canvas__card-editor .notes-math-block__actions {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes-canvas__card-editor .notes-math-block__hint {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.notes-canvas__card-editor .notes-inline-math__input {
+  display: inline-block;
+  height: 1.9em;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 1.6;
+  vertical-align: middle;
+  cursor: text;
+}
+
+.notes-canvas__card-editor [data-type='inline-math'].tiptap-mathematics-render:hover {
+  background: var(--accent-soft);
+}
+
+.notes-canvas__card-editor .tiptap-mathematics-render.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
 .notes-canvas__row-input {
   width: 100%;
   height: 22px;
@@ -441,7 +609,7 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  font-family: var(--font-body);
+  font-family: var(--notes-editor-font, var(--font-body));
   font-size: 12px;
 }
 
@@ -599,6 +767,17 @@
   border-color: var(--line-strong);
   background: var(--surface-hover);
   color: var(--text);
+}
+
+.notes-canvas__tool:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.notes-canvas__tool:disabled:hover {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-soft);
 }
 
 .notes-canvas__tool.is-active {

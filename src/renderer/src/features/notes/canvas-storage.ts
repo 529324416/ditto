@@ -8,16 +8,22 @@ import {
   clampCanvasScale,
   clampCanvasTension,
   CANVAS_TENSION_DEFAULT,
+  type CanvasStash,
+  type CanvasStashItem,
   type CanvasViewport
 } from './canvas'
 
 const VIEW_KEY_PREFIX = 'ditto:notes:canvas-view:'
 const SETTINGS_KEY = 'ditto:notes:canvas-settings'
 const MAX_COLLAPSED = 500
+const MAX_STASHES = 200
+const MAX_STASH_ITEMS = 1000
 
 export interface CanvasViewState {
   viewport: CanvasViewport
   collapsed: string[]
+  /** Subtrees folded into a list row (no stub); machine-local like collapse. */
+  stashes: CanvasStash[]
 }
 
 export interface CanvasSettings {
@@ -42,7 +48,33 @@ function viewKey(workspaceId: string | null, path: string): string {
 }
 
 export function defaultCanvasView(): CanvasViewState {
-  return { viewport: { x: 0, y: 0, scale: 1 }, collapsed: [] }
+  return { viewport: { x: 0, y: 0, scale: 1 }, collapsed: [], stashes: [] }
+}
+
+/** Tolerant reader for the stash array; unknown / broken entries are dropped. */
+function sanitizeStashes(raw: unknown): CanvasStash[] {
+  if (!Array.isArray(raw)) return []
+  const stashes: CanvasStash[] = []
+  for (const entry of raw) {
+    if (stashes.length >= MAX_STASHES) break
+    if (!entry || typeof entry !== 'object') continue
+    const record = entry as { nodeId?: unknown; rowId?: unknown; items?: unknown }
+    const nodeId = typeof record.nodeId === 'string' ? record.nodeId.slice(0, 96) : ''
+    const rowId = typeof record.rowId === 'string' ? record.rowId.slice(0, 96) : ''
+    if (!nodeId || !rowId || !Array.isArray(record.items)) continue
+    const items: CanvasStashItem[] = []
+    for (const item of record.items) {
+      if (items.length >= MAX_STASH_ITEMS) break
+      if (!item || typeof item !== 'object') continue
+      const value = item as { id?: unknown; dx?: unknown; dy?: unknown }
+      const id = typeof value.id === 'string' ? value.id.slice(0, 96) : ''
+      if (!id || typeof value.dx !== 'number' || typeof value.dy !== 'number') continue
+      if (!Number.isFinite(value.dx) || !Number.isFinite(value.dy)) continue
+      items.push({ id, dx: Math.round(value.dx), dy: Math.round(value.dy) })
+    }
+    if (items.length > 0) stashes.push({ nodeId, rowId, items })
+  }
+  return stashes
 }
 
 export function defaultCanvasSettings(): CanvasSettings {
@@ -108,6 +140,7 @@ export function readCanvasView(workspaceId: string | null, path: string): Canvas
     const value = parsed as {
       viewport?: { x?: unknown; y?: unknown; scale?: unknown }
       collapsed?: unknown
+      stashes?: unknown
     }
     const number = (candidate: unknown, fallbackValue: number): number =>
       typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : fallbackValue
@@ -123,7 +156,8 @@ export function readCanvasView(workspaceId: string | null, path: string): Canvas
         // Documents saved before zoom existed have no scale; open them at 100%.
         scale: clampCanvasScale(value.viewport?.scale ?? 1)
       },
-      collapsed
+      collapsed,
+      stashes: sanitizeStashes(value.stashes)
     }
   } catch {
     return fallback
@@ -146,7 +180,16 @@ export function writeCanvasView(
           y: Math.round(state.viewport.y),
           scale: Math.round(clampCanvasScale(state.viewport.scale) * 1000) / 1000
         },
-        collapsed: state.collapsed.slice(0, MAX_COLLAPSED)
+        collapsed: state.collapsed.slice(0, MAX_COLLAPSED),
+        stashes: state.stashes.slice(0, MAX_STASHES).map((stash) => ({
+          nodeId: stash.nodeId,
+          rowId: stash.rowId,
+          items: stash.items.slice(0, MAX_STASH_ITEMS).map((item) => ({
+            id: item.id,
+            dx: Math.round(item.dx),
+            dy: Math.round(item.dy)
+          }))
+        }))
       })
     )
   } catch {

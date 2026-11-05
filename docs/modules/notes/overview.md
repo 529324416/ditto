@@ -78,7 +78,7 @@ Outline panel:
 
 Settings modal:
 
-- the typography group has free-text body / code font inputs with installed-system-font datalists and `THEME` clear buttons, code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live preview, and a compact RESET action in the group head
+- the typography group is split into `BODY` and `CODE` subgroups; each has a `FONT` and a `FALLBACK` slot driven by the themed font picker (search, keyboard navigation, per-family preview), plus code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live preview, and a compact RESET action in the group head. Families are read once at startup; the modal states that a new system font needs a restart
 - an INSERTION group exposes independent FORMATTING TOOLBAR and SLASH MENU OFF / ON controls
 - it writes family names, size, tab size and both insertion switches to `localStorage`; changing a control applies immediately behind the modal
 - file/folder icons live in the tree context menu. A compact scope line explains `<workspace>/notes/` and Workspace export / cloud inclusion; the old empty-state contract card was removed so the modal fits 1120×720

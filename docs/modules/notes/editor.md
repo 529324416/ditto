@@ -51,10 +51,13 @@ Markdown text is the single persisted form. The editor serializes on every trans
 ## Typography
 
 - `editor-fonts.ts` stores arbitrary family names (empty = theme default), resolves them to a quoted CSS stack with a theme fallback, and clamps font size to 12–24px
-- the renderer obtains installed families through `window.ditto.fonts.list()` (main-process `font-list`; 190 fonts on the QA machine) and feeds them to native `<datalist>` suggestions; users can also type any family
-- the store persists `{ bodyFont, codeFont, fontSize, tabSize, showToolbar, slashMenu }` under `ditto:notes:editor`
+- the resolved stack is **font → that role's fallback → theme**: body and code each own one fallback slot (`NOTES_FONT_FALLBACK_DEFAULT` = `Microsoft YaHei UI`), then `var(--font-body)` / `var(--font-mono)`. A CSS family list is resolved per character, so glyphs the chosen family lacks fall through to the next family instead of rendering a missing-glyph box — this is what keeps a Latin-only code font readable on CJK text
+- installed families are read **once per app run**: the main process caches the OS font table at startup (`loadSystemFonts`), `features/notes/font-catalog.ts` keeps the renderer-side promise, and the picker filters that snapshot locally. A font installed while Ditto runs appears after a restart, so opening the picker never waits on `font-list`
+- `NotesFontPicker.vue` is a themed combobox used by all four slots: a button trigger, a teleported panel with its own search input, `↑` / `↓` / `Enter` / `Esc` navigation, click-outside close, per-family preview labels, and a `USE "<typed>"` row for a family outside the snapshot. Because the search box is separate from the value, typing and choosing cannot conflict
+- the store persists `{ bodyFont, bodyFontFallback, codeFont, codeFontFallback, fontSize, tabSize, showToolbar, slashMenu }` under `ditto:notes:editor`. A pre-per-role `fontFallbacks` array is migrated by slot (0 → body, 1 → code); a document without either field keeps the default fallback and an explicitly cleared slot stays empty
 - `NotesView` maps typography to `--notes-editor-font`, `--notes-code-font` and `--notes-editor-size`, and passes `showToolbar` / `slashMenu` to `NotesEditor`
 - body font applies to prose, code font applies to inline code / code blocks / SOURCE, and the single size scales every Markdown text size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the theme display face on purpose
+- the canvas reuses the same variables (`notes-canvas.css`): card bodies, rich headings, list rows and the card edit textarea follow the body font, while card code blocks / inline code / the edit textarea's SOURCE-like content follow the code font. Only canvas chrome (card type label, `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face
 
 ## SOURCE
 

@@ -414,6 +414,36 @@ function gitSyncRunInput(value: unknown): GitSyncSyncInput {
   }
 }
 
+/**
+ * Installed font families are read **once per app run** and shared by every
+ * renderer call. The Notes settings only need a snapshot; re-reading the OS font
+ * table on every open was slow and made the picker jittery. A font installed
+ * while the app runs shows up after a restart, which keeps the picker fast.
+ */
+let systemFontsPromise: Promise<string[]> | null = null
+
+function loadSystemFonts(): Promise<string[]> {
+  if (systemFontsPromise) return systemFontsPromise
+  systemFontsPromise = getFonts({ disableQuoting: true })
+    .then((fonts) => {
+      const unique = new Map<string, string>()
+      for (const font of fonts) {
+        const name = font.trim().replace(/^"|"$/g, '').trim()
+        if (!name) continue
+        const key = name.toLowerCase()
+        if (!unique.has(key)) unique.set(key, name)
+      }
+      return [...unique.values()].sort((a, b) => a.localeCompare(b))
+    })
+    .catch((error) => {
+      console.warn('[ditto] system fonts could not be listed', error)
+      // A failed read is not cached, so the next call can retry.
+      systemFontsPromise = null
+      return []
+    })
+  return systemFontsPromise
+}
+
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
   notes: NotesStore,
@@ -426,22 +456,7 @@ function registerIpc(
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
-  ipcMain.handle(IPC_CHANNELS.fontsList, async () => {
-    try {
-      const fonts = await getFonts({ disableQuoting: true })
-      const unique = new Map<string, string>()
-      for (const font of fonts) {
-        const name = font.trim().replace(/^"|"$/g, '').trim()
-        if (!name) continue
-        const key = name.toLowerCase()
-        if (!unique.has(key)) unique.set(key, name)
-      }
-      return [...unique.values()].sort((a, b) => a.localeCompare(b))
-    } catch (error) {
-      console.warn('[ditto] system fonts could not be listed', error)
-      return []
-    }
-  })
+  ipcMain.handle(IPC_CHANNELS.fontsList, () => loadSystemFonts())
 
   ipcMain.on(IPC_CHANNELS.settingsGetSync, (event) => {
     event.returnValue = getSettings()
@@ -1339,6 +1354,9 @@ if (!singleInstance) {
     app.setAppUserModelId(APP_ID)
     initSettings()
     initWindowState()
+    // Warm the Notes font catalogue once, so opening the picker never waits on
+    // the OS font table.
+    void loadSystemFonts()
     const workspace: WorkspaceRepository & CloudSyncAdapter = new WorkspaceManager({
       userDataPath: app.getPath('userData'),
       appId: APP_ID,

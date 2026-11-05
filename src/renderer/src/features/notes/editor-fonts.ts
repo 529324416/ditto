@@ -71,11 +71,71 @@ export function normalizeNotesFontFamily(value: unknown): string {
     .slice(0, 80)
 }
 
-export function notesFontStack(family: string, fallback: string): string {
+/**
+ * Default per-glyph fallback family for the body and code fonts. A CSS family
+ * list is resolved per character, so a Latin-only pick (for example a code font)
+ * still renders CJK with a readable face instead of a missing-glyph box.
+ *
+ * Order is: chosen family → that role's fallback → the theme stack (whose
+ * generic family stays last). Body and code each own their fallback slot.
+ */
+export const NOTES_FONT_FALLBACK_DEFAULT = 'Microsoft YaHei UI'
+
+/**
+ * Legacy shape: the short-lived shared two-slot chain. Kept only so a stored
+ * `fontFallbacks` array can be migrated into the per-role fields.
+ */
+export const NOTES_LEGACY_FALLBACK_COUNT = 2
+
+export function normalizeNotesFontFallbacks(value: unknown): string[] {
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(',')
+      : []
+  const fallbacks: string[] = []
+  for (const entry of raw) {
+    if (fallbacks.length >= NOTES_LEGACY_FALLBACK_COUNT) break
+    const family = normalizeNotesFontFamily(entry)
+    if (family) fallbacks.push(family)
+  }
+  return fallbacks
+}
+
+export function notesFontStack(
+  family: string,
+  fallback: string,
+  glyphFallback = ''
+): string {
   const clean = normalizeNotesFontFamily(family)
   if (!clean) return fallback
-  if (GENERIC_FAMILIES.has(clean.toLowerCase())) return `${clean}, ${fallback}`
-  return `"${clean}", ${fallback}`
+  const chain = [clean, normalizeNotesFontFamily(glyphFallback)]
+    .filter(Boolean)
+    .filter(
+      (name, index, all) =>
+        all.findIndex((item) => item.toLowerCase() === name.toLowerCase()) === index
+    )
+  const stack = chain.map((name) =>
+    GENERIC_FAMILIES.has(name.toLowerCase()) ? name : `"${name}"`
+  )
+  return [...stack, fallback].join(', ')
+}
+
+/**
+ * Case-insensitive substring match used by the font picker. Families that start
+ * with the query rank first, then alphabetical; the installed list is already
+ * sorted, so an empty query returns it unchanged.
+ */
+export function filterFontFamilies(options: readonly string[], query: string): string[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return [...options]
+  const matches = options.filter((name) => name.toLowerCase().includes(needle))
+  return matches.sort((a, b) => {
+    const aStart = a.toLowerCase().startsWith(needle) ? 0 : 1
+    const bStart = b.toLowerCase().startsWith(needle) ? 0 : 1
+    if (aStart !== bStart) return aStart - bStart
+    return a.localeCompare(b)
+  })
 }
 
 export function clampNotesFontSize(value: unknown): number {

@@ -140,7 +140,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - 文档：文档头（面包屑、保存状态、WYSIWYG / SOURCE 切换）、工具栏、正文、底部字数条。正文标题使用 `--notes-editor-display-font`，正文使用 `--notes-editor-font` / `--notes-editor-size`；代码、表格、引用、任务列表都要有主题材质。
 - SOURCE 模式是 CodeMirror 6：语法高亮只能使用语义 token。Retro-Futurism 不允许出现蓝 / 紫等第四色；Techwear 不允许把普通代码高亮成绿色。自定义 `HighlightStyle` 已按 `--text` / `--text-soft` / `--text-faint` / `--accent` / `--danger` 定义。
 - 文件 / 文件夹图标集中在 `NotesTreeIcon`；有自定义 `iconId` 时渲染图标池 `AppIcon`，否则使用默认 Lucide 图标。设置入口是树右键 `SET ICON` + `NotesIconModal` + 共享 `IconPicker`；`body.notes-icon-picker-open` 把共享图标面板提到 Notes Modal 之上。
-- 编辑器字体 / 字号在 Notes 设置 Modal 中：正文字体、代码字体是自由文本输入（系统字体 datalist 补全 + `THEME` 清空），代码 Tab 长度 2 / 4 / 6，大纲左右位置，12–24px 全局 Markdown 字号，实时生效并写入 `localStorage`。正文字体作用于正文，标题保留 `--notes-editor-display-font`；代码字体作用于行内代码、代码块与 SOURCE；字号由 `--notes-editor-size` 统一缩放。不要在组件里写死具体字体或 px。INSERTION 组用两个独立 OFF / ON 控制格式工具栏与 `/` 插入菜单，两者可以同时开启，也可以只留一个。
+- 编辑器字体 / 字号在 Notes 设置 Modal 中：TYPOGRAPHY 分为 `BODY` / `CODE` 两个子组，每组一个 `FONT` 与一个 `FALLBACK`，四项都用主题化字体选择器；代码 Tab 长度 2 / 4 / 6，大纲左右位置，12–24px 全局 Markdown 字号，实时生效并写入 `localStorage`。FALLBACK 只补主字体缺的字形，之后才回落到主题字体栈；正文字体作用于正文，标题保留 `--notes-editor-display-font`；代码字体作用于行内代码、代码块与 SOURCE；字号由 `--notes-editor-size` 统一缩放。不要在组件里写死具体字体或 px。INSERTION 组用两个独立 OFF / ON 控制格式工具栏与 `/` 插入菜单，两者可以同时开启，也可以只留一个。
 - Wide mode 是文档头 toggle，正文 780 → 1180px、SOURCE 920 → 1400px，同时收窄左右 padding；以 token 材质为准，不引入新颜色。
 - 大纲是文档内的浮动覆盖层：固定 300px 宽、正文 13.5px、内容自适应高度并限制到 `min(60vh, 520px)`，使用 `surface-raised` / `line-strong` / `shadow-popover` / `radius-card`；垂直居中，源侧边缘有细虚线 handle，hover 显示、移出隐藏。文档头的 outline 按钮按笔记启停这套 hover 交互（默认开启），关闭时 handle 和面板都移除；可在 Settings 切到左侧或右侧。H1–H6 用缩进与字重区分，不使用额外色相。
 - 代码块使用 Visual Studio 经典 Light / Dark 配色（`views/notes/notes-code.css`），这是**唯一**刻意独立于 Ditto 主题 token 的正文表面；代码块背景、边框和 token 颜色固定，圆角 / 外部形状仍由主题决定。不要为了“统一主题”把代码块重新染成主题色。代码块语言选择器复用 `.notes-toolbar__select` 的主题覆盖；Tab / Enter 缩进是行为层，不引入新材质。
@@ -148,6 +148,13 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - 可读性基线：文件树行名 13.5px，模式切换 / 工具栏 / 菜单 / Modal 标签约 9–9.5px，底栏 9px；编辑器正文由用户字号控制（默认 15px，范围 12–24px），不要用 UI chrome 的字号去反向限制正文。
 - Techwear 例外：全局 `:focus-visible` 使用 `--tw-neon`，但 Notes 正文 contenteditable 是文字表面，不应出现绿色 focus 边框；`techwear-ui.css` 必须显式把 `.notes-prose:focus` / `:focus-visible` 的 outline 置空。
 - 新表面检查：默认、hover、active / selected、focus-visible、disabled、空文件树、冲突 / 缺失文件提示、长文件名、长正文、折叠树、1440×920 与 1120×720 都必须看。
+
+## Notes 字体选择器表面
+
+- 结构：按钮触发器（显示当前家族，空值为 `Theme default` / `None`）打开一个传送到 `body` 的浮层；浮层内是独立搜索框 + 过滤后的家族列表 + 自定义 `USE "<typed>"` 行。搜索框与取值分离，输入不会与选择互相抢焦点；↑ / ↓ / Enter / Esc 与点击外部关闭都在这一个组件里。
+- 基础材质：`surface-raised` / `line-strong` / `text*` / `surface-sunken` / `surface-hover` / `accent` / `radius-card` / `shadow-popover`，浮层 `z-index: 380`（Notes Modal overlay 320 之上）；贴底时向上翻转，滚动时跟随触发器。
+- Hangar：白纸面板 + 6px + 软阴影，选项 hover 用 `--hg-soft-hover`，当前项 / 勾选 `--hg-accent`；Retro-Futurism：纸面 + 1px 墨线 + 方角 + 硬偏移阴影，选项 active 为墨底纸字，当前项 / 勾选 `--rtf-red`；Techwear：`--tw-glass-strong` + hairline + 2px，选项 hover 9% 白，当前项用中性 `--accent`，不使用 neon；Business / Sci-Fi 走 token。
+- 状态：关闭 / 打开、hover、键盘 active、当前项、空结果、长字体名（ellipsis）、滚动、向上翻转、1440×920 与 1120×720。验证：`qa:notes` 的 `font-picker` surface。
 
 ## Notes `/` 插入菜单表面
 
@@ -219,7 +226,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Files（文件夹 rail / 网格 / 列表 / 缩略图 / 详情 / 搜索 / 回收站 / 上传 / 移动 / 引用） | 共享 token + `views/files/files.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
 | FilePicker（标题搜索 / 类型过滤 / 缩略图列表 / ImagePicker 网格 / 页脚 UPLOAD） | 共享 token + `styles/file-picker.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
 | Notes 多媒体（图片 / 原生视频 / 文件卡片 + 缩略图 / 边框 / 右键 DELETE） | 共享 token + `views/notes/notes.css` + Notes `.notes-menu` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（去媒体边框 + 面板阴影 / 白纸文件卡 / 黑头条菜单） | `retro-futurism-ui.css`（1px 墨线 / 方角 / 红类型徽标 / 纸面菜单） | `techwear-ui.css`（hairline / bevel / 玻璃卡片 / 中性菜单；无 neon） |
-| Notes Canvas（`.canvas` 画布 / 富文本卡片 + 图片 / 视频 / 公式 / 列表卡片行与行端口 / 四向端口 / 贝塞尔连线与箭头 / 折叠桩 / 浮动工具栏 / Canvas 设置 Modal） | 共享 token + `views/notes/notes-canvas.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸卡片 / 黑标题条 / 6px / 蓝色连线与箭头 / 软阴影工具栏） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 硬偏移阴影 / 墨色连线，黑标题条） | `techwear-ui.css`（玻璃 + bevel / 中性连线与箭头，不使用 `--tw-neon`） |
+| Notes Canvas（`.canvas` 画布 / 富文本卡片 + 图片 / 视频 / 公式 / 卡片 WYSIWYG 编辑与头部 WYSIWYG / SOURCE 开关 / 列表卡片行与行端口 / 行收纳按钮与 `(n)` 计数 / 四向端口 / 贝塞尔连线与箭头 / 折叠桩 / 浮动工具栏与撤销 / 重做按钮 / Canvas 设置 Modal） | 共享 token + `views/notes/notes-canvas.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸卡片 / 黑标题条 / 6px / 蓝色连线与箭头 / 软阴影工具栏） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 硬偏移阴影 / 墨色连线，黑标题条） | `techwear-ui.css`（玻璃 + bevel / 中性连线与箭头，不使用 `--tw-neon`） |
 | Media Viewer（图片 FIT / 1–4× 缩放 / 视频 / 音频 / OPEN EXTERNALLY / Notes EXPAND + 双击 + 原生全屏热点） | 共享 token + `styles/media-viewer.css` | 共享 token + `scifi.css` 文件名 mono（Michroma 20px 过宽） | `hangar-ui.css`（黑头条 / 白纸 / 6px / 软阴影 / 白色控件） | `retro-futurism-ui.css`（黑头条 / 纸面 / 1px 墨线 / 方角 / 硬偏移阴影） | `techwear-ui.css`（玻璃 / 不对称 bevel / 中性控件；无 neon） |
 | Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `retro-futurism-ui.css`（方角 / 1px 墨线 / 硬阴影） | `techwear-ui.css`（切角玻璃 / 软阴影） |
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |

@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Grid3x3, List, Maximize2, Minimize2, Minus, Plus, Settings2, Trash2 } from '@lucide/vue'
+import {
+  Grid3x3,
+  List,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  Redo2,
+  Settings2,
+  Trash2,
+  Undo2
+} from '@lucide/vue'
 import { filesExtension, guessFilesMime, parseFilesRefPath } from '@shared/files'
 import { mediaViewerKind } from '@shared/media'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
@@ -26,7 +37,10 @@ import {
   canvasNodeRect,
   canvasRowAnchor,
   canvasRowIndex,
+  canvasRowSubtree,
   canvasSideTowards,
+  canvasStashKey,
+  canvasStashView,
   canvasStubRect,
   canvasViewportWorldRect,
   canvasVisibleEdges,
@@ -46,6 +60,8 @@ import {
   type CanvasPoint,
   type CanvasRect,
   type CanvasSide,
+  type CanvasStash,
+  type CanvasStashItem,
   type CanvasViewport,
   type NotesCanvasDocument
 } from '@renderer/features/notes/canvas'
@@ -60,6 +76,7 @@ import {
 } from '@renderer/features/notes/canvas-storage'
 import { state as notesState, updateDraft } from '@renderer/features/notes/store'
 import { renderCanvasMarkdown } from './canvas-markdown'
+import CanvasCardEditor from './CanvasCardEditor.vue'
 import NotesCanvasSettingsModal from './NotesCanvasSettingsModal.vue'
 
 const workspace = useWorkspaceStore()
@@ -69,6 +86,8 @@ const parseError = ref<string | null>(null)
 const lastSerialized = ref('')
 const viewport = reactive<CanvasViewport>({ x: 0, y: 0, scale: 1 })
 const collapsed = ref<string[]>([])
+/** Subtrees folded into a list row; hidden completely, no stub. */
+const stashes = ref<CanvasStash[]>([])
 const settings = reactive<CanvasSettings>(readCanvasSettings())
 const settingsOpen = ref(false)
 const selectedIds = ref<string[]>([])
@@ -126,13 +145,53 @@ const nodeIndex = computed(() => new Map(board.value.nodes.map((node) => [node.i
 const collapseView = computed(() => canvasCollapseView(board.value, collapsed.value))
 const stubCount = computed(() => collapseView.value.stubs)
 
+const stashView = computed(() => canvasStashView(board.value, stashes.value))
+
+/** Hidden by either mechanism: collapse keeps a stub, a stash hides it all. */
+const hiddenIds = computed(
+  () => new Set([...collapseView.value.hidden, ...stashView.value.hidden])
+)
+
+/** Row links and stashes indexed by `${listId}:${rowId}` for the row buttons. */
+const rowLinkIndex = computed(() => {
+  const index = new Map<string, CanvasEdge[]>()
+  for (const edge of board.value.edges) {
+    if (!edge.fromRow) continue
+    const key = canvasStashKey(edge.fromNode, edge.fromRow)
+    const list = index.get(key)
+    if (list) list.push(edge)
+    else index.set(key, [edge])
+  }
+  return index
+})
+
+const stashIndex = computed(() => {
+  const index = new Map<string, CanvasStash>()
+  for (const stash of stashes.value) index.set(canvasStashKey(stash.nodeId, stash.rowId), stash)
+  return index
+})
+
+function rowLinkCount(nodeId: string, rowId: string): number {
+  return rowLinkIndex.value.get(canvasStashKey(nodeId, rowId))?.length ?? 0
+}
+
+function rowStash(nodeId: string, rowId: string): CanvasStash | null {
+  return stashIndex.value.get(canvasStashKey(nodeId, rowId)) ?? null
+}
+
+function rowStashCount(nodeId: string, rowId: string): number {
+  return stashView.value.counts.get(canvasStashKey(nodeId, rowId)) ?? 0
+}
+
 const visibleNodes = computed(() =>
   board.value.nodes.filter(
-    (node) => !collapseView.value.hidden.has(node.id) && !collapseView.value.stubs.has(node.id)
+    (node) => !hiddenIds.value.has(node.id) && !collapseView.value.stubs.has(node.id)
   )
 )
 const stubNodes = computed(() =>
-  board.value.nodes.filter((node) => collapseView.value.stubs.has(node.id))
+  board.value.nodes.filter(
+    (node) => collapseView.value.stubs.has(node.id) && !stashView.value.hidden.has(node.id)
+  )
 )
 
 const selectedSet = computed(() => new Set(selectedIds.value))
@@ -141,12 +200,32 @@ function isSelected(id: string): boolean {
   return selectedSet.value.has(id)
 }
 
+/** Node the open context menu belongs to (card menus only). */
+const menuNode = computed<CanvasNode | null>(() =>
+  menu.nodeId ? (nodeIndex.value.get(menu.nodeId) ?? null) : null
+)
+
+/** Card menus expose `EDIT` only for the authored types: text and list. */
+const menuCanEdit = computed(() => {
+  const type = menuNode.value?.type
+  return type === 'text' || type === 'list'
+})
+
+const menuEditLabel = computed(() => (menuNode.value?.type === 'list' ? 'EDIT LIST' : 'EDIT CARD'))
+
+/** Links leaving the menu's list card; `COLLAPSE LIST` works on their targets. */
+const menuListLinks = computed<CanvasEdge[]>(() => {
+  const node = menuNode.value
+  if (!node || node.type !== 'list') return []
+  return board.value.edges.filter((edge) => edge.fromNode === node.id)
+})
+
 function rectFor(node: CanvasNode): CanvasRect {
   return collapseView.value.stubs.has(node.id) ? canvasStubRect(node) : canvasNodeRect(node)
 }
 
 const renderedEdges = computed(() =>
-  canvasVisibleEdges(board.value, collapseView.value.hidden).flatMap((edge) => {
+  canvasVisibleEdges(board.value, hiddenIds.value).flatMap((edge) => {
     const from = nodeIndex.value.get(edge.fromNode)
     const to = nodeIndex.value.get(edge.toNode)
     if (!from || !to) return []
@@ -205,7 +284,7 @@ const viewportWorldRect = computed(() =>
 
 const minimapViewBox = computed(() => {
   const rects = board.value.nodes
-    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .filter((node) => !hiddenIds.value.has(node.id))
     .map((node) => rectFor(node))
   const content = canvasContentBounds(rects, 120)
   const merged = content
@@ -217,12 +296,12 @@ const minimapViewBox = computed(() => {
 
 const minimapNodes = computed(() =>
   board.value.nodes
-    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .filter((node) => !hiddenIds.value.has(node.id))
     .map((node) => ({ id: node.id, rect: rectFor(node), selected: isSelected(node.id) }))
 )
 
 const minimapEdges = computed(() =>
-  canvasVisibleEdges(board.value, collapseView.value.hidden).flatMap((edge) => {
+  canvasVisibleEdges(board.value, hiddenIds.value).flatMap((edge) => {
     const from = nodeIndex.value.get(edge.fromNode)
     const to = nodeIndex.value.get(edge.toNode)
     if (!from || !to) return []
@@ -267,6 +346,13 @@ function toContainer(clientX: number, clientY: number): CanvasPoint {
 
 /* ----- persistence ------------------------------------------------------- */
 
+/** Document undo / redo. Bounded, not user-configurable. */
+const HISTORY_LIMIT = 200
+const undoStack = ref<string[]>([])
+const redoStack = ref<string[]>([])
+const canUndo = computed(() => undoStack.value.length > 0)
+const canRedo = computed(() => redoStack.value.length > 0)
+
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 
 function persistView(): void {
@@ -276,7 +362,8 @@ function persistView(): void {
   }
   writeCanvasView(workspaceId.value, activePath.value, {
     viewport: { x: viewport.x, y: viewport.y, scale: viewport.scale },
-    collapsed: collapsed.value
+    collapsed: collapsed.value,
+    stashes: stashes.value
   })
 }
 
@@ -291,9 +378,65 @@ function persistViewSoon(): void {
 
 function commit(): void {
   const text = serializeCanvasDocument(board.value)
+  // Every document mutation is one history entry. View-only changes (pan, zoom,
+  // collapse, stash state) never reach `commit`, so they stay out of history.
+  if (text !== lastSerialized.value) {
+    undoStack.value = [...undoStack.value, lastSerialized.value].slice(-HISTORY_LIMIT)
+    redoStack.value = []
+  }
   lastSerialized.value = text
   updateDraft(text)
   persistView()
+}
+
+/** Applies a history snapshot without recording another history entry. */
+function applyHistorySnapshot(text: string): void {
+  const parsed = parseCanvasDocument(text)
+  board.value = parsed.document
+  parseError.value = parsed.error
+  lastSerialized.value = text
+  selectedIds.value = []
+  editingId.value = null
+  listEditId.value = null
+  listDraft.value = []
+  linking.active = false
+  linking.rowId = null
+  marquee.value = null
+  closeMenu()
+  updateDraft(text)
+  persistView()
+}
+
+/** An open card / list editor is committed before history moves underneath it. */
+function flushEditors(): void {
+  if (listEditId.value) commitListEdit()
+  if (editingId.value) commitEditing()
+}
+
+function undo(): void {
+  if (drag || linking.active) return
+  flushEditors()
+  if (undoStack.value.length === 0) return
+  const previous = undoStack.value[undoStack.value.length - 1]
+  undoStack.value = undoStack.value.slice(0, -1)
+  redoStack.value = [
+    ...redoStack.value,
+    serializeCanvasDocument(board.value)
+  ].slice(-HISTORY_LIMIT)
+  applyHistorySnapshot(previous)
+}
+
+function redo(): void {
+  if (drag || linking.active) return
+  flushEditors()
+  if (redoStack.value.length === 0) return
+  const next = redoStack.value[redoStack.value.length - 1]
+  redoStack.value = redoStack.value.slice(0, -1)
+  undoStack.value = [
+    ...undoStack.value,
+    serializeCanvasDocument(board.value)
+  ].slice(-HISTORY_LIMIT)
+  applyHistorySnapshot(next)
 }
 
 let pendingFit = false
@@ -303,6 +446,9 @@ function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
   board.value = parsed.document
   parseError.value = parsed.error
   lastSerialized.value = notesState.draft
+  // A different document (canvas switch / cloud reload) starts a new history.
+  undoStack.value = []
+  redoStack.value = []
   const stored = readCanvasView(workspaceId.value, activePath.value)
   viewport.x = stored.viewport.x
   viewport.y = stored.viewport.y
@@ -310,6 +456,7 @@ function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
   // zoom ladder so the percentage always reads a real step.
   viewport.scale = canvasZoomLevel(canvasZoomIndex(stored.viewport.scale))
   collapsed.value = stored.collapsed
+  stashes.value = stored.stashes
   selectedIds.value = []
   editingId.value = null
   listEditId.value = null
@@ -357,7 +504,7 @@ function fitView(): void {
   if (!containerRef.value) return
   measure()
   const rects = board.value.nodes
-    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .filter((node) => !hiddenIds.value.has(node.id))
     .map((node) => rectFor(node))
   const fitted = canvasFitViewport(
     rects,
@@ -409,7 +556,43 @@ const WHEEL_STEP_THRESHOLD = 100
 let wheelAccumulator = 0
 let wheelLastAt = 0
 
+/** Card surfaces that keep their own scrollbar instead of zooming the canvas. */
+const WHEEL_LOCAL_SCROLL = '.notes-canvas__node-body, pre'
+
+/** True while `element` can still scroll in the wheel's direction. */
+function canScrollWithin(element: HTMLElement, deltaX: number, deltaY: number): boolean {
+  if (Math.abs(deltaY) >= Math.abs(deltaX) && deltaY !== 0) {
+    if (element.scrollHeight <= element.clientHeight + 1) return false
+    return deltaY < 0
+      ? element.scrollTop > 0
+      : element.scrollTop + element.clientHeight < element.scrollHeight - 1
+  }
+  if (deltaX !== 0) {
+    if (element.scrollWidth <= element.clientWidth + 1) return false
+    return deltaX < 0
+      ? element.scrollLeft > 0
+      : element.scrollLeft + element.clientWidth < element.scrollWidth - 1
+  }
+  return false
+}
+
 function onWheel(event: WheelEvent): void {
+  const target = event.target as HTMLElement | null
+  // A card that is being edited owns the wheel: its textarea / row list scrolls
+  // natively, so the card scrollbar never fights the canvas zoom.
+  if (target?.closest('.notes-canvas__node-input, .notes-canvas__rows.is-editing')) {
+    event.stopPropagation()
+    wheelAccumulator = 0
+    return
+  }
+  // A long card body or a wide code block scrolls itself first; the canvas
+  // zooms once that surface has reached its edge.
+  const scroller = target?.closest<HTMLElement>(WHEEL_LOCAL_SCROLL)
+  if (scroller && canScrollWithin(scroller, event.deltaX, event.deltaY)) {
+    event.stopPropagation()
+    wheelAccumulator = 0
+    return
+  }
   event.preventDefault()
   // Shift + wheel pans (an escape hatch for trackpads).
   if (event.shiftKey) {
@@ -527,7 +710,7 @@ function marqueeWorldRect(rect: CanvasRect): CanvasRect {
 function applyMarquee(rect: CanvasRect, additive: boolean): void {
   const rects = new Map<string, CanvasRect>()
   for (const node of board.value.nodes) {
-    if (collapseView.value.hidden.has(node.id)) continue
+    if (hiddenIds.value.has(node.id)) continue
     if (collapseView.value.stubs.has(node.id)) continue
     rects.set(node.id, canvasNodeRect(node))
   }
@@ -784,7 +967,7 @@ function nodeAtPoint(clientX: number, clientY: number): CanvasNode | null {
   let best: CanvasNode | null = null
   let bestDistance = LINK_SNAP_DISTANCE / viewport.scale
   for (const node of board.value.nodes) {
-    if (collapseView.value.hidden.has(node.id)) continue
+    if (hiddenIds.value.has(node.id)) continue
     const rect = rectFor(node)
     const dx = Math.max(rect.x - point.x, 0, point.x - (rect.x + rect.width))
     const dy = Math.max(rect.y - point.y, 0, point.y - (rect.y + rect.height))
@@ -893,6 +1076,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 function deleteSelected(): void {
   if (selectedIds.value.length === 0) return
   const removing = new Set(selectedIds.value)
+  releaseStashesWhere(
+    (stash) => removing.has(stash.nodeId) || stash.items.some((item) => removing.has(item.id))
+  )
   board.value.nodes = board.value.nodes.filter((node) => !removing.has(node.id))
   board.value.edges = board.value.edges.filter(
     (edge) => !removing.has(edge.fromNode) && !removing.has(edge.toNode)
@@ -917,6 +1103,29 @@ function onWindowKeyDown(event: KeyboardEvent): void {
       return
     }
     return
+  }
+  // Document history. While a text editor / textarea has focus its own undo
+  // stack owns Ctrl+Z, so the canvas only reacts when the canvas has focus.
+  const mod = event.ctrlKey || event.metaKey
+  if (
+    mod &&
+    !event.altKey &&
+    !isTypingTarget(event.target) &&
+    !editingId.value &&
+    !listEditId.value
+  ) {
+    const key = event.key.toLowerCase()
+    if (key === 'z') {
+      event.preventDefault()
+      if (event.shiftKey) redo()
+      else undo()
+      return
+    }
+    if (key === 'y') {
+      event.preventDefault()
+      redo()
+      return
+    }
   }
   if (isTypingTarget(event.target) || editingId.value) return
   if (event.code === 'Space' && !spaceHeld.value) {
@@ -986,19 +1195,38 @@ onBeforeUnmount(() => {
 
 /* ----- editing ----------------------------------------------------------- */
 
+/** WYSIWYG is the default card edit mode; SOURCE is the raw-Markdown fallback. */
+type CanvasCardEditMode = 'wysiwyg' | 'source'
+const cardEditMode = ref<CanvasCardEditMode>('wysiwyg')
+
 function startEditing(node: CanvasNode): void {
   if (node.type !== 'text') return
   closeMenu()
   setSelection([node.id])
   editingId.value = node.id
   editingText.value = typeof node.text === 'string' ? node.text : ''
-  // The textarea lives inside a v-for, so a template ref would be an array;
-  // resolve it from the canvas container instead.
+  cardEditMode.value = 'wysiwyg'
+  // The source textarea lives inside a v-for, so a template ref would be an
+  // array; resolve it from the canvas container instead. The WYSIWYG editor
+  // focuses itself on mount.
   void nextTick(() => {
     containerRef.value
       ?.querySelector<HTMLTextAreaElement>('.notes-canvas__node-input')
       ?.focus()
   })
+}
+
+function setCardEditMode(mode: CanvasCardEditMode): void {
+  if (!editingId.value || cardEditMode.value === mode) return
+  cardEditMode.value = mode
+  // The WYSIWYG editor focuses itself on mount; the source textarea needs a nudge.
+  if (mode === 'source') {
+    void nextTick(() => {
+      containerRef.value
+        ?.querySelector<HTMLTextAreaElement>('.notes-canvas__node-input')
+        ?.focus()
+    })
+  }
 }
 
 function commitEditing(): void {
@@ -1097,6 +1325,9 @@ function commitListEdit(): void {
   const removed = new Set(listRows(node).map((row) => row.id))
   for (const rowId of kept) removed.delete(rowId)
   if (removed.size > 0) {
+    releaseStashesWhere(
+      (stash) => stash.nodeId === node.id && removed.has(stash.rowId)
+    )
     board.value.edges = board.value.edges.filter(
       (edge) =>
         !(edge.fromNode === node.id && edge.fromRow && removed.has(edge.fromRow))
@@ -1159,6 +1390,13 @@ function addRow(): void {
 function focusNode(id: string): void {
   const node = nodeIndex.value.get(id)
   if (!node) return
+  // A card folded into a list row is hidden entirely; release that stash first
+  // so the jump lands on the real card.
+  const folded = stashes.value.find((stash) => stash.items.some((item) => item.id === id))
+  if (folded) {
+    if (releaseStash(folded)) commit()
+    else persistView()
+  }
   const hiding = collapsed.value.filter((rootId) =>
     canvasDescendants(board.value.edges, rootId).has(id)
   )
@@ -1271,10 +1509,33 @@ function addListFromMenu(): void {
   addListCard(toWorld(menu.x, menu.y))
 }
 
+/** `EDIT` in the node menu: text cards edit Markdown, list cards edit rows. */
 function editFromMenu(): void {
   const node = menu.nodeId ? nodeIndex.value.get(menu.nodeId) : null
   closeMenu()
-  if (node) startEditing(node)
+  if (!node) return
+  if (node.type === 'list') startListEdit(node)
+  else if (node.type === 'text') startEditing(node)
+}
+
+/**
+ * `COLLAPSE LIST` collapses every subtree the list card points at: one
+ * `COLLAPSE DOWNSTREAM` per outgoing link, in a single action. Targets that are
+ * already collapsed stay as stubs, exactly like the per-link command.
+ */
+function collapseListFromMenu(): void {
+  const id = menu.nodeId
+  closeMenu()
+  if (!id) return
+  const node = nodeIndex.value.get(id)
+  if (!node || node.type !== 'list') return
+  const roots = new Set(
+    board.value.edges.filter((edge) => edge.fromNode === node.id).map((edge) => edge.toNode)
+  )
+  const next = [...roots].filter((rootId) => !collapsed.value.includes(rootId))
+  if (next.length === 0) return
+  collapsed.value = [...collapsed.value, ...next]
+  persistView()
 }
 
 function deleteNodeFromMenu(): void {
@@ -1282,6 +1543,9 @@ function deleteNodeFromMenu(): void {
   closeMenu()
   if (!id) return
   const removing = isSelected(id) && selectedIds.value.length > 1 ? new Set(selectedIds.value) : new Set([id])
+  releaseStashesWhere(
+    (stash) => removing.has(stash.nodeId) || stash.items.some((item) => removing.has(item.id))
+  )
   board.value.nodes = board.value.nodes.filter((node) => !removing.has(node.id))
   board.value.edges = board.value.edges.filter(
     (edge) => !removing.has(edge.fromNode) && !removing.has(edge.toNode)
@@ -1312,6 +1576,80 @@ function collapseFromMenu(): void {
 function expandNode(node: CanvasNode): void {
   collapsed.value = collapsed.value.filter((id) => id !== node.id)
   persistView()
+}
+
+/* ----- stash (fold a list row's subtree) --------------------------------- */
+
+/**
+ * Hides the subtree linked from one list row **completely** (no stub, unlike
+ * `COLLAPSE DOWNSTREAM`) and records every hidden card's offset from the list
+ * card. A release rebases those offsets around the list card's position at that
+ * moment, so the subtree follows the list wherever it moved in the meantime.
+ */
+function stashRow(node: CanvasNode, rowId: string): void {
+  const targets = canvasRowSubtree(board.value.edges, node.id, rowId)
+  if (targets.size === 0) return
+  const reserved = new Set<string>()
+  for (const stash of stashes.value) {
+    for (const item of stash.items) reserved.add(item.id)
+  }
+  const items: CanvasStashItem[] = []
+  for (const id of targets) {
+    if (id === node.id || reserved.has(id)) continue
+    const target = nodeIndex.value.get(id)
+    if (!target) continue
+    items.push({
+      id,
+      dx: Math.round(target.x - node.x),
+      dy: Math.round(target.y - node.y)
+    })
+  }
+  if (items.length === 0) return
+  stashes.value = [...stashes.value, { nodeId: node.id, rowId, items }]
+  const hidden = new Set(items.map((item) => item.id))
+  selectedIds.value = selectedIds.value.filter((id) => !hidden.has(id))
+  persistView()
+}
+
+/** Restores one stash and returns true when card positions changed. */
+function releaseStash(stash: CanvasStash): boolean {
+  const owner = nodeIndex.value.get(stash.nodeId)
+  let moved = false
+  for (const item of stash.items) {
+    const node = nodeIndex.value.get(item.id)
+    if (!node || !owner) continue
+    node.x = owner.x + item.dx
+    node.y = owner.y + item.dy
+    moved = true
+  }
+  stashes.value = stashes.value.filter((entry) => entry !== stash)
+  return moved
+}
+
+function toggleRowStash(node: CanvasNode, rowId: string): void {
+  const existing = rowStash(node.id, rowId)
+  if (existing) {
+    closeMenu()
+    const moved = releaseStash(existing)
+    if (moved) commit()
+    else persistView()
+    return
+  }
+  stashRow(node, rowId)
+}
+
+/**
+ * Releases stashes invalidated by a document edit (deleted list card, deleted
+ * row, deleted hidden cards) before the edit removes their way back.
+ */
+function releaseStashesWhere(predicate: (stash: CanvasStash) => boolean): boolean {
+  const releasing = stashes.value.filter(predicate)
+  if (releasing.length === 0) return false
+  let moved = false
+  for (const stash of releasing) {
+    if (releaseStash(stash)) moved = true
+  }
+  return moved
 }
 
 function resetSettings(): void {
@@ -1427,6 +1765,7 @@ function onNodeDoubleClick(event: MouseEvent, node: CanvasNode): void {
     startListEdit(node)
     return
   }
+  if (editingId.value === node.id) return
   startEditing(node)
 }
 
@@ -1522,6 +1861,29 @@ function nodeBody(node: CanvasNode): string {
             >
               + ROW
             </button>
+            <span
+              v-if="editingId === node.id"
+              class="notes-canvas__edit-modes"
+              @pointerdown.stop
+              @dblclick.stop
+            >
+              <button
+                type="button"
+                :class="{ 'is-active': cardEditMode === 'wysiwyg' }"
+                title="Edit the rendered card (WYSIWYG)"
+                @click="setCardEditMode('wysiwyg')"
+              >
+                WYSIWYG
+              </button>
+              <button
+                type="button"
+                :class="{ 'is-active': cardEditMode === 'source' }"
+                title="Edit the raw Markdown"
+                @click="setCardEditMode('source')"
+              >
+                SOURCE
+              </button>
+            </span>
           </header>
           <template v-if="node.type === 'list'">
             <div
@@ -1543,7 +1905,7 @@ function nodeBody(node: CanvasNode): string {
             </div>
             <div v-else class="notes-canvas__rows">
               <div
-                v-for="(row, index) in listRows(node)"
+                v-for="row in listRows(node)"
                 :key="row.id"
                 class="notes-canvas__row"
                 :data-canvas-row-id="row.id"
@@ -1551,9 +1913,44 @@ function nodeBody(node: CanvasNode): string {
                 <span class="notes-canvas__row-text" :class="{ 'is-empty': !row.text }">
                   {{ row.text || 'EMPTY' }}
                 </span>
+                <button
+                  v-if="rowStash(node.id, row.id) || rowLinkCount(node.id, row.id) > 0"
+                  type="button"
+                  class="notes-canvas__row-stash"
+                  :class="{ 'is-stashed': rowStash(node.id, row.id) }"
+                  :title="
+                    rowStash(node.id, row.id)
+                      ? `Restore ${rowStashCount(node.id, row.id)} hidden card(s)`
+                      : 'Fold the linked subtree into this row'
+                  "
+                  @pointerdown.stop
+                  @dblclick.stop
+                  @click.stop="toggleRowStash(node, row.id)"
+                >
+                  <Maximize2
+                    v-if="rowStash(node.id, row.id)"
+                    :size="11"
+                    :stroke-width="1.9"
+                  />
+                  <Minimize2 v-else :size="11" :stroke-width="1.9" />
+                  <span
+                    v-if="rowStash(node.id, row.id)"
+                    class="notes-canvas__row-stash-count"
+                  >
+                    ({{ rowStashCount(node.id, row.id) }})
+                  </span>
+                </button>
               </div>
             </div>
           </template>
+          <CanvasCardEditor
+            v-else-if="editingId === node.id && cardEditMode === 'wysiwyg'"
+            :markdown="editingText"
+            :tab-size="notesState.editor.tabSize"
+            @update:markdown="editingText = $event"
+            @commit="commitEditing"
+            @cancel="cancelEditing"
+          />
           <textarea
             v-else-if="editingId === node.id"
             v-model="editingText"
@@ -1650,6 +2047,24 @@ function nodeBody(node: CanvasNode): string {
       <button type="button" class="notes-canvas__tool" title="Add a list card" @click="addListCard()">
         <List :size="13" :stroke-width="1.8" />
         LIST
+      </button>
+      <button
+        type="button"
+        class="notes-canvas__tool is-icon"
+        :disabled="!canUndo"
+        :title="`Undo (Ctrl+Z)${canUndo ? ` — ${undoStack.length} step(s)` : ''}`"
+        @click="undo"
+      >
+        <Undo2 :size="13" :stroke-width="1.8" />
+      </button>
+      <button
+        type="button"
+        class="notes-canvas__tool is-icon"
+        :disabled="!canRedo"
+        :title="`Redo (Ctrl+Shift+Z / Ctrl+Y)${canRedo ? ` — ${redoStack.length} step(s)` : ''}`"
+        @click="redo"
+      >
+        <Redo2 :size="13" :stroke-width="1.8" />
       </button>
       <span class="notes-canvas__zoom">
         <button
@@ -1770,9 +2185,23 @@ function nodeBody(node: CanvasNode): string {
           </button>
         </template>
         <template v-else-if="menu.kind === 'node'">
-          <button type="button" class="notes-menu__item" @click="editFromMenu">
+          <button
+            v-if="menuCanEdit"
+            type="button"
+            class="notes-menu__item"
+            @click="editFromMenu"
+          >
             <Maximize2 :size="14" :stroke-width="1.7" />
-            EDIT CARD
+            {{ menuEditLabel }}
+          </button>
+          <button
+            v-if="menuListLinks.length > 0"
+            type="button"
+            class="notes-menu__item"
+            @click="collapseListFromMenu"
+          >
+            <Minimize2 :size="14" :stroke-width="1.7" />
+            COLLAPSE LIST
           </button>
           <button type="button" class="notes-menu__item is-danger" @click="deleteNodeFromMenu">
             <Trash2 :size="14" :stroke-width="1.7" />
