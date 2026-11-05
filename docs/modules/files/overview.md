@@ -1,0 +1,78 @@
+# Files module overview
+
+Files is the asset module of a workspace: it owns the file library, its page and
+its reference contract, and it is an independent workspace module rather than a
+Notes attachment area. Notes and Tasks consume it by storing the stable
+workspace-relative reference `files/ref/<fileId>.<ext>` and resolving it through
+the module. Storage internals live in [storage](storage.md) and the shared
+selection modal in [file picker](file-picker.md).
+
+## Position in the workspace
+
+- Files is an independent workspace module, not a Notes attachment area
+- Notes / Tasks are consumers: they store a stable workspace-relative reference
+  `files/ref/<fileId>.<ext>` and resolve it through the Files module
+- the reference stays valid across renames and moves because it points at a
+  `fileId`, not at a path or a blob
+  ([workspace data](../../desktop/workspace.md))
+
+## Data layout
+
+```text
+<workspace>/files/
+  .ditto/
+    files.json            # logical tree, schemaVersion 2
+  blobs/
+    <2 hex>/<sha256>      # immutable blobs <= 5 MB
+  lfs/
+    <2 hex>/<sha256>      # immutable blobs > 5 MB (Git LFS target)
+```
+
+- the manifest is the source of truth; blobs are immutable and extensionless
+- the layout, tier boundary, manifest fields and migration path are described in
+  [storage](storage.md)
+
+## Page
+
+- `src/renderer/src/views/files/FilesView.vue` is the shared five-theme page
+- folder rail (`ALL FILES` + nested folders)
+- grid / list main area with 96px preview tiles
+- details panel with a preview block, plus breadcrumbs
+- debounced search
+- trash modal, and prompt / confirm modals
+- actions: upload / new folder / rename / move / open / save-as / reveal /
+  copy-link / reference-scan
+- keyboard: `F2` / `Delete` / `Esc`
+- OS drops upload to the target folder; internal drag uses
+  `application/x-ditto-files` and moves the node to a rail folder, a folder
+  card, or back to root
+- `files.css` owns the semantic-token base; Hangar, Retro-Futurism and Techwear
+  add their Files sections in the existing `*-ui.css` files
+  ([theme design](../../THEME-DESIGN.md))
+- renderer state is `features/files/{store,model,repository}.ts`; the page is
+  loaded on demand through `features/index.ts`
+
+## Open behaviour
+
+- double-click and the details `OPEN` action both go through
+  `features/files/store.ts#openEntry`
+- image / video / audio entries call the tool-layer `openMediaViewer` instead of
+  materializing a temporary file ([media viewer](../../tools/media-viewer.md))
+- folders navigate
+- every other type keeps `window.ditto.files.open` (system application)
+- the details button shows `Maximize2` for media and `ExternalLink` for the
+  rest; the viewer keeps an explicit `OPEN EXTERNALLY` action
+
+## Status
+
+- implemented and tested: page, thumbnails, drag-drop, FilePicker, Notes
+  multimedia integration, tool-layer media viewer, data layer, IPC and the
+  rendering protocols (`tests/files.test.ts`, `tests/files-ui.test.ts`,
+  `tests/files-picker.test.ts`)
+- Folder cloud uses an incremental directory snapshot
+  ([cloud folder sync](../../desktop/cloud-folder-sync.md))
+- Git cloud uses normal blobs / LFS for `files/`
+  ([Git cloud](../../desktop/git-cloud-sync.md))
+- `.ditto` ZIP v2 includes the Files manifest / blobs / lfs with SHA-256
+  validation ([import / export](../../desktop/import-export.md))
+- still open: the Tasks picker and cloud quota UI

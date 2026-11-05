@@ -1,0 +1,61 @@
+# Notes editor
+
+The Notes editor is the Markdown editing surface: a Tiptap WYSIWYG view, a CodeMirror SOURCE view, and the settings and typography that shape both. Markdown is the single persisted form. This page covers the extension stack, code blocks, math, the slash insert menu, the editing contract notes and typography; the media nodes are in [multimedia](multimedia.md), and storage/save rules are in [storage](storage.md).
+
+## Extension stack
+
+- WYSIWYG: Tiptap 3 `StarterKit` + `@tiptap/markdown` + `TaskList` / `TaskItem` + `Table` / `TableRow` / `TableHeader` / `TableCell` + `Placeholder`. Supported Markdown: headings 1–6, bold/italic/strike, inline code, code blocks, blockquote, ordered/bullet/task lists, links, tables, horizontal rules
+- toolbar actions go through Tiptap commands; the link popover inserts a link or applies it to a selection, and math buttons insert an empty inline / block formula and edit it in place. Ctrl+B/I and other standard ProseMirror/CodeMirror bindings remain available
+- the toolbar media buttons (`IMAGE`, `VIDEO`, `FILE`) open the shared FilePicker; their modes and the media nodes are in [multimedia](multimedia.md)
+- editor font family and size are controlled by `state.editor` and the Notes settings modal
+
+## Markdown is the single persisted form
+
+Markdown text is the single persisted form. The editor serializes on every transaction (`editor.getMarkdown()`), then the store debounces the disk write; loading a file parses Markdown into Tiptap. Markdown syntax that Tiptap does not model can be normalized when switching from SOURCE to WYSIWYG; SOURCE edits themselves are saved verbatim.
+
+## Code blocks
+
+- `StarterKit.codeBlock` is disabled and `CodeBlockLowlight` with `lowlight.createLowlight(common)` supplies highlighting
+- `notes-code.css` is imported **after** every theme stylesheet and implements the Visual Studio classic Light / Dark palettes (`#ffffff` / `#1e1e1e` backgrounds, VS keyword / string / comment / number / function / type / variable colours). This is a deliberate theme exception: the code block is an editor surface, while border radius and outer shape still come from the active Ditto theme
+- `enableTabIndentation: true` and the user-selected `tabSize` (2 / 4 / 6) make Tab and Shift+Tab indent / dedent inside a code block instead of moving focus; changing the setting updates the live extension options
+- `editorProps.handleKeyDown` intercepts plain Enter in a code block and inserts the current line's leading whitespace after the newline
+- the toolbar shows a language select only while the cursor is in a code block; it uses `lowlight.listLanguages()` plus the current attribute and writes `codeBlock.language`, which also updates the Markdown fence
+
+## Math
+
+- `@tiptap/extension-mathematics` + KaTeX. It parses `$...$` inline and `$$...$$` block math from Markdown, serializes back to the same syntax, and renders through KaTeX node views
+- the toolbar has inline/block math buttons that insert an empty formula node and enter the in-place editor; editing an existing formula is also in place
+- inline math uses `extensions/EditableInlineMath.ts`: clicking swaps the rendered KaTeX for a small inline input; Enter or blur commits, Esc cancels
+- block math uses `extensions/EditableBlockMath.ts`: clicking keeps the block in place and reveals a textarea under the live KaTeX preview; Enter or blur commits, Shift+Enter inserts a newline, Esc cancels, and the inline REMOVE action deletes the node
+- slash-menu math items insert an empty node and enter these editors directly instead of opening a popover
+- `katexOptions` uses `throwOnError: false`, `strict: 'ignore'`, `trust: false`
+- the block wrapper is a transparent, borderless centered `width: 100%; max-width: 780px` surface with `margin: auto`; `.block-math-inner` and the KaTeX node use `text-align: center`, while `overflow-x: auto` handles formulas wider than the column
+- QA measures both the wrapper and the rendered formula center against the prose center, and asserts that the wrapper keeps a transparent background and zero border. `katex/dist/katex.min.css` and its fonts are bundled with the Notes chunk
+
+## Slash insert menu
+
+- typing `/` in a non-code paragraph inserts the slash and opens a floating command menu anchored to the caret. The query is the text between the slash and the cursor, and filtering is English-only: stable ids such as `text`, `header1`–`header4`, `table`, `image`, `video`, `file`, `math-block` plus English keywords match; Chinese labels are display-only
+- Arrow Up/Down wraps the active row, Enter applies it, Esc or a click outside closes the menu and removes the `/query` trigger
+- applying an item deletes the trigger and runs the same Tiptap command as the toolbar (headings, lists, quote, code, table, divider, media picker); `math-inline` / `math-block` instead insert an empty `inlineMath` / `blockMath` node and immediately enter its in-place editor, with no floating math panel
+- `NotesSlashMenu.vue` owns presentation and `slash-menu.ts` owns the pure list / filter / navigation helpers; the menu and the formatting toolbar are independent, so users can enable either or both
+
+## Editing contract notes
+
+- draft echo guard: the `watch` compares the raw `modelValue` with the last emitted Markdown before running `stripEmptyVideoBlocks`. That helper also collapses 3+ newlines, which is legitimate inside table Markdown; applying it to every echoed prop called `setContent` on each keystroke and moved the caret to the end of the document
+- empty drafts initialize from an explicit paragraph document instead of `''`, because the Markdown extension leaves an empty string as empty HTML and the editor could keep a stale media atom
+- editor layout: horizontal padding lives on `.notes-editor__scroll`, while `.notes-prose` is the centered 780px (wide mode 1180px) content column. Padding inside the contenteditable surface let clicks in the wide margin put a caret at document start; keeping it outside means those clicks no longer focus a caret in the text column
+- table cell clicks: the Markdown table is a ProseMirror NodeView, and its default mouseup path does not update the selection when the click lands in another cell. `NotesEditor` resolves table-cell mousedown with `view.posAtCoords` and dispatches `TextSelection.near` before the regular mouse flow. QA clicks the first, third and second cells, adds a row and asserts the caret follows each cell
+- Techwear focus ring: the theme's global `:focus-visible` uses `--tw-neon`; the Notes contenteditable host is a text surface, so `techwear-ui.css` explicitly clears `.notes-prose:focus` / `.notes-prose:focus-visible` outlines. QA asserts the computed outline style is `none` while editing a table
+- block media / formula Enter: when a `fileImage`, `fileVideo` or `blockMath` atom is selected as a NodeSelection, Enter creates or reuses an empty paragraph at the selection's `to` position and places the caret inside it. This prevents ProseMirror's default split from inserting the paragraph above the atom; typed text always starts below the selected block
+
+## Typography
+
+- `editor-fonts.ts` stores arbitrary family names (empty = theme default), resolves them to a quoted CSS stack with a theme fallback, and clamps font size to 12–24px
+- the renderer obtains installed families through `window.ditto.fonts.list()` (main-process `font-list`; 190 fonts on the QA machine) and feeds them to native `<datalist>` suggestions; users can also type any family
+- the store persists `{ bodyFont, codeFont, fontSize, tabSize, showToolbar, slashMenu }` under `ditto:notes:editor`
+- `NotesView` maps typography to `--notes-editor-font`, `--notes-code-font` and `--notes-editor-size`, and passes `showToolbar` / `slashMenu` to `NotesEditor`
+- body font applies to prose, code font applies to inline code / code blocks / SOURCE, and the single size scales every Markdown text size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the theme display face on purpose
+
+## SOURCE
+
+SOURCE is CodeMirror 6 `basicSetup` + `markdown()` + line wrapping. A custom `HighlightStyle` uses only theme tokens (`--text`, `--text-soft`, `--text-faint`, `--accent`, `--danger`) so Retro-Futurism stays within its three colours and Techwear stays neutral.

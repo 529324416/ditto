@@ -24,7 +24,11 @@ const emit = defineEmits<{ confirm: []; close: [] }>()
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="files-modal__overlay" @click.self="emit('close')">
+    <div
+      v-if="open"
+      class="files-modal__overlay files-modal__overlay--confirm"
+      @click.self="emit('close')"
+    >
       <section class="files-modal files-modal--confirm" role="alertdialog" aria-modal="true">
         <header class="files-modal__head">
           <div>

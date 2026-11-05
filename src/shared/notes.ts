@@ -12,7 +12,9 @@ export const NOTES_DIR_NAME = 'notes'
 export const NOTES_META_DIR_NAME = '.ditto'
 export const NOTES_META_FILE_NAME = 'notes.json'
 export const NOTES_META_SCHEMA_VERSION = 1
-export const NOTES_FILE_EXTENSIONS = ['.md', '.markdown'] as const
+/** JSON Canvas document used by the Notes canvas view (Obsidian-compatible). */
+export const NOTES_CANVAS_EXTENSION = '.canvas'
+export const NOTES_FILE_EXTENSIONS = ['.md', '.markdown', NOTES_CANVAS_EXTENSION] as const
 export const NOTES_MAX_FILE_BYTES = 5 * 1024 * 1024
 export const NOTES_MAX_META_BYTES = 2 * 1024 * 1024
 export const NOTES_MAX_DEPTH = 32
@@ -206,6 +208,18 @@ export function normalizeNotesName(value: unknown): string | null {
 export function notesFileExtension(name: string): string | null {
   const lower = name.toLowerCase()
   return NOTES_FILE_EXTENSIONS.find((extension) => lower.endsWith(extension)) ?? null
+}
+
+/** `canvas` for `.canvas` files, `markdown` for everything else Notes opens. */
+export type NotesFileKind = 'markdown' | 'canvas'
+
+export function notesFileKind(name: string | null | undefined): NotesFileKind {
+  if (typeof name !== 'string') return 'markdown'
+  return name.toLowerCase().endsWith(NOTES_CANVAS_EXTENSION) ? 'canvas' : 'markdown'
+}
+
+export function isNotesCanvasPath(path: string | null | undefined): boolean {
+  return notesFileKind(path) === 'canvas'
 }
 
 /** Append `.md` when the entered name has no Markdown extension. */

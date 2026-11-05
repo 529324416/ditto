@@ -1,0 +1,1809 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { Grid3x3, List, Maximize2, Minimize2, Minus, Plus, Settings2, Trash2 } from '@lucide/vue'
+import { filesExtension, guessFilesMime, parseFilesRefPath } from '@shared/files'
+import { mediaViewerKind } from '@shared/media'
+import { useWorkspaceStore } from '@renderer/stores/workspace'
+import { openMediaViewer } from '@renderer/stores/media-viewer'
+import {
+  CANVAS_LIST_HEADER_HEIGHT,
+  CANVAS_LIST_ROW_HEIGHT,
+  CANVAS_NODE_MAX_SIZE,
+  CANVAS_NODE_MIN_SIZE,
+  CANVAS_SIDES,
+  canvasAnchor,
+  canvasAutoFromSide,
+  canvasAutoToSide,
+  canvasCollapseView,
+  canvasContentBounds,
+  canvasDescendants,
+  canvasDraftEdgePathFromAnchor,
+  canvasEdgeGeometryFromAnchors,
+  canvasFitViewport,
+  canvasIdsInRect,
+  canvasListNodeHeight,
+  canvasNodeCenter,
+  canvasNodeRect,
+  canvasRowAnchor,
+  canvasRowIndex,
+  canvasSideTowards,
+  canvasStubRect,
+  canvasViewportWorldRect,
+  canvasVisibleEdges,
+  canvasZoomIndex,
+  canvasZoomLevel,
+  canvasZoomStep,
+  createCanvasId,
+  createListNode,
+  createTextCanvasNode,
+  parseCanvasDocument,
+  serializeCanvasDocument,
+  snapCanvasValue,
+  zoomCanvasViewport,
+  type CanvasEdge,
+  type CanvasListRow,
+  type CanvasNode,
+  type CanvasPoint,
+  type CanvasRect,
+  type CanvasSide,
+  type CanvasViewport,
+  type NotesCanvasDocument
+} from '@renderer/features/notes/canvas'
+import {
+  defaultCanvasSettings,
+  hasCanvasView,
+  readCanvasSettings,
+  readCanvasView,
+  writeCanvasSettings,
+  writeCanvasView,
+  type CanvasSettings
+} from '@renderer/features/notes/canvas-storage'
+import { state as notesState, updateDraft } from '@renderer/features/notes/store'
+import { renderCanvasMarkdown } from './canvas-markdown'
+import NotesCanvasSettingsModal from './NotesCanvasSettingsModal.vue'
+
+const workspace = useWorkspaceStore()
+
+const board = ref<NotesCanvasDocument>({ nodes: [], edges: [] })
+const parseError = ref<string | null>(null)
+const lastSerialized = ref('')
+const viewport = reactive<CanvasViewport>({ x: 0, y: 0, scale: 1 })
+const collapsed = ref<string[]>([])
+const settings = reactive<CanvasSettings>(readCanvasSettings())
+const settingsOpen = ref(false)
+const selectedIds = ref<string[]>([])
+const editingId = ref<string | null>(null)
+const editingText = ref('')
+/** Row-editing state for a `list` card. */
+const listEditId = ref<string | null>(null)
+const listDraft = ref<CanvasListRow[]>([])
+const panning = ref(false)
+const spaceHeld = ref(false)
+const containerRef = ref<HTMLElement | null>(null)
+const minimapRef = ref<HTMLElement | null>(null)
+const minimapSvgRef = ref<SVGSVGElement | null>(null)
+const containerSize = reactive({ width: 0, height: 0 })
+const marquee = ref<CanvasRect | null>(null)
+
+interface CanvasMenuState {
+  open: boolean
+  x: number
+  y: number
+  kind: 'canvas' | 'node' | 'edge'
+  nodeId: string | null
+  edgeId: string | null
+}
+
+const menu = reactive<CanvasMenuState>({
+  open: false,
+  x: 0,
+  y: 0,
+  kind: 'canvas',
+  nodeId: null,
+  edgeId: null
+})
+
+const linking = reactive<{
+  active: boolean
+  fromId: string
+  fromSide: CanvasSide
+  /** Row of a list card the link starts from, or null for a card-side port. */
+  rowId: string | null
+  point: CanvasPoint
+}>({ active: false, fromId: '', fromSide: 'right', rowId: null, point: { x: 0, y: 0 } })
+
+/** Card currently under the dragged link, highlighted as the drop target. */
+const linkTarget = ref<{ nodeId: string; side: CanvasSide } | null>(null)
+
+/** How far outside a card a dragged link still snaps onto it. */
+const LINK_SNAP_DISTANCE = 48
+
+const workspaceId = computed(() => workspace.state.current?.id ?? null)
+const activePath = computed(() => notesState.activePath ?? '')
+
+const nodeIndex = computed(() => new Map(board.value.nodes.map((node) => [node.id, node])))
+
+const collapseView = computed(() => canvasCollapseView(board.value, collapsed.value))
+const stubCount = computed(() => collapseView.value.stubs)
+
+const visibleNodes = computed(() =>
+  board.value.nodes.filter(
+    (node) => !collapseView.value.hidden.has(node.id) && !collapseView.value.stubs.has(node.id)
+  )
+)
+const stubNodes = computed(() =>
+  board.value.nodes.filter((node) => collapseView.value.stubs.has(node.id))
+)
+
+const selectedSet = computed(() => new Set(selectedIds.value))
+
+function isSelected(id: string): boolean {
+  return selectedSet.value.has(id)
+}
+
+function rectFor(node: CanvasNode): CanvasRect {
+  return collapseView.value.stubs.has(node.id) ? canvasStubRect(node) : canvasNodeRect(node)
+}
+
+const renderedEdges = computed(() =>
+  canvasVisibleEdges(board.value, collapseView.value.hidden).flatMap((edge) => {
+    const from = nodeIndex.value.get(edge.fromNode)
+    const to = nodeIndex.value.get(edge.toNode)
+    if (!from || !to) return []
+    const fromRect = rectFor(from)
+    const toRect = rectFor(to)
+    const fromSide = edge.fromSide ?? canvasAutoFromSide(fromRect, toRect)
+    const toSide = edge.toSide ?? canvasAutoToSide(fromRect, toRect)
+    // A list row anchor wins over the card side when the edge stores one.
+    const rowStart =
+      from.type === 'list' && edge.fromRow ? canvasRowAnchor(from, edge.fromRow) : null
+    const geometry = canvasEdgeGeometryFromAnchors(
+      rowStart ?? canvasAnchor(fromRect, fromSide),
+      canvasAnchor(toRect, toSide),
+      settings.tension
+    )
+    return [{ edge, d: geometry.d }]
+  })
+)
+
+const draftPath = computed(() => {
+  if (!linking.active) return ''
+  const node = nodeIndex.value.get(linking.fromId)
+  if (!node) return ''
+  const fromRect = rectFor(node)
+  const startAnchor =
+    (linking.rowId ? canvasRowAnchor(node, linking.rowId) : null) ??
+    canvasAnchor(fromRect, linking.fromSide)
+  const target = linkTarget.value ? nodeIndex.value.get(linkTarget.value.nodeId) : null
+  if (target && linkTarget.value) {
+    return canvasEdgeGeometryFromAnchors(
+      startAnchor,
+      canvasAnchor(rectFor(target), linkTarget.value.side),
+      settings.tension
+    ).d
+  }
+  return canvasDraftEdgePathFromAnchor(startAnchor, linking.point, settings.tension)
+})
+
+const panStyle = computed(() => ({
+  transform: `translate3d(${Math.round(viewport.x)}px, ${Math.round(viewport.y)}px, 0)`
+}))
+
+/**
+ * Zoom uses CSS `zoom` rather than `transform: scale()`: `zoom` re-lays out at
+ * the target size, so text, hairlines and SVG strokes are rasterized crisply
+ * instead of being an upscaled bitmap of the 100% render. Pan stays on a
+ * separate wrapper so the translation is in screen pixels, not zoomed units.
+ */
+const worldStyle = computed(() => ({ zoom: String(viewport.scale) }))
+
+const zoomLabel = computed(() => `${Math.round(viewport.scale * 100)}%`)
+
+const viewportWorldRect = computed(() =>
+  canvasViewportWorldRect(viewport, { width: containerSize.width, height: containerSize.height })
+)
+
+const minimapViewBox = computed(() => {
+  const rects = board.value.nodes
+    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .map((node) => rectFor(node))
+  const content = canvasContentBounds(rects, 120)
+  const merged = content
+    ? canvasContentBounds([content, viewportWorldRect.value], 0)
+    : canvasContentBounds([viewportWorldRect.value], 0)
+  if (!merged || merged.width <= 0 || merged.height <= 0) return '0 0 100 100'
+  return `${merged.x} ${merged.y} ${merged.width} ${merged.height}`
+})
+
+const minimapNodes = computed(() =>
+  board.value.nodes
+    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .map((node) => ({ id: node.id, rect: rectFor(node), selected: isSelected(node.id) }))
+)
+
+const minimapEdges = computed(() =>
+  canvasVisibleEdges(board.value, collapseView.value.hidden).flatMap((edge) => {
+    const from = nodeIndex.value.get(edge.fromNode)
+    const to = nodeIndex.value.get(edge.toNode)
+    if (!from || !to) return []
+    const a = canvasNodeCenter(rectFor(from))
+    const b = canvasNodeCenter(rectFor(to))
+    return [{ id: edge.id, x1: a.x, y1: a.y, x2: b.x, y2: b.y }]
+  })
+)
+
+/** Markdown → HTML for text cards; cached per card text by the renderer. */
+const bodyHtml = computed(() => {
+  const map = new Map<string, string>()
+  for (const node of board.value.nodes) {
+    if (node.type !== 'text') continue
+    map.set(node.id, renderCanvasMarkdown(typeof node.text === 'string' ? node.text : ''))
+  }
+  return map
+})
+
+function nodeStyle(node: CanvasNode): Record<string, string> {
+  const rect = rectFor(node)
+  return {
+    left: `${rect.x}px`,
+    top: `${rect.y}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`
+  }
+}
+
+function toWorld(clientX: number, clientY: number): CanvasPoint {
+  const rect = containerRef.value?.getBoundingClientRect()
+  return {
+    x: (clientX - (rect?.left ?? 0) - viewport.x) / viewport.scale,
+    y: (clientY - (rect?.top ?? 0) - viewport.y) / viewport.scale
+  }
+}
+
+function toContainer(clientX: number, clientY: number): CanvasPoint {
+  const rect = containerRef.value?.getBoundingClientRect()
+  return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) }
+}
+
+/* ----- persistence ------------------------------------------------------- */
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null
+
+function persistView(): void {
+  if (persistTimer) {
+    clearTimeout(persistTimer)
+    persistTimer = null
+  }
+  writeCanvasView(workspaceId.value, activePath.value, {
+    viewport: { x: viewport.x, y: viewport.y, scale: viewport.scale },
+    collapsed: collapsed.value
+  })
+}
+
+/** Wheel panning / zooming writes on a short trailing edge instead of per tick. */
+function persistViewSoon(): void {
+  if (persistTimer) clearTimeout(persistTimer)
+  persistTimer = setTimeout(() => {
+    persistTimer = null
+    persistView()
+  }, 220)
+}
+
+function commit(): void {
+  const text = serializeCanvasDocument(board.value)
+  lastSerialized.value = text
+  updateDraft(text)
+  persistView()
+}
+
+let pendingFit = false
+
+function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
+  const parsed = parseCanvasDocument(notesState.draft)
+  board.value = parsed.document
+  parseError.value = parsed.error
+  lastSerialized.value = notesState.draft
+  const stored = readCanvasView(workspaceId.value, activePath.value)
+  viewport.x = stored.viewport.x
+  viewport.y = stored.viewport.y
+  // Snap a stored free scale (from older builds or a fitted view) onto the
+  // zoom ladder so the percentage always reads a real step.
+  viewport.scale = canvasZoomLevel(canvasZoomIndex(stored.viewport.scale))
+  collapsed.value = stored.collapsed
+  selectedIds.value = []
+  editingId.value = null
+  listEditId.value = null
+  listDraft.value = []
+  linking.active = false
+  linking.rowId = null
+  marquee.value = null
+  closeMenu()
+  if (!options.keepViewport && !hasCanvasView(workspaceId.value, activePath.value)) {
+    pendingFit = true
+    void nextTick(() => {
+      if (pendingFit) fitView()
+    })
+  }
+}
+
+watch(
+  () => activePath.value,
+  () => loadFromDraft(),
+  { immediate: true }
+)
+
+// A cloud pull / conflict reload replaces the shared draft; reparse unless the
+// canvas itself produced that text.
+watch(
+  () => notesState.draft,
+  (value) => {
+    if (value === lastSerialized.value) return
+    if (editingId.value) return
+    loadFromDraft({ keepViewport: true })
+  }
+)
+
+/* ----- viewport ---------------------------------------------------------- */
+
+function measure(): void {
+  const element = containerRef.value
+  if (!element) return
+  const rect = element.getBoundingClientRect()
+  containerSize.width = rect.width
+  containerSize.height = rect.height
+}
+
+function fitView(): void {
+  if (!containerRef.value) return
+  measure()
+  const rects = board.value.nodes
+    .filter((node) => !collapseView.value.hidden.has(node.id))
+    .map((node) => rectFor(node))
+  const fitted = canvasFitViewport(
+    rects,
+    { width: containerSize.width, height: containerSize.height },
+    80,
+    true
+  )
+  if (!fitted) {
+    viewport.x = 40
+    viewport.y = 40
+    viewport.scale = 1
+    persistView()
+    return
+  }
+  viewport.x = Math.round(fitted.x)
+  viewport.y = Math.round(fitted.y)
+  viewport.scale = fitted.scale
+  persistView()
+}
+
+function applyZoom(nextScale: number, clientX: number, clientY: number): void {
+  const next = zoomCanvasViewport(viewport, toContainer(clientX, clientY), nextScale)
+  viewport.x = next.x
+  viewport.y = next.y
+  viewport.scale = next.scale
+  persistViewSoon()
+}
+
+function zoomStepAt(clientX: number, clientY: number, direction: 1 | -1): void {
+  const next = canvasZoomStep(viewport.scale, direction)
+  if (next === viewport.scale) return
+  applyZoom(next, clientX, clientY)
+}
+
+function zoomStepAtCenter(direction: 1 | -1): void {
+  const rect = containerRef.value?.getBoundingClientRect()
+  if (!rect) return
+  zoomStepAt(rect.left + rect.width / 2, rect.top + rect.height / 2, direction)
+}
+
+function resetZoom(): void {
+  const rect = containerRef.value?.getBoundingClientRect()
+  if (!rect) return
+  applyZoom(1, rect.left + rect.width / 2, rect.top + rect.height / 2)
+}
+
+/** Wheel deltas accumulate into whole ladder steps, one step per ~100px. */
+const WHEEL_STEP_THRESHOLD = 100
+let wheelAccumulator = 0
+let wheelLastAt = 0
+
+function onWheel(event: WheelEvent): void {
+  event.preventDefault()
+  // Shift + wheel pans (an escape hatch for trackpads).
+  if (event.shiftKey) {
+    viewport.x -= event.deltaY
+    viewport.y -= event.deltaX
+    persistViewSoon()
+    return
+  }
+  const dominant =
+    Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
+  if (dominant === 0) return
+  const now = Date.now()
+  if (now - wheelLastAt > 300) wheelAccumulator = 0
+  wheelLastAt = now
+  wheelAccumulator += dominant
+  if (Math.abs(wheelAccumulator) < WHEEL_STEP_THRESHOLD) return
+  const direction: 1 | -1 = wheelAccumulator < 0 ? 1 : -1
+  wheelAccumulator -= direction * WHEEL_STEP_THRESHOLD
+  zoomStepAt(event.clientX, event.clientY, direction)
+}
+
+onMounted(() => {
+  measure()
+  if (typeof ResizeObserver !== 'undefined' && containerRef.value) {
+    const observer = new ResizeObserver(() => measure())
+    observer.observe(containerRef.value)
+    sizeObserver = observer
+  }
+  if (pendingFit) {
+    pendingFit = false
+    fitView()
+  }
+  window.addEventListener('keydown', onWindowKeyDown)
+  window.addEventListener('keyup', onWindowKeyUp)
+})
+
+let sizeObserver: ResizeObserver | null = null
+
+onBeforeUnmount(() => {
+  detachPointerListeners()
+  window.removeEventListener('keydown', onLinkKeydown, true)
+  window.removeEventListener('keydown', onWindowKeyDown)
+  window.removeEventListener('keyup', onWindowKeyUp)
+  sizeObserver?.disconnect()
+  sizeObserver = null
+  if (persistTimer) clearTimeout(persistTimer)
+})
+
+/* ----- selection & dragging --------------------------------------------- */
+
+type CanvasDrag =
+  | { kind: 'pan'; startX: number; startY: number; originX: number; originY: number }
+  /** Right-button drag: pans once it moves, otherwise the context menu opens. */
+  | {
+      kind: 'right-pan'
+      startX: number
+      startY: number
+      originX: number
+      originY: number
+      moved: boolean
+    }
+  | {
+      kind: 'node'
+      startX: number
+      startY: number
+      origins: Map<string, CanvasPoint>
+      moved: boolean
+    }
+  | {
+      kind: 'resize'
+      startX: number
+      startY: number
+      nodeId: string
+      originWidth: number
+      originHeight: number
+    }
+  | { kind: 'marquee'; startX: number; startY: number; additive: boolean }
+
+let drag: CanvasDrag | null = null
+
+/**
+ * A right-drag pans the canvas; the context menu that the browser emits at the
+ * end of the same gesture must be swallowed exactly once.
+ */
+let suppressContextMenu = false
+
+function setSelection(ids: string[]): void {
+  selectedIds.value = [...new Set(ids)]
+}
+
+function toggleSelection(id: string): void {
+  selectedIds.value = isSelected(id)
+    ? selectedIds.value.filter((item) => item !== id)
+    : [...selectedIds.value, id]
+}
+
+function normalizeScreenRect(start: CanvasPoint, current: CanvasPoint): CanvasRect {
+  return {
+    x: Math.min(start.x, current.x),
+    y: Math.min(start.y, current.y),
+    width: Math.abs(current.x - start.x),
+    height: Math.abs(current.y - start.y)
+  }
+}
+
+function marqueeWorldRect(rect: CanvasRect): CanvasRect {
+  return {
+    x: (rect.x - viewport.x) / viewport.scale,
+    y: (rect.y - viewport.y) / viewport.scale,
+    width: rect.width / viewport.scale,
+    height: rect.height / viewport.scale
+  }
+}
+
+function applyMarquee(rect: CanvasRect, additive: boolean): void {
+  const rects = new Map<string, CanvasRect>()
+  for (const node of board.value.nodes) {
+    if (collapseView.value.hidden.has(node.id)) continue
+    if (collapseView.value.stubs.has(node.id)) continue
+    rects.set(node.id, canvasNodeRect(node))
+  }
+  const ids = canvasIdsInRect(rects, marqueeWorldRect(rect))
+  setSelection(additive ? [...selectedIds.value, ...ids] : ids)
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (linking.active) {
+    linking.point = toWorld(event.clientX, event.clientY)
+    updateLinkTarget(event.clientX, event.clientY)
+    return
+  }
+  if (!drag) return
+  const dx = event.clientX - drag.startX
+  const dy = event.clientY - drag.startY
+  if (drag.kind === 'pan') {
+    viewport.x = drag.originX + dx
+    viewport.y = drag.originY + dy
+    return
+  }
+  if (drag.kind === 'right-pan') {
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 3) {
+      drag.moved = true
+      panning.value = true
+    }
+    if (drag.moved) {
+      viewport.x = drag.originX + dx
+      viewport.y = drag.originY + dy
+    }
+    return
+  }
+  if (drag.kind === 'node') {
+    if (Math.abs(dx) + Math.abs(dy) > 2) drag.moved = true
+    for (const [id, origin] of drag.origins) {
+      const node = nodeIndex.value.get(id)
+      if (!node) continue
+      const nextX = origin.x + dx / viewport.scale
+      const nextY = origin.y + dy / viewport.scale
+      node.x = Math.round(settings.snapGrid ? snapCanvasValue(nextX) : nextX)
+      node.y = Math.round(settings.snapGrid ? snapCanvasValue(nextY) : nextY)
+    }
+    return
+  }
+  if (drag.kind === 'resize') {
+    const node = nodeIndex.value.get(drag.nodeId)
+    if (!node) return
+    const nextWidth = Math.max(CANVAS_NODE_MIN_SIZE, drag.originWidth + dx / viewport.scale)
+    node.width = Math.round(
+      Math.min(
+        CANVAS_NODE_MAX_SIZE,
+        settings.snapGrid ? Math.max(CANVAS_NODE_MIN_SIZE, snapCanvasValue(nextWidth)) : nextWidth
+      )
+    )
+    // A list card's height always follows its rows; only the width is resizable.
+    if (node.type === 'list') {
+      node.height = canvasListNodeHeight(listRowsLength(node))
+      return
+    }
+    const nextHeight = Math.max(CANVAS_NODE_MIN_SIZE, drag.originHeight + dy / viewport.scale)
+    node.height = Math.round(
+      Math.min(
+        CANVAS_NODE_MAX_SIZE,
+        settings.snapGrid ? Math.max(CANVAS_NODE_MIN_SIZE, snapCanvasValue(nextHeight)) : nextHeight
+      )
+    )
+    return
+  }
+  marquee.value = normalizeScreenRect(
+    { x: drag.startX, y: drag.startY },
+    toContainer(event.clientX, event.clientY)
+  )
+}
+
+function onPointerUp(event: PointerEvent): void {
+  detachPointerListeners()
+  panning.value = false
+  if (linking.active) {
+    finishLink(event)
+    return
+  }
+  const active = drag
+  drag = null
+  if (!active) return
+  if (active.kind === 'node') {
+    if (active.moved) commit()
+    return
+  }
+  if (active.kind === 'resize') {
+    commit()
+    return
+  }
+  if (active.kind === 'pan') {
+    persistView()
+    return
+  }
+  if (active.kind === 'right-pan') {
+    suppressContextMenu = active.moved
+    if (active.moved) persistView()
+    return
+  }
+  const rect = marquee.value
+  marquee.value = null
+  if (!rect) return
+  if (rect.width < 3 && rect.height < 3) return
+  applyMarquee(rect, active.additive)
+}
+
+function attachPointerListeners(): void {
+  window.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  window.addEventListener('pointercancel', onPointerUp)
+}
+
+function detachPointerListeners(): void {
+  window.removeEventListener('pointermove', onPointerMove)
+  window.removeEventListener('pointerup', onPointerUp)
+  window.removeEventListener('pointercancel', onPointerUp)
+}
+
+function startPan(event: PointerEvent): void {
+  drag = {
+    kind: 'pan',
+    startX: event.clientX,
+    startY: event.clientY,
+    originX: viewport.x,
+    originY: viewport.y
+  }
+  panning.value = true
+  attachPointerListeners()
+}
+
+function onBackgroundPointerDown(event: PointerEvent): void {
+  if (event.button === 2) {
+    // Right-drag pans; a right-click without movement opens the menu instead.
+    event.preventDefault()
+    closeMenu()
+    suppressContextMenu = false
+    if (editingId.value) commitEditing()
+    drag = {
+      kind: 'right-pan',
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: viewport.x,
+      originY: viewport.y,
+      moved: false
+    }
+    attachPointerListeners()
+    return
+  }
+  if (event.button === 1 || (event.button === 0 && spaceHeld.value)) {
+    event.preventDefault()
+    closeMenu()
+    startPan(event)
+    return
+  }
+  if (event.button !== 0) return
+  closeMenu()
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+  const additive = event.shiftKey || event.ctrlKey || event.metaKey
+  if (!additive) selectedIds.value = []
+  const origin = toContainer(event.clientX, event.clientY)
+  drag = {
+    kind: 'marquee',
+    startX: origin.x,
+    startY: origin.y,
+    additive
+  }
+  marquee.value = { x: origin.x, y: origin.y, width: 0, height: 0 }
+  attachPointerListeners()
+}
+
+function onNodePointerDown(event: PointerEvent, node: CanvasNode): void {
+  if (event.button === 2) {
+    event.preventDefault()
+    closeMenu()
+    suppressContextMenu = false
+    if (editingId.value) commitEditing()
+    drag = {
+      kind: 'right-pan',
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: viewport.x,
+      originY: viewport.y,
+      moved: false
+    }
+    attachPointerListeners()
+    return
+  }
+  if (event.button !== 0) return
+  // Media, links and controls inside a rendered card keep their own pointer
+  // behaviour instead of starting a card drag.
+  if (isInteractiveTarget(event.target as HTMLElement | null)) return
+  closeMenu()
+  if (editingId.value && editingId.value !== node.id) commitEditing()
+  if (editingId.value === node.id) return
+  if (listEditId.value && listEditId.value !== node.id) commitListEdit()
+  if (listEditId.value === node.id) return
+  const additive = event.shiftKey || event.ctrlKey || event.metaKey
+  if (additive) {
+    toggleSelection(node.id)
+    return
+  }
+  if (!isSelected(node.id)) selectedIds.value = [node.id]
+  const origins = new Map<string, CanvasPoint>()
+  for (const selected of selectedIds.value) {
+    const selectedNode = nodeIndex.value.get(selected)
+    if (selectedNode) origins.set(selected, { x: selectedNode.x, y: selectedNode.y })
+  }
+  if (!origins.has(node.id)) origins.set(node.id, { x: node.x, y: node.y })
+  drag = {
+    kind: 'node',
+    startX: event.clientX,
+    startY: event.clientY,
+    origins,
+    moved: false
+  }
+  attachPointerListeners()
+}
+
+function startResize(event: PointerEvent, node: CanvasNode): void {
+  if (event.button !== 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (!isSelected(node.id)) selectedIds.value = [node.id]
+  drag = {
+    kind: 'resize',
+    startX: event.clientX,
+    startY: event.clientY,
+    nodeId: node.id,
+    originWidth: node.width,
+    originHeight: node.height
+  }
+  attachPointerListeners()
+}
+
+/* ----- link targeting ---------------------------------------------------- */
+
+/**
+ * Resolves the card under a screen point. The DOM hit test comes first (ports,
+ * cards); when the pointer is between cards, the nearest visible card within
+ * LINK_SNAP_DISTANCE wins, so a link does not have to be dropped pixel-perfect.
+ */
+function nodeAtPoint(clientX: number, clientY: number): CanvasNode | null {
+  const element = globalThis.document.elementFromPoint(clientX, clientY)
+  const hit = element?.closest('[data-canvas-node-id]') as HTMLElement | null
+  const hitId = hit?.dataset.canvasNodeId
+  if (hitId) {
+    const node = nodeIndex.value.get(hitId)
+    if (node) return node
+  }
+  const point = toWorld(clientX, clientY)
+  let best: CanvasNode | null = null
+  let bestDistance = LINK_SNAP_DISTANCE / viewport.scale
+  for (const node of board.value.nodes) {
+    if (collapseView.value.hidden.has(node.id)) continue
+    const rect = rectFor(node)
+    const dx = Math.max(rect.x - point.x, 0, point.x - (rect.x + rect.width))
+    const dy = Math.max(rect.y - point.y, 0, point.y - (rect.y + rect.height))
+    const distance = Math.hypot(dx, dy)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = node
+    }
+  }
+  return best
+}
+
+function updateLinkTarget(clientX: number, clientY: number): void {
+  const node = nodeAtPoint(clientX, clientY)
+  if (!node || node.id === linking.fromId) {
+    linkTarget.value = null
+    return
+  }
+  linkTarget.value = {
+    nodeId: node.id,
+    side: canvasSideTowards(rectFor(node), toWorld(clientX, clientY))
+  }
+}
+
+function startLink(
+  event: PointerEvent,
+  node: CanvasNode,
+  side: CanvasSide,
+  rowId: string | null = null
+): void {
+  if (event.button !== 0) return
+  event.preventDefault()
+  closeMenu()
+  setSelection([node.id])
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+  linking.active = true
+  linking.fromId = node.id
+  linking.fromSide = side
+  linking.rowId = rowId
+  linking.point = toWorld(event.clientX, event.clientY)
+  linkTarget.value = null
+  attachPointerListeners()
+  window.addEventListener('keydown', onLinkKeydown, true)
+}
+
+function onLinkKeydown(event: KeyboardEvent): void {
+  if (!linking.active || event.key !== 'Escape') return
+  event.preventDefault()
+  event.stopPropagation()
+  cancelLink()
+}
+
+function cancelLink(): void {
+  linking.active = false
+  linking.rowId = null
+  linkTarget.value = null
+  detachPointerListeners()
+  window.removeEventListener('keydown', onLinkKeydown, true)
+}
+
+function finishLink(event: PointerEvent): void {
+  const fromId = linking.fromId
+  const fromSide = linking.fromSide
+  const fromRow = linking.rowId
+  const target = linkTarget.value
+  linking.active = false
+  linking.rowId = null
+  linkTarget.value = null
+  window.removeEventListener('keydown', onLinkKeydown, true)
+  const toId = target?.nodeId ?? nodeAtPoint(event.clientX, event.clientY)?.id ?? null
+  if (!toId || toId === fromId) return
+  const from = nodeIndex.value.get(fromId)
+  const to = nodeIndex.value.get(toId)
+  if (!from || !to) return
+  const duplicate = board.value.edges.some(
+    (edge) =>
+      edge.fromNode === fromId &&
+      edge.toNode === toId &&
+      (edge.fromRow ?? null) === (fromRow ?? null)
+  )
+  if (duplicate) return
+  const toRect = rectFor(to)
+  const toSide = target?.side ?? canvasSideTowards(toRect, toWorld(event.clientX, event.clientY))
+  board.value.edges.push({
+    id: createCanvasId(),
+    fromNode: fromId,
+    toNode: toId,
+    fromSide,
+    toSide,
+    toEnd: 'arrow',
+    ...(fromRow ? { fromRow } : {})
+  })
+  commit()
+}
+
+/* ----- keyboard ---------------------------------------------------------- */
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  if (!element) return false
+  const tag = element.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || element.isContentEditable === true
+}
+
+function deleteSelected(): void {
+  if (selectedIds.value.length === 0) return
+  const removing = new Set(selectedIds.value)
+  board.value.nodes = board.value.nodes.filter((node) => !removing.has(node.id))
+  board.value.edges = board.value.edges.filter(
+    (edge) => !removing.has(edge.fromNode) && !removing.has(edge.toNode)
+  )
+  collapsed.value = collapsed.value.filter((id) => !removing.has(id))
+  selectedIds.value = []
+  commit()
+}
+
+function onWindowKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    if (listEditId.value) {
+      cancelListEdit()
+      return
+    }
+    if (editingId.value) {
+      cancelEditing()
+      return
+    }
+    if (selectedIds.value.length > 0) {
+      selectedIds.value = []
+      return
+    }
+    return
+  }
+  if (isTypingTarget(event.target) || editingId.value) return
+  if (event.code === 'Space' && !spaceHeld.value) {
+    spaceHeld.value = true
+    event.preventDefault()
+    return
+  }
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIds.value.length > 0) {
+    event.preventDefault()
+    deleteSelected()
+  }
+}
+
+function onWindowKeyUp(event: KeyboardEvent): void {
+  if (event.code === 'Space') spaceHeld.value = false
+}
+
+/* ----- minimap ----------------------------------------------------------- */
+
+function minimapToWorld(clientX: number, clientY: number): CanvasPoint | null {
+  const svg = minimapSvgRef.value
+  const matrix = svg?.getScreenCTM?.()
+  if (!svg || !matrix) return null
+  const point = svg.createSVGPoint()
+  point.x = clientX
+  point.y = clientY
+  const world = point.matrixTransform(matrix.inverse())
+  return { x: world.x, y: world.y }
+}
+
+function centerOnWorld(point: CanvasPoint): void {
+  viewport.x = containerSize.width / 2 - point.x * viewport.scale
+  viewport.y = containerSize.height / 2 - point.y * viewport.scale
+  persistViewSoon()
+}
+
+let minimapDragging = false
+
+function onMinimapPointerDown(event: PointerEvent): void {
+  if (event.button !== 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  minimapDragging = true
+  const point = minimapToWorld(event.clientX, event.clientY)
+  if (point) centerOnWorld(point)
+  window.addEventListener('pointermove', onMinimapPointerMove)
+  window.addEventListener('pointerup', onMinimapPointerUp)
+}
+
+function onMinimapPointerMove(event: PointerEvent): void {
+  if (!minimapDragging) return
+  const point = minimapToWorld(event.clientX, event.clientY)
+  if (point) centerOnWorld(point)
+}
+
+function onMinimapPointerUp(): void {
+  minimapDragging = false
+  window.removeEventListener('pointermove', onMinimapPointerMove)
+  window.removeEventListener('pointerup', onMinimapPointerUp)
+  persistView()
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onMinimapPointerMove)
+  window.removeEventListener('pointerup', onMinimapPointerUp)
+})
+
+/* ----- editing ----------------------------------------------------------- */
+
+function startEditing(node: CanvasNode): void {
+  if (node.type !== 'text') return
+  closeMenu()
+  setSelection([node.id])
+  editingId.value = node.id
+  editingText.value = typeof node.text === 'string' ? node.text : ''
+  // The textarea lives inside a v-for, so a template ref would be an array;
+  // resolve it from the canvas container instead.
+  void nextTick(() => {
+    containerRef.value
+      ?.querySelector<HTMLTextAreaElement>('.notes-canvas__node-input')
+      ?.focus()
+  })
+}
+
+function commitEditing(): void {
+  const id = editingId.value
+  if (!id) return
+  editingId.value = null
+  const node = nodeIndex.value.get(id)
+  if (!node) return
+  const next = editingText.value
+  if ((typeof node.text === 'string' ? node.text : '') === next) return
+  node.text = next
+  commit()
+}
+
+function cancelEditing(): void {
+  editingId.value = null
+}
+
+function onEditorKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelEditing()
+    return
+  }
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    commitEditing()
+  }
+}
+
+/* ----- list cards -------------------------------------------------------- */
+
+function listRows(node: CanvasNode): CanvasListRow[] {
+  return Array.isArray(node.rows) ? node.rows : []
+}
+
+function listRowsLength(node: CanvasNode): number {
+  return Array.isArray(node.rows) ? node.rows.length : 0
+}
+
+function rowPortTop(index: number): number {
+  return (
+    CANVAS_LIST_HEADER_HEIGHT +
+    index * CANVAS_LIST_ROW_HEIGHT +
+    CANVAS_LIST_ROW_HEIGHT / 2 -
+    13
+  )
+}
+
+function focusRowInput(index: number): void {
+  void nextTick(() => {
+    containerRef.value
+      ?.querySelectorAll<HTMLInputElement>('.notes-canvas__row-input')
+      [index]?.focus()
+  })
+}
+
+function startListEdit(node: CanvasNode, rowIndex = -1): void {
+  if (node.type !== 'list') return
+  closeMenu()
+  setSelection([node.id])
+  if (editingId.value) commitEditing()
+  listEditId.value = node.id
+  listDraft.value = listRows(node).map((row) => ({ ...row }))
+  if (listDraft.value.length === 0) {
+    listDraft.value = [{ id: createCanvasId(), text: '' }]
+  }
+  focusRowInput(rowIndex >= 0 ? Math.min(rowIndex, listDraft.value.length - 1) : 0)
+}
+
+function syncListHeight(): void {
+  const id = listEditId.value
+  const node = id ? nodeIndex.value.get(id) : null
+  if (node) node.height = canvasListNodeHeight(listDraft.value.length)
+}
+
+function commitListEdit(): void {
+  const id = listEditId.value
+  if (!id) return
+  const node = nodeIndex.value.get(id)
+  listEditId.value = null
+  if (!node) {
+    listDraft.value = []
+    return
+  }
+  const rows = listDraft.value.map((row) => ({
+    id: row.id,
+    text: row.text.slice(0, 500)
+  }))
+  if (rows.length === 0) rows.push({ id: createCanvasId(), text: '' })
+  listDraft.value = []
+
+  // Rows removed in this edit take their outgoing links with them.
+  const kept = new Set(rows.map((row) => row.id))
+  const removed = new Set(listRows(node).map((row) => row.id))
+  for (const rowId of kept) removed.delete(rowId)
+  if (removed.size > 0) {
+    board.value.edges = board.value.edges.filter(
+      (edge) =>
+        !(edge.fromNode === node.id && edge.fromRow && removed.has(edge.fromRow))
+    )
+  }
+
+  const nextHeight = canvasListNodeHeight(rows.length)
+  const changed =
+    JSON.stringify(listRows(node)) !== JSON.stringify(rows) || node.height !== nextHeight
+  node.rows = rows
+  node.height = nextHeight
+  if (changed) commit()
+}
+
+function cancelListEdit(): void {
+  listEditId.value = null
+  listDraft.value = []
+}
+
+function onRowInput(index: number, event: Event): void {
+  const row = listDraft.value[index]
+  if (!row) return
+  row.text = (event.target as HTMLInputElement).value
+}
+
+function onRowKeydown(event: KeyboardEvent, index: number): void {
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    cancelListEdit()
+    return
+  }
+  if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
+    event.preventDefault()
+    listDraft.value.splice(index + 1, 0, { id: createCanvasId(), text: '' })
+    syncListHeight()
+    focusRowInput(index + 1)
+    return
+  }
+  if (
+    (event.key === 'Backspace' || event.key === 'Delete') &&
+    !listDraft.value[index]?.text &&
+    listDraft.value.length > 1
+  ) {
+    event.preventDefault()
+    listDraft.value.splice(index, 1)
+    syncListHeight()
+    focusRowInput(Math.max(0, index - 1))
+  }
+}
+
+function addRow(): void {
+  listDraft.value.push({ id: createCanvasId(), text: '' })
+  syncListHeight()
+  focusRowInput(listDraft.value.length - 1)
+}
+
+
+/** Centre the viewport on a node and select it; expands a collapsed parent. */
+function focusNode(id: string): void {
+  const node = nodeIndex.value.get(id)
+  if (!node) return
+  const hiding = collapsed.value.filter((rootId) =>
+    canvasDescendants(board.value.edges, rootId).has(id)
+  )
+  if (hiding.length > 0) {
+    const removing = new Set(hiding)
+    collapsed.value = collapsed.value.filter((rootId) => !removing.has(rootId))
+    persistView()
+  }
+  setSelection([id])
+  const rect = containerRef.value?.getBoundingClientRect()
+  if (!rect) return
+  const center = canvasNodeCenter(canvasNodeRect(node))
+  viewport.x = rect.width / 2 - center.x * viewport.scale
+  viewport.y = rect.height / 2 - center.y * viewport.scale
+  persistViewSoon()
+}
+
+/* ----- menus ------------------------------------------------------------- */
+
+function closeMenu(): void {
+  menu.open = false
+}
+
+function openMenuAt(
+  event: MouseEvent,
+  kind: CanvasMenuState['kind'],
+  nodeId: string | null = null,
+  edgeId: string | null = null
+): void {
+  event.preventDefault()
+  event.stopPropagation()
+  menu.open = true
+  menu.kind = kind
+  menu.x = event.clientX
+  menu.y = event.clientY
+  menu.nodeId = nodeId
+  menu.edgeId = edgeId
+}
+
+function consumeContextMenuSuppression(): boolean {
+  if (!suppressContextMenu) return false
+  suppressContextMenu = false
+  return true
+}
+
+function onBackgroundContextMenu(event: MouseEvent): void {
+  event.preventDefault()
+  if (consumeContextMenuSuppression()) return
+  if (editingId.value) commitEditing()
+  openMenuAt(event, 'canvas')
+}
+
+function onNodeContextMenu(event: MouseEvent, node: CanvasNode): void {
+  event.preventDefault()
+  if (consumeContextMenuSuppression()) return
+  if (!isSelected(node.id)) setSelection([node.id])
+  openMenuAt(event, 'node', node.id)
+}
+
+function onEdgeContextMenu(event: MouseEvent, edge: CanvasEdge): void {
+  event.preventDefault()
+  if (consumeContextMenuSuppression()) return
+  openMenuAt(event, 'edge', null, edge.id)
+}
+
+function addCard(point?: CanvasPoint): void {
+  const target =
+    point ?? {
+      x: (containerSize.width / 2 - viewport.x) / viewport.scale,
+      y: (containerSize.height / 2 - viewport.y) / viewport.scale
+    }
+  const node = createTextCanvasNode(target, new Set(board.value.nodes.map((item) => item.id)))
+  if (settings.snapGrid) {
+    node.x = snapCanvasValue(node.x)
+    node.y = snapCanvasValue(node.y)
+    node.width = snapCanvasValue(node.width)
+    node.height = snapCanvasValue(node.height)
+  }
+  board.value.nodes.push(node)
+  commit()
+  closeMenu()
+  void nextTick(() => startEditing(node))
+}
+
+function addListCard(point?: CanvasPoint): void {
+  if (listEditId.value) commitListEdit()
+  if (editingId.value) commitEditing()
+  const target =
+    point ?? {
+      x: (containerSize.width / 2 - viewport.x) / viewport.scale,
+      y: (containerSize.height / 2 - viewport.y) / viewport.scale
+    }
+  const node = createListNode(target, new Set(board.value.nodes.map((item) => item.id)))
+  if (settings.snapGrid) {
+    node.x = snapCanvasValue(node.x)
+    node.y = snapCanvasValue(node.y)
+    node.width = snapCanvasValue(node.width)
+  }
+  board.value.nodes.push(node)
+  commit()
+  closeMenu()
+  void nextTick(() => startListEdit(node))
+}
+
+function addCardFromMenu(): void {
+  addCard(toWorld(menu.x, menu.y))
+}
+
+function addListFromMenu(): void {
+  addListCard(toWorld(menu.x, menu.y))
+}
+
+function editFromMenu(): void {
+  const node = menu.nodeId ? nodeIndex.value.get(menu.nodeId) : null
+  closeMenu()
+  if (node) startEditing(node)
+}
+
+function deleteNodeFromMenu(): void {
+  const id = menu.nodeId
+  closeMenu()
+  if (!id) return
+  const removing = isSelected(id) && selectedIds.value.length > 1 ? new Set(selectedIds.value) : new Set([id])
+  board.value.nodes = board.value.nodes.filter((node) => !removing.has(node.id))
+  board.value.edges = board.value.edges.filter(
+    (edge) => !removing.has(edge.fromNode) && !removing.has(edge.toNode)
+  )
+  collapsed.value = collapsed.value.filter((item) => !removing.has(item))
+  selectedIds.value = []
+  commit()
+}
+
+function deleteEdgeFromMenu(): void {
+  const id = menu.edgeId
+  closeMenu()
+  if (!id) return
+  board.value.edges = board.value.edges.filter((edge) => edge.id !== id)
+  commit()
+}
+
+function collapseFromMenu(): void {
+  const id = menu.edgeId
+  closeMenu()
+  const edge = id ? board.value.edges.find((item) => item.id === id) : null
+  if (!edge) return
+  if (collapsed.value.includes(edge.toNode)) return
+  collapsed.value = [...collapsed.value, edge.toNode]
+  persistView()
+}
+
+function expandNode(node: CanvasNode): void {
+  collapsed.value = collapsed.value.filter((id) => id !== node.id)
+  persistView()
+}
+
+function resetSettings(): void {
+  // The RESET button lives in the LINKS group, so it only restores link tension
+  // and leaves the VIEW preferences (minimap, snap grid) alone.
+  applySettings({
+    tension: defaultCanvasSettings().tension,
+    minimap: settings.minimap,
+    snapGrid: settings.snapGrid
+  })
+}
+
+function applySettings(next: CanvasSettings): void {
+  settings.tension = next.tension
+  settings.minimap = next.minimap
+  settings.snapGrid = next.snapGrid
+  writeCanvasSettings({
+    tension: settings.tension,
+    minimap: settings.minimap,
+    snapGrid: settings.snapGrid
+  })
+}
+
+function updateTension(value: number): void {
+  applySettings({ tension: value, minimap: settings.minimap, snapGrid: settings.snapGrid })
+}
+
+function updateMinimap(value: boolean): void {
+  applySettings({ tension: settings.tension, minimap: value, snapGrid: settings.snapGrid })
+}
+
+function toggleSnapGrid(): void {
+  applySettings({
+    tension: settings.tension,
+    minimap: settings.minimap,
+    snapGrid: !settings.snapGrid
+  })
+}
+
+function nodeTypeLabel(node: CanvasNode): string {
+  if (node.type === 'text') return 'CARD'
+  return node.type.toUpperCase()
+}
+
+/* ----- rich content ------------------------------------------------------ */
+
+function mediaRefOf(target: HTMLElement | null): string | null {
+  const media = target?.closest<HTMLElement>(
+    '.notes-media[data-file-ref], img[data-file-ref], video[data-file-ref]'
+  )
+  return media?.getAttribute('data-file-ref') ?? null
+}
+
+/** Opens a `files/ref` target: media in the viewer, anything else externally. */
+function openFileRef(ref: string): void {
+  const fileId = parseFilesRefPath(ref)
+  if (!fileId) return
+  const ext = filesExtension(ref)
+  if (mediaViewerKind(guessFilesMime(ext), ext)) {
+    openMediaViewer({ fileId, ext })
+    return
+  }
+  void window.ditto?.files?.open(fileId)
+}
+
+/** Media, links and form controls inside a card keep their native behaviour. */
+function isInteractiveTarget(target: HTMLElement | null): boolean {
+  return Boolean(target?.closest('a, img, video, audio, input, button, .notes-media'))
+}
+
+function onNodeBodyClick(event: MouseEvent): void {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  const anchor = target.closest<HTMLAnchorElement>('a[href]')
+  if (anchor) {
+    event.preventDefault()
+    event.stopPropagation()
+    const href = anchor.getAttribute('href') ?? ''
+    if (href.startsWith('files/ref/')) openFileRef(href)
+    else if (/^https?:\/\//i.test(href)) void window.ditto?.shell.openExternal(href)
+    return
+  }
+  const ref = mediaRefOf(target)
+  if (!ref) return
+  event.stopPropagation()
+  openFileRef(ref)
+}
+
+function onNodeDoubleClick(event: MouseEvent, node: CanvasNode): void {
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (target.closest('a')) return
+  const ref = mediaRefOf(target)
+  if (ref) {
+    openFileRef(ref)
+    return
+  }
+  if (node.type === 'list') {
+    if (listEditId.value === node.id) return
+    const rowElement = target.closest<HTMLElement>('[data-canvas-row-id]')
+    const rowId = rowElement?.dataset.canvasRowId ?? null
+    if (rowId) {
+      const edge = board.value.edges.find(
+        (item) => item.fromNode === node.id && item.fromRow === rowId
+      )
+      if (edge) {
+        focusNode(edge.toNode)
+        return
+      }
+      startListEdit(node, canvasRowIndex(node, rowId))
+      return
+    }
+    startListEdit(node)
+    return
+  }
+  startEditing(node)
+}
+
+function nodeBody(node: CanvasNode): string {
+  if (node.type === 'text') return typeof node.text === 'string' ? node.text : ''
+  if (node.type === 'file') return node.file || ''
+  if (node.type === 'group') return node.label || ''
+  if (node.type === 'link') return node.url || ''
+  return ''
+}
+</script>
+
+<template>
+  <section
+    class="notes-canvas"
+    :class="{
+      'is-panning': panning,
+      'is-linking': linking.active,
+      'is-space': spaceHeld,
+      'is-zoomed': viewport.scale !== 1
+    }"
+  >
+    <div
+      ref="containerRef"
+      class="notes-canvas__viewport"
+      @pointerdown="onBackgroundPointerDown"
+      @contextmenu="onBackgroundContextMenu"
+      @dblclick="addCard(toWorld($event.clientX, $event.clientY))"
+      @wheel="onWheel"
+    >
+      <div class="notes-canvas__grid" aria-hidden="true" />
+      <div class="notes-canvas__pan" :style="panStyle">
+        <div class="notes-canvas__world" :style="worldStyle">
+        <svg class="notes-canvas__edges" aria-hidden="true">
+          <defs>
+            <marker
+              id="notes-canvas-arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path class="notes-canvas__arrow" d="M 0 0 L 10 5 L 0 10 z" />
+            </marker>
+          </defs>
+          <g v-for="item in renderedEdges" :key="item.edge.id">
+            <path
+              class="notes-canvas__edge-hit"
+              :d="item.d"
+              @pointerdown.stop
+              @contextmenu="onEdgeContextMenu($event, item.edge)"
+            />
+            <path
+              class="notes-canvas__edge"
+              :d="item.d"
+              :marker-end="item.edge.toEnd === 'none' ? undefined : 'url(#notes-canvas-arrow)'"
+            />
+          </g>
+          <path v-if="draftPath" class="notes-canvas__edge is-draft" :d="draftPath" />
+        </svg>
+
+        <article
+          v-for="node in visibleNodes"
+          :key="node.id"
+          class="notes-canvas__node"
+          :class="{
+            'is-selected': isSelected(node.id),
+            'is-editing': editingId === node.id,
+            'is-list-editing': listEditId === node.id,
+            'is-link-target': linkTarget?.nodeId === node.id,
+            'is-list': node.type === 'list',
+            'is-file': node.type === 'file',
+            'is-group': node.type === 'group',
+            'is-link': node.type === 'link'
+          }"
+          :data-canvas-node-id="node.id"
+          :style="nodeStyle(node)"
+          @pointerdown.stop="onNodePointerDown($event, node)"
+          @dblclick.stop="onNodeDoubleClick($event, node)"
+          @contextmenu="onNodeContextMenu($event, node)"
+        >
+          <header class="notes-canvas__node-head">
+            <span class="notes-canvas__node-type">{{ nodeTypeLabel(node) }}</span>
+            <button
+              v-if="listEditId === node.id"
+              type="button"
+              class="notes-canvas__row-add"
+              title="Add a row"
+              @pointerdown.stop
+              @click="addRow"
+            >
+              + ROW
+            </button>
+          </header>
+          <template v-if="node.type === 'list'">
+            <div
+              v-if="listEditId === node.id"
+              class="notes-canvas__rows is-editing"
+              @pointerdown.stop
+            >
+              <div v-for="(row, index) in listDraft" :key="row.id" class="notes-canvas__row">
+                <input
+                  class="notes-canvas__row-input"
+                  :value="row.text"
+                  :placeholder="index === 0 ? 'Row label…' : ''"
+                  spellcheck="false"
+                  @input="onRowInput(index, $event)"
+                  @keydown="onRowKeydown($event, index)"
+                  @dblclick.stop
+                />
+              </div>
+            </div>
+            <div v-else class="notes-canvas__rows">
+              <div
+                v-for="(row, index) in listRows(node)"
+                :key="row.id"
+                class="notes-canvas__row"
+                :data-canvas-row-id="row.id"
+              >
+                <span class="notes-canvas__row-text" :class="{ 'is-empty': !row.text }">
+                  {{ row.text || 'EMPTY' }}
+                </span>
+              </div>
+            </div>
+          </template>
+          <textarea
+            v-else-if="editingId === node.id"
+            v-model="editingText"
+            class="notes-canvas__node-input"
+            spellcheck="false"
+            placeholder="Write Markdown…"
+            @pointerdown.stop
+            @dblclick.stop
+            @blur="commitEditing"
+            @keydown="onEditorKeydown"
+          />
+          <div
+            v-else-if="node.type === 'text'"
+            class="notes-canvas__node-body is-rich"
+            @click="onNodeBodyClick($event)"
+            @dblclick.stop="onNodeDoubleClick($event, node)"
+            v-html="bodyHtml.get(node.id) ?? ''"
+          />
+          <div v-else class="notes-canvas__node-body">{{ nodeBody(node) }}</div>
+          <span
+            v-if="editingId !== node.id && listEditId !== node.id"
+            class="notes-canvas__resize"
+            title="Resize card"
+            @pointerdown="startResize($event, node)"
+          />
+          <span
+            v-if="node.type !== 'list'"
+            class="notes-canvas__ports"
+            aria-hidden="true"
+          >
+            <span
+              v-for="side in CANVAS_SIDES"
+              :key="side"
+              class="notes-canvas__port"
+              :class="`is-${side}`"
+              :data-side="side"
+              @pointerdown.stop="startLink($event, node, side)"
+            />
+          </span>
+          <span
+            v-else-if="listEditId !== node.id"
+            class="notes-canvas__ports"
+            aria-hidden="true"
+          >
+            <span
+              v-for="(row, index) in listRows(node)"
+              :key="`port-${row.id}`"
+              class="notes-canvas__port is-right notes-canvas__row-port"
+              :style="{ top: `${rowPortTop(index)}px` }"
+              :title="`Connect ${row.text || 'row'}`"
+              @pointerdown.stop="startLink($event, node, 'right', row.id)"
+            />
+          </span>
+        </article>
+
+        <button
+          v-for="node in stubNodes"
+          :key="`stub-${node.id}`"
+          type="button"
+          class="notes-canvas__stub"
+          :data-canvas-node-id="node.id"
+          :style="nodeStyle(node)"
+          :title="`Expand ${stubCount.get(node.id) ?? 0} hidden card(s)`"
+          @pointerdown.stop
+          @dblclick.stop="expandNode(node)"
+          @click="expandNode(node)"
+        >
+          <span class="notes-canvas__stub-label">… {{ stubCount.get(node.id) ?? 0 }}</span>
+        </button>
+        </div>
+      </div>
+
+      <div
+        v-if="marquee"
+        class="notes-canvas__marquee"
+        :style="{
+          left: `${marquee.x}px`,
+          top: `${marquee.y}px`,
+          width: `${marquee.width}px`,
+          height: `${marquee.height}px`
+        }"
+      />
+    </div>
+
+    <div v-if="parseError" class="notes-canvas__warning">
+      <span>{{ parseError }}</span>
+    </div>
+
+    <div class="notes-canvas__toolbar">
+      <button type="button" class="notes-canvas__tool" title="Add a card" @click="addCard()">
+        <Plus :size="13" :stroke-width="1.8" />
+        CARD
+      </button>
+      <button type="button" class="notes-canvas__tool" title="Add a list card" @click="addListCard()">
+        <List :size="13" :stroke-width="1.8" />
+        LIST
+      </button>
+      <span class="notes-canvas__zoom">
+        <button
+          type="button"
+          class="notes-canvas__tool is-icon"
+          title="Zoom out"
+          @click="zoomStepAtCenter(-1)"
+        >
+          <Minus :size="12" :stroke-width="1.9" />
+        </button>
+        <button
+          type="button"
+          class="notes-canvas__tool notes-canvas__zoom-value"
+          title="Reset zoom to 100%"
+          @click="resetZoom"
+        >
+          {{ zoomLabel }}
+        </button>
+        <button
+          type="button"
+          class="notes-canvas__tool is-icon"
+          title="Zoom in"
+          @click="zoomStepAtCenter(1)"
+        >
+          <Plus :size="12" :stroke-width="1.9" />
+        </button>
+      </span>
+      <button type="button" class="notes-canvas__tool" title="Fit the view" @click="fitView">
+        <Maximize2 :size="13" :stroke-width="1.8" />
+        FIT
+      </button>
+      <button
+        type="button"
+        class="notes-canvas__tool"
+        :class="{ 'is-active': settings.snapGrid }"
+        :aria-pressed="settings.snapGrid"
+        title="Snap card moves and sizes to the 24 px grid"
+        @click="toggleSnapGrid"
+      >
+        <Grid3x3 :size="13" :stroke-width="1.8" />
+        SNAP
+      </button>
+      <button
+        type="button"
+        class="notes-canvas__tool"
+        title="Canvas settings"
+        @click="settingsOpen = true"
+      >
+        <Settings2 :size="13" :stroke-width="1.8" />
+        SETTINGS
+      </button>
+      <span class="notes-canvas__stat">
+        {{ board.nodes.length }} CARDS / {{ board.edges.length }} LINKS
+      </span>
+    </div>
+
+    <aside
+      v-if="settings.minimap"
+      ref="minimapRef"
+      class="notes-canvas__minimap"
+      title="Minimap — click or drag to move the view"
+      @pointerdown.stop="onMinimapPointerDown"
+      @contextmenu.stop.prevent
+    >
+      <svg
+        ref="minimapSvgRef"
+        class="notes-canvas__minimap-svg"
+        :viewBox="minimapViewBox"
+        preserveAspectRatio="xMidYMid meet"
+        aria-hidden="true"
+      >
+        <line
+          v-for="item in minimapEdges"
+          :key="item.id"
+          class="notes-canvas__minimap-edge"
+          :x1="item.x1"
+          :y1="item.y1"
+          :x2="item.x2"
+          :y2="item.y2"
+        />
+        <rect
+          v-for="item in minimapNodes"
+          :key="item.id"
+          class="notes-canvas__minimap-node"
+          :class="{ 'is-selected': item.selected }"
+          :x="item.rect.x"
+          :y="item.rect.y"
+          :width="item.rect.width"
+          :height="item.rect.height"
+          rx="6"
+        />
+        <rect
+          class="notes-canvas__minimap-viewport"
+          :x="viewportWorldRect.x"
+          :y="viewportWorldRect.y"
+          :width="viewportWorldRect.width"
+          :height="viewportWorldRect.height"
+        />
+      </svg>
+    </aside>
+
+    <Teleport to="body">
+      <div v-if="menu.open" class="notes-menu__scrim" @click="closeMenu" @contextmenu.prevent />
+      <div
+        v-if="menu.open"
+        class="notes-menu notes-canvas-menu"
+        :style="{ left: `${menu.x}px`, top: `${menu.y}px` }"
+        role="menu"
+      >
+        <template v-if="menu.kind === 'canvas'">
+          <button type="button" class="notes-menu__item" @click="addCardFromMenu">
+            <Plus :size="14" :stroke-width="1.7" />
+            ADD CARD
+          </button>
+          <button type="button" class="notes-menu__item" @click="addListFromMenu">
+            <List :size="14" :stroke-width="1.7" />
+            ADD LIST CARD
+          </button>
+        </template>
+        <template v-else-if="menu.kind === 'node'">
+          <button type="button" class="notes-menu__item" @click="editFromMenu">
+            <Maximize2 :size="14" :stroke-width="1.7" />
+            EDIT CARD
+          </button>
+          <button type="button" class="notes-menu__item is-danger" @click="deleteNodeFromMenu">
+            <Trash2 :size="14" :stroke-width="1.7" />
+            {{
+              selectedIds.length > 1 && menu.nodeId && isSelected(menu.nodeId)
+                ? `DELETE ${selectedIds.length} CARDS`
+                : 'DELETE CARD'
+            }}
+          </button>
+        </template>
+        <template v-else>
+          <button type="button" class="notes-menu__item" @click="collapseFromMenu">
+            <Minimize2 :size="14" :stroke-width="1.7" />
+            COLLAPSE DOWNSTREAM
+          </button>
+          <button type="button" class="notes-menu__item is-danger" @click="deleteEdgeFromMenu">
+            <Trash2 :size="14" :stroke-width="1.7" />
+            DELETE LINK
+          </button>
+        </template>
+      </div>
+    </Teleport>
+
+    <NotesCanvasSettingsModal
+      :open="settingsOpen"
+      :tension="settings.tension"
+      :minimap="settings.minimap"
+      @update:tension="updateTension"
+      @update:minimap="updateMinimap"
+      @reset="resetSettings"
+      @close="settingsOpen = false"
+    />
+  </section>
+</template>

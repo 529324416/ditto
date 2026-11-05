@@ -1284,14 +1284,16 @@
   border-radius: 6px;
 }
 
-:root[data-theme='hangar'] .kanban-add {
+:root[data-theme='hangar'] .kanban-add,
+:root[data-theme='hangar'] .calendar-add {
   border: 1px dashed var(--hg-hair-strong);
   border-radius: 6px;
   background: var(--hg-paper);
   color: var(--hg-accent);
 }
 
-:root[data-theme='hangar'] .kanban-add:hover {
+:root[data-theme='hangar'] .kanban-add:hover,
+:root[data-theme='hangar'] .calendar-add:hover {
   border-color: var(--hg-accent);
   background: var(--hg-accent-soft);
 }
@@ -1886,6 +1888,19 @@
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-popover);
   overflow: hidden;
+}
+
+/* The task form is taller than the viewport once dependencies are listed.
+   `overflow: hidden` on the frame would clip the ADD TASK footer, so the form
+   gets the remaining height and scrolls while the black title bar stays put. */
+:root[data-theme='hangar'] .todo-modal {
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-theme='hangar'] .todo-modal__form {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 :root[data-theme='hangar'] .todo-modal__head,
@@ -3789,3 +3804,70 @@
 :root[data-theme='hangar'] .notes-slash__item.is-active { background: var(--hg-accent-soft); color: var(--hg-ink); }
 :root[data-theme='hangar'] .notes-slash__item:hover { background: var(--hg-soft); }
 :root[data-theme='hangar'] .notes-slash__close { border-top-color: var(--hg-hair); }
+
+/* Notes canvas -------------------------------------------------------------- */
+:root[data-theme='hangar'] .notes-canvas { background: var(--hg-soft-fill); }
+:root[data-theme='hangar'] .notes-canvas__grid {
+  background-image: radial-gradient(var(--hg-hair-strong) 1px, transparent 1px);
+}
+:root[data-theme='hangar'] .notes-canvas__node {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+:root[data-theme='hangar'] .notes-canvas__node.is-selected {
+  box-shadow: 0 0 0 2px var(--hg-accent), var(--hg-shadow-popover);
+}
+:root[data-theme='hangar'] .notes-canvas__node-head {
+  border-bottom-color: var(--hg-ink);
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  font-weight: 600;
+}
+:root[data-theme='hangar'] .notes-canvas__node-body,
+:root[data-theme='hangar'] .notes-canvas__node-input { color: var(--hg-ink); }
+:root[data-theme='hangar'] .notes-canvas__edge { stroke: var(--hg-accent); }
+:root[data-theme='hangar'] .notes-canvas__arrow { fill: var(--hg-accent); }
+:root[data-theme='hangar'] .notes-canvas__port::after {
+  border-color: var(--hg-accent);
+  background: var(--hg-paper);
+}
+:root[data-theme='hangar'] .notes-canvas__stub {
+  border-color: var(--hg-accent);
+  background: var(--hg-paper);
+  color: var(--hg-accent);
+}
+:root[data-theme='hangar'] .notes-canvas__toolbar {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+:root[data-theme='hangar'] .notes-canvas__tool {
+  border-radius: 6px;
+  color: var(--hg-ink);
+}
+:root[data-theme='hangar'] .notes-canvas__stat {
+  color: color-mix(in srgb, var(--hg-ink) 55%, transparent);
+}
+:root[data-theme='hangar'] .notes-canvas__minimap {
+  border: 0;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+:root[data-theme='hangar'] .notes-canvas__minimap-node {
+  fill: color-mix(in srgb, var(--hg-ink) 22%, transparent);
+}
+:root[data-theme='hangar'] .notes-canvas__minimap-viewport {
+  fill: color-mix(in srgb, var(--hg-accent) 8%, transparent);
+  stroke: var(--hg-accent);
+}
+:root[data-theme='hangar'] .notes-canvas__marquee {
+  border-color: var(--hg-accent);
+  background: color-mix(in srgb, var(--hg-accent) 10%, transparent);
+}
+:root[data-theme='hangar'] .notes-canvas__resize::after {
+  border-color: var(--hg-accent);
+}

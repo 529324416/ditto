@@ -1,0 +1,121 @@
+# Browse modes and analytic views
+
+Tasks has seven browse modes behind one shared switch, and the read-only modes reuse cross-mode
+helpers instead of mutating Task data. The mode and the session state described here are UI state,
+not Workspace data.
+
+## Browse modes
+
+- `features/todo/browse-mode.ts` owns the shared mode ref and the localStorage key `ditto:tasks:browse-mode`; the modes are `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
+- the mode switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
+- each theme view keeps the top bar and branches its body: `edit` renders the existing editor, `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders `TodoCalendarView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop` renders `TodoLoopView`
+- FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
+- switching modes resets the Task page scroll container to the top
+- mode is a UI preference and never enters the Workspace document; the `loop` and `flow` surfaces are covered in [recurring tasks](loop.md) and [flow](flow.md)
+
+### Shared task modal
+
+`TodoTaskModal` is mounted once outside the mode branches, so EDIT and KANBAN share the same modal. The caller supplies `initialProjectId` / `initialGroupId` / `initialDueDate` plus optional `lockProject` / `lockGroup` / `taskOnly` flags:
+
+- EDIT root add: Project locked, TaskGroup editable
+- EDIT `ADD SUBTASK`: both Project and TaskGroup locked to the selected group
+- KANBAN column add: Project and TaskGroup editable, task-only, due date prefilled by column
+- FLOW right-click create: FLOW mounts its own `TodoTaskModal` with Project locked to the FLOW Project and `taskOnly` enabled
+
+### Cross-mode helpers
+
+Cross-mode jumps use three shared helpers in `useTodoView`:
+
+- `focusTask(id)` sets the owning Project (archived view included), selects the Task and resets filters only when they would hide it
+- `focusProject(id)` activates a Project for the ranking jump
+- `focusCompletedDay(date)` applies the ephemeral completed-date filter and picks a Project with completions that day
+
+Both theme pages pass these helpers to Stats / Gantt / Calendar through events, then switch to EDIT; the read-only modes never mutate Task data themselves.
+
+## Global stats
+
+- data builder: `features/todo/stats.ts` (pure, no Vue/store imports); store adapter: `features/todo/useTodoStats.ts`, which refreshes the date window once a minute; page: `views/todo/TodoStatsView.vue`, with section components `TodoProjectActivityChart.vue` and `TodoProjectRanking.vue`
+- scope: all Tasks in the current Workspace; the heatmap and totals include archived Projects
+- totals: DONE / TOTAL, completion %, OPEN, DUE TODAY / OVERDUE, active and archived Project counts
+- peaks: maximum single-day completions, maximum consecutive-7-day completions, the active-day count and current / longest completion streak, all inside the trailing 12-month window
+- momentum: `recent7` = completions in the last seven days; `max7` = maximum completion count in any seven consecutive days in the window; `activityRate = round(recent7 / max7 * 100)`
+- other momentum values: previous seven days, delta, and 30-day average completions per day; 7-day windows are true sliding windows, not calendar-week buckets
+- project activity: each Project carries `lastActivityAt`, touched by Task completion / reopen, Task or group creation, Task or group deletion and clear-completed
+- `lastActivityAt` intentionally ignores title, notes, priority, due-date and project metadata edits; task moves are not counted as activity in this version
+- legacy / imported Projects without the field fall back to the latest task `createdAt` or `completedAt`; otherwise editing metadata cannot reorder the activity chart
+- the activity bar chart shows the 10 most recently active Projects with at least one Task, sorted by `lastActivityAt`; bars show total Tasks with DONE / OPEN segments and mark archived Projects
+- completion ranking covers active Projects with at least one Task, sorted by completion percentage; the list shows the first 10 and expands to all active Projects
+- Project completion is `round(done / total * 100)`; archived Projects are excluded from ranking
+- ranking rows are clickable: the row emits `openProject(id)`, the Task page switches the active Project (including the archived view when needed), clears any completed-day focus, and opens EDIT
+
+## Gantt
+
+- data builder: `features/todo/gantt.ts` (pure, no Vue/store imports); session adapter: `features/todo/useTodoGantt.ts`, which keeps range, scope and length mode for the current app session only; page: `views/todo/TodoGanttView.vue`
+- themed toolbar controls: `TodoSelect.vue` for Project scope and `TodoDatePicker.vue` for FROM / TO; the Gantt does not use native `<select>` or date-picker popups
+- scope: `ALL PROJECTS` grouped by Project, or one Project selected from the Gantt toolbar; archived Projects are included and tagged `ARCHIVED`
+- `PLANNED`: `dueStartDate ?? createdDate → dueDate ?? completedDate`; includes open Tasks when they have an expected end, and completed Tasks; Tasks with neither expected nor actual end are excluded
+- `ACTUAL`: `createdDate → completedDate`; only completed Tasks are included
+- if the computed end is before the start, the bar is clamped to one day
+- time range: inclusive `FROM` / `TO` themed date pickers with month/year navigation; presets `LAST 30 DAYS`, `THIS MONTH`, `LAST 3M`, `THIS YEAR`, `ALL`; the default range is the trailing 30 days ending today (`ganttAddDays(today, -29)` → `today`), so work that started at the end of the previous month is visible without touching the range
+- `ALL` uses the builder's pre-range bounds for the active scope and length mode; bars crossing the range are clipped to the range edges and tasks outside are omitted
+- rows: leaf Tasks only, grouped by Project in global mode, sorted by effective start date
+- timeline: day-accurate, month headers, horizontal scrolling, sticky left label column and sticky header; day width is bucketed from the range length
+- layout: the view is a flex column that fills the remaining Tasks-page height; the page header and toolbar stay fixed, the card is `flex: 1` with `min-height: 0`, and only `.gantt-chart` scrolls
+- the page itself must not gain a vertical scrollbar when there are many rows; the legend stays visible below the chart
+- read-only: no drag, resize, dependency editing or date mutation
+
+### Dependency lines
+
+- `GanttBar` carries `dependsOn`; `buildTodoGantt` reports `dependencyCount` for edges whose source and target bars are both visible under the current range / mode / Project scope
+- `TodoGanttView.vue` measures rendered bars (`data-gantt-bar-id`) and draws an absolutely positioned SVG layer inside `.gantt-chart`
+- coordinates are content coordinates (chart scroll offsets are removed), so scrolling moves lines and bars together without a remeasure; bars, group headers, sticky labels and the sticky header are all layered above the line layer
+- `ganttDependencyPath` routes each line orthogonally: source bar end → vertical corridor → target bar start. The final segment always runs left-to-right into the target so the arrowhead points at the dependent bar; overlapping / backward dependencies use a corridor just left of the target
+- only direct dependencies are drawn; a line is skipped when either endpoint is omitted by the current range, ACTUAL mode or Project scope
+- the data model is project-scoped, so lines never cross Projects; the layer is `pointer-events: none` and has no drag, edit or hit target
+- line colour is the theme accent (`business` blue-grey, Sci-Fi red, Hangar blue, Retro-Futurism red); the footer shows the visible dependency link count
+- bars are buttons: clicking one emits `openTask(id)`; the Task page selects that Task, switches to its Project (archived included) and opens EDIT, keeping existing filters unless they would hide the Task
+- theme variants share the page; Business uses the accent fill, Sci-Fi uses the red fill with a restrained bloom
+- range / scope / length state survives switching EDIT / STATS / GANTT but resets when the app restarts; the dependency contract is in [dependencies](dependencies.md)
+
+## Calendar
+
+- data builder: `features/todo/calendar.ts` (pure, no Vue/store imports); session adapter: `features/todo/useTodoCalendar.ts`, which keeps the current month and selected day for the current app session only; page: `views/todo/TodoCalendarView.vue`
+- layout: Header, then a two-column body — roughly 80% month calendar and the remaining column for the selected-day status and cards
+- calendar: Monday-first week, 7 columns, dynamic 4/5/6 week rows; adjacent-month days are displayed muted and disabled and never contribute counts
+- month controls: previous month, next month and `TODAY`; the default month/day is the current month and today
+- scope: all Projects in the current Workspace, including archived Projects
+- three daily metrics: `START` = `dueStartDate ?? createdDate`, `END` = `dueDate` only, `DONE` = `completedDate`
+- a Task can match several metrics on the same day; it still produces one card with multiple tags, while each metric count is incremented independently
+- day cell: date number plus START / END / DONE counts; today and the selected day have distinct states
+- cells with `markCalendar` Tasks also get an accent tint and a vertical list of up to three Task titles; the mark date is `dueDate ?? dueStartDate`, titles are sorted by priority then title and capped at three, and a Task without either date has no Calendar mark
+- `markCalendar` is a Task-only boolean (schema 25, default `false`), toggled in `TASK SETTINGS`; it has no completion or dependency semantics and does not appear on TaskGroups
+- right column: fixed selected-day header and three-metric status, followed by an internally scrolling card list; the page itself must not scroll because of card volume
+- the card list starts with a `+` add tile, the same control as the KANBAN column add: clicking it emits `createTask(date)` for the selected day and the page opens the shared `TodoTaskModal` with Project and TaskGroup editable, `taskOnly`, `initialDueDate` = that day and `markCalendar` set on the created Task. The rule lives in the Business / Sci-Fi pages, so Hangar / Retro-Futurism / Techwear inherit it
+- only creation goes through the modal; the Calendar still never edits existing Task data
+- cards: title, notes, Project title, archived marker and metric tags
+- cards are keyboard-focusable buttons: clicking / Enter / Space emits `openTask(id)` and jumps to the Task in EDIT, switching Project when necessary
+- ephemeral state: month and selected day survive browse-mode switches but reset when the app restarts
+
+## Kanban / Focus
+
+- data builder: `features/todo/focus.ts` (pure) and `features/todo/kanban.ts`; store adapters: `useTodoFocus.ts`, `useTodoKanban.ts`
+- scope: leaf Tasks from non-archived Projects; completed Tasks are excluded from the board and only counted in `DONE TODAY`
+- due buckets: `OVERDUE`, `TODAY`, `NEXT 3 DAYS`, `NEXT 7 DAYS`, `LATER`, `NO DATE`
+- `focusScore = priorityWeight * 2 + urgencyWeight`: priority is high 3, normal 2, low 1; urgency is overdue 10, today 7, next3 4, next7 2, later 1, none 0
+- columns are ordered by due bucket; cards within a column are sorted by score, due date, priority, created date and title
+- cards are draggable between columns; dropping a card calls `updateNode(id, { dueDate })` with `kanban.ts` → `todoKanbanDropDueDate`: `today` → today, `next3` / `next7` / `later` → today +3 / +7 / +14 days, `none` → `null`
+- `canTodoKanbanDrop` rejects `overdue`, so an overdue card can be dragged out but nothing can be dropped into OVERDUE; same-column drops are a no-op
+- the dragged card is dimmed and valid columns highlight through `is-drop-ready` / `is-drop-target`; click handlers ignore the click that follows a drag
+- `TodoKanbanView.vue` card clicks are read-only: clicking a card opens the Task in EDIT and switches to its Project; saved EDIT filters are kept unless they would hide that Task, in which case they are reset so the clicked Task is selected and visible
+- TODAY / NEXT 3 DAYS / NEXT 7 DAYS / LATER also render a `+` add tile after their cards (or at the start of an empty column); the tile opens the shared task modal with both Project and TaskGroup editable and `dueDate` prefilled with `localDateOffset(0 | 3 | 7 | 15)`
+- OVERDUE and NO DATE stay add-free because they have no meaningful default due date
+- `NewTodoInput.projectId` lets the KANBAN modal create into a Project other than the active one; `createNode` resolves that Project, validates the parent Group against it and updates its activity timestamp without switching the active Project
+
+## Dashboard Today Brief
+
+- Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the output is missing or unavailable; the Worker side is documented in [todo AI helper](../../workers/todo-ai-helper.md)
+- Business / Sci-Fi use the sequential borderless list, Hangar uses its own technical-poster branch and Retro-Futurism uses the paper engineering-log branch
+- the whole surface is a single link to Tasks → KANBAN, with no nested action
+- Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` / OrbitArt), while Sci-Fi, Hangar and Retro-Futurism reuse their existing focus slots
+- the widget's tokens are overridden from the host tile via `:deep()`
+- the board and Dashboard Today Brief intentionally exclude archived Projects

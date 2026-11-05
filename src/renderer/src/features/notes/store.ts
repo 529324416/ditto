@@ -1,8 +1,10 @@
 import { computed, reactive, type ComputedRef } from 'vue'
 import {
+  NOTES_CANVAS_EXTENSION,
   findNotesEntry,
   flattenNotesEntries,
   notesDisplayName,
+  notesFileExtension,
   notesPathAncestors,
   type NotesEditorMode,
   type NotesEntry,
@@ -19,6 +21,7 @@ import {
   normalizeNotesTabSize,
   type NotesTabSize
 } from './editor-fonts'
+import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
 import { uniqueNotesName, notesDirectoryPaths } from './model'
 import {
   createNotesFile,
@@ -633,6 +636,40 @@ export async function createNote(parentPath: string, name: string): Promise<Note
     pruneExpanded(state.entries)
     expandFolder(parentPath)
     await openNote(entry.path)
+    return entry
+  } catch (error) {
+    fail(error)
+    return null
+  } finally {
+    state.busy = false
+  }
+}
+
+function ensureCanvasFileName(name: string): string {
+  const trimmed = name.trim()
+  if (notesFileExtension(trimmed) === NOTES_CANVAS_EXTENSION) return trimmed
+  const base = notesFileExtension(trimmed)
+    ? trimmed.slice(0, -notesFileExtension(trimmed)!.length)
+    : trimmed
+  return `${base}${NOTES_CANVAS_EXTENSION}`
+}
+
+/**
+ * Creates an empty JSON Canvas document and opens it. The seed is written
+ * immediately so a canvas never exists on disk as an unparsable empty file.
+ */
+export async function createCanvas(parentPath: string, name: string): Promise<NotesEntry | null> {
+  if (!(await flushNotesStore())) return null
+  state.busy = true
+  state.error = null
+  try {
+    const entry = await createNotesFile(parentPath, ensureCanvasFileName(name))
+    await refreshEntries()
+    pruneExpanded(state.entries)
+    expandFolder(parentPath)
+    await openNote(entry.path)
+    updateDraft(serializeCanvasDocument(emptyCanvasDocument()))
+    await saveNow()
     return entry
   } catch (error) {
     fail(error)

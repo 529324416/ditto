@@ -902,6 +902,16 @@ onBeforeUnmount(() => {
       @submit="submitPrompt"
       @close="prompt.open = false"
     />
+    <FilesTrashModal
+      :open="trashOpen"
+      :entries="filesState.trash"
+      :busy="filesState.busy"
+      @close="trashOpen = false"
+      @restore="restoreTrash"
+      @delete="askTrashDelete"
+      @empty="askEmptyTrash"
+    />
+    <!-- Keep the confirmation last so it also stacks above the trash modal. -->
     <FilesConfirmModal
       :open="confirm.open"
       :kicker="confirm.action === 'delete' ? 'FILES / TRASH' : 'FILES / DANGER'"
@@ -912,15 +922,6 @@ onBeforeUnmount(() => {
       :danger="true"
       @confirm="confirmAction"
       @close="confirm.open = false"
-    />
-    <FilesTrashModal
-      :open="trashOpen"
-      :entries="filesState.trash"
-      :busy="filesState.busy"
-      @close="trashOpen = false"
-      @restore="restoreTrash"
-      @delete="askTrashDelete"
-      @empty="askEmptyTrash"
     />
   </section>
 </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ChevronRight, MoreHorizontal, Plus } from '@lucide/vue'
-import { canMoveNotesEntry, notesParentPath, type NotesEntry } from '@shared/notes'
+import { canMoveNotesEntry, isNotesCanvasPath, notesParentPath, type NotesEntry } from '@shared/notes'
 import { notesEntryLabel } from '@renderer/features/notes/model'
 import {
   isFolderExpanded,
@@ -16,6 +16,7 @@ const emit = defineEmits<{
   move: [path: string, targetFolder: string]
   createNote: [parentPath: string]
   createFolder: [parentPath: string]
+  createCanvas: [parentPath: string]
 }>()
 
 interface Row {
@@ -138,6 +139,10 @@ function requestCreate(entry: NotesEntry, kind: 'note' | 'folder'): void {
   if (kind === 'note') emit('createNote', parent)
   else emit('createFolder', parent)
 }
+
+function isCanvasEntry(entry: NotesEntry): boolean {
+  return entry.kind === 'file' && isNotesCanvasPath(entry.path)
+}
 </script>
 
 <template>
@@ -178,6 +183,7 @@ function requestCreate(entry: NotesEntry, kind: 'note' | 'folder'): void {
           :kind="row.entry.kind"
           :expanded="isFolder(row.entry) && isFolderExpanded(row.entry.path)"
           :icon-id="row.entry.iconId"
+          :canvas="isCanvasEntry(row.entry)"
         />
         <span class="notes-tree-row__name">{{ notesEntryLabel(row.entry) }}</span>
         <span class="notes-tree-row__actions">
@@ -227,6 +233,14 @@ function requestCreate(entry: NotesEntry, kind: 'note' | 'folder'): void {
       <button type="button" class="notes-tree__foot-button" @click="emit('createFolder', footerParent)">
         <Plus :size="13" :stroke-width="1.8" />
         FOLDER
+      </button>
+      <button
+        type="button"
+        class="notes-tree__foot-button"
+        @click="emit('createCanvas', footerParent)"
+      >
+        <Plus :size="13" :stroke-width="1.8" />
+        CANVAS
       </button>
     </footer>
   </div>

@@ -1,0 +1,91 @@
+# Notes module
+
+Notes is a native tree of files and folders under the workspace: Markdown notes
+edited in a WYSIWYG or SOURCE editor, and JSON Canvas boards edited on a pannable
+canvas. There is no JSON module document. This page is the module entry point:
+the file map, the module position and the full-page surface. Detail lives in
+[storage](storage.md), [editor](editor.md), [multimedia](multimedia.md),
+[canvas](canvas.md) and the [QA gate](qa.md).
+
+## Module position
+
+- root: `<workspace-folder>/notes/`; it is created lazily on the first list or mutation and is intentionally outside `modules/`
+- notes files have no schema version, JSON envelope or merge path: the folder and file names are the data, and only `.md` / `.markdown` / `.canvas` files are listed and editable
+- Markdown files open in the editor; `.canvas` files open in the [canvas view](canvas.md), which shares the same page, save state and conflict handling but has its own surface and settings
+- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map), read and written only by `NotesStore`
+- notes live outside the module store, so a native note edit reaches folder-cloud status by bumping `workspace.json.updatedAt` through `WorkspaceManager.touchCurrent()`; see [workspace data](../../desktop/workspace.md)
+- the renderer addresses notes only through validated relative POSIX paths over `window.ditto.notes` and never receives an absolute path
+
+## Files
+
+Contract / path rules:
+
+- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers
+
+Main store:
+
+- `src/main/tools/notes-store.ts`
+- `src/main/tools/notes-archive.ts` — portable archive
+
+IPC / preload:
+
+- `src/shared/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts` (`notes:*` and `fonts:list`)
+
+Renderer model / repository / store:
+
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`
+
+Page and components:
+
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+
+QA:
+
+- `scripts/qa/notes-fixture.mjs`, `notes.mjs`, `notes-matrix.mjs`
+- `tests/notes.test.ts`, `tests/notes-store.test.ts`, `tests/notes-archive.test.ts`, `tests/workspace-notes.test.ts`, `tests/notes-canvas.test.ts`
+
+## Surface
+
+`NotesView` is a full module page: top bar, resizable/collapsible file tree, document header (breadcrumb, save state, Wide mode toggle, per-note outline toggle, WYSIWYG/SOURCE switch), editor body, word/character/line footer. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px; the editor body is independently controlled by the user's Markdown font size (15px default) so UI readability and document density can be tuned separately. The font controls themselves are documented in [editor](editor.md).
+
+A `.canvas` file reuses the same page and header but swaps the editor body for the
+[canvas view](canvas.md): the WYSIWYG/SOURCE switch, Wide mode and the outline are
+hidden, the footer shows `JSON CANVAS` instead of word counts, and the canvas owns
+its own toolbar and settings. The tree footer and row menu can create a canvas
+next to notes and folders.
+
+Wide mode:
+
+- Wide mode toggles `.notes-view.is-wide`: WYSIWYG content max width 780 → 1180px and horizontal padding 54 → 34px; SOURCE max width 920 → 1400px and padding 40 → 28px
+- the flag is persisted in `localStorage`
+
+File tree:
+
+- tree actions: create note / folder / canvas, rename, reveal in the OS file manager (`SHOW IN FOLDER`), delete, drag into a folder or the root drop bar, context menu, and `SET ICON`
+- the selected row is an accent surface, not a black inversion
+- `NotesTreeIcon` renders `AppIcon` for an `iconId` and falls back to Lucide file/folder icons, with a canvas glyph for `.canvas` rows; icon ids come from the [icon pool](../../tools/icon-pool.md)
+- `NotesIconModal` hosts the shared `IconPicker` and writes the chosen `iconId` through `NotesStore.setIcon`; `body.notes-icon-picker-open` raises the shared picker panel above the Notes modal
+- `REMOVE ICON` saves `null` and restores the default Lucide icon
+
+Outline panel:
+
+- `NotesOutlinePanel` is a hover-revealed floating overlay in `.notes-doc-body`: fixed 300px width, 13.5px heading labels, auto height up to `min(60vh, 520px)` (the body scrolls past that), vertically centered, `surface-raised` / border / popover shadow, and ATX heading items with H1–H6 indentation
+- the document-header outline button is a per-note enable switch (default on, persisted in a localStorage map); when off, both the handle and the panel are removed
+- when on, a narrow dashed edge handle (left or right, configured in Settings) reveals the panel on `mouseenter`; `mouseleave` hides it after 160ms. There is no persistent panel-open button or close button
+- `notesOutline(markdown)` skips fenced code and block math, strips inline Markdown, and reports one-based source lines plus a rendered-heading index
+- a click scrolls the WYSIWYG heading (text match, index fallback) or calls the exposed `NotesSourceEditor.scrollToLine`; the side and the per-note enable map are persisted in localStorage
+- Hangar overrides the panel with its panel material: no border, 6px radius, soft panel shadow and a black header bar
+
+Settings modal:
+
+- the typography group has free-text body / code font inputs with installed-system-font datalists and `THEME` clear buttons, code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live preview, and a compact RESET action in the group head
+- an INSERTION group exposes independent FORMATTING TOOLBAR and SLASH MENU OFF / ON controls
+- it writes family names, size, tab size and both insertion switches to `localStorage`; changing a control applies immediately behind the modal
+- file/folder icons live in the tree context menu. A compact scope line explains `<workspace>/notes/` and Workspace export / cloud inclusion; the old empty-state contract card was removed so the modal fits 1120×720
+
+Theme material:
+
+- Business/Sci-Fi use semantic tokens; Hangar gets white plates, black header bars, 6px radii and soft shadows; Retro-Futurism gets paper, 1px ink rules, square controls and red signals; Techwear gets glass, bevel corners and neutral selection, with neon reserved for the primary action. These live in `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css`; no page or workflow is forked. See [theme design](../../THEME-DESIGN.md)
+- the canvas follows the same rule: base surface in `notes-canvas.css`, material overrides in the three `*-ui.css` files; Techwear links stay neutral rather than neon
+- the slash menu follows the same materials: Hangar white plate + black search bar, Retro paper + ink rules, Techwear glass + clipped corners; Business / Sci-Fi use the token popover
+- the VS code block palette is the one explicit independent surface; math nodes and the icon modal use theme tokens

@@ -1,0 +1,793 @@
+/* Notes canvas (JSON Canvas / `.canvas`).
+   Base surface uses semantic tokens only; Hangar / Retro-Futurism / Techwear
+   material overrides live in their `*-ui.css` files. */
+
+.notes-canvas {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  inset: 0;
+}
+
+.notes-canvas__viewport {
+  position: absolute;
+  cursor: default;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.notes-canvas.is-space .notes-canvas__viewport {
+  cursor: grab;
+}
+
+.notes-canvas.is-panning .notes-canvas__viewport {
+  cursor: grabbing;
+}
+
+.notes-canvas.is-linking .notes-canvas__viewport {
+  cursor: crosshair;
+}
+
+.notes-canvas.is-linking .notes-canvas__node {
+  cursor: crosshair;
+}
+
+.notes-canvas__marquee {
+  position: absolute;
+  z-index: 3;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+}
+
+.notes-canvas__grid {
+  position: absolute;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text) 14%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 24px 24px;
+  inset: 0;
+  pointer-events: none;
+}
+
+.notes-canvas__pan {
+  position: absolute;
+  width: 0;
+  height: 0;
+  top: 0;
+  left: 0;
+}
+
+/*
+ * Zoom is applied with CSS `zoom` (not `transform: scale()`) so text, borders
+ * and SVG strokes are laid out at the target size and stay crisp.
+ */
+.notes-canvas__world {
+  position: absolute;
+  width: 0;
+  height: 0;
+  top: 0;
+  left: 0;
+}
+
+.notes-canvas__edges {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.notes-canvas__edge {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+  opacity: 0.72;
+}
+
+.notes-canvas__edge.is-draft {
+  stroke-dasharray: 7 5;
+  opacity: 0.55;
+}
+
+.notes-canvas__edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  cursor: context-menu;
+  pointer-events: stroke;
+}
+
+.notes-canvas__arrow {
+  fill: var(--accent);
+}
+
+.notes-canvas__node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  cursor: grab;
+  /* Ports straddle the border, so the card itself must not clip them. */
+  overflow: visible;
+  user-select: none;
+}
+
+.notes-canvas__node.is-selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    var(--shadow-popover);
+}
+
+.notes-canvas__node.is-link-target {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.notes-canvas__node.is-file,
+.notes-canvas__node.is-link {
+  border-style: dashed;
+}
+
+.notes-canvas__node-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-bottom: 1px solid var(--line-soft);
+  box-sizing: border-box;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+
+.notes-canvas__node-body {
+  flex: 1;
+  min-height: 0;
+  padding: 9px 11px;
+  overflow-y: auto;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Rich Markdown inside a card -------------------------------------------- */
+
+.notes-canvas__node-body.is-rich {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.notes-canvas__node-body.is-rich > :first-child {
+  margin-top: 0;
+}
+
+.notes-canvas__node-body.is-rich > :last-child {
+  margin-bottom: 0;
+}
+
+.notes-canvas__node-body.is-rich p {
+  margin: 0 0 6px;
+}
+
+.notes-canvas__node-body.is-rich h1,
+.notes-canvas__node-body.is-rich h2,
+.notes-canvas__node-body.is-rich h3,
+.notes-canvas__node-body.is-rich h4,
+.notes-canvas__node-body.is-rich h5,
+.notes-canvas__node-body.is-rich h6 {
+  margin: 8px 0 4px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.notes-canvas__node-body.is-rich h1 {
+  font-size: 17px;
+}
+
+.notes-canvas__node-body.is-rich h2 {
+  font-size: 15px;
+}
+
+.notes-canvas__node-body.is-rich h3 {
+  font-size: 13.5px;
+}
+
+.notes-canvas__node-body.is-rich h4,
+.notes-canvas__node-body.is-rich h5,
+.notes-canvas__node-body.is-rich h6 {
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+.notes-canvas__node-body.is-rich strong {
+  font-weight: 600;
+}
+
+.notes-canvas__node-body.is-rich em {
+  font-style: italic;
+}
+
+.notes-canvas__node-body.is-rich s {
+  color: var(--text-muted);
+}
+
+.notes-canvas__node-body.is-rich ul,
+.notes-canvas__node-body.is-rich ol {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.notes-canvas__node-body.is-rich li {
+  margin: 1px 0;
+}
+
+.notes-canvas__node-body.is-rich li > p {
+  margin: 0;
+}
+
+.notes-canvas__node-body.is-rich blockquote {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--text-muted);
+}
+
+.notes-canvas__node-body.is-rich a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.notes-canvas__node-body.is-rich code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.notes-canvas__node-body.is-rich pre {
+  margin: 0 0 6px;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.notes-canvas__node-body.is-rich pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  white-space: pre;
+}
+
+.notes-canvas__node-body.is-rich table {
+  width: 100%;
+  margin: 0 0 6px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.notes-canvas__node-body.is-rich th,
+.notes-canvas__node-body.is-rich td {
+  padding: 3px 5px;
+  border: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.notes-canvas__node-body.is-rich th {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.notes-canvas__node-body.is-rich hr {
+  margin: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.notes-canvas__node-body.is-rich img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+}
+
+.notes-canvas__node-body.is-rich video {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  border-radius: var(--radius-control);
+  background: #000;
+}
+
+.notes-canvas__node-body.is-rich .notes-media {
+  margin: 4px 0;
+}
+
+/* The viewer action belongs to the Notes editor; a card shows the media inline. */
+.notes-canvas__node-body.is-rich .notes-media__expand,
+.notes-canvas__node-body.is-rich .notes-media__fullscreen-hotspot {
+  display: none;
+}
+
+.notes-canvas__node-body.is-rich ul[data-type='taskList'] {
+  padding-left: 0;
+  list-style: none;
+}
+
+.notes-canvas__node-body.is-rich ul[data-type='taskList'] li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.notes-canvas__node-body.is-rich ul[data-type='taskList'] li > label {
+  margin-top: 2px;
+}
+
+.notes-canvas__node-body.is-rich ul[data-type='taskList'] input[type='checkbox'] {
+  width: 11px;
+  height: 11px;
+  accent-color: var(--accent);
+}
+
+.notes-canvas__node-body.is-rich [data-type='block-math'] {
+  margin: 6px 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.notes-canvas__node-body.is-rich .katex {
+  font-size: 1.05em;
+}
+
+.notes-canvas__node-input {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 9px 11px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  resize: none;
+  user-select: text;
+}
+
+.notes-canvas__node-input::placeholder {
+  color: var(--text-faint);
+}
+
+/* List card --------------------------------------------------------------- */
+
+.notes-canvas__rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.notes-canvas__row {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  box-sizing: border-box;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.notes-canvas__rows .notes-canvas__row:last-child {
+  border-bottom: 0;
+}
+
+.notes-canvas__row-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notes-canvas__row-text.is-empty {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.notes-canvas__row-input {
+  width: 100%;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+}
+
+.notes-canvas__row-input::placeholder {
+  color: var(--text-faint);
+}
+
+.notes-canvas__row-add {
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.notes-canvas__row-add:hover {
+  background: var(--accent-soft);
+}
+
+.notes-canvas__node.is-list .notes-canvas__node-body {
+  white-space: normal;
+}
+
+.notes-canvas__row-port {
+  left: auto;
+}
+
+.notes-canvas__ports {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+}
+
+.notes-canvas__port {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  cursor: crosshair;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 120ms var(--ease-out);
+}
+
+/* The visible dot is smaller than the 26px grab box, matching the FLOW ports. */
+.notes-canvas__port::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transition:
+    transform 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
+}
+
+.notes-canvas__node:hover .notes-canvas__port,
+.notes-canvas__node.is-selected .notes-canvas__port,
+.notes-canvas.is-linking .notes-canvas__port {
+  opacity: 1;
+}
+
+.notes-canvas__port:hover::after {
+  background: var(--accent);
+  transform: translate(-50%, -50%) scale(1.3);
+}
+
+.notes-canvas__port.is-top {
+  top: -13px;
+  left: calc(50% - 13px);
+}
+
+.notes-canvas__port.is-right {
+  top: calc(50% - 13px);
+  right: -13px;
+}
+
+.notes-canvas__port.is-bottom {
+  bottom: -13px;
+  left: calc(50% - 13px);
+}
+
+.notes-canvas__port.is-left {
+  top: calc(50% - 13px);
+  left: -13px;
+}
+
+.notes-canvas__stub {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  color: var(--accent);
+  cursor: pointer;
+  place-items: center;
+}
+
+.notes-canvas__stub:hover {
+  background: var(--accent-soft);
+}
+
+.notes-canvas__stub:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.notes-canvas__stub-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.notes-canvas__toolbar {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  top: 12px;
+  left: 12px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+
+.notes-canvas__tool {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+
+.notes-canvas__tool:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-canvas__tool.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.notes-canvas__stat {
+  padding: 0 6px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+}
+
+.notes-canvas__zoom {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.notes-canvas__tool.is-icon {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+}
+
+.notes-canvas__zoom-value {
+  min-width: 46px;
+  justify-content: center;
+}
+
+.notes-canvas__resize {
+  position: absolute;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  right: -7px;
+  bottom: -7px;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.notes-canvas__resize::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid var(--accent);
+  border-bottom: 1.5px solid var(--accent);
+  border-bottom-right-radius: 2px;
+}
+
+.notes-canvas__node:hover .notes-canvas__resize,
+.notes-canvas__node.is-selected .notes-canvas__resize {
+  opacity: 1;
+}
+
+.notes-canvas__minimap {
+  position: absolute;
+  z-index: 5;
+  width: 176px;
+  height: 118px;
+  right: 12px;
+  bottom: 12px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  cursor: crosshair;
+}
+
+.notes-canvas__minimap-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.notes-canvas__minimap-edge {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.notes-canvas__minimap-node {
+  fill: color-mix(in srgb, var(--text) 16%, transparent);
+  stroke: none;
+}
+
+.notes-canvas__minimap-node.is-selected {
+  fill: var(--accent);
+}
+
+.notes-canvas__minimap-viewport {
+  fill: color-mix(in srgb, var(--accent) 8%, transparent);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.notes-canvas-settings__segment {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.notes-canvas-settings__group-gap {
+  margin-top: 18px;
+}
+
+.notes-canvas-settings__segment button {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+
+.notes-canvas-settings__segment button + button {
+  border-left: 1px solid var(--line);
+}
+
+.notes-canvas-settings__segment button.is-active {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.notes-canvas__warning {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.notes-canvas-menu {
+  position: fixed;
+  z-index: 360;
+}
+
+.notes-canvas-settings__range {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.notes-canvas-settings__preview {
+  width: 100%;
+  height: auto;
+  margin: 4px 0 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.notes-canvas-settings__preview rect {
+  fill: var(--surface-raised);
+  stroke: var(--line-strong);
+}
+
+.notes-canvas-settings__preview path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.notes-canvas-settings__hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.notes-canvas-settings__hint code {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+}

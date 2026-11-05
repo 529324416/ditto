@@ -1,0 +1,151 @@
+# Workspace data layer
+
+The workspace is the unit of user data: a folder the user owns, opened through the
+application registry and shared by every feature module. The layer below it is a
+contract and a local repository, so a different backend can replace the storage
+without touching the modules.
+
+Workspace is a user-owned folder plus a logical data boundary; it is not a
+specific database engine. A future cloud adapter can implement the same
+repository shape without changing feature modules.
+
+## Files
+
+- contracts: `src/shared/workspace.ts`, `src/shared/app.ts`
+- local repository: `src/main/tools/workspace-manager.ts`
+- renderer state: `src/renderer/src/stores/workspace.ts`
+- module data client: `src/renderer/src/stores/moduleData.ts`
+- module migration registry: `src/renderer/src/features/data/module-migrations.ts`
+- Notes storage contract: `src/shared/notes.ts`; main-process store:
+  `src/main/tools/notes-store.ts`; renderer state: `src/renderer/src/features/notes/`
+  (store / model / repository); page: `src/renderer/src/views/notes/`
+- titlebar switcher: `src/renderer/src/components/WorkspaceSwitcher.vue`
+
+The JSON document adapter behind `modules/` is described in
+[module documents](module-documents.md); the `.ditto` archive format and the
+module data bundle are described in [import / export](import-export.md). Settings
+sections live in [settings center](settings-center.md), and the Git-specific
+paths under `<userData>/workspaces/` are owned by the
+[Git cloud](git-cloud-workspaces.md) documentation.
+
+## Local layout
+
+```text
+<userData>/
+  settings.json            # theme / mode
+  window-state.json        # size + maximized
+  wallpaper.json           # optional backdrop path for backdrop themes (machine-local)
+  ai/
+    config.json            # AI base URLs / keys / models (plain text)
+  workers/
+    workers.json           # Worker config: enabled / interval / power / binding / quota
+    state.json             # daily AI-call counters + last run / failures / next run
+    logs.json              # bounded mechanical Worker logs (no AI output)
+  icons/                   # user icon pool (index.json + SVGs)
+  files-thumbnails/
+    <workspace-id>/<file-id>/<hash>.png  # derived previews; machine-local
+  workspaces/
+    registry.json
+    sync.json
+    git.json               # Git cloud bindings + encrypted PATs (machine-local)
+    git/
+      <workspace-id-hash>/ # external git dir; the workspace folder stays clean
+      <workspace-id-hash>.journal.json
+    Local Workspace/       # automatic default only
+  documents/               # legacy pre-workspace documents, imported once
+
+<any user-selected folder>/
+  workspace.json
+  modules/
+    todos.json             # TODO domain document (schema 25)
+    todo-health.json       # completion history + 7-day overall scores + weights / last date
+    todo-brief.json        # Worker output for todo-ai-helper (schema 2)
+  notes/                   # native Notes tree; not a module document and not in workspace.json
+    Welcome.md
+    Inbox/
+      Capture.md
+    .ditto/
+      notes.json           # Notes metadata (schema 1: per-path icon-pool ids)
+  files/                   # Files module asset store (page + data layer; not yet exported)
+    .ditto/
+      files.json           # logical tree (schema 2; includes uploadedAt)
+    blobs/
+      <2 hex>/<sha256>     # immutable blobs <= 5 MB
+    lfs/
+      <2 hex>/<sha256>     # immutable blobs > 5 MB (Git LFS target)
+  backups/
+    todos-18-<timestamp>.json
+    sync-<timestamp>/      # pre-pull / pre-reconnect snapshot
+```
+
+## Notes outside `modules/`
+
+Notes is deliberately outside `modules/`: the folder is the data contract and
+the file name is the title. The hidden metadata sidecar
+`notes/.ditto/notes.json` (schema 1) stores per-path `iconId` values. Workspace
+`.ditto` bundles include a `notes` section with every Markdown file, explicit
+folders (so empty folders survive), file mtimes and the icon metadata; folder
+cloud sync and Git cloud also include the native tree. Notes still has no
+`workspace.json` manifest entry and no JSON module document.
+
+## Lifecycle
+
+- the registry stores id, absolute rootPath, `mode` (`local` / `cloud`) and
+  lastOpenedAt; workspace names are derived from the folder basename, never
+  stored separately
+- a cloud workspace is still a normal folder; Git metadata lives under
+  `<userData>/workspaces/git/`, so the user folder never contains `.git` or
+  `.gitignore`
+- the registry schema is 3; entries written by older versions load as `local`
+- on first launch, create `Local Workspace` if the registry has no workspace
+- import legacy `<userData>/documents/*.json` into that default workspace once
+- expose the current workspace through `window.ditto.workspace`
+- `window.ditto.documents` operates on the current workspace's `modules/`
+- switching flushes pending module writes first, then reloads module stores
+- `OPEN / NEW FOLDER` validates the selected folder:
+  - empty folder → initialize `workspace.json`, `modules/`, `backups/`
+  - folder with a valid `workspace.json` → open and register it
+  - non-empty folder without a valid manifest → reject with a reason
+- importing a `.ditto` bundle also asks for an empty destination folder; the
+  folder name becomes the imported workspace name, and a bundle `notes` section
+  is restored into `<root>/notes/` after the module documents
+- moving or renaming a workspace folder is the user's responsibility; selecting
+  the moved folder again relocates its registry entry by workspace id
+- a workspace whose folder is missing stays in the registry with
+  `available: false`; selecting its row opens a folder picker and only accepts a
+  `workspace.json` whose id matches the missing entry
+- a non-current workspace can be removed from the registry without deleting its
+  folder or data; the active workspace must be switched first
+- Workspace data is never copied into userData; userData only owns the registry,
+  the sync config and the automatic fallback workspace
+- an existing registered path that no longer resolves is not silently recreated
+
+## Persistence and migration
+
+- registry and workspace manifest each carry a schema version
+- module documents keep their own schema version
+- module migrations run before hydration and on import
+- a module write that increases schemaVersion first copies the previous module
+  document into the workspace `backups/` directory
+- migration failure does not overwrite the original document
+- invalid JSON or invalid workspace manifests are treated as errors; manual
+  editing is not a supported data path
+- TODO still normalizes internal references during migration, but this is not a
+  promise to repair hand-edited files
+
+Module migrations are registered in the renderer
+(`src/renderer/src/features/data/module-migrations.ts`) and run before the main
+process writes, as described in [import / export](import-export.md).
+
+## Module storage layout
+
+Module storage layout inside `modules/` is module-owned; the shared JSON document
+adapter currently uses flat `<module>.json` files, and a future module may
+introduce its own layout behind a module adapter. ZIP v2 preserves empty Notes
+folders explicitly through directory entries; Git cannot track empty directories,
+so Git cloud still loses them by design.
+
+Consumers of this layer are the modules: see
+[Tasks](../modules/tasks/overview.md), [Notes](../modules/notes/overview.md) and
+[Files](../modules/files/overview.md). Folder cloud is documented in
+[folder cloud](cloud-folder-sync.md).

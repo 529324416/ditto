@@ -1,0 +1,264 @@
+# Canvas (`.canvas`)
+
+Notes can hold JSON Canvas files next to Markdown notes. A canvas is a small
+Obsidian-compatible board of cards and links, opened in the same page as a note
+but rendered as a pannable canvas instead of a text editor.
+
+## Files
+
+- contract / extension gate: `src/shared/notes.ts` (`NOTES_CANVAS_EXTENSION`,
+  `notesFileKind`, `isNotesCanvasPath`)
+- document model, sanitizer, geometry and collapse: `src/renderer/src/features/notes/canvas.ts`
+- machine-local view state and canvas settings: `src/renderer/src/features/notes/canvas-storage.ts`
+- page: `src/renderer/src/views/notes/NotesCanvasView.vue`
+- static Markdown → HTML for cards: `src/renderer/src/views/notes/canvas-markdown.ts`
+- canvas-only settings modal: `src/renderer/src/views/notes/NotesCanvasSettingsModal.vue`
+- surface styles: `src/renderer/src/views/notes/notes-canvas.css`
+- creation entry points: `NotesTree.vue` (footer + context menu) and the
+  `createCanvas` action in `src/renderer/src/features/notes/store.ts`
+- tests: `tests/notes-canvas.test.ts`; QA: `scripts/qa/notes.mjs` canvas surfaces
+
+## File contract
+
+`<workspace>/notes/**/*.canvas` is a JSON Canvas document:
+
+```json
+{
+  "nodes": [
+    {
+      "id": "0123456789abcdef",
+      "type": "text",
+      "text": "## Card\n\nMarkdown text.",
+      "x": 80,
+      "y": 140,
+      "width": 260,
+      "height": 180
+    }
+  ],
+  "edges": [
+    {
+      "id": "fedcba9876543210",
+      "fromNode": "0123456789abcdef",
+      "toNode": "othernodeid",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    }
+  ]
+}
+```
+
+- `type` is `text` / `file` / `group` / `link`; Ditto creates and edits **text**
+  cards (and its own `list` cards, see below), and renders the other three
+  read-only (file path, group label, URL). Unknown node / edge types fall back to
+  the same read-only card.
+- Ditto defines one extra node type, `list`, and one extra edge field,
+  `fromRow`:
+  - `list` rows live in a `rows` array of `{ "id", "text" }`; the card height is
+    always `2 + 24 + rows × 24` and only its width is resizable.
+  - An edge that starts on a list row stores `fromRow: "<row id>"`; the curve is
+    anchored at that row's right edge and falls back to the card side when the
+    row is gone.
+  - This is a **Ditto-only extension**: import is one-way (an Obsidian `.canvas`
+    is read as-is), and Obsidian would render a `list` node as an unknown type.
+- `id` is a 16-character lowercase hex string, matching Obsidian. Missing edge
+  ids are generated on load; duplicate node ids cause the later record to be
+  dropped.
+- ID uniqueness, numeric clamping (40–4000 px), and a 500-node / 1000-edge cap
+  are enforced by `sanitizeCanvasDocument`. Edges whose endpoints are absent are
+  dropped; self edges are legal.
+- **Every unknown field survives a round-trip.** The sanitizer spreads the raw
+  record and only overwrites the fields Ditto owns, so Obsidian `color`,
+  `subpath`, `background`, `backgroundStyle`, labels and future fields are kept
+  when Ditto rewrites the file.
+- An empty file parses as an empty board; a file that is not JSON, or whose root
+  is not an object, parses to an empty board **and** raises the in-view warning
+  instead of being overwritten silently.
+- New canvases are seeded with `{"nodes": [], "edges": []}` on creation, so the
+  file is always valid JSON Canvas.
+
+Storage, sync and export need no canvas-specific code: `.canvas` joins
+`NOTES_FILE_EXTENSIONS`, so `isNotesFilePath` lets it through the tree listing,
+the Notes store, `.ditto` ZIP v2 validation and Git cloud remote validation. The
+usual Notes limits apply (5 MB per file, 320 levels, 5000 entries). The
+Markdown-only assumptions that remain are documented under
+[storage](storage.md).
+
+## Canvas view
+
+- The view replaces the editor area when `notesState.activePath` ends in
+  `.canvas`. WYSIWYG / SOURCE, Wide mode and the outline are hidden for a canvas;
+  the document header, save state and footer stay.
+- The canvas is an infinite surface: `viewport = { x, y, scale }`. Pan lives on a
+  translate wrapper; zoom is applied to the world layer with **CSS `zoom`**, not
+  `transform: scale()`, so fonts, 1px borders and SVG strokes are laid out at the
+  target size and stay crisp at every zoom level.
+- Zoom is **discrete**: `CANVAS_ZOOM_LEVELS` is a fixed ladder
+  `25 · 33 · 50 · 67 · 80 · 90 · 100 · 110 · 125 · 150 · 175 · 200 · 250%`.
+  One wheel notch, one toolbar press or one keyboard-free step moves exactly one
+  rung; the ends are hard stops. Because 100% is a rung, stepping out and back
+  always returns to exactly 100% (a multiplicative factor never could).
+  - Wheel deltas accumulate and become one rung per ~100 px of scroll, so a
+    trackpad does not fly through the ladder; a pause over 300 ms resets the
+    accumulator.
+  - The percentage readout is the rung itself; clicking it resets to exactly
+    100%. Toolbar `−` / `+` also move one rung and zoom around the viewport
+    centre.
+  - A stored scale that is not on the ladder (older builds, or an exact fit) is
+    snapped to the nearest rung on open; `FIT` snaps down to the largest rung
+    that still contains the content.
+  - Every rung zooms around the pointer, so the world point under it stays put.
+- Navigation: the **wheel zooms** around the pointer, `Shift` + wheel pans,
+  right-drag pans (a right-click without movement still opens the context menu),
+  `Space` + left-drag pans, middle-drag pans, and the toolbar has `−` /
+  percentage / `+` (`100%` resets). `FIT` frames every visible card, never
+  zooming past 100%.
+- A **minimap** sits in the bottom-right corner: cards, links and the current
+  viewport rectangle. Clicking or dragging inside it moves the view. It can be
+  turned off in Canvas settings; the choice is machine-local.
+- Cards are absolutely positioned in world coordinates (`x` / `y` / `width` /
+  `height` from the file). Dragging a card moves it; dragging any card that is
+  part of the selection moves the whole selection. A card is resized from the
+  bottom-right grip, clamped to 40–4000 px; sizes are written on pointer-up.
+- The toolbar `SNAP` toggle aligns card moves, card sizes and new card placement
+  to the 24 px world grid (the same spacing as the background dots). It is a
+  machine-local preference stored with the other canvas settings.
+- Selection: clicking a card selects it (Shift / Ctrl / Cmd toggles), dragging on
+  empty canvas draws a **marquee** that selects every card it touches (hold
+  Shift / Ctrl / Cmd to add to the current selection), a plain click on empty
+  canvas clears it, `Esc` clears it, and `Delete` / `Backspace` removes the
+  selected cards and their links.
+- Card content is rendered as **rich Markdown**: one headless Tiptap editor
+  (`views/notes/canvas-markdown.ts`) serializes the card's Markdown with the same
+  schema as the Markdown editor, then KaTeX fills in the formula placeholders.
+  Headings, lists, task lists, tables, blockquotes, code blocks, links and
+  formulas render like they do in the editor. Editing still edits the raw
+  Markdown: double-clicking a text card opens an inline `<textarea>`, `Esc`
+  cancels, Ctrl/Cmd+Enter or blur commits.
+- **Images and videos use the same `files/ref` nodes as Notes** (`FileImage` /
+  `FileVideo`), resolved through the `ditto-file://` protocol, so no separate
+  media pipeline exists. Clicking an image or video opens the tool-layer Media
+  Viewer; links inside a card open the browser (or the file) externally. Media
+  and links keep their own pointer behaviour and never start a card drag.
+- Rendering is cached per Markdown string, so dragging a card or panning does not
+  re-parse its content. Code blocks render monochrome inside a card: the Visual
+  Studio syntax palette stays scoped to the Notes editor.
+- Creating: right-click empty canvas → `ADD CARD`, double-click empty canvas,
+  or the toolbar `CARD` button. The new card is placed at the pointer / viewport
+  centre and immediately enters edit mode.
+- **List cards** (`LIST` in the toolbar, or `ADD LIST CARD` in the canvas menu)
+  are the storage/outline unit:
+  - A list card is an ordered stack of single-line rows. Double-clicking the card
+    (header or empty space) enters row editing: `Enter` inserts a row below,
+    `Backspace` on an empty row removes it, the header `+ ROW` button appends,
+    `Esc` discards the edit and clicking elsewhere commits.
+  - Each row has its own **right-edge port**; dragging from it creates a link
+    anchored to that row, so one card can point at several different cards /
+    other list cards. Row links keep the curve exit height of their row, even
+    while the card is moved or resized.
+  - Double-clicking a **connected** row (view mode) centres its target and
+    selects it, expanding any collapsed parent that hid the target; a row without
+    a link opens row editing instead.
+  - Removing a row removes that row's outgoing links; rows are plain text (no
+    inline Markdown), single-level, and the card height always follows the row
+    count (`2 + 24 + rows × 24`), so only the width is resizable.
+  - An empty list card shows one empty row while editing and the `EMPTY`
+    placeholder in view mode.
+- Deleting: right-click a card → `DELETE CARD`; when the card is part of a
+  multi-selection the entry deletes the whole selection. Every edge that touches
+  a removed card goes with it.
+- Saved pan / zoom / collapse are restored per canvas; the first time a canvas is
+  opened (no stored view state) the view fits automatically.
+
+## Links
+
+- Each card exposes four ports, one per side, except list cards, which expose one
+  port per row on their right edge (incoming links still target the card's side).
+  A port is a **26×26 px grab box**
+  with a 10 px dot inside, centred on the side and deliberately straddling the
+  card border; the card does not clip it, so the reachable target is far larger
+  than the visible dot (the same idea as the FLOW ports). Ports appear on card
+  hover, on selection, and for every card while a link is being dragged.
+- Dragging from a port draws the pending curve; dropping on another card creates
+  the edge. The curve snaps to the candidate card and the candidate is outlined
+  while the pointer is over it, so the result is visible before the release.
+- The drop target does not have to be pixel-perfect: `nodeAtPoint` first uses the
+  DOM hit test, then falls back to the nearest visible card within **48 px** of
+  the pointer. Releasing outside that radius cancels, and so does `Esc`.
+- `fromSide` is the port the drag started from; `toSide` is the side of the
+  target facing the drop point. Imported edges without sides get auto sides
+  (the side facing the other card).
+- Curves are cubic Béziers (four control points) leaving and entering each card
+  perpendicular to its side. The handle reach is
+  `max(36px, distance × (0.12 + tension × 0.55))`, so link shape follows the
+  distance and can be tuned globally.
+- `toEnd: "none"` omits the arrowhead; anything else renders the themed arrow
+  marker.
+- Right-clicking a link opens the edge menu: `COLLAPSE DOWNSTREAM` and
+  `DELETE LINK`.
+
+## Collapse
+
+- `COLLAPSE DOWNSTREAM` treats the edge's `to` node as the root of a subtree and
+  hides every node reachable through outgoing edges (`canvasDescendants`, cycle
+  safe). The root itself stays as a small `… n` stub so incoming links still
+  have an endpoint; `n` is the number of hidden cards.
+- Clicking the stub expands it. Collapse state is recorded per node id, so a
+  nested collapse survives: expanding an outer subtree does not expand a
+  subtree that was collapsed on its own.
+- A collapsed node that is itself hidden by an outer collapse is not shown as a
+  stub, but its record is kept for when the outer node is expanded.
+- Hidden edges are not rendered; a link into a collapsed root is kept and points
+  at the stub.
+
+## Stored UI state
+
+The `.canvas` file stays a clean JSON Canvas document; per-machine UI state lives
+in `localStorage`:
+
+- `ditto:notes:canvas-view:<workspaceId>:<path>` — `{ viewport: { x, y, scale },
+  collapsed: string[] }`. Documents written before zoom existed have no `scale`
+  and open at 100%.
+- `ditto:notes:canvas-settings` — `{ tension, minimap, snapGrid }`, shared by
+  every canvas. `minimap` defaults to `true`, `snapGrid` to `false`.
+
+Both are machine-local and never part of the workspace, `.ditto` export, Folder
+cloud or Git. `notes-canvas.css` plus the `*-ui.css` material blocks own the
+presentation; canvas settings are independent from the Markdown editor settings
+in `ditto:notes:editor`.
+
+## Canvas settings
+
+`NotesCanvasSettingsModal.vue` is opened from the canvas toolbar `SETTINGS`
+button. It has two groups:
+
+- `LINKS` — `TENSION` (0.1–1, step 0.05, default 0.55) with a live preview curve
+  and a `RESET` action that restores only the link tension.
+- `VIEW` — the `MINIMAP` ON / OFF switch. The toolbar `SNAP` toggle shares the
+  same settings document but is not repeated in this modal.
+
+Changes write `ditto:notes:canvas-settings` immediately; the canvas re-renders on
+change.
+
+## Known scope for this version
+
+- `file` / `group` / `link` cards render read-only and cannot be created; text
+  and list cards are the authored types.
+- `list` cards and `fromRow` row anchors are Ditto extensions — import from
+  Obsidian is one-way, and Obsidian does not render Ditto list cards.
+- List rows are single-level plain text; there is no row-level Markdown and no
+  automatic child layout (children are placed by hand).
+- Code blocks inside a card render without the editor's syntax palette.
+- Collapse, pan, zoom, snap and minimap visibility are machine-local; they do not
+  travel with the file.
+- No undo history for canvas edits beyond the file-level save / conflict flow.
+
+## Tests
+
+`tests/notes-canvas.test.ts` covers the extension gate, tolerant parsing,
+sanitize / clamping / field preservation, serialization round-trip, card
+defaults, Bézier geometry and side resolution, descendant closure, nested
+collapse, tension and scale clamping, anchored zoom, viewport world rect,
+content bounds, marquee hit testing and the fit viewport. The Notes QA gate
+captures `canvas`, `canvas-collapsed` and `canvas-settings` in every active
+theme. See [notes qa](qa.md) and [qa harness](../../desktop/qa-harness.md).

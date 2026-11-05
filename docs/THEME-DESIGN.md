@@ -6,7 +6,7 @@
 ## 先看哪里
 
 1. `README.md` — 当前主题能力与入口。
-2. `docs/ARCHITECTURE.md` — `Theme` / `ThemeExperience` 契约与页面归属。
+2. `docs/desktop/theme-system.md` — `Theme` / `ThemeExperience` 契约与页面归属。
 3. 本文件 — 每个主题的材质、边界、排版与覆盖位置。
 4. `src/renderer/src/themes/README.md` — token 清单与主题注册步骤。
 
@@ -207,7 +207,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Dashboard | 共享 | 专属 | 专属 | 专属 | 专属：`TechwearPanel` SVG 轮廓 + 可替换背景 + Operator Log |
 | Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | `retro-futurism.css` + `-ui.css`（黑结构条 / 方角 / 红信号） | `techwear.css`（中性玻璃 chrome / 无绿色信号） |
 | Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | `retro-futurism.css`（纸面 / 1px 墨线 / 硬阴影 / 红选中） | `techwear.css`（玻璃 / 中性选中 / 软阴影） |
-| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR | 共享 | 专属 | `hangar-ui.css` 覆盖 Business；KANBAN `OVERDUE` 列使用 `--hg-alert` 警戒红；CALENDAR `markCalendar` 使用 accent tint + 标题列表 | `retro-futurism-ui.css` 覆盖 Business；ink 底选中行 + 红左线；OVERDUE 红标题条；热力图 ink / 红分级 | `techwear-ui.css` 覆盖 Business；玻璃行 + 中性选中；OVERDUE 红条；热力图荧光分级 |
+| Tasks EDIT / KANBAN / STATS / GANTT（含依赖线）/ CALENDAR（右侧 `+` 新建瓦片与 KANBAN `+` 同材质） | 共享 | 专属 | `hangar-ui.css` 覆盖 Business；KANBAN `OVERDUE` 列使用 `--hg-alert` 警戒红；CALENDAR `markCalendar` 使用 accent tint + 标题列表 | `retro-futurism-ui.css` 覆盖 Business；ink 底选中行 + 红左线；OVERDUE 红标题条；热力图 ink / 红分级 | `techwear-ui.css` 覆盖 Business；玻璃行 + 中性选中；OVERDUE 红条；热力图荧光分级 |
 | Tasks FLOW（自由平移画布 / 节点 / 连线 / 浮动面板 / LINE / SNAP / HIDE FREE / 节点删除菜单） | 共享 | 专属 | `hangar-ui.css` + HangarPlate Path 节点（无 Header、无滚动条） | `retro-futurism-ui.css`（纸网格画布 / 方角节点 / 红端口 / 墨色连线） | `techwear-ui.css`（32px 网格画布 / 玻璃节点 / 中性端口与连线） |
 | Tasks FLOW 浮动属性栏（标题 / 优先级 / 日期 / tags / 依赖 / COMPLETE / fixed） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色 COMPLETE / fixed | 纸面 + 黑标题条 + 红色 COMPLETE / fixed | 玻璃 + 近黑标题条 + 中性 COMPLETE / fixed |
 | Tasks FLOW 里程碑时间线（右上浮动面板 / 完成态 / 组标题） | 共享 | 专属 | 白纸面 + 黑标题条 + 蓝色完成节点 | 纸面 + 黑标题条 + 红色完成节点 | 玻璃 + 近黑标题条 + 中性完成节点 |
@@ -217,8 +217,9 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Notes（文件树 / WYSIWYG / 代码块 / 代码语言选择器 / KaTeX / SOURCE / 图标池 / 设置 Modal / 系统字体输入 / Tab 长度 / 插入开关 / Wide mode / 浮动大纲 / 菜单 / 冲突提示） | 共享 token + `views/notes/notes.css`；代码块 `notes-code.css` VS 经典配色 | 共享 token（方角 / 红信号 / Light 反色 / SOURCE 高亮走 token）；代码块 VS 经典配色 | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中；SOURCE 语法色走 token；字体输入 / select 白纸阴影；大纲面板无边框 + 软阴影 + 黑标题栏）；代码块 VS 经典配色 | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中；SOURCE 不引入第四色；字体输入 / select 方角墨线）；代码块 VS 经典配色 | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`；SOURCE 中性高亮；字体输入 / select 玻璃）；代码块 VS 经典配色 |
 | Notes `/` 插入菜单（搜索 / 分组 / 键盘 active / 空结果 / 关闭项） | 共享 token + `views/notes/notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 + 黑搜索条 + 6px + 软阴影 / 蓝选中） | `retro-futurism-ui.css`（纸面 + 1px 墨线 + 方角 + 硬偏移阴影 / ink 选中） | `techwear-ui.css`（玻璃 + hairline + 不对称 bevel / 中性 9% 选中；无 neon 填充） |
 | Files（文件夹 rail / 网格 / 列表 / 缩略图 / 详情 / 搜索 / 回收站 / 上传 / 移动 / 引用） | 共享 token + `views/files/files.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
-| FilePicker（标题搜索 / 类型过滤 / 缩略图列表 / ImagePicker 网格） | 共享 token + `styles/file-picker.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
+| FilePicker（标题搜索 / 类型过滤 / 缩略图列表 / ImagePicker 网格 / 页脚 UPLOAD） | 共享 token + `styles/file-picker.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
 | Notes 多媒体（图片 / 原生视频 / 文件卡片 + 缩略图 / 边框 / 右键 DELETE） | 共享 token + `views/notes/notes.css` + Notes `.notes-menu` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（去媒体边框 + 面板阴影 / 白纸文件卡 / 黑头条菜单） | `retro-futurism-ui.css`（1px 墨线 / 方角 / 红类型徽标 / 纸面菜单） | `techwear-ui.css`（hairline / bevel / 玻璃卡片 / 中性菜单；无 neon） |
+| Notes Canvas（`.canvas` 画布 / 富文本卡片 + 图片 / 视频 / 公式 / 列表卡片行与行端口 / 四向端口 / 贝塞尔连线与箭头 / 折叠桩 / 浮动工具栏 / Canvas 设置 Modal） | 共享 token + `views/notes/notes-canvas.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸卡片 / 黑标题条 / 6px / 蓝色连线与箭头 / 软阴影工具栏） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 硬偏移阴影 / 墨色连线，黑标题条） | `techwear-ui.css`（玻璃 + bevel / 中性连线与箭头，不使用 `--tw-neon`） |
 | Media Viewer（图片 FIT / 1–4× 缩放 / 视频 / 音频 / OPEN EXTERNALLY / Notes EXPAND + 双击 + 原生全屏热点） | 共享 token + `styles/media-viewer.css` | 共享 token + `scifi.css` 文件名 mono（Michroma 20px 过宽） | `hangar-ui.css`（黑头条 / 白纸 / 6px / 软阴影 / 白色控件） | `retro-futurism-ui.css`（黑头条 / 纸面 / 1px 墨线 / 方角 / 硬偏移阴影） | `techwear-ui.css`（玻璃 / 不对称 bevel / 中性控件；无 neon） |
 | Task / Project / Tag / Trash / Collection Modal | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `retro-futurism-ui.css`（方角 / 1px 墨线 / 硬阴影） | `techwear-ui.css`（切角玻璃 / 软阴影） |
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |

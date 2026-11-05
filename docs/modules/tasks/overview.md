@@ -1,0 +1,121 @@
+# Tasks module overview
+
+Tasks (TODO) is the app's main work surface: user-owned Projects holding a tree of Tasks and TaskGroups, persisted per Workspace. This page maps the module and states the contracts every surface follows; the sibling pages carry the detail.
+
+## Files
+
+Feature code lives in `src/renderer/src/features/todo/`; page code lives in
+`src/renderer/src/views/todo/`.
+
+Model, store and view state:
+
+- model and sanitizers: `model.ts`
+- dependency graph rules / validation: `dependencies.ts`
+- repository: `repository.ts`
+- headless store: `store.ts`
+- view state: `useTodoView.ts`
+- active metrics: `metrics.ts`
+- browse mode: `browse-mode.ts`
+
+Pure builders and adapters:
+
+- FLOW layout / edge paths: `flow.ts`; milestone timeline: `flow-timeline.ts`; per-Project session viewport: `flow-session.ts`
+- stats: `stats.ts`, `useTodoStats.ts`; Gantt: `gantt.ts`, `useTodoGantt.ts`; Calendar: `calendar.ts`, `useTodoCalendar.ts`
+- Focus / Kanban: `focus.ts`, `kanban.ts`; adapters `useTodoFocus.ts`, `useTodoKanban.ts`
+- completion history + Project health: `health/model.ts`, `health/repository.ts`, `health/store.ts`
+- recurring tasks: `loop.ts`; store actions `createLoop` / `updateLoop` / `deleteLoop` / `refreshTodoLoops`
+- today brief: `brief/model.ts`, `brief/snapshot.ts`, `brief/fingerprint.ts`, `brief/prompt.ts`; Worker side `workers/runtime.ts`, `workers/definitions/todo-ai-helper.ts`
+- global search: `search.ts`; batch selection / editing: `batch.ts`
+
+Browse surfaces:
+
+- pages: `views/todo/`
+- FLOW canvas / nodes: `views/todo/TodoFlowView.vue`, `TodoFlowNode.vue`, `TodoFlowNodeBody.vue`; timeline / inspector: `TodoFlowTimeline.vue`, `TodoFlowInspector.vue`
+- loop editor: `views/todo/TodoLoopView.vue`
+- stats presentation: `TodoStatsView.vue`, `TodoProjectActivityChart.vue`, `TodoProjectRanking.vue`
+- Gantt / Calendar / Kanban presentation: `TodoGanttView.vue`, `TodoCalendarView.vue`, `TodoKanbanView.vue`
+- health presentation: `TodoProjectHealthPanel.vue`, `TodoProjectHealthRanking.vue`
+- global search modal: `TodoGlobalSearch.vue`; batch panel: `TodoBatchPanel.vue`
+
+Shared shell, controls and dialogs:
+
+- project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`
+- filter menu: `TodoFilterSelect.vue`; multi-select tag filter: `TodoTagFilter.vue`; browse switch: `TodoModeSwitch.vue`
+- themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`
+- recycle bin: `TodoTrashModal.vue`, `TodoUndoToast.vue`; date focus: `TodoDateFocusBanner.vue`
+- completed-task read-only card: `TodoCompletedTaskCard.vue`; full property editor: `TodoTaskSettingsModal.vue`
+- external links: `TodoLinkChip.vue`, `shared/links.ts`, `tools/external.ts`
+
+Dashboard and shared widgets:
+
+- Dashboard widget host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
+- today brief widget: `DashboardTodoBriefWidget.vue`
+- shared heatmap: `components/CompletionHeatmap.vue`
+
+## Module contract
+
+- theme pages (`TodoBusinessView.vue`, `TodoSciFiView.vue`) own the top bar and mount one browse surface at a time; shared mode state is the only switch between them
+- the surfaces are EDIT, STATS, GANTT, CALENDAR, KANBAN, LOOP and FLOW
+- EDIT reads and writes through `useTodoView` + the store; STATS, GANTT, CALENDAR and KANBAN are read-only consumers (KANBAN can navigate into EDIT and its `+` tile, like the Calendar `+` tile, creates a Task through the shared modal, but neither mutates existing Task data); LOOP edits templates through store actions and never creates Tasks from the view
+- Dashboard Today Brief is a dashboard summary consumer; it is never a second task editor
+- completed Tasks are read-only at both the view and store layer; `toggleTask` is the only way back to an editable state
+- new data aggregation belongs in a pure `features/todo/*.ts` builder plus a thin composable; presentational Vue files should not mutate the document
+- surface behaviour is documented in these module pages first; the large theme views stay a layout shell rather than the source of truth for data behaviour
+
+## Persisted and ephemeral state
+
+Persisted in the Tasks document (schema 25):
+
+- Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
+- `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`)
+- Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`; `collections`
+- custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
+- `trash` snapshots and recurring `loops` (with `enabled` and `completedCount`)
+
+Ephemeral UI state:
+
+- browse mode in localStorage
+- Gantt range / scope / length in a session composable
+- Calendar month / selected day in a session composable
+- the Undo toast in the store session
+
+Schema, migrations and sanitize rules live in [persistence](persistence.md).
+
+## Archived Projects
+
+- editable views are read-only
+- stats totals include them but ranking omits them
+- Gantt and Calendar include them with an `ARCHIVED` marker
+- archive / restore itself is described in [data model](data-model.md)
+
+## Adding a browse mode
+
+A new browse mode requires:
+
+- extend `TODO_BROWSE_MODES`
+- add the switch option
+- add a branch in both theme pages
+- add the new surface
+
+Do not duplicate the top bar.
+
+## Dashboard summary widgets
+
+- contract / registry: `features/dashboard/summary.ts`
+- host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
+- a module owns its widget component and receives only `variant`; Dashboard owns placement
+- current default widget: `DashboardTodoBriefWidget.vue` (`tasks-brief`); the older `DashboardTaskFocusWidget.vue` (`tasks-focus`) remains registered but is no longer mounted
+- Hot is intentionally not registered yet; adding it later should only add a registry entry and a Dashboard slot, not import Hot internals into the Dashboard
+- Dashboard remains a coarse overview; detailed task work stays in Tasks
+
+## Where the detail lives
+
+- [data model](data-model.md): Projects, collections, tags, node fields, TaskGroups
+- [persistence](persistence.md): schema, migrations, sanitize, filtering, creation
+- [editing](editing.md): property panels, list rows, links, batch selection, search
+- [lists](lists.md): moving, recycle bin, TaskGroup rows and visibility
+- [dependencies](dependencies.md), [recurring tasks](loop.md), [health](health.md)
+- [views](views.md) and [flow](flow.md) for the read-only surfaces
+- [worker hub](../../workers/todo-ai-helper.md) for today brief generation
+- [external links](../../tools/external-links.md) for the URL contract
+- [workspace data](../../desktop/workspace.md) for document scope and export

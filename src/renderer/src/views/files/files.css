@@ -968,6 +968,12 @@
   place-items: center;
 }
 
+/* A confirmation can be opened from inside another Files modal (the trash
+   bin), so it always has to paint above every other Files surface. */
+.files-modal__overlay--confirm {
+  z-index: 350;
+}
+
 .files-modal {
   display: flex;
   flex-direction: column;

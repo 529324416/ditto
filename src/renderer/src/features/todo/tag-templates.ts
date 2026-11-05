@@ -148,3 +148,29 @@ export function findTag(
   }
   return null
 }
+
+/**
+ * Mechanical title → tag inference. A Task whose title starts with one of the
+ * template's tag titles (for example `修复登录崩溃` under 程序开发) receives that
+ * tag without opening a picker. The longest matching title wins, so a template
+ * that holds both `修复` and `修复回归` stays deterministic. Titles are compared
+ * case-insensitively and leading / trailing whitespace is ignored.
+ */
+export function inferTagIdFromTitle(
+  title: string,
+  template: TodoTagTemplate | null | undefined
+): string | null {
+  if (!template) return null
+  const value = title.trim().toLocaleLowerCase()
+  if (!value) return null
+  let matchedId: string | null = null
+  let matchedLength = 0
+  for (const tag of template.items) {
+    const needle = tag.title.trim().toLocaleLowerCase()
+    if (!needle || needle.length <= matchedLength) continue
+    if (!value.startsWith(needle)) continue
+    matchedId = tag.id
+    matchedLength = needle.length
+  }
+  return matchedId
+}

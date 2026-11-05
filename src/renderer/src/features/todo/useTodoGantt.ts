@@ -8,16 +8,14 @@ import {
 import { localDateISO, type TodoProject } from './model'
 import { useTodoStore } from './store'
 
-export type GanttPreset = 'this-month' | 'last-3' | 'this-year' | 'all'
+export type GanttPreset = 'last-30' | 'this-month' | 'last-3' | 'this-year' | 'all'
 export type GanttScope = 'all' | string
 
 const lengthMode = ref<GanttLengthMode>('planned')
 const scope = ref<GanttScope>('all')
 const today = ganttToday()
-const thisMonthStart = `${today.slice(0, 7)}-01`
-const thisMonthEnd = monthEnd(thisMonthStart)
-const startDate = ref(thisMonthStart)
-const endDate = ref(thisMonthEnd)
+const startDate = ref(ganttAddDays(today, -29))
+const endDate = ref(today)
 
 function monthEnd(value: string): string {
   return ganttAddDays(monthOffset(value, 1), -1)
@@ -94,6 +92,10 @@ export function useTodoGantt() {
 
   function applyPreset(preset: GanttPreset): void {
     const current = ganttToday()
+    if (preset === 'last-30') {
+      setRange(ganttAddDays(current, -29), current)
+      return
+    }
     if (preset === 'this-month') {
       const start = `${current.slice(0, 7)}-01`
       setRange(start, monthEnd(start))
@@ -111,8 +113,7 @@ export function useTodoGantt() {
     if (data.value.bounds) {
       setRange(data.value.bounds.startDate, data.value.bounds.endDate)
     } else {
-      const start = `${current.slice(0, 7)}-01`
-      setRange(start, monthEnd(start))
+      setRange(ganttAddDays(current, -29), current)
     }
   }
 

@@ -362,6 +362,12 @@
   white-space: nowrap;
 }
 
+.files-picker__selection.is-error {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--danger);
+}
+
 .files-picker__foot > div {
   display: flex;
   flex: 0 0 auto;

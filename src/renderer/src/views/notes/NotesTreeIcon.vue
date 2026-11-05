@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Folder, FolderOpen } from '@lucide/vue'
+import { FileText, Folder, FolderOpen, LayoutDashboard } from '@lucide/vue'
 import AppIcon from '@renderer/components/AppIcon.vue'
 
 withDefaults(
@@ -8,8 +8,10 @@ withDefaults(
     expanded?: boolean
     iconId?: string | null
     size?: number
+    /** Render the canvas glyph instead of the note glyph. */
+    canvas?: boolean
   }>(),
-  { expanded: false, iconId: null, size: 15 }
+  { expanded: false, iconId: null, size: 15, canvas: false }
 )
 </script>
 
@@ -22,7 +24,15 @@ withDefaults(
     aria-hidden="true"
   />
   <component
-    :is="kind === 'folder' ? (expanded ? FolderOpen : Folder) : FileText"
+    :is="
+      kind === 'folder'
+        ? expanded
+          ? FolderOpen
+          : Folder
+        : canvas
+          ? LayoutDashboard
+          : FileText
+    "
     v-else
     class="notes-entry-icon"
     :size="size"

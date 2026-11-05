@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Search, X } from '@lucide/vue'
+import { Search, Upload, X } from '@lucide/vue'
 import { flattenFilesEntries, type FilesEntry } from '@shared/files'
 import { filesPreviewUrl } from '@renderer/features/files/model'
 import {
@@ -38,6 +38,8 @@ const emit = defineEmits<{
 
 const files = ref<FilesEntry[]>([])
 const loading = ref(false)
+const uploading = ref(false)
+const uploadError = ref<string | null>(null)
 const error = ref<string | null>(null)
 const query = ref('')
 const type = ref<FilesPickerType>('all')
@@ -75,6 +77,7 @@ const emptyText = computed(() => {
 async function load(): Promise<void> {
   loading.value = true
   error.value = null
+  uploadError.value = null
   query.value = ''
   selectedId.value = null
   failedPreviews.clear()
@@ -106,6 +109,44 @@ function markPreviewFailed(id: string): void {
 
 function select(entry: FilesEntry): void {
   selectedId.value = entry.id
+}
+
+/**
+ * Uploads a brand-new file straight from the picker: main opens the OS dialog,
+ * imports the file into the workspace Files library, then the picker reloads and
+ * selects the imported entry so it can be inserted with one more click. The type
+ * accepted here is whatever this picker can actually insert (image mode, a locked
+ * video filter, or any file).
+ */
+async function upload(): Promise<void> {
+  if (uploading.value) return
+  const bridge = window.ditto?.files
+  if (!bridge) return
+  uploading.value = true
+  uploadError.value = null
+  try {
+    const result = await bridge.importFiles(null)
+    if (result.canceled) return
+    if (result.files.length === 0) {
+      uploadError.value = result.skipped[0] ?? 'Nothing was imported'
+      return
+    }
+    const importedIds = new Set(result.files.map((file) => file.id))
+    await load()
+    const match = visible.value.find((entry) => importedIds.has(entry.id))
+    if (!match) {
+      const accepted = props.mode === 'image' ? 'image' : props.initialType
+      uploadError.value = `${filesPickerTypeLabel(accepted)} only — the file was added to Files`
+      return
+    }
+    selectedId.value = match.id
+    await nextTick()
+    if (props.mode === 'image') focusImage(match.id)
+  } catch (cause) {
+    uploadError.value = cause instanceof Error ? cause.message : 'Could not upload the file'
+  } finally {
+    uploading.value = false
+  }
 }
 
 function confirm(entry: FilesEntry | null = selected.value): void {
@@ -350,8 +391,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </div>
 
         <footer class="files-picker__foot">
-          <span class="files-picker__selection">
-            {{ selected ? selected.name : 'NOTHING SELECTED' }}
+          <span class="files-picker__selection" :class="{ 'is-error': uploadError }">
+            {{ uploadError || (selected ? selected.name : 'NOTHING SELECTED') }}
           </span>
           <div>
             <button type="button" class="files-picker__button" @click="close">CANCEL</button>
@@ -362,6 +403,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               @click="confirm()"
             >
               SELECT
+            </button>
+            <button
+              type="button"
+              class="files-picker__button"
+              :disabled="uploading"
+              title="Upload a new file into the Files library"
+              @click="upload()"
+            >
+              <Upload :size="12" :stroke-width="1.7" />
+              {{ uploading ? 'UPLOADING' : 'UPLOAD' }}
             </button>
           </div>
         </footer>

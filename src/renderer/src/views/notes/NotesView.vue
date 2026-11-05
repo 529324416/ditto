@@ -13,6 +13,7 @@ import {
   FileText,
   FolderOpen,
   FolderPlus,
+  LayoutDashboard,
   ListTree,
   Maximize2,
   Minimize2,
@@ -29,6 +30,7 @@ import {
   normalizeNotesName,
   notesDisplayName,
   notesFileExtension,
+  isNotesCanvasPath,
   type NotesEntry
 } from '@shared/notes'
 import {
@@ -41,6 +43,7 @@ import {
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
 import {
   closeNotesSettings,
+  createCanvas,
   createFolder,
   createNote,
   discardMissingNote,
@@ -72,6 +75,7 @@ import NotesTree from './NotesTree.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
 import NotesEditor from './NotesEditor.vue'
 import NotesSourceEditor from './NotesSourceEditor.vue'
+import NotesCanvasView from './NotesCanvasView.vue'
 import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesSettingsModal from './NotesSettingsModal.vue'
 import NotesIconModal from './NotesIconModal.vue'
@@ -79,7 +83,7 @@ import NotesPromptModal from './NotesPromptModal.vue'
 import NotesConfirmModal from './NotesConfirmModal.vue'
 import NotesConflictModal from './NotesConflictModal.vue'
 
-type PromptKind = 'note' | 'folder' | 'rename'
+type PromptKind = 'note' | 'folder' | 'canvas' | 'rename'
 
 const prompt = reactive<{
   open: boolean
@@ -185,6 +189,8 @@ const activeTitle = computed(() =>
   notesState.activeFile ? noteName(notesState.activePath) : 'No note selected'
 )
 
+const isCanvas = computed(() => isNotesCanvasPath(notesState.activePath))
+
 const breadcrumb = computed(() =>
   notesBreadcrumbs(notesState.activePath ?? '')
     .map((item) => item.label)
@@ -233,24 +239,28 @@ const editorStyle = computed<CSSProperties>(() => ({
 const promptTitle = computed(() => {
   if (prompt.kind === 'note') return 'New note'
   if (prompt.kind === 'folder') return 'New folder'
+  if (prompt.kind === 'canvas') return 'New canvas'
   return 'Rename'
 })
 
 const promptKicker = computed(() => {
   if (prompt.kind === 'note') return 'NOTES / NEW NOTE'
   if (prompt.kind === 'folder') return 'NOTES / NEW FOLDER'
+  if (prompt.kind === 'canvas') return 'NOTES / NEW CANVAS'
   return 'NOTES / RENAME'
 })
 
-const promptLabel = computed(() =>
-  prompt.kind === 'folder' || (prompt.kind === 'rename' && prompt.entryKind === 'folder')
-    ? 'FOLDER NAME'
-    : 'NOTE NAME'
-)
+const promptLabel = computed(() => {
+  if (prompt.kind === 'folder' || (prompt.kind === 'rename' && prompt.entryKind === 'folder')) {
+    return 'FOLDER NAME'
+  }
+  return prompt.kind === 'canvas' ? 'CANVAS NAME' : 'NOTE NAME'
+})
 
 const promptSubmit = computed(() => {
   if (prompt.kind === 'note') return 'CREATE NOTE'
   if (prompt.kind === 'folder') return 'CREATE FOLDER'
+  if (prompt.kind === 'canvas') return 'CREATE CANVAS'
   return 'RENAME'
 })
 
@@ -301,6 +311,17 @@ function openNewFolder(parent = activeParent.value): void {
   menu.open = false
 }
 
+function openNewCanvas(parent = activeParent.value): void {
+  prompt.kind = 'canvas'
+  prompt.entryKind = 'file'
+  prompt.parent = parent
+  prompt.path = ''
+  prompt.initial = ''
+  prompt.error = null
+  prompt.open = true
+  menu.open = false
+}
+
 function openRename(entry: NotesEntry): void {
   prompt.kind = 'rename'
   prompt.entryKind = entry.kind
@@ -341,6 +362,12 @@ async function submitPrompt(value: string): Promise<void> {
     const entry = await createFolder(prompt.parent, value)
     if (entry) clearPrompt()
     else prompt.error = notesState.error ?? 'Could not create the folder.'
+    return
+  }
+  if (prompt.kind === 'canvas') {
+    const entry = await createCanvas(prompt.parent, value)
+    if (entry) clearPrompt()
+    else prompt.error = notesState.error ?? 'Could not create the canvas.'
     return
   }
   const entry = await renameEntry(prompt.path, value)
@@ -628,6 +655,7 @@ onBeforeUnmount(() => {
           @move="onMove"
           @create-note="openNewNote"
           @create-folder="openNewFolder"
+          @create-canvas="openNewCanvas"
         />
         <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
       </aside>
@@ -649,6 +677,7 @@ onBeforeUnmount(() => {
           </div>
           <span class="notes-save-state" :class="saveStateClass">{{ saveLabel }}</span>
           <button
+            v-if="!isCanvas"
             type="button"
             class="notes-icon-button"
             :class="{ 'is-active': notesState.wideMode }"
@@ -660,7 +689,7 @@ onBeforeUnmount(() => {
             <Maximize2 v-else :size="16" :stroke-width="1.7" />
           </button>
           <button
-            v-if="notesState.activeFile"
+            v-if="notesState.activeFile && !isCanvas"
             type="button"
             class="notes-icon-button"
             :class="{ 'is-active': notesState.outlineEnabled }"
@@ -674,7 +703,7 @@ onBeforeUnmount(() => {
           >
             <ListTree :size="16" :stroke-width="1.7" />
           </button>
-          <div class="notes-mode-switch" role="group" aria-label="Editor mode">
+          <div v-if="!isCanvas" class="notes-mode-switch" role="group" aria-label="Editor mode">
             <button
               type="button"
               :class="{ 'is-active': notesState.mode === 'wysiwyg' }"
@@ -716,8 +745,9 @@ onBeforeUnmount(() => {
             LOADING NOTES…
           </div>
           <template v-else-if="notesState.activeFile">
+            <NotesCanvasView v-if="isCanvas" :key="notesState.activePath ?? 'canvas'" />
             <NotesEditor
-              v-if="notesState.mode === 'wysiwyg'"
+              v-else-if="notesState.mode === 'wysiwyg'"
               :key="notesState.activePath ?? 'note'"
               :model-value="notesState.draft"
               :tab-size="notesState.editor.tabSize"
@@ -743,7 +773,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <div
-            v-if="notesState.activeFile && notesState.outlineEnabled"
+            v-if="notesState.activeFile && notesState.outlineEnabled && !isCanvas"
             class="notes-outline-hover"
             :class="[
               `is-${notesState.outlineSide}`,
@@ -772,9 +802,12 @@ onBeforeUnmount(() => {
         </div>
 
         <footer v-if="notesState.activeFile" class="notes-doc-foot">
-          <span>{{ wordStats.words }} WORDS</span>
-          <span>{{ wordStats.characters }} CHARS</span>
-          <span>{{ wordStats.lines }} LINES</span>
+          <template v-if="!isCanvas">
+            <span>{{ wordStats.words }} WORDS</span>
+            <span>{{ wordStats.characters }} CHARS</span>
+            <span>{{ wordStats.lines }} LINES</span>
+          </template>
+          <span v-else>JSON CANVAS</span>
           <span class="notes-doc-foot__path">{{ notesState.activePath }}</span>
           <span>{{ saveLabel }}</span>
         </footer>
@@ -806,6 +839,10 @@ onBeforeUnmount(() => {
         <button type="button" class="notes-menu__item" @click="openNewFolder(menuParent)">
           <FolderPlus :size="14" :stroke-width="1.7" />
           NEW FOLDER HERE
+        </button>
+        <button type="button" class="notes-menu__item" @click="openNewCanvas(menuParent)">
+          <LayoutDashboard :size="14" :stroke-width="1.7" />
+          NEW CANVAS HERE
         </button>
         <button type="button" class="notes-menu__item" @click="renameMenuEntry">
           <Pencil :size="14" :stroke-width="1.7" />

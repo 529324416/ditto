@@ -1,0 +1,64 @@
+# Settings center
+
+Settings is a persistent-left-navigation configuration center rather than one dense page. This page covers its routes, registry, shells and the three configuration sections.
+
+## Files
+
+- section / tool registry: `src/renderer/src/views/settings/sections.ts`
+- shared shell: `src/renderer/src/views/SettingsView.vue`; Sci-Fi shell: `src/renderer/src/views/scifi/SciFiSettings.vue`
+- navigation and outlet: `src/renderer/src/views/settings/SettingsNav.vue`, `src/renderer/src/views/settings/SettingsSectionOutlet.vue`
+- sections: `src/renderer/src/views/settings/AppearanceSettings.vue`, `DataSettings.vue`, `SystemSettings.vue`
+- shared type scale and panel styles: `src/renderer/src/styles/settings.css`
+
+## Routes and registry
+
+- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `data` and `system`, with any unknown value falling back to Appearance.
+- There is no separate overview page: the left navigation is the configuration list.
+- `views/settings/sections.ts` owns the three sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
+
+## Shells
+
+- `SettingsView.vue` is the shared Business / Hangar / Retro-Futurism / Techwear shell.
+- `SciFiSettings.vue` keeps the Sci-Fi HUD header/footer but renders the same `SettingsNav` + `SettingsSectionOutlet`.
+- `themePage(themeId, 'settings')` remains the host contract, so no host-level theme branches are added. The contract is described in [theme system](theme-system.md).
+
+## Type scale and responsive layout
+
+`styles/settings.css` defines the Settings type scale:
+
+- functional labels at least 10px
+- body 13–14px
+- controls 34–36px
+- panel headings 18–24px
+- page titles 28–42px
+
+The theme still provides fonts, materials and accent colour; configuration text is not allowed to fall back to the 6–8px HUD micro-labels. 1440×920 and 1120×720 are both supported; the nav narrows at 1180 and the section grids collapse before any font-size reduction.
+
+## Appearance
+
+- theme cards, Dark/Light and the Techwear backdrop.
+- the semantic token specimen, font sample and theme QA information live under System → Developer.
+
+## Data & Storage
+
+- all workspaces are visible with LOCAL/CLOUD badges.
+- selecting a workspace switches the active workspace (flush, switch, reload); the right detail then manages that workspace: Git cloud publish / reconnect / sync now / token / disconnect, Folder Sync (local only), module backups and restore, workspace / module data export/import, and FORGET.
+- this deliberately reuses the current-workspace tool APIs; non-current cloud binding without activation is not a v1 feature.
+
+## System & About
+
+- runtime, shortcuts, three-layer architecture, About and Developer theme tokens.
+
+## Removed panel and Command Palette
+
+- the old narrow `WorkspaceDataPanel` is removed; data configuration is consolidated in `DataSettings.vue`.
+- the workspace switcher keeps quick switching and export/import shortcuts, but the Settings center is the complete configuration entry.
+- Command Palette entries are intentionally unchanged; the Settings entry still opens `/settings` (Appearance), and tool shortcuts remain a second entry point.
+
+## Related documents
+
+- [Theme system](theme-system.md)
+- [Module framework](module-framework.md)
+- [Layer contracts](boundaries.md)
+- [Worker hub](../workers/worker-hub.md), [AI Console](../tools/ai-console.md) and [Icon Pool](../tools/icon-pool.md) are the tool shortcuts listed in the registry.
+- [Import / export](import-export.md) covers the workspace and module data commands reused by Data & Storage.

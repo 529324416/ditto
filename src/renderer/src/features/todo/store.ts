@@ -46,7 +46,8 @@ import {
   BUILTIN_TAG_TEMPLATE_ID,
   allTagTemplates as combineTagTemplates,
   createTagItemId,
-  createTagTemplateId
+  createTagTemplateId,
+  inferTagIdFromTitle
 } from './tag-templates'
 import { loadTodos, saveTodos } from './repository'
 import {
@@ -139,6 +140,22 @@ function projectTemplateTagIds(projectId: string | null): Set<string> {
     ? tagTemplateById.value.get(project.tagTemplateId)
     : null
   return new Set(template?.items.map((tag) => tag.id) ?? [])
+}
+
+function projectTagTemplate(projectId: string | null): TodoTagTemplate | null {
+  const project = projectId ? projectById.value.get(projectId) : activeProject.value
+  return project?.tagTemplateId
+    ? (tagTemplateById.value.get(project.tagTemplateId) ?? null)
+    : null
+}
+
+/**
+ * Title-derived tag for a Task that carries no tag yet. New Tasks are tagged on
+ * creation and an untagged Task picks the tag up when its title is edited; a
+ * Task that already has tags is never touched.
+ */
+function inferredTagIdForTitle(projectId: string, title: string): string | null {
+  return inferTagIdFromTitle(title, projectTagTemplate(projectId))
 }
 
 function stripTagReferences(tagIds: ReadonlySet<string>): void {
@@ -822,12 +839,15 @@ export function createNode(input: NewTodoInput): TodoNode | null {
     node = { ...base, type: 'group' }
   } else {
     const tagIds = sanitizeTagIds(input.tagIds, projectTemplateTagIds(project.id))
+    const inferredTagId =
+      tagIds.length === 0 ? inferredTagIdForTitle(project.id, base.title) : null
+    const resolvedTagIds = inferredTagId ? [inferredTagId] : tagIds
     node = {
       ...base,
       type: 'task',
       status: 'open',
       priority: isTodoPriority(input.priority) ? input.priority : 'normal',
-      tagIds: project.tagSingle ? tagIds.slice(0, 1) : tagIds,
+      tagIds: project.tagSingle ? resolvedTagIds.slice(0, 1) : resolvedTagIds,
       link: sanitizeExternalUrl(input.link),
       dueStartDate: isValidDueDate(input.dueStartDate) ? input.dueStartDate : null,
       dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
@@ -897,6 +917,18 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     if (patch.markCalendar !== undefined) {
       node.markCalendar = patch.markCalendar === true
     }
+  }
+  // An untagged Task picks its title-derived tag up on a title edit; a Task that
+  // already carries a tag, or whose tags are being written in the same patch, is
+  // never rewritten here.
+  if (
+    isTodoTask(node) &&
+    patch.title !== undefined &&
+    patch.tagIds === undefined &&
+    node.tagIds.length === 0
+  ) {
+    const inferredTagId = inferredTagIdForTitle(node.projectId, node.title)
+    if (inferredTagId) node.tagIds = [inferredTagId]
   }
   node.updatedAt = new Date().toISOString()
   scheduleSave()

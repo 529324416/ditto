@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Plus } from '@lucide/vue'
 import type { CalendarTag } from '@renderer/features/todo/calendar'
 import { useTodoCalendar } from '@renderer/features/todo/useTodoCalendar'
 
@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openTask: [id: string]
+  createTask: [date: string]
 }>()
 
 const { data, goMonth, goToday, selectDate } = useTodoCalendar()
@@ -17,6 +18,11 @@ const weekdays = ['MON', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 
 const selectedDay = computed(() => data.value.selectedDay)
 const monthParts = computed(() => data.value.monthLabel.split(' '))
+
+function requestCreateTask(): void {
+  const day = selectedDay.value
+  if (day) emit('createTask', day.date)
+}
 
 function tagLabel(tag: CalendarTag): string {
   if (tag === 'start') return 'START'
@@ -31,10 +37,10 @@ function tagLabel(tag: CalendarTag): string {
       <div>
         <div class="calendar-kicker">
           <span>// CALENDAR</span>
-          <span>ALL PROJECTS / READ-ONLY</span>
+          <span>ALL PROJECTS / PLAN</span>
         </div>
         <h1>Calendar<em>全部项目</em></h1>
-        <p>点击日期查看当天开始、结束与完成的任务。</p>
+        <p>点击日期查看当天开始、结束与完成的任务；右侧 + 可新建当天的任务。</p>
       </div>
       <div class="calendar-summary">
         <div><span>MONTH</span><strong>{{ data.monthLabel }}</strong></div>
@@ -130,6 +136,17 @@ function tagLabel(tag: CalendarTag): string {
         </div>
 
         <div class="calendar-detail__scroll">
+          <button
+            v-if="selectedDay"
+            type="button"
+            class="calendar-add"
+            aria-label="Add task on the selected day"
+            title="Add task on the selected day"
+            @click="requestCreateTask"
+          >
+            <Plus :size="22" :stroke-width="1.8" />
+          </button>
+
           <article
             v-for="task in selectedDay?.tasks ?? []"
             :key="task.id"
@@ -657,6 +674,36 @@ function tagLabel(tag: CalendarTag): string {
   padding: 10px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.calendar-add {
+  display: grid;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 88px;
+  padding: 0;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--accent);
+  place-items: center;
+  transition:
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+.calendar-add:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.calendar-add:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.todo-calendar.is-scifi .calendar-add {
+  border-radius: 0;
 }
 
 .calendar-card {

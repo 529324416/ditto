@@ -1,0 +1,69 @@
+# Layer contracts
+
+Ditto is split into a renderer shell, feature modules, Workers, a cloud layer, a tool layer and main-process adapters. This page is the cross-layer contract: what each layer owns and which boundaries the renderer may not cross.
+
+## Layer diagram
+
+```text
+Renderer shell + Theme Experience
+        ↓
+Feature layer
+  Tasks / TODO (implemented)
+    ├─ todos.json
+    ├─ completion history → todo-health.json
+    │    └─ project health calculation → in-memory snapshots
+    └─ today brief (AI) → todo-brief.json
+  Notes (implemented)
+    └─ <workspace>/notes/ native Markdown tree (no JSON module document)
+  Files (page + data layer + Folder cloud / Git sync implemented)
+    ├─ files/.ditto/files.json (schema 2 manifest)
+    └─ files/blobs + files/lfs (content-addressed binaries)
+  reminders / focus (next)
+        ↓ uses narrow contracts
+Worker layer (implicit background services)
+  WorkerScheduler (main; clock / power / quota / logs / notices)
+  WorkerRuntime (renderer; executes registered Workers against feature data)
+        ↓ uses narrow contracts
+Cloud layer (Git cloud workspaces)
+  GitSyncManager / GitEngine / GitSyncService (main; CLI, validation, journal)
+  gitSync store (renderer; flush -> sync -> reload, notices)
+        ↓ uses narrow contracts
+Tool layer
+  WorkspaceManager (implemented)
+  JsonDocumentStore (implemented; todos + todo-health + todo-brief)
+  NotesStore (implemented; native notes folder, atomic writes, mtime conflicts)
+  IconLibrary (implemented)
+  Media viewer (implemented; renderer tool surface for image / video / audio)
+  AI provider (implemented; stateless chat + streaming + provider queue)
+  File / Notifier / Timer (later)
+        ↓ implemented by
+Main process adapters + typed preload IPC
+```
+
+The health, AI provider and Worker flow diagrams belong to their owning documents: [task health](../modules/tasks/health.md), [AI Console](../tools/ai-console.md) and [Worker hub](../workers/worker-hub.md).
+
+## Rules
+
+- Themes own composition and tokens, never domain state.
+- Features own schemas, commands, validation and feature state.
+- Features use tools through interfaces; they do not call `fs` or Electron APIs directly.
+- Main-process tools own filesystem access, path validation and atomic writes.
+- Modules are always workspace-scoped; app settings and appearance stay application-global.
+- UI never receives arbitrary filesystem paths from a feature.
+- Shared theme stores are single instances; Business/Sci-Fi/Hangar/Retro-Futurism render the same data.
+
+## Security baseline
+
+- The `BrowserWindow` runs with `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`; the renderer has no direct Node or Electron access.
+- The renderer reaches main only through the typed preload bridge `window.ditto`; channel contracts live in `src/shared/ipc.ts` / `src/preload/index.ts`, and the main process validates arguments before acting (the Files bridge validates every argument in `src/main/index.ts`).
+- External links go through one shared allow-list: `src/shared/links.ts` sanitizes the URL in the renderer, and the main adapter validates again with `sanitizeExternalUrl` before calling Electron `shell.openExternal`. The renderer cannot launch arbitrary protocols, executables or files; a new URL kind must extend the shared allow-list explicitly.
+- Deletions go to the OS trash where available: Notes delegates to `shell.trashItem`, falling back to `rm` only when no trash callback was injected (tests). Files writes an in-workspace trash snapshot first (30 days, 200 entries); blobs are collected only after a permanent delete, with a 24 hour grace period.
+- User-provided SVG is sanitized on import and on read, `AppIcon` injects only sanitized output, and `v-html` is limited to sanitized output. The page CSP remains the second line of defense.
+- The packaged build loads the renderer through the custom `ditto://app/` protocol, which resolves `../renderer` relative to `__dirname`, so the same renderer path works from `out/` and from `resources/app.asar/out/`. The packaged entry point is described in [distribution](distribution.md).
+
+## Related documents
+
+- [Desktop shell](shell.md)
+- [Theme system](theme-system.md)
+- [Settings center](settings-center.md)
+- [Module framework](module-framework.md)

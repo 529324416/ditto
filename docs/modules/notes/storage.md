@@ -1,0 +1,66 @@
+# Notes storage
+
+Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metadata; there is no JSON module document, schema version or merge path. This page covers the on-disk contract, the path and write rules in the main process, `NotesStore` and the IPC / renderer state around it. The page composition is in [overview](overview.md); the editor contract is in [editor](editor.md).
+
+## Data model
+
+- root: `<workspace-folder>/notes/`; it is intentionally outside `modules/`
+- the root is created lazily on the first list or mutation
+- tree entry: `{ path, name, kind: 'file' | 'folder', updatedAt, mtimeMs, size, iconId, children? }`
+- `path` is a POSIX-style path relative to the notes root, `iconId` is a pool id or `null`, and the renderer never receives an absolute path
+- file contract: `{ path, name, content, updatedAt, mtimeMs, size }`
+- `.md` / `.markdown` files are Markdown notes; `.canvas` files are JSON Canvas boards ([canvas](canvas.md)).
+  Both are plain UTF-8 text and share the same list / read / write / archive path
+- notes files have no schema version, JSON envelope or merge path: the folder and file names are the data
+- the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map) and is read/written only by `NotesStore`
+- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with `folders`, `files` (path, content, optional mtimeMs) and `icons`
+- the archive is embedded optionally in `WorkspaceBundle.notes` and validated by `isNotesArchive` before any write
+- empty folders are explicit; hidden / symlink / unsupported-extension entries are skipped; icon ids use the icon-pool pattern
+- hidden names (leading `.`), symlinks, files without a Notes extension, reserved Windows names (`CON`, `NUL`, `COM1`, ...), trailing dots / spaces, invalid path characters and names over 120 characters are rejected or skipped
+- limits: 5 MB per file, 2 MB metadata, 25 MB Notes archive
+- structural limits: 32 levels, 5000 entries; max 120 chars per name
+
+## Path and file rules
+
+- `normalizeNotesPath` accepts only relative POSIX segments; it rejects `..`, empty segments, backslashes, absolute paths, drive letters, control characters, hidden segments and invalid Windows names
+- `normalizeNotesName` trims create/rename input and applies the same segment rules; files without an extension get `.md`, folders may not end in `.md`. Canvas creation appends `.canvas` instead ([canvas](canvas.md))
+- every operation resolves the target under the notes root and walks each path component with `lstat`; a symlink anywhere in the chain is rejected
+- reads strip a UTF-8 BOM and reject NUL bytes
+- writes are temp-file + rename (copy fallback for Windows) and check the previous `mtimeMs`
+- `write` returns `saved`, `conflict` (external modification) or `missing` (file removed); the renderer pauses autosave on conflict/missing until the user resolves it
+- deletes are delegated to `shell.trashItem` when available; the store falls back to `rm` only when no trash callback was injected (tests)
+- `resolvePath` validates a relative entry and returns its absolute path to the main-process `notes:reveal` handler, which calls `shell.showItemInFolder`; the renderer never receives the absolute path
+- icon ids must match the icon-pool `ICON_ID_PATTERN`; `null` / empty removes the override
+- `setIcon` validates the target exists and writes the metadata atomically
+- `rename` / `move` remap every exact path and descendant key, and `remove` clears the target and its descendants from the map
+
+## Main `NotesStore`
+
+- constructed once with `getWorkspaceRoot: () => workspace.getCurrentRootPath()` so a workspace switch is picked up without re-instantiating the store
+- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`, `move`, `setIcon`, `remove`
+- every successful mutation calls `onNotesChanged`, wired in `index.ts` to `WorkspaceManager.touchCurrent()`
+- notes live outside the module store, so bumping `workspace.json.updatedAt` is what lets folder-cloud status detect a native note edit; a manifest-write failure only logs and never fails the note operation
+- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must not be a symlink), `remapIcons`, `clearIcons`
+- corrupt or unsupported metadata falls back to an empty map instead of breaking the tree
+- `list` reads metadata once and attaches `iconId` to each entry; the metadata folder itself is hidden from the tree
+- `move` reuses `canMoveNotesEntry`; it refuses the same folder, a folder into itself and a folder into a descendant. Renaming a folder keeps its subtree
+- create uses `flag: 'wx'` so duplicate names cannot race; rename/move check the destination first
+- listing sorts folders before files and uses numeric-aware, case-insensitive ordering; folder expansion and selection are renderer state, not disk state
+- no arbitrary filesystem browsing: the renderer can only address a validated relative path through `window.ditto.notes`
+
+## IPC and renderer state
+
+- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:reveal`, `notes:remove`, `fonts:list`
+- `features/notes/repository.ts` wraps `window.ditto.notes`; `features/notes/store.ts` owns the reactive state and autosave
+- localStorage keys are UI-only: `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
+- `ditto:notes:editor` holds body family, code family, font size, tab size, toolbar and slash-menu switches
+- these keys never enter the Workspace or the Markdown files
+- opening a note flushes the previous draft; switching files/workspaces and hiding the window flush pending edits
+- the store serialises saves through one promise chain, debounces edits by 800 ms and keeps `saved / dirty / saving / error / conflict / missing` states
+- `reloadNotesStore` reads the tree and the active file; it does not run for an unused Notes module, so switching workspaces never creates `notes/` unless Notes has been opened
+- `hydrate` is idempotent and flushes before reloading on a remount; an unresolved conflict/missing draft is preserved rather than overwritten
+- `WorkspaceLifecycle.beforeSwitch` / `beforeSnapshot` flush Notes; `afterSwitch` reloads only when the Notes store was already hydrated
+- `beforeSnapshot` / Git `beforeSync` / folder-cloud `beforeSnapshot` also refuse an unresolved Notes conflict. Cloud pull and Git after-sync reload Notes when hydrated
+- an unresolved conflict/missing draft makes `beforeSwitch` throw, so the workspace switch aborts instead of writing the draft against another workspace's path
+- conflicts offer `RELOAD FROM DISK` / `OVERWRITE DISK`; missing files offer `RECREATE FILE` / `DISCARD DRAFT`
+- external changes are detected by mtime, not by a file watcher

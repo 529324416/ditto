@@ -138,6 +138,7 @@ onBeforeUnmount(() => {
 })
 
 const presets: Array<{ value: GanttPreset; label: string }> = [
+  { value: 'last-30', label: 'LAST 30 DAYS' },
   { value: 'this-month', label: 'THIS MONTH' },
   { value: 'last-3', label: 'LAST 3M' },
   { value: 'this-year', label: 'THIS YEAR' },

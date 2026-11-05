@@ -1,0 +1,66 @@
+# Notes multimedia
+
+Notes embeds workspace files inside Markdown with three Tiptap extensions
+(`src/renderer/src/views/notes/extensions/`), all stored in standard or fenced Markdown so
+SOURCE and WYSIWYG round-trip. This page covers `FileImage`, `FileVideo` and `FilesLink`,
+the media viewer entry, the multimedia context menu, link handling and the toolbar
+media buttons. The surrounding editor contract is in [editor](editor.md); the
+tool-layer viewer is [media viewer](../../tools/media-viewer.md).
+
+## FileImage
+
+- `FileImage` is a block atom stored as standard Markdown:
+
+```text
+![alt](files/ref/<id>.<ext>)
+```
+
+- it renders through `ditto-file`; missing or external images are not loaded
+- `renderHTML` wraps the `<img>` in `.notes-media.notes-media--image` and appends the shared `.notes-media__expand` button (inline Lucide SVG)
+- the wrapper is presentation only: Markdown serialization still uses `renderMarkdown`, and `parseHTML` still matches `img[data-file-ref]`
+
+## FileVideo
+
+- `FileVideo` is a block atom stored as a `ditto-video` fenced block:
+
+````text
+```ditto-video
+files/ref/<id>.<ext>
+```
+````
+
+- it renders a native `<video controls preload="metadata">` through `ditto-file`; no media library is added. `ditto-file` answers Range requests with 206 so Chromium can seek / stream video
+- it uses the same `.notes-media.notes-media--video` wrapper + `EXPAND` button
+- the fenced form is used because Markdown has no standard video syntax; SOURCE mode shows the path and WYSIWYG / SOURCE round-trip through `parseMarkdown` / `renderMarkdown`
+- only known video extensions (`mp4` / `webm` / `mov` / `m4v` / `ogv` / `mkv`) create this node; an invalid / empty `src` renders a hidden span instead of a zero-length `<video>`
+- `stripEmptyVideoBlocks` removes empty `ditto-video` fences on load, so old notes with the zero-length video bug self-heal and autosave without the empty fence
+
+## FilesLink
+
+- `FilesLink` extends Link. Links whose destination parses as `files/ref/<id>.<ext>` render as `a.notes-file-link` cards with a 42px `ditto-thumb` thumbnail, type badge, border and background; ordinary http(s) links keep the Link mark appearance
+- `renderHTML` sets `--notes-file-thumb`; CSS uses `ditto-thumb` plus a document-icon fallback layer
+- `ditto-thumb` returns a transparent PNG when a preview is missing, so the card/fallback never produces a broken image or 404 console error
+
+## Media viewer entry
+
+- `.notes-editor` also handles `click`. A click on `.notes-media__expand` reads `data-file-ref` from the wrapper, parses the stable id and calls `openMediaViewer({ fileId, ext })`; the tool-layer viewer then resolves the real name / MIME / size from the Files manifest
+- ProseMirror would otherwise move the caret or start a node drag on the button, so `editorProps.handleDOMEvents.mousedown` prevents the default for that button
+- the image / video `EXPAND` label appears on hover and on keyboard focus
+
+## Multimedia context menu
+
+- `.notes-editor` handles `contextmenu`; a right-click on `.notes-media`, `.notes-file-image`, `video.notes-file-video` or `a.notes-file-link` opens the shared `.notes-menu` popover with a `DELETE` item
+- because the image / video node's DOM root is now the `.notes-media` wrapper, the handler calls `posAtDOM` on that wrapper (with the old `pos - 1` fallback) before deleting the atom
+- a file link is removed by deleting its text range; the expand button itself does not open the menu
+- the scrim closes on outside click and the menu reuses the Notes tree context-menu theme surface
+
+## Links
+
+- links allow absolute `http(s)` and workspace-relative `files/ref/...`; clicking a normal link opens the system browser through `window.ditto.shell.openExternal`
+- a `files/ref` link is intercepted by `handleClick`: image / video / audio open in the tool-layer media viewer, other types keep `window.ditto.files.open`
+- relative links other than `files/ref`, remote images and Mermaid are not part of this stage
+
+## Toolbar media buttons
+
+- the toolbar has `IMAGE`, `VIDEO` and `FILE` buttons that open the shared [FilePicker](../files/file-picker.md) (`mode="image"` for images, locked `video` type for video, file mode for attachments)
+- the FilePicker picks entries from the workspace [Files library](../files/overview.md); the chosen `files/ref` ids are what the three extensions persist

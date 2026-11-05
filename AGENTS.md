@@ -5,7 +5,9 @@ This file is the entry contract for any AI coding agent working on Ditto.
 ## Read before changing code
 
 1. `README.md` — current product surface and feature status.
-2. `docs/ARCHITECTURE.md` — layers, data contracts and feature behavior.
+2. `docs/ARCHITECTURE.md` — the index only. It routes into one folder per layer
+   (`docs/desktop/`, `docs/tools/`, `docs/modules/`, `docs/workers/`); open only
+   the layer documents the task actually needs, not the whole tree.
 3. `docs/THEME-DESIGN.md` — **mandatory for every UI change**.
 4. `devlog/` — the three most recent session logs, for current conventions.
 

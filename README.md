@@ -6,7 +6,7 @@ Ditto 是一个给自己用的个人杂项桌面软件：Electron + Vue 3 + Type
 - **工具层**：Workspace、JSON 文档、文件、媒体查看器、AI、通知等跨模块能力。
 - **功能层**：当前真实模块是 Tasks / TODO、Notes / Markdown 与 Files / 资产库。
 
-> 开发前请先读 [AGENTS.md](AGENTS.md)、[架构记录](docs/ARCHITECTURE.md) 与 [主题设计逻辑](docs/THEME-DESIGN.md)。[TODO.md](TODO.md) 只是未来事项清单，确认需求前不要直接实现。
+> 开发前请先读 [AGENTS.md](AGENTS.md)、[架构索引](docs/ARCHITECTURE.md) 与 [主题设计逻辑](docs/THEME-DESIGN.md)。架构按四层拆成四个文档文件夹（`docs/desktop/`、`docs/tools/`、`docs/modules/`、`docs/workers/`），按需阅读对应文档即可。[TODO.md](TODO.md) 只是未来事项清单，确认需求前不要直接实现。
 
 ## 快速开始
 
@@ -41,12 +41,12 @@ node node_modules/electron/install.js
 | 模块 | 状态 | 概要 |
 | --- | --- | --- |
 | **Tasks / TODO** | 已实现 | Project / Collection、tag 模板与筛选、任务依赖、里程碑、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；AI 今日建议独立写入 `todo-brief.json`。 |
-| **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；Tiptap WYSIWYG + CodeMirror SOURCE；Visual Studio 经典代码配色、KaTeX、文件图标、字体 / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer。 |
-| **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
+| **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；Tiptap WYSIWYG + CodeMirror SOURCE；Visual Studio 经典代码配色、KaTeX、文件图标、字体 / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer。另支持 Obsidian 兼容的 `.canvas` JSON 画布：富文本卡片（标题 / 列表 / 表格 / 代码 / 链接 / KaTeX / 图片 / 视频）、列表卡片（可增删的行 + 行级端口，用于收纳结构）、四向端口连线、三次贝塞尔曲线、缩放（固定档位 25–250%，100% 精确回滚）与 minimap、SNAP 网格吸附、框选多选、卡片改尺寸、右键删除连线 / 收缩下游子树、独立的 Canvas 设置。 |
+| **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter，页脚可直接上传新文件；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
 | **Tools** | 已实现 | AI Console（`#/tools/ai`）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal）；WorkerHub（`#/workers`）管理后台 Worker。 |
 | **Workspace** | 已实现 | `LOCAL` / `GIT CLOUD` 两种模式；Folder cloud、模块导入导出、备份恢复、`.ditto` ZIP v2；Git cloud 云端覆盖 + 本地备份。 |
 
-数据契约、IPC、同步状态机与各模块完整行为见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+数据契约、IPC、同步状态机与各模块完整行为按层拆分，从 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 索引入口进入 `docs/desktop/`、`docs/tools/`、`docs/modules/`、`docs/workers/`。
 
 ## 截图
 
@@ -75,7 +75,7 @@ node node_modules/electron/install.js
 | **Techwear** | Dark only | 暗色装甲板 + 磨砂玻璃 + 可替换背景；中性 `--accent`，`--tw-neon` 只用于主操作与少量激活指示。 |
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
-- 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [架构记录](docs/ARCHITECTURE.md)。
+- 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
 
 ## 数据与工作区
@@ -108,7 +108,7 @@ node node_modules/electron/install.js
 - **单测**：`npm run test` 全量 326 条通过；`test:module -- notes` 49 条、`test:module -- files` 28 条（notes / files 都包含共享 Media Viewer 6 条）。
 - **主题 QA**：`npm run qa:module -- <module>` 只跑一个模块的五主题；Notes 使用自己的 `qa:notes` 与 notes-only fixture，不读取 TODO 数据。全量 `qa:themes` 只在共享层改动、发布前或明确要求时运行。
 - **行为回归**：`npm run qa:flows` 驱动真实界面，覆盖 Modal、完成态、筛选、拖拽、Project、图标池、tag 等流程。
-- QA 失败会以非 0 退出并记录 renderer error；完整 harness、fixture 与截图清单见 [架构记录](docs/ARCHITECTURE.md#test-and-qa-harness)。
+- QA 失败会以非 0 退出并记录 renderer error；完整 harness、fixture 与截图清单见 [QA harness](docs/desktop/qa-harness.md)，单测层见 [testing](docs/desktop/testing.md)。
 
 ## 应用行为与快捷键
 
@@ -139,7 +139,11 @@ node node_modules/electron/install.js
 ## 进一步阅读
 
 - [AGENTS.md](AGENTS.md)：开发入口、UI / 主题门禁与模块级验证规则。
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：分层、数据契约、IPC、同步、测试与 QA harness。
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构索引入口，只做分层路由与阅读指引，不含细节。
+- `docs/desktop/`：桌面载体层——窗口 / 托盘、主题系统、Workspace 数据层与导入导出、Folder / Git cloud、IPC 与安全边界、测试与 QA harness、分发。
+- `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接。
+- `docs/modules/`：模块层——Tasks / Notes / Files 三个模块各自的文档。
+- `docs/workers/`：Worker 层——WorkerHub 与 TODO AI Helper。
 - [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)：五主题材质规则与 Surface 覆盖矩阵。
 - [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md)：主题世代与回滚记录。
 - [TODO.md](TODO.md)：尚未完成的未来事项（确认后再动手）。

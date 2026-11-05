@@ -151,6 +151,7 @@ const modalInitialDueDate = ref<string | null>(null)
 const modalLockProject = ref(false)
 const modalLockGroup = ref(false)
 const modalTaskOnly = ref(false)
+const modalMarkCalendar = ref(false)
 const trashOpen = ref(false)
 const dependencyOpen = ref(false)
 const dependencyTaskId = ref<string | null>(null)
@@ -167,6 +168,7 @@ function openRootModal(): void {
   modalLockProject.value = true
   modalLockGroup.value = false
   modalTaskOnly.value = false
+  modalMarkCalendar.value = false
   modalOpen.value = true
 }
 
@@ -182,6 +184,7 @@ function openSubtaskModal(): void {
   modalLockProject.value = true
   modalLockGroup.value = true
   modalTaskOnly.value = false
+  modalMarkCalendar.value = false
   modalOpen.value = true
 }
 
@@ -196,10 +199,30 @@ function openKanbanAdd(columnId: TodoFocusBucket): void {
   modalLockProject.value = false
   modalLockGroup.value = false
   modalTaskOnly.value = true
+  modalMarkCalendar.value = false
+  modalOpen.value = true
+}
+
+/**
+ * Calendar add: the selected day becomes the due date and the new Task is marked
+ * as a calendar reminder. Same modal configuration as the KANBAN `+` tile.
+ */
+function openCalendarAdd(date: string): void {
+  if (!date) return
+  modalParentId.value = null
+  modalParentTitle.value = null
+  modalInitialProjectId.value = activeProject.value?.id ?? null
+  modalInitialGroupId.value = null
+  modalInitialDueDate.value = date
+  modalLockProject.value = false
+  modalLockGroup.value = false
+  modalTaskOnly.value = true
+  modalMarkCalendar.value = true
   modalOpen.value = true
 }
 
 function createFromModal(input: NewTodoInput): void {
+  if (modalMarkCalendar.value) input.markCalendar = true
   if (createNode(input)) modalOpen.value = false
 }
 
@@ -839,6 +862,7 @@ function openCompletedDay(date: string): void {
       v-else-if="mode === 'calendar'"
       variant="business"
       @open-task="openTaskFromMode"
+      @create-task="openCalendarAdd"
     />
     <TodoKanbanView
       v-else-if="mode === 'kanban'"
