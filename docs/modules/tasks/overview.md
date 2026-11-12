@@ -64,11 +64,11 @@ Dashboard and shared widgets:
 
 ## Persisted and ephemeral state
 
-Persisted in the Tasks document (schema 25):
+Persisted in the Tasks document (schema 27):
 
-- Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
+- Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
 - `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`)
-- Project `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`; `collections`
+- Project `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle` and `taskTemplate`; `collections`
 - custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
 - `trash` snapshots and recurring `loops` (with `enabled` and `completedCount`)
 
@@ -113,9 +113,11 @@ Do not duplicate the top bar.
 - [data model](data-model.md): Projects, collections, tags, node fields, TaskGroups
 - [persistence](persistence.md): schema, migrations, sanitize, filtering, creation
 - [editing](editing.md): property panels, list rows, links, batch selection, search
+- [task template](task-template.md): Project-scoped creation defaults
 - [lists](lists.md): moving, recycle bin, TaskGroup rows and visibility
 - [dependencies](dependencies.md), [recurring tasks](loop.md), [health](health.md)
 - [views](views.md) and [flow](flow.md) for the read-only surfaces
+- [undo](undo.md): per-browse-mode undo stacks and their recorded commands
 - [worker hub](../../workers/todo-ai-helper.md) for today brief generation
 - [external links](../../tools/external-links.md) for the URL contract
 - [workspace data](../../desktop/workspace.md) for document scope and export

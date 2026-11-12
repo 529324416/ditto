@@ -12,7 +12,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 ```
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile (`settings.json`
-  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 25
+  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 27
   `todos.json` with three user projects (two active, one archived), groups, every due-date bucket
   and a year of completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness launches
@@ -34,8 +34,9 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 - `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global `fetch` and
   `WebSocket`.
 - `scripts/qa/capture.mjs` walks Dashboard, the seven Tasks modes, Task Settings, batch
-  selection, global search, the Settings center pages (Appearance / Data & Storage with its lower
-  backups / portable section / System & About with its lower About / Developer section), the
+  selection, global search, the Settings center pages (Appearance / Configure / Data & Storage
+  with its lower backups / portable section / System & About with its lower About / Developer
+  section), the
   NETWORK / PROXY panel, the HTTPS and SSH authentication modals, the generated-SSH-key view and
   the Files library / details / media viewer / search / trash surfaces.
 - it pins the viewport to 1440x920, captures PNGs and fails on any renderer console error,
@@ -51,12 +52,12 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 ## Captured surfaces
 
-- the shared Settings surfaces are captured as `settings-appearance`, `settings-data`,
-  `settings-data-proxy`, `settings-data-lower`, `settings-system`, `settings-system-lower`,
-  `git-sync-modal`, `git-sync-modal-ssh` and `git-sync-modal-ssh-key`.
+- the shared Settings surfaces are captured as `settings-appearance`, `settings-configure`,
+  `settings-data`, `settings-data-proxy`, `settings-data-lower`, `settings-system`,
+  `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and `git-sync-modal-ssh-key`.
 - the Files module adds `files-library`, `files-details`, `files-media-viewer`, `files-search`
   and `files-trash`.
-- the theme gate therefore covers 25 surfaces per theme.
+- the theme gate therefore covers 26 surfaces per theme.
 
 ## Output and gate
 

@@ -1,20 +1,20 @@
 # Settings center
 
-Settings is a persistent-left-navigation configuration center rather than one dense page. This page covers its routes, registry, shells and the three configuration sections.
+Settings is a persistent-left-navigation configuration center rather than one dense page. This page covers its routes, registry, shells and the four configuration sections.
 
 ## Files
 
 - section / tool registry: `src/renderer/src/views/settings/sections.ts`
 - shared shell: `src/renderer/src/views/SettingsView.vue`; Sci-Fi shell: `src/renderer/src/views/scifi/SciFiSettings.vue`
 - navigation and outlet: `src/renderer/src/views/settings/SettingsNav.vue`, `src/renderer/src/views/settings/SettingsSectionOutlet.vue`
-- sections: `src/renderer/src/views/settings/AppearanceSettings.vue`, `DataSettings.vue`, `SystemSettings.vue`
+- sections: `src/renderer/src/views/settings/AppearanceSettings.vue`, `ConfigureSettings.vue`, `DataSettings.vue`, `SystemSettings.vue`
 - shared type scale and panel styles: `src/renderer/src/styles/settings.css`
 
 ## Routes and registry
 
-- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `data` and `system`, with any unknown value falling back to Appearance.
+- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
 - There is no separate overview page: the left navigation is the configuration list.
-- `views/settings/sections.ts` owns the three sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
+- `views/settings/sections.ts` owns the four sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
 
 ## Shells
 
@@ -38,6 +38,22 @@ The theme still provides fonts, materials and accent colour; configuration text 
 
 - theme cards, Dark/Light and the Techwear backdrop.
 - the semantic token specimen, font sample and theme QA information live under System → Developer.
+
+## Configure
+
+- under the DATA navigation group
+- one card per scope — All / App / WorkerHub / Notes / Tasks / Files — each with
+  an `EXPORT` and the matching `IMPORT` button
+- exports `ditto-config-<scope>-<timestamp>.json`; valid JSON, format, version
+  and section structure are checked before import writes anything, and invalid
+  data shows an inline error plus an `INVALID CONFIG DATA` notice
+- includes the App theme / mode / wallpaper / Techwear backdrop, WorkerHub +
+  AI provider config (plaintext keys) and module-level localStorage preferences;
+  it deliberately excludes Workspace documents, Notes content, Files blobs,
+  icon-pool SVGs and Worker logs
+- a successful import applies through the normal bridges and reloads the
+  renderer so module stores hydrate from their standard path
+- format, scopes and security notes: [configuration export](config-export.md)
 
 ## Data & Storage
 

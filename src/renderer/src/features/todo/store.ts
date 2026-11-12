@@ -19,6 +19,7 @@ import {
   sanitizeTagIds,
   sanitizeTodoFilter,
   sanitizeTodoTagTemplate,
+  sanitizeTodoTaskTemplate,
   type NewProjectInput,
   type NewTodoInput,
   type NewTodoLoopInput,
@@ -32,9 +33,10 @@ import {
   type TodoLoopPatch,
   type TodoTagTemplate,
   type TodoTask,
+  type TodoTaskTemplate,
   type TodoTrashEntry
 } from './model'
-import { planTodoLoopRefresh } from './loop'
+import { planTodoLoopRefresh, todoLoopToday } from './loop'
 import {
   dropTodoDependencyReferences,
   sanitizeTodoDependencies,
@@ -58,6 +60,7 @@ import {
   recordTodoReopen,
   resetTodoHealth
 } from './health/store'
+import { clearTodoUndo, recordTodoUndo, suspendTodoUndo } from './undo'
 
 export interface TodoState {
   projects: TodoProject[]
@@ -171,6 +174,12 @@ function stripTagReferences(tagIds: ReadonlySet<string>): void {
   const nextFilterTags = state.filter.tags.filter((id) => !tagIds.has(id))
   if (nextFilterTags.length !== state.filter.tags.length) {
     state.filter = { ...state.filter, tags: nextFilterTags }
+  }
+  for (const project of state.projects) {
+    const next = project.taskTemplate.tagIds.filter((id) => !tagIds.has(id))
+    if (next.length === project.taskTemplate.tagIds.length) continue
+    project.taskTemplate.tagIds = next
+    project.updatedAt = now
   }
 }
 
@@ -436,6 +445,7 @@ export async function reloadTodoStore(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 20))
   }
   resetTodoHealth()
+  clearTodoUndo()
   hydrated = false
   hydration = null
   saveQueued = false
@@ -511,6 +521,54 @@ function trimProjectTaskTags(projectId: string): void {
     node.tagIds = node.tagIds.slice(0, 1)
     node.updatedAt = now
   }
+  const project = projectById.value.get(projectId)
+  if (project && project.taskTemplate.tagIds.length > 1) {
+    project.taskTemplate.tagIds = project.taskTemplate.tagIds.slice(0, 1)
+    project.updatedAt = now
+  }
+}
+
+function tagIdsForTemplate(tagTemplateId: string | null): Set<string> {
+  const template = tagTemplateId ? tagTemplateById.value.get(tagTemplateId) : null
+  return new Set(template?.items.map((item) => item.id) ?? [])
+}
+
+/** Validates Project creation defaults against tags and live TaskGroups. */
+function sanitizeProjectTaskTemplate(
+  projectId: string | null,
+  input: unknown,
+  tagTemplateId: string | null,
+  tagSingle: boolean
+): TodoTaskTemplate {
+  const template = sanitizeTodoTaskTemplate(input, knownTagIds.value, tagSingle)
+  const allowedTagIds = tagIdsForTemplate(tagTemplateId)
+  template.tagIds = template.tagIds.filter((id) => allowedTagIds.has(id))
+  if (tagSingle) template.tagIds = template.tagIds.slice(0, 1)
+  if (!projectId) {
+    template.parentId = null
+    return template
+  }
+  if (template.parentId) {
+    const parent = nodeById.value.get(template.parentId)
+    if (!parent || !isTodoGroup(parent) || parent.projectId !== projectId) {
+      template.parentId = null
+    }
+  }
+  return template
+}
+
+/** Drops stale TaskGroup references after a delete / move. */
+function pruneProjectTaskTemplateParents(): void {
+  const now = new Date().toISOString()
+  for (const project of state.projects) {
+    const parentId = project.taskTemplate.parentId
+    if (!parentId) continue
+    const parent = nodeById.value.get(parentId)
+    if (!parent || !isTodoGroup(parent) || parent.projectId !== project.id) {
+      project.taskTemplate.parentId = null
+      project.updatedAt = now
+    }
+  }
 }
 
 export function createProject(input: NewProjectInput): TodoProject | null {
@@ -532,6 +590,7 @@ export function createProject(input: NewProjectInput): TodoProject | null {
     collectionId,
     tagTemplateId,
     tagSingle,
+    taskTemplate: sanitizeProjectTaskTemplate(null, input.taskTemplate, tagTemplateId, tagSingle),
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -590,12 +649,24 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   if (patch.tagTemplateId !== undefined) {
     const tagTemplateId = patch.tagTemplateId === null ? null : resolveTagTemplateId(patch.tagTemplateId)
     project.tagTemplateId = tagTemplateId
+    const allowedTagIds = tagIdsForTemplate(tagTemplateId)
+    project.taskTemplate.tagIds = project.taskTemplate.tagIds.filter((id) =>
+      allowedTagIds.has(id)
+    )
     if (tagTemplateId) state.lastTagTemplateId = tagTemplateId
   }
   if (patch.tagSingle !== undefined) {
     project.tagSingle = patch.tagSingle
     // The project rule is final: turning it on trims existing tasks to one tag.
     if (project.tagSingle) trimProjectTaskTags(project.id)
+  }
+  if (patch.taskTemplate !== undefined) {
+    project.taskTemplate = sanitizeProjectTaskTemplate(
+      project.id,
+      patch.taskTemplate,
+      project.tagTemplateId,
+      project.tagSingle
+    )
   }
   project.updatedAt = new Date().toISOString()
   scheduleSave()
@@ -807,7 +878,15 @@ export function createNode(input: NewTodoInput): TodoNode | null {
   const title = input.title.trim()
   if (!title) return null
 
-  const parentId = input.parentId ?? null
+  const type = input.type === 'group' ? 'group' : 'task'
+  const template = project.taskTemplate
+  const requestedParentId =
+    input.parentId !== undefined
+      ? input.parentId
+      : type === 'task'
+        ? template.parentId
+        : null
+  const parentId = requestedParentId ?? null
   let parent: TodoNode | null = null
   if (parentId) {
     parent = nodeById.value.get(parentId) ?? null
@@ -821,7 +900,6 @@ export function createNode(input: NewTodoInput): TodoNode | null {
     }
   }
 
-  const type = input.type === 'group' ? 'group' : 'task'
   const nowDate = new Date()
   const now = nowDate.toISOString()
   const base = {
@@ -838,19 +916,25 @@ export function createNode(input: NewTodoInput): TodoNode | null {
   if (type === 'group') {
     node = { ...base, type: 'group' }
   } else {
-    const tagIds = sanitizeTagIds(input.tagIds, projectTemplateTagIds(project.id))
+    const requestedTagIds = input.tagIds === undefined ? template.tagIds : input.tagIds
+    const tagIds = sanitizeTagIds(requestedTagIds, projectTemplateTagIds(project.id))
     const inferredTagId =
       tagIds.length === 0 ? inferredTagIdForTitle(project.id, base.title) : null
     const resolvedTagIds = inferredTagId ? [inferredTagId] : tagIds
+    const dueDate = isValidDueDate(input.dueDate)
+      ? input.dueDate
+      : input.dueDate === undefined && template.dueOffsetDays !== null
+        ? localDateOffset(template.dueOffsetDays)
+        : null
     node = {
       ...base,
       type: 'task',
       status: 'open',
-      priority: isTodoPriority(input.priority) ? input.priority : 'normal',
+      priority: isTodoPriority(input.priority) ? input.priority : template.priority,
       tagIds: project.tagSingle ? resolvedTagIds.slice(0, 1) : resolvedTagIds,
       link: sanitizeExternalUrl(input.link),
       dueStartDate: isValidDueDate(input.dueStartDate) ? input.dueStartDate : null,
-      dueDate: isValidDueDate(input.dueDate) ? input.dueDate : null,
+      dueDate,
       createdDate: localDateISO(nowDate),
       completedDate: null,
       completedAt: null,
@@ -863,6 +947,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       ),
       isMilestone: input.isMilestone === true,
       markCalendar: input.markCalendar === true,
+      dateChangeCount: 0,
       flowX: null,
       flowY: null,
       fixed: false
@@ -873,6 +958,17 @@ export function createNode(input: NewTodoInput): TodoNode | null {
   touchProjectActivity(project.id, now)
   if (parentId) collapsedIds.delete(parentId)
   scheduleSave()
+  const createdSnapshot = cloneNode(node)
+  const createdIndex = state.items.findIndex((item) => item.id === node.id)
+  recordTodoUndo(
+    type === 'group' ? 'Create group' : 'Create task',
+    () => {
+      purgeTodoNodes([createdSnapshot.id])
+    },
+    () => {
+      restoreTodoNode(createdSnapshot, createdIndex)
+    }
+  )
   return node
 }
 
@@ -881,6 +977,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   if (!node || isProjectArchived(node.projectId)) return false
   // Completed tasks are intentionally immutable in the UI. Reopen first.
   if (isTodoTask(node) && node.status === 'done') return false
+
+  const undoBeforeTask = isTodoTask(node) ? snapshotTaskFields(node) : null
+  const undoBeforeCommon = snapshotNodeCommon(node)
 
   if (patch.title !== undefined) {
     const title = patch.title.trim()
@@ -903,13 +1002,24 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
       const next = sanitizeTagIds(patch.tagIds, knownTagIds.value)
       node.tagIds = projectTagSingle(node.projectId) ? next.slice(0, 1) : next
     }
+    let datesChanged = false
     if (patch.dueStartDate !== undefined) {
-      node.dueStartDate = isValidDueDate(patch.dueStartDate)
-        ? patch.dueStartDate
-        : null
+      const next = isValidDueDate(patch.dueStartDate) ? patch.dueStartDate : null
+      if (next !== node.dueStartDate) {
+        node.dueStartDate = next
+        datesChanged = true
+      }
     }
     if (patch.dueDate !== undefined) {
-      node.dueDate = isValidDueDate(patch.dueDate) ? patch.dueDate : null
+      const next = isValidDueDate(patch.dueDate) ? patch.dueDate : null
+      if (next !== node.dueDate) {
+        node.dueDate = next
+        datesChanged = true
+      }
+    }
+    // One date edit counts once even when both schedule dates change together.
+    if (datesChanged) {
+      node.dateChangeCount = Math.min(1_000_000, node.dateChangeCount + 1)
     }
     if (patch.isMilestone !== undefined) {
       node.isMilestone = patch.isMilestone === true
@@ -932,6 +1042,34 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   }
   node.updatedAt = new Date().toISOString()
   scheduleSave()
+
+  if (isTodoTask(node) && undoBeforeTask) {
+    const undoAfter = snapshotTaskFields(node)
+    if (JSON.stringify(undoBeforeTask) !== JSON.stringify(undoAfter)) {
+      recordTodoUndo(
+        'Edit task',
+        () => {
+          applyTaskFields(id, undoBeforeTask)
+        },
+        () => {
+          applyTaskFields(id, undoAfter)
+        }
+      )
+    }
+  } else {
+    const undoAfter = snapshotNodeCommon(node)
+    if (JSON.stringify(undoBeforeCommon) !== JSON.stringify(undoAfter)) {
+      recordTodoUndo(
+        'Edit group',
+        () => {
+          applyNodeCommon(id, undoBeforeCommon)
+        },
+        () => {
+          applyNodeCommon(id, undoAfter)
+        }
+      )
+    }
+  }
   return true
 }
 
@@ -944,10 +1082,22 @@ export function setTaskTags(id: string, tagIds: readonly string[]): boolean {
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
   if (node.status === 'done') return false
+  const before = { tagIds: [...node.tagIds], updatedAt: node.updatedAt }
   const next = sanitizeTagIds(tagIds, knownTagIds.value)
   node.tagIds = projectTagSingle(node.projectId) ? next.slice(-1) : next
   node.updatedAt = new Date().toISOString()
   scheduleSave()
+  const after = { tagIds: [...node.tagIds], updatedAt: node.updatedAt }
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    const apply = (snapshot: typeof before): void => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.tagIds = [...snapshot.tagIds]
+      target.updatedAt = snapshot.updatedAt
+      scheduleSave()
+    }
+    recordTodoUndo('Edit tags', () => apply(before), () => apply(after))
+  }
   return true
 }
 
@@ -966,6 +1116,7 @@ export function setTaskDependencies(id: string, dependencyIds: readonly string[]
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
   if (node.status === 'done') return false
+  const before = { dependsOn: [...node.dependsOn], updatedAt: node.updatedAt }
   const next = sanitizeTodoDependencySelection(
     dependencyIds,
     node,
@@ -975,6 +1126,17 @@ export function setTaskDependencies(id: string, dependencyIds: readonly string[]
   node.dependsOn = next
   node.updatedAt = new Date().toISOString()
   scheduleSave()
+  const after = { dependsOn: [...node.dependsOn], updatedAt: node.updatedAt }
+  if (JSON.stringify(before) !== JSON.stringify(after)) {
+    const apply = (snapshot: typeof before): void => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.dependsOn = [...snapshot.dependsOn]
+      target.updatedAt = snapshot.updatedAt
+      scheduleSave()
+    }
+    recordTodoUndo('Edit dependencies', () => apply(before), () => apply(after))
+  }
   return true
 }
 
@@ -983,9 +1145,21 @@ export function setTaskFlowPosition(id: string, x: number, y: number): boolean {
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node)) return false
   if (!Number.isFinite(x) || !Number.isFinite(y)) return false
+  const before = { x: node.flowX, y: node.flowY }
   node.flowX = Math.round(Math.min(1_000_000, Math.max(-1_000_000, x)))
   node.flowY = Math.round(Math.min(1_000_000, Math.max(-1_000_000, y)))
   scheduleSave()
+  const after = { x: node.flowX, y: node.flowY }
+  if (before.x !== after.x || before.y !== after.y) {
+    const apply = (snapshot: typeof before): void => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.flowX = snapshot.x
+      target.flowY = snapshot.y
+      scheduleSave()
+    }
+    recordTodoUndo('Move FLOW node', () => apply(before), () => apply(after))
+  }
   return true
 }
 
@@ -993,8 +1167,18 @@ export function setTaskFlowPosition(id: string, x: number, y: number): boolean {
 export function setTaskFixed(id: string, fixed: boolean): boolean {
   const node = nodeById.value.get(id)
   if (!node || !isTodoTask(node)) return false
+  const before = node.fixed
   node.fixed = fixed === true
   scheduleSave()
+  if (before !== node.fixed) {
+    const apply = (value: boolean): void => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.fixed = value
+      scheduleSave()
+    }
+    recordTodoUndo('Toggle fixed', () => apply(before), () => apply(node.fixed))
+  }
   return true
 }
 
@@ -1009,53 +1193,56 @@ export function loopOpenTaskCount(loopId: string): number {
 }
 
 /**
- * Evaluates every LOOP template once per local day. At most one Task is
- * generated per template: it is skipped while an open generated instance
- * exists, and a multi-day gap only backfills the latest occurrence.
+ * Evaluates every LOOP template once per logical day (06:00 boundary). At most
+ * one Task is generated per template: it is skipped while an open generated
+ * instance exists, and a multi-day gap only backfills the latest occurrence.
  */
-export function refreshTodoLoops(today = localDateISO()): number {
+export function refreshTodoLoops(today = todoLoopToday()): number {
   if (!state.loaded) return 0
-  let generated = 0
-  let changed = false
-  const now = new Date().toISOString()
+  // Generation on a timer is background work, never another view's undo step.
+  return suspendTodoUndo(() => {
+    let generated = 0
+    let changed = false
+    const now = new Date().toISOString()
 
-  for (const loop of state.loops) {
-    if (!loop.enabled) continue
-    if (loop.lastCheckedOn === today) continue
-    changed = true
+    for (const loop of state.loops) {
+      if (!loop.enabled) continue
+      if (loop.lastCheckedOn === today) continue
+      changed = true
 
-    const project = projectById.value.get(loop.projectId)
-    if (!project || project.archivedAt) {
-      loop.lastCheckedOn = today
+      const project = projectById.value.get(loop.projectId)
+      if (!project || project.archivedAt) {
+        loop.lastCheckedOn = today
+        loop.updatedAt = now
+        continue
+      }
+
+      // Plan against the stored check date; only write today's stamp afterwards.
+      const hasOpen = loopOpenTaskCount(loop.id) > 0
+      const plan = planTodoLoopRefresh(loop, today, hasOpen)
+      loop.lastCheckedOn = plan.lastCheckedOn
       loop.updatedAt = now
-      continue
+      if (!plan.occurrence) continue
+
+      const created = createNode({
+        type: 'task',
+        projectId: loop.projectId,
+        parentId: resolveLoopParentId(loop.projectId, loop.parentId),
+        title: loop.title,
+        notes: loop.notes,
+        priority: loop.priority,
+        tagIds: [...loop.tagIds],
+        dueDate: plan.occurrence,
+        loopTemplateId: loop.id
+      })
+      if (!created) continue
+      loop.lastGeneratedOn = plan.lastGeneratedOn
+      generated += 1
     }
 
-    // Plan against the stored check date; only write today's stamp afterwards.
-    const hasOpen = loopOpenTaskCount(loop.id) > 0
-    const plan = planTodoLoopRefresh(loop, today, hasOpen)
-    loop.lastCheckedOn = plan.lastCheckedOn
-    loop.updatedAt = now
-    if (!plan.occurrence) continue
-
-    const created = createNode({
-      type: 'task',
-      projectId: loop.projectId,
-      parentId: resolveLoopParentId(loop.projectId, loop.parentId),
-      title: loop.title,
-      notes: loop.notes,
-      priority: loop.priority,
-      tagIds: [...loop.tagIds],
-      dueDate: plan.occurrence,
-      loopTemplateId: loop.id
-    })
-    if (!created) continue
-    loop.lastGeneratedOn = plan.lastGeneratedOn
-    generated += 1
-  }
-
-  if (changed) scheduleSave()
-  return generated
+    if (changed) scheduleSave()
+    return generated
+  })
 }
 
 export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
@@ -1063,6 +1250,7 @@ export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
   const project = projectById.value.get(input.projectId)
   if (!project || project.archivedAt) return null
 
+  const beforeIds = new Set(state.items.map((item) => item.id))
   const loop = createTodoLoop(input)
   if (!loop) return null
   loop.parentId = resolveLoopParentId(loop.projectId, loop.parentId)
@@ -1070,6 +1258,20 @@ export function createLoop(input: NewTodoLoopInput): TodoLoop | null {
   state.loops.push(loop)
   if (loop.enabled) refreshTodoLoops()
   scheduleSave()
+  const snapshot = loopSnapshot(loop)
+  const index = state.loops.findIndex((candidate) => candidate.id === loop.id)
+  const insertions = captureNewNodes(beforeIds)
+  recordTodoUndo(
+    'Create loop',
+    () => {
+      purgeTodoNodes(insertions.map((insertion) => insertion.node.id))
+      removeLoopById(snapshot.id)
+    },
+    () => {
+      applyLoopSnapshot(snapshot, index)
+      restoreNodeInsertions(insertions)
+    }
+  )
   return loop
 }
 
@@ -1078,6 +1280,8 @@ export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
   if (index < 0) return false
   const previous = state.loops[index]
   const wasEnabled = previous.enabled
+  const beforeSnapshot = loopSnapshot(previous)
+  const beforeIds = new Set(state.items.map((item) => item.id))
   const next = patchTodoLoop(previous, patch)
   if (!next) return false
   // Editing a paused template whose Project is archived stays allowed; the
@@ -1086,9 +1290,26 @@ export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
   next.parentId = resolveLoopParentId(next.projectId, next.parentId)
   next.tagIds = sanitizeTagIds(next.tagIds, knownTagIds.value)
 
+  const recordUpdate = (afterLoop: TodoLoop): void => {
+    const afterSnapshot = loopSnapshot(afterLoop)
+    const insertions = captureNewNodes(beforeIds)
+    recordTodoUndo(
+      'Edit loop',
+      () => {
+        applyLoopSnapshot(beforeSnapshot, index)
+        purgeTodoNodes(insertions.map((insertion) => insertion.node.id))
+      },
+      () => {
+        applyLoopSnapshot(afterSnapshot, index)
+        restoreNodeInsertions(insertions)
+      }
+    )
+  }
+
   if (!next.enabled) {
     state.loops[index] = next
     scheduleSave()
+    recordUpdate(next)
     return true
   }
 
@@ -1098,6 +1319,7 @@ export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
   state.loops[index] = next
   refreshTodoLoops()
   scheduleSave()
+  recordUpdate(next)
   return true
 }
 
@@ -1105,8 +1327,18 @@ export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
 export function deleteLoop(id: string): boolean {
   const index = state.loops.findIndex((loop) => loop.id === id)
   if (index < 0) return false
+  const snapshot = loopSnapshot(state.loops[index])
   state.loops.splice(index, 1)
   scheduleSave()
+  recordTodoUndo(
+    'Delete loop',
+    () => {
+      applyLoopSnapshot(snapshot, index)
+    },
+    () => {
+      removeLoopById(snapshot.id)
+    }
+  )
   return true
 }
 
@@ -1172,6 +1404,11 @@ export function toggleTask(id: string): boolean {
     return true
   }
 
+  const completionBefore = [
+    completionSnapshot(node),
+    ...completedDependents.map(completionSnapshot)
+  ]
+
   node.status = node.status === 'open' ? 'done' : 'open'
   node.completedAt = node.status === 'done' ? now : null
   node.completedDate = node.status === 'done' ? localDateISO(nowDate) : null
@@ -1199,12 +1436,282 @@ export function toggleTask(id: string): boolean {
   }
   touchProjectActivity(node.projectId, now)
   scheduleSave()
+
+  const completionAfter = [
+    completionSnapshot(node),
+    ...completedDependents.map(completionSnapshot)
+  ]
+  const today = localDateISO(nowDate)
+  const projectId = node.projectId
+  const undoDeltas: CompletionDelta[] = wasDone
+    ? completionBefore
+        .filter((snapshot) => snapshot.completedDate !== null)
+        .map((snapshot) => ({
+          projectId,
+          date: snapshot.completedDate as string,
+          delta: 1
+        }))
+    : [{ projectId, date: today, delta: -1 }]
+  const redoDeltas: CompletionDelta[] = wasDone
+    ? completionBefore
+        .filter((snapshot) => snapshot.completedDate !== null)
+        .map((snapshot) => ({
+          projectId,
+          date: snapshot.completedDate as string,
+          delta: -1
+        }))
+    : [{ projectId, date: today, delta: 1 }]
+  recordTodoUndo(
+    wasDone ? 'Reopen task' : 'Complete task',
+    () => {
+      applyCompletionDeltas(undoDeltas)
+      applyCompletionSnapshots(completionBefore)
+    },
+    () => {
+      applyCompletionDeltas(redoDeltas)
+      applyCompletionSnapshots(completionAfter)
+    }
+  )
   return true
 }
 
 function cloneNode(node: TodoNode): TodoNode {
   return JSON.parse(JSON.stringify(node)) as TodoNode
 }
+
+/* Undo helpers ------------------------------------------------------------- */
+
+interface TaskFieldSnapshot {
+  title: string
+  notes: string
+  priority: TodoTask['priority']
+  link: string | null
+  tagIds: string[]
+  dueStartDate: string | null
+  dueDate: string | null
+  isMilestone: boolean
+  markCalendar: boolean
+  dateChangeCount: number
+  updatedAt: string
+}
+
+function snapshotTaskFields(node: TodoTask): TaskFieldSnapshot {
+  return {
+    title: node.title,
+    notes: node.notes,
+    priority: node.priority,
+    link: node.link,
+    tagIds: [...node.tagIds],
+    dueStartDate: node.dueStartDate,
+    dueDate: node.dueDate,
+    isMilestone: node.isMilestone,
+    markCalendar: node.markCalendar,
+    dateChangeCount: node.dateChangeCount,
+    updatedAt: node.updatedAt
+  }
+}
+
+function applyTaskFields(id: string, snapshot: TaskFieldSnapshot): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node)) return false
+  node.title = snapshot.title
+  node.notes = snapshot.notes
+  node.priority = snapshot.priority
+  node.link = snapshot.link
+  node.tagIds = [...snapshot.tagIds]
+  node.dueStartDate = snapshot.dueStartDate
+  node.dueDate = snapshot.dueDate
+  node.isMilestone = snapshot.isMilestone
+  node.markCalendar = snapshot.markCalendar
+  node.dateChangeCount = snapshot.dateChangeCount
+  node.updatedAt = snapshot.updatedAt
+  scheduleSave()
+  return true
+}
+
+interface NodeCommonSnapshot {
+  title: string
+  notes: string
+  updatedAt: string
+}
+
+function snapshotNodeCommon(node: TodoNode): NodeCommonSnapshot {
+  return { title: node.title, notes: node.notes, updatedAt: node.updatedAt }
+}
+
+function applyNodeCommon(id: string, snapshot: NodeCommonSnapshot): boolean {
+  const node = nodeById.value.get(id)
+  if (!node) return false
+  node.title = snapshot.title
+  node.notes = snapshot.notes
+  node.updatedAt = snapshot.updatedAt
+  scheduleSave()
+  return true
+}
+
+interface NodeOrderSnapshot {
+  order: string[]
+  moved: { parentId: string | null; updatedAt: string }
+  dependencies: Record<string, string[]>
+}
+
+function snapshotNodeOrder(node: TodoNode, items: readonly TodoNode[]): NodeOrderSnapshot {
+  const dependencies: Record<string, string[]> = {}
+  for (const item of items) {
+    if (isTodoTask(item)) dependencies[item.id] = [...item.dependsOn]
+  }
+  return {
+    order: items.map((item) => item.id),
+    moved: { parentId: node.parentId, updatedAt: node.updatedAt },
+    dependencies
+  }
+}
+
+function applyNodeOrder(nodeId: string, snapshot: NodeOrderSnapshot): boolean {
+  const node = nodeById.value.get(nodeId)
+  if (!node) return false
+  const byId = new Map(state.items.map((item) => [item.id, item]))
+  const ordered: TodoNode[] = []
+  for (const id of snapshot.order) {
+    const item = byId.get(id)
+    if (item) ordered.push(item)
+  }
+  for (const item of state.items) {
+    if (!snapshot.order.includes(item.id)) ordered.push(item)
+  }
+  state.items = ordered
+  node.parentId = snapshot.moved.parentId
+  node.updatedAt = snapshot.moved.updatedAt
+  for (const [id, dependsOn] of Object.entries(snapshot.dependencies)) {
+    const target = nodeById.value.get(id)
+    if (target && isTodoTask(target)) target.dependsOn = [...dependsOn]
+  }
+  scheduleSave()
+  return true
+}
+
+/** Removes nodes created by an undone action without sending them to Trash. */
+function purgeTodoNodes(ids: readonly string[]): void {
+  if (ids.length === 0) return
+  const doomed = new Set(ids)
+  state.items = state.items.filter((item) => !doomed.has(item.id))
+  dropTodoDependencyReferences(state.items, doomed)
+  for (const id of doomed) collapsedIds.delete(id)
+  scheduleSave()
+}
+
+/** Reinserts a creation snapshot at its original list position. */
+function restoreTodoNode(snapshot: TodoNode, index: number): void {
+  if (nodeById.value.has(snapshot.id)) return
+  const copy = cloneNode(snapshot)
+  const at = Math.max(0, Math.min(index, state.items.length))
+  state.items.splice(at, 0, copy)
+  scheduleSave()
+}
+
+interface CompletionSnapshot {
+  id: string
+  status: TodoTask['status']
+  completedAt: string | null
+  completedDate: string | null
+  updatedAt: string
+}
+
+interface CompletionDelta {
+  projectId: string
+  date: string
+  delta: 1 | -1
+}
+
+function completionSnapshot(node: TodoTask): CompletionSnapshot {
+  return {
+    id: node.id,
+    status: node.status,
+    completedAt: node.completedAt,
+    completedDate: node.completedDate,
+    updatedAt: node.updatedAt
+  }
+}
+
+function applyCompletionSnapshots(snapshots: readonly CompletionSnapshot[]): void {
+  for (const snapshot of snapshots) {
+    const node = nodeById.value.get(snapshot.id)
+    if (!node || !isTodoTask(node)) continue
+    node.status = snapshot.status
+    node.completedAt = snapshot.completedAt
+    node.completedDate = snapshot.completedDate
+    node.updatedAt = snapshot.updatedAt
+  }
+  scheduleSave()
+}
+
+function applyCompletionDeltas(deltas: readonly CompletionDelta[]): void {
+  for (const delta of deltas) {
+    if (delta.delta > 0) {
+      recordTodoCompletion(delta.projectId, delta.date)
+    } else {
+      // recordTodoReopen derives the local day from a timestamp; noon keeps it
+      // on the requested calendar date even across DST transitions.
+      recordTodoReopen(
+        delta.projectId,
+        new Date(`${delta.date}T12:00:00`).toISOString()
+      )
+    }
+  }
+}
+
+function undoTrashEntries(entryIds: readonly string[]): void {
+  if (entryIds.length === 0) return
+  suspendTodoUndo(() => {
+    restoreTrashEntries(entryIds)
+  })
+  scheduleSave()
+}
+
+function loopSnapshot(loop: TodoLoop): TodoLoop {
+  return JSON.parse(JSON.stringify(loop)) as TodoLoop
+}
+
+function applyLoopSnapshot(loop: TodoLoop, index: number): boolean {
+  const existing = state.loops.findIndex((candidate) => candidate.id === loop.id)
+  const copy = loopSnapshot(loop)
+  if (existing >= 0) {
+    state.loops[existing] = copy
+  } else {
+    const at = Math.max(0, Math.min(index, state.loops.length))
+    state.loops.splice(at, 0, copy)
+  }
+  scheduleSave()
+  return true
+}
+
+function removeLoopById(id: string): boolean {
+  const index = state.loops.findIndex((loop) => loop.id === id)
+  if (index < 0) return false
+  state.loops.splice(index, 1)
+  scheduleSave()
+  return true
+}
+
+interface NodeInsertion {
+  node: TodoNode
+  index: number
+}
+
+function captureNewNodes(beforeIds: ReadonlySet<string>): NodeInsertion[] {
+  const insertions: NodeInsertion[] = []
+  state.items.forEach((item, index) => {
+    if (!beforeIds.has(item.id)) insertions.push({ node: cloneNode(item), index })
+  })
+  return insertions
+}
+
+function restoreNodeInsertions(insertions: readonly NodeInsertion[]): void {
+  for (const insertion of insertions) {
+    restoreTodoNode(insertion.node, insertion.index)
+  }
+}
+
 
 function pushTrashEntry(entry: TodoTrashEntry): void {
   state.trash = [entry, ...state.trash].slice(0, TODO_TRASH_MAX_ENTRIES)
@@ -1360,11 +1867,25 @@ export function removeNode(id: string): boolean {
 
   state.items = state.items.filter((candidate) => !doomed.has(candidate.id))
   dropTodoDependencyReferences(state.items, doomed)
+  pruneProjectTaskTemplateParents()
   for (const removedId of doomed) collapsedIds.delete(removedId)
   pushTrashEntry(entry)
   touchProjectActivity(node.projectId)
   setUndo([entry.id], `MOVED TO TRASH · ${node.title}`)
   scheduleSave()
+  const removedId = node.id
+  const entryId = entry.id
+  recordTodoUndo(
+    'Delete task',
+    () => {
+      undoTrashEntries([entryId])
+    },
+    () => {
+      suspendTodoUndo(() => {
+        removeNode(removedId)
+      })
+    }
+  )
   return true
 }
 
@@ -1422,6 +1943,7 @@ export function removeTasks(ids: readonly string[]): number {
 
   state.items = state.items.filter((candidate) => !doomed.has(candidate.id))
   dropTodoDependencyReferences(state.items, doomed)
+  pruneProjectTaskTemplateParents()
   for (const removedId of doomed) collapsedIds.delete(removedId)
   for (const entry of entries) pushTrashEntry(entry)
 
@@ -1432,6 +1954,19 @@ export function removeTasks(ids: readonly string[]): number {
     `MOVED TO TRASH · ${doomed.size} ${doomed.size === 1 ? 'TASK' : 'TASKS'}`
   )
   scheduleSave()
+  const removedIds = [...doomed]
+  const entryIds = entries.map((entry) => entry.id)
+  recordTodoUndo(
+    'Delete tasks',
+    () => {
+      undoTrashEntries(entryIds)
+    },
+    () => {
+      suspendTodoUndo(() => {
+        removeTasks(removedIds)
+      })
+    }
+  )
   return doomed.size
 }
 
@@ -1459,6 +1994,7 @@ export function clearCompletedTasks(): number {
   const doomedIds = new Set(doomedNodes.map((node) => node.id))
   state.items = state.items.filter((node) => !doomedIds.has(node.id))
   dropTodoDependencyReferences(state.items, doomedIds)
+  pruneProjectTaskTemplateParents()
   for (const removedId of doomedIds) collapsedIds.delete(removedId)
   pushTrashEntry(entry)
   touchProjectActivity(project.id)
@@ -1467,6 +2003,19 @@ export function clearCompletedTasks(): number {
     `${removed} COMPLETED ${removed === 1 ? 'TASK' : 'TASKS'} MOVED TO TRASH`
   )
   scheduleSave()
+  const entryId = entry.id
+  const removedIds = doomedNodes.map((node) => node.id)
+  recordTodoUndo(
+    'Clear completed',
+    () => {
+      undoTrashEntries([entryId])
+    },
+    () => {
+      suspendTodoUndo(() => {
+        removeTasks(removedIds)
+      })
+    }
+  )
   return removed
 }
 
@@ -1502,6 +2051,7 @@ export function moveNode(
       ? beforeId
       : null
 
+  const undoBefore = snapshotNodeOrder(node, state.items)
   state.items = state.items.filter((candidate) => candidate.id !== nodeId)
   node.parentId = parentId
   node.updatedAt = new Date().toISOString()
@@ -1520,6 +2070,16 @@ export function moveNode(
   // dependency graph disagree.
   sanitizeTodoDependencies(state.items)
   scheduleSave()
+  const undoAfter = snapshotNodeOrder(node, state.items)
+  recordTodoUndo(
+    'Move node',
+    () => {
+      applyNodeOrder(nodeId, undoBefore)
+    },
+    () => {
+      applyNodeOrder(nodeId, undoAfter)
+    }
+  )
   return true
 }
 
@@ -1553,6 +2113,7 @@ export function moveNodeToProject(nodeId: string, projectId: string): boolean {
   // Dependencies are project-scoped. A move drops edges that now cross the
   // project boundary, including edges from the old project into the subtree.
   sanitizeTodoDependencies(state.items)
+  pruneProjectTaskTemplateParents()
   source.updatedAt = now
   target.updatedAt = now
   scheduleSave()

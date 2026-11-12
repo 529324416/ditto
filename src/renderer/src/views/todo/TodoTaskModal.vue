@@ -4,9 +4,11 @@ import { Plus, X } from '@lucide/vue'
 import { normalizeExternalUrl } from '@shared/links'
 import {
   buildTodoGroupOptions,
+  localDateOffset,
   type NewTodoInput,
   type TodoNodeType,
-  type TodoPriority
+  type TodoPriority,
+  type TodoProject
 } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoTagPicker from './TodoTagPicker.vue'
@@ -87,7 +89,23 @@ function resolveInitialProject(): string | null {
   return active[0]?.id ?? null
 }
 
+function templateTags(project: TodoProject | null): string[] {
+  const template = project?.taskTemplate
+  if (!template) return []
+  const allowed = new Set(tagOptions.value.map((tag) => tag.id))
+  const tags = template.tagIds.filter((id) => allowed.has(id))
+  return tagSingle.value ? tags.slice(0, 1) : tags
+}
+
+function templateDueDate(project: TodoProject | null): string {
+  const offset = project?.taskTemplate.dueOffsetDays
+  return offset === null || offset === undefined ? '' : localDateOffset(offset)
+}
+
+let resetting = false
+
 function reset(): void {
+  resetting = true
   title.value = ''
   notes.value = ''
   link.value = ''
@@ -97,11 +115,22 @@ function reset(): void {
   selectedTagIds.value = []
   selectedDependencyIds.value = []
   selectedProjectId.value = resolveInitialProject()
+  const project = selectedProject.value
+  const template = project?.taskTemplate
+  priority.value = template?.priority ?? 'normal'
+  selectedTagIds.value = templateTags(project)
+  if (!props.initialDueDate) dueDate.value = templateDueDate(project)
   const initialGroupId = props.initialGroupId ?? props.parentId ?? null
+  const fallbackGroup = template?.parentId ?? null
   selectedGroupId.value = groupOptions.value.some((option) => option.id === initialGroupId)
     ? initialGroupId
-    : null
+    : groupOptions.value.some((option) => option.id === fallbackGroup)
+      ? fallbackGroup
+      : null
   error.value = null
+  void nextTick(() => {
+    resetting = false
+  })
 }
 
 watch(
@@ -115,13 +144,26 @@ watch(
 )
 
 watch(selectedProjectId, () => {
-  selectedTagIds.value = []
+  if (resetting) return
+  const project = selectedProject.value
+  const template = project?.taskTemplate
+  selectedTagIds.value = templateTags(project)
   selectedDependencyIds.value = []
+  priority.value = template?.priority ?? 'normal'
+  if (!props.initialDueDate) dueDate.value = templateDueDate(project)
   if (
     selectedGroupId.value &&
     !groupOptions.value.some((option) => option.id === selectedGroupId.value)
   ) {
-    selectedGroupId.value = null
+    const fallbackGroup = template?.parentId ?? null
+    selectedGroupId.value = groupOptions.value.some((option) => option.id === fallbackGroup)
+      ? fallbackGroup
+      : null
+  } else if (!selectedGroupId.value) {
+    const fallbackGroup = template?.parentId ?? null
+    if (groupOptions.value.some((option) => option.id === fallbackGroup)) {
+      selectedGroupId.value = fallbackGroup
+    }
   }
 })
 
@@ -181,16 +223,6 @@ function onDocumentKeydown(event: KeyboardEvent): void {
   event.preventDefault()
   requestClose()
 }
-
-watch(
-  () => props.open,
-  (open) => {
-    if (!open) return
-    reset()
-    void nextTick(() => titleInput.value?.focus())
-  },
-  { immediate: true }
-)
 
 onMounted(() => {
   document.addEventListener('keydown', onDocumentKeydown)

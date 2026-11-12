@@ -68,6 +68,7 @@ then open **only** the documents the task needs.
 | [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
 | [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, wallpapers / backdrops, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
+| [config-export.md](desktop/config-export.md) | Machine-level App / WorkerHub / module configuration export and import |
 | [module-framework.md](desktop/module-framework.md) | Module registry, presentation metadata, feature-view mapping |
 | [workspace.md](desktop/workspace.md) | Workspace model, on-disk layout, registry, lifecycle, persistence and migration |
 | [module-documents.md](desktop/module-documents.md) | `JsonDocumentStore` contract and guarantees |
@@ -89,6 +90,7 @@ then open **only** the documents the task needs.
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
+| [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
 
 ## 模块层 — `docs/modules/`
 
@@ -100,12 +102,14 @@ then open **only** the documents the task needs.
 | [data-model.md](modules/tasks/data-model.md) | Projects, collections, tags, tasks, groups, Project lifecycle, persisted fields |
 | [persistence.md](modules/tasks/persistence.md) | Document envelope, migration chain, sanitize, filtering |
 | [editing.md](modules/tasks/editing.md) | Property panel, settings modal, row anatomy, batch edits, global search |
+| [task-template.md](modules/tasks/task-template.md) | Project-scoped task creation presets, precedence and validation |
 | [lists.md](modules/tasks/lists.md) | Drag ordering, cross-Project moves, recycle bin, group rows and visibility |
 | [dependencies.md](modules/tasks/dependencies.md) | Dependency graph, completion gate, reopen cascade |
 | [loop.md](modules/tasks/loop.md) | Recurring task templates and generation rules |
 | [health.md](modules/tasks/health.md) | Completion history, project health dimensions, completion heatmap |
 | [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus |
 | [flow.md](modules/tasks/flow.md) | FLOW dependency canvas |
+| [undo.md](modules/tasks/undo.md) | Per-browse-mode undo stacks, recorded commands and exclusions |
 
 ### Notes / Markdown — `docs/modules/notes/`
 

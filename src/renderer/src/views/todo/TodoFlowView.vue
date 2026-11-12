@@ -383,18 +383,14 @@ const panState = ref<{
   offsetY: number
 } | null>(null)
 
-function onCanvasPointerDown(event: PointerEvent): void {
-  if (event.button !== 0) return
-  const target = event.target as Element | null
-  if (
-    target?.closest(
-      '.flow-node, .flow-panel, .flow-context-menu, .flow-edge-menu, .flow-link-hit'
-    )
-  ) {
-    return
-  }
+/** Set when a right-drag actually moved; the following contextmenu is consumed. */
+let suppressCanvasMenu = false
+
+function startCanvasPan(event: PointerEvent): void {
   event.preventDefault()
   selectedTaskId.value = null
+  suppressCanvasMenu = false
+  let moved = false
   panState.value = {
     pointerId: event.pointerId,
     startX: event.clientX,
@@ -406,18 +402,39 @@ function onCanvasPointerDown(event: PointerEvent): void {
     (moveEvent) => {
       const pan = panState.value
       if (!pan) return
-      const next = {
-        x: pan.offsetX + (moveEvent.clientX - pan.startX),
-        y: pan.offsetY + (moveEvent.clientY - pan.startY)
-      }
+      const dx = moveEvent.clientX - pan.startX
+      const dy = moveEvent.clientY - pan.startY
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true
+      const next = { x: pan.offsetX + dx, y: pan.offsetY + dy }
       viewport.value = next
       const id = project.value?.id
       if (id) setTodoFlowViewport(id, next)
     },
     () => {
       panState.value = null
+      // Windows fires `contextmenu` after pointerup; keep the flag until then.
+      suppressCanvasMenu = moved
     }
   )
+}
+
+function onCanvasPointerDown(event: PointerEvent): void {
+  const target = event.target as Element | null
+  if (
+    target?.closest(
+      '.flow-node, .flow-panel, .flow-context-menu, .flow-edge-menu, .flow-link-hit'
+    )
+  ) {
+    return
+  }
+  // Panning is a right-drag; a right-click without movement still opens the
+  // create menu through the contextmenu handler below.
+  if (event.button === 2) {
+    startCanvasPan(event)
+    return
+  }
+  if (event.button !== 0) return
+  selectedTaskId.value = null
 }
 
 /* Node dragging ----------------------------------------------------------- */
@@ -684,6 +701,11 @@ function openCanvasMenuAt(
 }
 
 function onCanvasContextMenu(event: MouseEvent): void {
+  if (suppressCanvasMenu) {
+    suppressCanvasMenu = false
+    event.preventDefault()
+    return
+  }
   const target = event.target as Element | null
   if (target?.closest('.flow-node, .flow-link-hit, .flow-panel, .flow-context-menu, .flow-edge-menu, .flow-node-menu')) {
     return
@@ -982,7 +1004,7 @@ onBeforeUnmount(() => {
           <em>{{ timelineOpen ? 'ON' : 'OFF' }}</em>
         </button>
       </div>
-      <p class="flow-panel__hint">DRAG TO PAN · RIGHT-CLICK TO CREATE · WHEEL OFF</p>
+      <p class="flow-panel__hint">RIGHT-DRAG TO PAN · RIGHT-CLICK TO CREATE · WHEEL OFF</p>
       <button type="button" class="flow-panel__back" @click="emit('back')">
         ← BACK TO EDIT
       </button>

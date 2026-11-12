@@ -21,8 +21,9 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // completion counter and retires completed generated Tasks. Schema 21 adds
 // prerequisite Task references (`dependsOn`). Schema 22 adds the milestone flag.
 // Schema 23 adds FLOW canvas coordinates (`flowX` / `flowY`). Schema 24 adds the
-// FLOW-only `fixed` flag. Schema 25 adds the calendar reminder flag.
-export const TODO_SCHEMA_VERSION = 25
+// FLOW-only `fixed` flag. Schema 25 adds the calendar reminder flag. Schema 26
+// adds the per-Task date-change counter. Schema 27 adds Project task templates.
+export const TODO_SCHEMA_VERSION = 27
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -66,10 +67,60 @@ export interface TodoProject {
   tagTemplateId: string | null
   /** Final rule for the project; the template only provides a reference default. */
   tagSingle: boolean
+  /** Defaults applied when a new Task is created in this Project. */
+  taskTemplate: TodoTaskTemplate
   archivedAt: string | null
   lastActivityAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+/**
+ * Project-scoped creation defaults. Only values that are meaningful for most
+ * Tasks in a Project are preset; title, notes, link and dependencies stay
+ * task-specific.
+ */
+export interface TodoTaskTemplate {
+  /** Default TaskGroup; `null` means the Project root. */
+  parentId: string | null
+  priority: TodoPriority
+  tagIds: string[]
+  /** Relative due date in days from creation; `null` disables the preset. */
+  dueOffsetDays: number | null
+}
+
+export const TODO_TASK_TEMPLATE_MAX_OFFSET_DAYS = 365
+
+export const DEFAULT_TODO_TASK_TEMPLATE: TodoTaskTemplate = {
+  parentId: null,
+  priority: 'normal',
+  tagIds: [],
+  dueOffsetDays: null
+}
+
+export function sanitizeTodoTaskTemplate(
+  raw: unknown,
+  validTagIds?: ReadonlySet<string>,
+  tagSingle = false
+): TodoTaskTemplate {
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const tagIds = sanitizeTagIds(value.tagIds, validTagIds)
+  const dueOffset =
+    typeof value.dueOffsetDays === 'number' && Number.isFinite(value.dueOffsetDays)
+      ? Math.min(
+          TODO_TASK_TEMPLATE_MAX_OFFSET_DAYS,
+          Math.max(0, Math.round(value.dueOffsetDays))
+        )
+      : null
+  return {
+    parentId:
+      typeof value.parentId === 'string' && value.parentId.length > 0
+        ? value.parentId.slice(0, 120)
+        : null,
+    priority: isTodoPriority(value.priority) ? value.priority : 'normal',
+    tagIds: tagSingle ? tagIds.slice(0, 1) : tagIds,
+    dueOffsetDays: dueOffset
+  }
 }
 
 export interface TodoTag {
@@ -183,6 +234,11 @@ export interface TodoTask extends TodoNodeBase {
   isMilestone: boolean
   /** Date-focused Tasks surface their title inside the Calendar month grid. */
   markCalendar: boolean
+  /**
+   * Number of times `dueStartDate` / `dueDate` were changed after creation.
+   * Date churn feeds the Project health `dateChurn` dimension.
+   */
+  dateChangeCount: number
   /** FLOW canvas position; `null` means the view auto-lays the node out. */
   flowX: number | null
   flowY: number | null
@@ -232,6 +288,7 @@ export interface NewProjectInput {
   collectionId?: string | null
   tagTemplateId?: string | null
   tagSingle?: boolean
+  taskTemplate?: TodoTaskTemplate
 }
 
 export interface TodoProjectPatch {
@@ -240,6 +297,7 @@ export interface TodoProjectPatch {
   collectionId?: string | null
   tagTemplateId?: string | null
   tagSingle?: boolean
+  taskTemplate?: TodoTaskTemplate
 }
 
 export interface NewTodoInput {
@@ -348,6 +406,7 @@ export function createLegacyDefaultProject(now = new Date().toISOString()): Todo
     collectionId: null,
     tagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     tagSingle: false,
+    taskTemplate: { ...DEFAULT_TODO_TASK_TEMPLATE, tagIds: [] },
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -486,7 +545,8 @@ export function sanitizeTodoCollections(raw: unknown): TodoCollection[] {
 export function sanitizeTodoProject(
   raw: unknown,
   templateIds?: ReadonlySet<string>,
-  collectionIds?: ReadonlySet<string>
+  collectionIds?: ReadonlySet<string>,
+  validTagIds?: ReadonlySet<string>
 ): TodoProject | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
@@ -521,6 +581,7 @@ export function sanitizeTodoProject(
     collectionId,
     tagTemplateId,
     tagSingle: value.tagSingle === true,
+    taskTemplate: sanitizeTodoTaskTemplate(value.taskTemplate, validTagIds, value.tagSingle === true),
     archivedAt,
     lastActivityAt: validTimestamp(value.lastActivityAt),
     createdAt: validTimestamp(value.createdAt) ?? now,
@@ -840,12 +901,16 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   for (const template of [...BUILTIN_TAG_TEMPLATES, ...tagTemplates]) {
     for (const tag of template.items) knownTagIds.add(tag.id)
   }
+  const tagIdsByTemplate = new Map<string, Set<string>>()
+  for (const template of [...BUILTIN_TAG_TEMPLATES, ...tagTemplates]) {
+    tagIdsByTemplate.set(template.id, new Set(template.items.map((tag) => tag.id)))
+  }
 
   // Projects are user-owned: no implicit default, and the stored order is kept.
   const projects: TodoProject[] = []
   const projectIds = new Set<string>()
   for (const raw of rawProjects) {
-    const project = sanitizeTodoProject(raw, templateIds, collectionIds)
+    const project = sanitizeTodoProject(raw, templateIds, collectionIds, knownTagIds)
     if (!project || projectIds.has(project.id)) continue
     projectIds.add(project.id)
     projects.push(project)
@@ -891,6 +956,29 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
       }
       seen.add(parentId)
       parentId = byId.get(parentId)?.parentId ?? null
+    }
+  }
+
+  // Project task templates may only reference tags from the Project's current
+  // tag template and a live TaskGroup of that Project.
+  for (const project of projects) {
+    const allowedTagIds = project.tagTemplateId
+      ? tagIdsByTemplate.get(project.tagTemplateId)
+      : null
+    project.taskTemplate.tagIds = allowedTagIds
+      ? project.taskTemplate.tagIds.filter((id) => allowedTagIds.has(id))
+      : []
+    if (project.tagSingle) project.taskTemplate.tagIds = project.taskTemplate.tagIds.slice(0, 1)
+    if (project.taskTemplate.parentId) {
+      const parent = byId.get(project.taskTemplate.parentId)
+      if (
+        !parent ||
+        !isTodoGroup(parent) ||
+        parent.projectId !== project.id ||
+        parent.type !== 'group'
+      ) {
+        project.taskTemplate.parentId = null
+      }
     }
   }
 
@@ -1012,6 +1100,7 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     dependsOn: sanitizeTodoDependencyIds(value.dependsOn),
     isMilestone: value.isMilestone === true,
     markCalendar: value.markCalendar === true,
+    dateChangeCount: sanitizeTodoCounter(value.dateChangeCount),
     flowX: sanitizeFlowCoordinate(value.flowX),
     flowY: sanitizeFlowCoordinate(value.flowY),
     fixed: value.fixed === true
@@ -1021,6 +1110,12 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
 function sanitizeFlowCoordinate(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null
   return Math.round(Math.min(1_000_000, Math.max(-1_000_000, value)))
+}
+
+/** Non-negative integer counters (date-change churn); unknown values start at 0. */
+function sanitizeTodoCounter(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0
+  return Math.min(1_000_000, Math.floor(value))
 }
 
 function validTimestamp(value: unknown): string | null {

@@ -57,7 +57,7 @@ paths under `<userData>/workspaces/` are owned by the
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 25)
+    todos.json             # TODO domain document (schema 27)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   notes/                   # native Notes tree; not a module document and not in workspace.json

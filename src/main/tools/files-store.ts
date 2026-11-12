@@ -68,17 +68,26 @@ export interface FilesStoreOptions {
   onFilesChanged?: () => Promise<void> | void
   /** Machine-local thumbnail cache root; never inside the workspace. */
   getThumbnailRoot?: () => string
-  /** Injected Electron nativeImage thumbnailer; keeps the store Node-only. */
+  /** Injected preview generator; keeps the store Node-only. */
   createThumbnail?: (
     sourcePath: string,
     targetPath: string,
-    kind: FilesThumbnailKind
+    kind: FilesThumbnailKind,
+    file: FilesFile
   ) => Promise<boolean>
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && 'code' in error
 }
+
+/**
+ * Bump when the preview generator gains formats or fixes a decode engine.
+ * Failure markers are cleared on a version change so files that could not be
+ * previewed before get one more chance.
+ */
+export const FILES_THUMBNAIL_GENERATOR_VERSION = 3
+const FILES_THUMBNAIL_VERSION_FILE = 'generator.version'
 
 function nowISO(): string {
   return new Date().toISOString()
@@ -118,7 +127,8 @@ export class FilesStore {
   private readonly createThumbnail?: (
     sourcePath: string,
     targetPath: string,
-    kind: FilesThumbnailKind
+    kind: FilesThumbnailKind,
+    file: FilesFile
   ) => Promise<boolean>
   private thumbnailScan: Promise<number> | null = null
 
@@ -310,6 +320,7 @@ export class FilesStore {
     const document = await this.load()
     const root = this.thumbnailRoot()
     await mkdir(root, { recursive: true })
+    await this.reconcileThumbnailGeneratorVersion(root)
 
     const live = new Map<string, FilesFile>()
     for (const file of document.files) live.set(file.id, file)
@@ -329,7 +340,7 @@ export class FilesStore {
       await mkdir(dirname(target), { recursive: true })
       let ok = false
       try {
-        ok = await this.createThumbnail!(source, target, kind)
+        ok = await this.createThumbnail!(source, target, kind, file)
       } catch (error) {
         console.warn(`[ditto] thumbnail generation failed for ${file.name}`, error)
       }
@@ -360,6 +371,32 @@ export class FilesStore {
     }
 
     return generated
+  }
+
+  /**
+   * Clear failure markers written by an older generator. Successful PNGs are
+   * kept; only `<hash>.failed` blocks regeneration, so they are the only files
+   * that need to be dropped.
+   */
+  private async reconcileThumbnailGeneratorVersion(root: string): Promise<void> {
+    const versionPath = join(root, FILES_THUMBNAIL_VERSION_FILE)
+    const current = await readFile(versionPath, 'utf8').catch(() => null)
+    if (current?.trim() === String(FILES_THUMBNAIL_GENERATOR_VERSION)) return
+    const directories = await readdir(root, { withFileTypes: true }).catch(() => [])
+    for (const directory of directories) {
+      if (!directory.isDirectory()) continue
+      const absolute = join(root, directory.name)
+      const entries = await readdir(absolute, { withFileTypes: true }).catch(() => [])
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.failed')) continue
+        await rm(join(absolute, entry.name), { force: true })
+      }
+    }
+    await writeFile(
+      versionPath,
+      `${FILES_THUMBNAIL_GENERATOR_VERSION}\n`,
+      'utf8'
+    ).catch(() => undefined)
   }
 
   private async removeThumbnails(fileIds: readonly string[]): Promise<void> {

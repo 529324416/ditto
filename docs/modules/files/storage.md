@@ -93,14 +93,24 @@ through [file picker](file-picker.md).
 - `FilesStore.scanThumbnails()` is serialized and runs after import, page
   reload, workspace switch, Folder cloud pull and Git sync
 - it reuses existing previews, generates missing ones, writes a `<hash>.failed`
-  marker when the OS thumbnail provider has nothing, removes stale hashes, and
-  drops cache directories for permanently deleted files
+  marker when generation has nothing, removes stale hashes, and drops cache
+  directories for permanently deleted files
+- failure markers are scoped by `FILES_THUMBNAIL_GENERATOR_VERSION`: on a
+  version bump every `.failed` marker is cleared and previously previewless files
+  are retried once, while successful PNGs are kept
 - `permanent delete` and `empty trash` remove the corresponding cache entries
 - the manifest / tree never stores thumbnail bytes; `FilesEntry.thumbnail` is a
   derived availability flag used by the page to avoid 404 image requests
-- `ditto-thumb://asset/<fileId>?v=<hash>` serves the cache; images use
-  `nativeImage` directly, videos / PDFs use the Windows/macOS shell thumbnail
-  provider, and unsupported files fall back to their type icon
+- `ditto-thumb://asset/<fileId>?v=<hash>` serves the cache. PNG / JPEG go through
+  `nativeImage` first; WebP / GIF / AVIF and the first frame of a video are
+  decoded by Chromium in one hidden, sandboxed, app-owned `BrowserWindow` (media
+  is read back through `ditto-file://`, never through a raw filesystem path);
+  PDFs use the Windows/macOS shell thumbnail provider
+- `ditto-file` answers with `Access-Control-Allow-Origin: *` and the preview
+  script requests media with `crossOrigin = 'anonymous'`, so the preview canvas
+  stays origin-clean and `toDataURL()` works (both the 200 and 206 responses
+  carry the header)
+- unsupported files fall back to their type icon
 - when a preview is missing, `ditto-thumb` returns a transparent PNG (200) so
   optimistic file cards do not trigger broken-image / 404 noise; the Files page
   and FilePicker still use the derived flag and normally do not request it

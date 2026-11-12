@@ -31,7 +31,7 @@ const storageLabel = computed(() => (current.value?.mode === 'cloud' ? 'CLOUD' :
           </div>
           <h1>设置<span>SETTINGS</span></h1>
           <p>
-            主题、数据与系统配置集中在这里。左侧选择配置域；数据操作作用于当前 Workspace。
+            主题、数据、配置导出与系统设置集中在这里。左侧选择配置域；数据操作作用于当前 Workspace。
             当前开放 Business、Sci-Fi、Hangar、Retro-Futurism 与 Techwear 五套体验。
           </p>
         </div>

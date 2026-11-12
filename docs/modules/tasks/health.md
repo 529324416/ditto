@@ -54,15 +54,22 @@ source while the scores themselves stay in memory.
 - **scheduling**: `scheduledOpen / open`; an open Task is scheduled only when `dueDate` is set. A
   project with no open Tasks is 100 (nothing left to schedule)
 - **completion trend**: `(recent7 + 1) / (recent7 + previous7 + 2)`; no completion history → N/A
+- **date churn**: average number of post-creation date edits per Task
+  (`sum(dateChangeCount) / taskCount`). The score is linear from 0 edits = 1 to 3 edits per Task = 0;
+  more rescheduling always lowers the score. Editing `dueStartDate` and `dueDate` in one update still
+  counts once, and the initial creation dates are not changes. A Task's counter lives in `todos.json`
+  (schema 26) and is not reset by reopen / complete
 
 ### Weights and coverage
 
-- default weights: activity .22, staleOpen .18, overdue .23, dueWeek .14, scheduling .1,
-  completionTrend .13
+- default weights: activity .2, staleOpen .16, overdue .22, dueWeek .12, scheduling .09,
+  completionTrend .11, dateChurn .1
 - overall = weighted average over available dimensions only, rounded once to 0–100; `coverage`
   reports the available weight share
 - an empty Project with no history returns `insufficient` and `overall: null` instead of a
   misleading 100
+- health documents written before date churn (schema 2 weights without `dateChurn`) reset their
+  stored weights to the current defaults, matching how the scheduling dimension was introduced
 
 ## Health store
 
@@ -91,7 +98,7 @@ source while the scores themselves stay in memory.
 - `TodoProjectHealthPanel.vue` sits directly below `LOCAL PROGRESS` in the EDIT right rail (no
   selected Task); the old empty `TASK DETAIL / NO SELECTION` placeholder was removed, while a
   selected Task or Group still opens its editor
-- the panel leads with the large overall score and bar, then the six dimension rows and coverage
+- the panel leads with the large overall score and bar, then the seven dimension rows and coverage
 - the score row's right side holds `OVERALL` and the 7-day trend arrows; the tooltip reports the
   point change and sample count
 - colour is a per-theme interpolation from `--health-low` to `--health-high` by the 0–100 score;

@@ -12,6 +12,7 @@ not Workspace data.
 - FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
 - switching modes resets the Task page scroll container to the top
 - mode is a UI preference and never enters the Workspace document; the `loop` and `flow` surfaces are covered in [recurring tasks](loop.md) and [flow](flow.md)
+- undo is scoped to the active mode: each mode owns its own stack, so a FLOW drag cannot be undone from EDIT or KANBAN — see [undo](undo.md)
 
 ### Shared task modal
 

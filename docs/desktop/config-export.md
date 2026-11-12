@@ -1,0 +1,86 @@
+# Configuration export
+
+Configure (`/settings/configure`) exports machine-level Ditto preferences as a
+small JSON document and imports them back. It is intentionally separate from
+the Workspace archive: it never contains `modules/`, Notes files, Files blobs or
+Workspace content.
+
+## Format
+
+```text
+{
+  "format": "ditto-config",
+  "version": 1,
+  "scope": "app" | "workers" | "notes" | "tasks" | "files" | "all",
+  "exportedAt": "ISO timestamp",
+  "data": { …sections for this scope… }
+}
+```
+
+Every file carries a bundle subset, so the same reader handles one section and
+the full profile:
+
+- `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop }`
+- `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig }` — Worker bindings
+  and every provider's base URL / model / **plaintext API key**
+- `modules.notes` / `modules.tasks` / `modules.files`: `{ preferences }`, a map
+  of the module's machine-local `localStorage` keys to their stored strings
+
+The App section also carries the wallpaper bytes as a data URL (`png`, `jpeg`
+or `webp`), because the exported profile may be imported on a machine where the
+original file path does not exist. Techwear's custom backdrop is already a
+localStorage data URL.
+
+## Scopes and files
+
+| Scope | File | Includes |
+| --- | --- | --- |
+| `app` | `ditto-config-app-<timestamp>.json` | theme / mode / wallpaper / Techwear backdrop |
+| `workers` | `ditto-config-workers-<timestamp>.json` | WorkerHub config + AI provider config |
+| `notes` | `ditto-config-notes-<timestamp>.json` | typography, outline, Canvas, tree layout prefs |
+| `tasks` | `ditto-config-tasks-<timestamp>.json` | browse mode + FLOW prefs / viewports |
+| `files` | `ditto-config-files-<timestamp>.json` | library grid / list view |
+| `all` | `ditto-config-all-<timestamp>.json` | all of the above in one file |
+
+`all` also produces the cross-section file accepted by every per-section import
+button (the reader applies only the section the button owns).
+
+## Implementation
+
+- shared format / types: `src/shared/config.ts`
+- file dialogs and size caps: `src/main/config-io.ts` (80 MB JSON cap)
+- wallpaper restore: `applyWallpaperData()` in `src/main/wallpaper.ts` copies the
+  image into `<userData>/wallpapers/` and updates `wallpaper.json`
+- gather / validate / apply: `src/renderer/src/stores/config.ts`
+- page: `src/renderer/src/views/settings/ConfigureSettings.vue`
+
+## Import rules
+
+- the selected file must parse as JSON, carry `format: ditto-config`, a
+  supported version and a known scope; a per-section import accepts its own
+  scope or an `all` file
+- the requested sections are validated before anything is written:
+  - theme id / mode are checked against the available theme definitions
+  - wallpaper / backdrop data URLs must be `png` / `jpeg` / `webp` base64 and
+    stay inside the size caps
+  - Worker and AI documents are structurally checked and passed through
+    `sanitizeWorkerConfigDocument` / `sanitizeAiConfig`
+  - module preference keys must belong to that module's allow-list, values must
+    be strings, and known JSON values must parse
+- any failure raises `ConfigImportError`; the page shows the reason inline and
+  sends an `INVALID CONFIG DATA` notice, and nothing is applied
+- a successful import writes the configuration through the normal channels
+  (`settings.update`, `wallpaper.apply` / `clear`, `ai.updateConfig`,
+  `workers.updateConfig`, `localStorage`) and reloads the renderer so every
+  module hydrates from its standard path. A session flag makes the Configure
+  page report the completed import after the reload
+
+## Security / scope notes
+
+- the exported Worker section contains **plaintext API keys**; the page warns
+  about this and the file should be treated like a credential
+- configuration is machine-level, not Workspace data: it is not included in
+  `.ditto`, cloud sync or module backups, and importing it does not touch the
+  current Workspace
+- permanent module data such as Notes documents, Tasks documents, Files blobs,
+  icon-pool SVGs and Worker logs is out of scope

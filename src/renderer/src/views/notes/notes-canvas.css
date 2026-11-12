@@ -386,8 +386,8 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  /* Editing a card shows its Markdown source, so it uses the code font. */
-  font-family: var(--notes-code-font, var(--font-mono));
+  /* The raw card Markdown is still the card body, so it follows the body font. */
+  font-family: var(--notes-editor-font, var(--font-body));
   font-size: 12px;
   line-height: 1.55;
   resize: none;

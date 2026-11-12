@@ -16,6 +16,7 @@ import {
 } from './model'
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
+import { useTodoUndo } from './undo'
 import { todoRangeSelection } from './batch'
 import { todoGroupIsHidden } from './group-visibility'
 import { openExternalUrl } from '@renderer/tools/external'
@@ -53,6 +54,9 @@ function cssEscape(value: string): string {
 export function useTodoView() {
   const store = useTodoStore()
   const { state } = store
+  // Registers the per-browse-mode stacks and the Ctrl/Cmd+Z binding. Called by
+  // the Tasks page, so the shortcut disappears when another module is open.
+  useTodoUndo()
 
   // The persisted document filter is the single source of truth, so a filter
   // change is written back to todos.json and restored after an app restart.

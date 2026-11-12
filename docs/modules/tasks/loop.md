@@ -38,9 +38,11 @@ Recurrence is anchored to `startDate`:
 ## Refresh
 
 - `hydrateTodoStore` evaluates templates on launch
-- a one-minute renderer clock calls `refreshTodoLoops()` so an app left open across midnight catches
-  up
-- each enabled template is evaluated at most once per local day and stores `lastCheckedOn`
+- the LOOP logical day starts at **06:00 local time**, not midnight: a check at 05:59 still belongs to
+  the previous day, and the new day's occurrence is generated at 06:00
+- a one-minute renderer clock calls `refreshTodoLoops()` so an app left open across the boundary
+  catches up without a reload
+- each enabled template is evaluated at most once per logical day and stores `lastCheckedOn`
 - disabled templates are skipped entirely and keep their existing history
 
 ## Generation
@@ -59,7 +61,7 @@ created at the target TaskGroup or Project root.
 
 - missed periods are not backfilled: a multi-day gap creates at most the latest occurrence
 - a template with an open instance stays blocked until that instance is completed; the next launch or
-  midnight then creates the next occurrence
+  the next 06:00 boundary then creates the next occurrence
 
 ## Completion as retirement
 

@@ -43,6 +43,7 @@ import type {
 import type { NotesEntry, NotesFile, NotesTree, NotesWriteResult } from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
+import type { ConfigExportResult, ConfigImportPickResult } from '../shared/config'
 import type {
   ModuleBackupEntry,
   ModuleBackupRestoreResult,
@@ -331,7 +332,19 @@ const bridge: DittoBridge = {
   wallpaper: {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperGet) as Promise<WallpaperState>,
     choose: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperChoose) as Promise<WallpaperState>,
-    clear: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperClear) as Promise<WallpaperState>
+    clear: () => ipcRenderer.invoke(IPC_CHANNELS.wallpaperClear) as Promise<WallpaperState>,
+    apply: (dataUrl, name) =>
+      ipcRenderer.invoke(IPC_CHANNELS.wallpaperApply, dataUrl, name) as Promise<WallpaperState>
+  },
+  config: {
+    exportFile: (defaultName, contents) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.configExport,
+        defaultName,
+        contents
+      ) as Promise<ConfigExportResult>,
+    importFile: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.configImportPick) as Promise<ConfigImportPickResult>
   },
   window: {
     minimize: () => ipcRenderer.send(IPC_CHANNELS.windowMinimize),

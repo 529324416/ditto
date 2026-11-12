@@ -28,8 +28,10 @@ edges, and lets you create, link and reposition Tasks in place.
 - FLOW is a transform canvas, not a native scroll surface
 - `.flow-canvas` is the viewport (`overflow: hidden`) and owns the infinite grid background;
   `.flow-world` is translated with `translate3d(viewport.x, viewport.y, 0)`
-- pointer-drag on empty canvas updates the viewport in both axes without scrollbars or clamping,
-  including negative offsets
+- **right-button drag** on empty canvas updates the viewport in both axes without scrollbars or
+  clamping, including negative offsets; a plain left click only clears the selection
+- a right-click without movement still opens the create menu; once the right button moved more than
+  3px the following `contextmenu` event is swallowed, so pan and create never fire together
 - the wheel is intentionally inert until zoom is designed; no zoom / minimap is implemented yet
 
 ## Viewport memory
@@ -46,8 +48,9 @@ edges, and lets you create, link and reposition Tasks in place.
 
 ## Right-click creation
 
-- right-click on empty canvas opens the create menu; the shared `TodoTaskModal` opens with Project
-  locked and `taskOnly`, so the new Task is equivalent to an EDIT-created Task
+- right-click on empty canvas opens the create menu when the button did not pan the view; the shared
+  `TodoTaskModal` opens with Project locked and `taskOnly`, so the new Task is equivalent to an
+  EDIT-created Task
 - its position is written to the right-click world point (snapped when `SNAP GRID` is on)
 
 ## Panel settings

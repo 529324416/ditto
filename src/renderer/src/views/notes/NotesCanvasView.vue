@@ -16,6 +16,7 @@ import { filesExtension, guessFilesMime, parseFilesRefPath } from '@shared/files
 import { mediaViewerKind } from '@shared/media'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
+import { UndoStack } from '@renderer/tools/undo'
 import {
   CANVAS_LIST_HEADER_HEIGHT,
   CANVAS_LIST_ROW_HEIGHT,
@@ -346,12 +347,13 @@ function toContainer(clientX: number, clientY: number): CanvasPoint {
 
 /* ----- persistence ------------------------------------------------------- */
 
-/** Document undo / redo. Bounded, not user-configurable. */
+/** Document undo / redo. Bounded by the shared undo tool, not configurable. */
 const HISTORY_LIMIT = 200
-const undoStack = ref<string[]>([])
-const redoStack = ref<string[]>([])
-const canUndo = computed(() => undoStack.value.length > 0)
-const canRedo = computed(() => redoStack.value.length > 0)
+const history = new UndoStack(HISTORY_LIMIT)
+const canUndo = history.canUndo
+const canRedo = history.canRedo
+const undoDepth = history.depth
+const redoDepth = history.redoDepth
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -381,8 +383,13 @@ function commit(): void {
   // Every document mutation is one history entry. View-only changes (pan, zoom,
   // collapse, stash state) never reach `commit`, so they stay out of history.
   if (text !== lastSerialized.value) {
-    undoStack.value = [...undoStack.value, lastSerialized.value].slice(-HISTORY_LIMIT)
-    redoStack.value = []
+    const before = lastSerialized.value
+    const after = text
+    history.record({
+      label: 'Canvas edit',
+      undo: () => applyHistorySnapshot(before),
+      redo: () => applyHistorySnapshot(after)
+    })
   }
   lastSerialized.value = text
   updateDraft(text)
@@ -416,27 +423,13 @@ function flushEditors(): void {
 function undo(): void {
   if (drag || linking.active) return
   flushEditors()
-  if (undoStack.value.length === 0) return
-  const previous = undoStack.value[undoStack.value.length - 1]
-  undoStack.value = undoStack.value.slice(0, -1)
-  redoStack.value = [
-    ...redoStack.value,
-    serializeCanvasDocument(board.value)
-  ].slice(-HISTORY_LIMIT)
-  applyHistorySnapshot(previous)
+  history.undo()
 }
 
 function redo(): void {
   if (drag || linking.active) return
   flushEditors()
-  if (redoStack.value.length === 0) return
-  const next = redoStack.value[redoStack.value.length - 1]
-  redoStack.value = redoStack.value.slice(0, -1)
-  undoStack.value = [
-    ...undoStack.value,
-    serializeCanvasDocument(board.value)
-  ].slice(-HISTORY_LIMIT)
-  applyHistorySnapshot(next)
+  history.redo()
 }
 
 let pendingFit = false
@@ -447,8 +440,7 @@ function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
   parseError.value = parsed.error
   lastSerialized.value = notesState.draft
   // A different document (canvas switch / cloud reload) starts a new history.
-  undoStack.value = []
-  redoStack.value = []
+  history.clear()
   const stored = readCanvasView(workspaceId.value, activePath.value)
   viewport.x = stored.viewport.x
   viewport.y = stored.viewport.y
@@ -2052,7 +2044,7 @@ function nodeBody(node: CanvasNode): string {
         type="button"
         class="notes-canvas__tool is-icon"
         :disabled="!canUndo"
-        :title="`Undo (Ctrl+Z)${canUndo ? ` — ${undoStack.length} step(s)` : ''}`"
+        :title="`Undo (Ctrl+Z)${canUndo ? ` — ${undoDepth} step(s)` : ''}`"
         @click="undo"
       >
         <Undo2 :size="13" :stroke-width="1.8" />
@@ -2061,7 +2053,7 @@ function nodeBody(node: CanvasNode): string {
         type="button"
         class="notes-canvas__tool is-icon"
         :disabled="!canRedo"
-        :title="`Redo (Ctrl+Shift+Z / Ctrl+Y)${canRedo ? ` — ${redoStack.length} step(s)` : ''}`"
+        :title="`Redo (Ctrl+Shift+Z / Ctrl+Y)${canRedo ? ` — ${redoDepth} step(s)` : ''}`"
         @click="redo"
       >
         <Redo2 :size="13" :stroke-width="1.8" />

@@ -182,7 +182,7 @@ const fontHint = computed(() => {
               <div class="notes-settings__row">
                 <span class="notes-settings__label">
                   <span>FONT</span>
-                  <small>Code blocks, inline code and SOURCE.</small>
+                  <small>Code blocks and inline code.</small>
                 </span>
                 <span class="notes-settings__font-control">
                   <NotesFontPicker

@@ -1,21 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { SETTINGS_SECTIONS, SETTINGS_TOOLS } from './sections'
+import { isSettingsSectionId, SETTINGS_SECTIONS, SETTINGS_TOOLS } from './sections'
 
 const route = useRoute()
 
 const activeId = computed(() => {
   const value = route.params.section
-  return value === 'data' || value === 'system' || value === 'appearance' ? value : 'appearance'
+  return isSettingsSectionId(value) ? value : 'appearance'
 })
 
-const groups = computed(() =>
-  SETTINGS_SECTIONS.map((section) => ({
-    label: section.group,
-    items: [section]
-  }))
-)
+const groups = computed(() => {
+  const result: { label: string; items: (typeof SETTINGS_SECTIONS)[number][] }[] = []
+  for (const section of SETTINGS_SECTIONS) {
+    const existing = result.find((group) => group.label === section.group)
+    if (existing) existing.items.push(section)
+    else result.push({ label: section.group, items: [section] })
+  }
+  return result
+})
 
 function isToolActive(path: string): boolean {
   return route.path === path || route.path.startsWith(`${path}/`)

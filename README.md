@@ -40,9 +40,9 @@ node node_modules/electron/install.js
 
 | 模块 | 状态 | 概要 |
 | --- | --- | --- |
-| **Tasks / TODO** | 已实现 | Project / Collection、tag 模板与筛选、任务依赖、里程碑、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；AI 今日建议独立写入 `todo-brief.json`。 |
+| **Tasks / TODO** | 已实现 | Project / Collection、tag 模板与筛选、Project 任务模板（默认组 / 优先级 / tags / 相对到期日）、任务依赖、里程碑、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；FLOW 右键拖拽平移；LOOP 每日 06:00 刷新；健康度纳入任务日期改动次数；AI 今日建议独立写入 `todo-brief.json`。 |
 | **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；Tiptap WYSIWYG + CodeMirror SOURCE；Visual Studio 经典代码配色、KaTeX、文件图标、主题化字体选择器与按角色 fallback / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer。另支持 Obsidian 兼容的 `.canvas` JSON 画布：富文本卡片（所见即所得编辑 + `/` 插入菜单，标题 / 列表 / 表格 / 代码 / 链接 / KaTeX / 图片 / 视频）、列表卡片（可增删的行 + 行级端口，可整块折叠或按行收纳子树）、四向端口连线、三次贝塞尔曲线、缩放（固定档位 25–250%，100% 精确回滚）与 minimap、SNAP 网格吸附、框选多选、卡片改尺寸、撤销 / 重做（200 步）、右键删除连线 / 收缩下游子树、独立的 Canvas 设置。 |
-| **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter，页脚可直接上传新文件；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
+| **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图（PNG / JPEG / WebP / GIF / AVIF / 视频首帧 / PDF）、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter，页脚可直接上传新文件；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
 | **Tools** | 已实现 | AI Console（`#/tools/ai`）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal）；WorkerHub（`#/workers`）管理后台 Worker。 |
 | **Workspace** | 已实现 | `LOCAL` / `GIT CLOUD` 两种模式；Folder cloud、模块导入导出、备份恢复、`.ditto` ZIP v2；Git cloud 云端覆盖 + 本地备份。 |
 
@@ -100,6 +100,7 @@ node node_modules/electron/install.js
 - `.ditto` 导出为 ZIP v2（`workspace.json` + `modules/` + `notes/` + `files/`）；模块导入支持 Merge / Replace，写入前会备份。
 - Folder cloud 使用增量目录快照；Git cloud 采用云端覆盖 + 本地备份，`files/lfs` 中 >5 MB 的对象走 Git LFS。
 - AI provider 配置、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
+- Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 壁纸 / Techwear 背景）、WorkerHub（Worker + AI Provider / API Key）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
 
 ## 测试与验证
 
@@ -119,9 +120,11 @@ node node_modules/electron/install.js
 | --- | --- |
 | `Ctrl + K` | 打开全局命令面板 |
 | `Ctrl + Shift + L` | 在支持双模式的皮肤中切换明暗 |
+| `Ctrl/Cmd + Z` | 撤销当前模块 / 视图的最近一次操作（焦点在输入框或编辑器内时交给编辑器自身） |
+| `Ctrl/Cmd + Shift + Z`（或 `Ctrl + Y`） | 重做当前模块 / 视图的最近一次撤销 |
 | `Esc` | 关闭命令面板 / 主题面板 / 当前 Modal |
 
-Notes 的 `.canvas` 画布内另有：`Ctrl/Cmd + Z` 撤销、`Ctrl/Cmd + Shift + Z`（或 `Ctrl + Y`）重做（200 步，焦点在卡片编辑器内时交给编辑器自身）、`/` 插入菜单、`Esc` 取消编辑 / 关闭菜单。
+Undo 是工具层的 `tools/undo.ts`：Notes 的 `.canvas` 画布使用 200 步快照栈；Tasks 的每个浏览模式（EDIT / KANBAN / CALENDAR / LOOP / FLOW / GANTT / STATS）各有一条独立序列，FLOW 的节点拖动不会在 EDIT 或 KANBAN 中被撤销。Notes 的 `.canvas` 内另有 `/` 插入菜单与 `Esc` 取消编辑 / 关闭菜单。
 
 ## 安全基线
 
@@ -143,7 +146,7 @@ Notes 的 `.canvas` 画布内另有：`Ctrl/Cmd + Z` 撤销、`Ctrl/Cmd + Shift 
 - [AGENTS.md](AGENTS.md)：开发入口、UI / 主题门禁与模块级验证规则。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构索引入口，只做分层路由与阅读指引，不含细节。
 - `docs/desktop/`：桌面载体层——窗口 / 托盘、主题系统、Workspace 数据层与导入导出、Folder / Git cloud、IPC 与安全边界、测试与 QA harness、分发。
-- `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接。
+- `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接、Undo。
 - `docs/modules/`：模块层——Tasks / Notes / Files 三个模块各自的文档。
 - `docs/workers/`：Worker 层——WorkerHub 与 TODO AI Helper。
 - [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)：五主题材质规则与 Surface 覆盖矩阵。

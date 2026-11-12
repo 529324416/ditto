@@ -1,5 +1,6 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
+import type { ConfigExportResult, ConfigImportPickResult } from './config'
 import type { DocumentTool } from './documents'
 import type { FilesBridge } from './files'
 import type { GitSyncBridge } from './git-sync'
@@ -111,6 +112,9 @@ export const IPC_CHANNELS = {
   wallpaperGet: 'ditto:wallpaper:get',
   wallpaperChoose: 'ditto:wallpaper:choose',
   wallpaperClear: 'ditto:wallpaper:clear',
+  wallpaperApply: 'ditto:wallpaper:apply',
+  configExport: 'ditto:config:export',
+  configImportPick: 'ditto:config:import-pick',
   windowMinimize: 'ditto:window:minimize',
   windowToggleMaximize: 'ditto:window:toggle-maximize',
   windowIsMaximized: 'ditto:window:is-maximized',
@@ -151,6 +155,12 @@ export interface DittoBridge {
     get(): Promise<WallpaperState>
     choose(): Promise<WallpaperState>
     clear(): Promise<WallpaperState>
+    /** Restores a wallpaper embedded in a configuration export. */
+    apply(dataUrl: string, name: string | null): Promise<WallpaperState>
+  }
+  config: {
+    exportFile(defaultName: string, contents: string): Promise<ConfigExportResult>
+    importFile(): Promise<ConfigImportPickResult>
   }
   window: {
     minimize(): void

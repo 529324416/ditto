@@ -2,6 +2,12 @@
 
 Editing is the widest Tasks surface: an inline property panel, a full settings modal, batch operations and a global search entry. All writes go through `useTodoView` and the store.
 
+## Project task template
+
+- `TodoProjectModal.vue` shows a `TASK TEMPLATE` panel beside the Project fields on wide windows; below 900px it stacks under a divider and the form scrolls normally
+- the template presets default TaskGroup, priority, tags and a relative due offset; title, notes, link, dependencies and all other fields stay task-specific
+- `TodoTaskModal` prefills those values for the selected Project, with caller intent (Calendar / KANBAN due date, a parent group) taking precedence; the full list and precedence rules are in [project task template](task-template.md)
+
 ## Compact property panel
 
 - the panel has no explicit Save button and keeps only title, priority, due date, tags and dependencies
@@ -71,7 +77,7 @@ Global search is schema-free; it never writes the document.
   - `status` (`all` / `open` / `done`), `priority` (`all` / `high` / `normal` / `low`) and `tags` / `tagMatch` (`any` / `all`) combine with AND
   - only Tasks are indexed; TaskGroups never appear as results
   - results carry the project, archived flag, flattened TaskGroup path and resolved tags, sorted open-first, non-archived-first, then priority, due date and title
-- filters are session state; search never writes `todos.json` and does not change schema 25
+- filters are session state; search never writes `todos.json` and does not change schema 26
 - the right pane is a read-only summary (status, priority, Project / group, dates, tags, notes, link, direct prerequisites). `FOCUS TASK` emits the task id; the page handler calls `focusTask(id)` and switches to EDIT
 - `focusTask` expands collapsed TaskGroups before selecting, switches the rail into the archived view for archived Projects, and calls `resetView()` only when the target would be hidden by the persisted EDIT filter. A DONE task under an OPEN filter (or an OPEN task under DONE) therefore lands on an ALL view; a compatible filter is preserved
 

@@ -4,7 +4,8 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 
 ## Containers
 
-- outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `archivedAt`, `lastActivityAt`, timestamps
+- outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `archivedAt`, `lastActivityAt`, timestamps
+- `taskTemplate` (schema 27) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
 - `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores `collections` in display order and each Project has an optional `collectionId`
 - a Collection is a classification, not a container: no tasks, no nesting, no completion state and no independent archive state
 - Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order
@@ -41,6 +42,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 - `dependsOn` is a bounded list of same-project prerequisite Task ids (schema 21); TaskGroups never carry it — rules in [dependencies](dependencies.md)
 - `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. It has no completion semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)
 - `markCalendar` is a Task-only boolean (schema 25, default `false`). It has no completion or dependency semantics; `TASK SETTINGS` toggles it, and the Calendar uses `dueDate ?? dueStartDate` to show a tinted cell with up to three marked titles. TaskGroups never carry it
+- `dateChangeCount` is a Task-only non-negative integer (schema 26, default `0`). `updateNode` increments it once whenever a patch actually changes `dueStartDate` or `dueDate` (both changing together still counts once); creation, reopen and completion do not touch it. Project health uses the Project average as the `dateChurn` dimension — see [health](health.md)
 - `flowX` / `flowY` are optional FLOW canvas coordinates (schema 23). `null` means the view auto-lays the node out from dependency depth; dragging a node writes both values without touching `updatedAt` or project activity. TaskGroups never carry positions
 - `fixed` is a Task-only FLOW lock (schema 24, default `false`). Fixed nodes can still be selected and edited, but `startNodeDrag` refuses to move them. The flag is only exposed in the FLOW inspector; it never changes completion, dependencies or Project health
 - dependency presentation: `TodoDependencySummary.vue` (property-panel entry), `TodoDependencyModal.vue` (manager), `TodoDependencyPicker.vue` (shared checklist in the manager and NEW TASK modal)

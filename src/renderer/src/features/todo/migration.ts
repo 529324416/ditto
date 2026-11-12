@@ -458,6 +458,41 @@ function migrateV24ToV25(data: unknown): unknown {
   }
 }
 
+// Schema 26 adds the per-Task date-change counter. Existing Tasks start at 0;
+// there is no history for changes made before the counter existed.
+function migrateV25ToV26(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, dateChangeCount: 0 }
+    )
+  }
+}
+
+// Schema 27 adds per-Project task creation templates. Existing Projects start
+// with the neutral template (no group, normal priority, no tags, no due preset).
+function migrateV26ToV27(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects)
+    ? source.projects.map((raw) =>
+        raw && typeof raw === 'object'
+          ? {
+              ...(raw as Record<string, unknown>),
+              taskTemplate: {
+                parentId: null,
+                priority: 'normal',
+                tagIds: [],
+                dueOffsetDays: null
+              }
+            }
+          : raw
+      )
+    : []
+  return { ...source, projects }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -485,7 +520,9 @@ registerModuleMigration({
     { from: 21, to: 22, migrate: migrateV21ToV22 },
     { from: 22, to: 23, migrate: migrateV22ToV23 },
     { from: 23, to: 24, migrate: migrateV23ToV24 },
-    { from: 24, to: 25, migrate: migrateV24ToV25 }
+    { from: 24, to: 25, migrate: migrateV24ToV25 },
+    { from: 25, to: 26, migrate: migrateV25ToV26 },
+    { from: 26, to: 27, migrate: migrateV26ToV27 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

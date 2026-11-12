@@ -23,7 +23,7 @@ import type { OpenDialogOptions, SaveDialogOptions } from 'electron'
 import trayIconPath from '../../build/tray.png?asset'
 import { APP_ID, APP_NAME } from '../shared/app'
 import { IPC_CHANNELS } from '../shared/ipc'
-import { isInlineSafeFilesMime, parseFilesProtocolId, parseFilesThumbnailProtocolId, FILES_THUMBNAIL_MAX_SIZE, type FilesThumbnailKind } from '../shared/files'
+import { isInlineSafeFilesMime, filesProtocolUrl, parseFilesProtocolId, parseFilesThumbnailProtocolId, FILES_THUMBNAIL_MAX_SIZE, type FilesFile, type FilesThumbnailKind } from '../shared/files'
 import { sanitizeExternalUrl } from '../shared/links'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import {
@@ -53,6 +53,7 @@ import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
 import { NotesStore } from './tools/notes-store'
 import { FilesStore } from './tools/files-store'
+import { FilesThumbnailer } from './tools/files-thumbnailer'
 import { GitSyncConfigStore } from './tools/git-sync/config-store'
 import { GitEngine } from './tools/git-sync/git-engine'
 import { GitSshKeyStore } from './tools/git-sync/key-store'
@@ -66,7 +67,8 @@ import type {
   GitSyncSyncInput
 } from '../shared/git-sync'
 import { isWorkerId, type WorkerId } from '../shared/workers'
-import { chooseWallpaper, clearWallpaper, getWallpaper } from './wallpaper'
+import { chooseWallpaper, clearWallpaper, getWallpaper, applyWallpaperData } from './wallpaper'
+import { exportConfigFile, importConfigFile } from './config-io'
 
 app.setName(APP_NAME)
 
@@ -240,7 +242,10 @@ function registerFilesProtocol(files: FilesStore): void {
         'Content-Type': blob.file.mime,
         'Content-Length': String(info.size),
         'Cache-Control': 'private, max-age=3600',
-        'Accept-Ranges': 'bytes'
+        'Accept-Ranges': 'bytes',
+        // The hidden thumbnail window reads pixels back into a canvas; the
+        // request is CORS-anonymous, so the media itself must opt into CORS.
+        'Access-Control-Allow-Origin': '*'
       })
       headers.set(
         'Content-Disposition',
@@ -320,14 +325,18 @@ function registerFilesProtocol(files: FilesStore): void {
 }
 
 /**
- * Generate a low-resolution preview for image / video / PDF files. Images use
- * nativeImage directly; videos and PDFs use the Windows/macOS shell thumbnail
- * provider. Failures are cached by the store so a scan does not retry forever.
+ * Generate a low-resolution preview for image / video / PDF files. Common
+ * raster images go through `nativeImage` first; WebP / animated / AVIF images
+ * and the first frame of a video are decoded by Chromium in a hidden window.
+ * PDFs keep using the Windows/macOS shell thumbnail provider. Failures are
+ * cached by the store so a scan does not retry forever.
  */
 async function createFilesThumbnail(
   sourcePath: string,
   targetPath: string,
-  kind: FilesThumbnailKind
+  kind: FilesThumbnailKind,
+  file: FilesFile,
+  thumbnailer: FilesThumbnailer
 ): Promise<boolean> {
   try {
     if (kind === 'image') {
@@ -344,6 +353,13 @@ async function createFilesThumbnail(
               })
             : direct
         await writeFile(targetPath, image.toPNG())
+        return true
+      }
+    }
+    if (kind === 'image' || kind === 'video') {
+      const preview = await thumbnailer.render(file.id, kind)
+      if (preview) {
+        await writeFile(targetPath, preview)
         return true
       }
     }
@@ -1126,6 +1142,13 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.wallpaperGet, () => getWallpaper())
   ipcMain.handle(IPC_CHANNELS.wallpaperChoose, () => chooseWallpaper())
   ipcMain.handle(IPC_CHANNELS.wallpaperClear, () => clearWallpaper())
+  ipcMain.handle(IPC_CHANNELS.wallpaperApply, (_event, dataUrl: unknown, name: unknown) =>
+    applyWallpaperData(dataUrl, name)
+  )
+  ipcMain.handle(IPC_CHANNELS.configExport, (_event, defaultName: unknown, contents: unknown) =>
+    exportConfigFile(defaultName, contents)
+  )
+  ipcMain.handle(IPC_CHANNELS.configImportPick, () => importConfigFile())
 
   ipcMain.handle(IPC_CHANNELS.iconsList, () => icons.list())
   ipcMain.handle(IPC_CHANNELS.iconsRead, (_event, id: string) => icons.read(id))
@@ -1395,6 +1418,9 @@ if (!singleInstance) {
       trashItem: (absolutePath) => shell.trashItem(absolutePath),
       onNotesChanged: () => workspace.touchCurrent()
     })
+    const filesThumbnailer = new FilesThumbnailer(FILES_THUMBNAIL_MAX_SIZE, (id) =>
+      filesProtocolUrl(id)
+    )
     const files = new FilesStore({
       getWorkspaceRoot: () => workspace.getCurrentRootPath(),
       pickFiles: async () => {
@@ -1428,7 +1454,8 @@ if (!singleInstance) {
           'files-thumbnails',
           workspace.getState().current?.id ?? 'default'
         ),
-      createThumbnail: createFilesThumbnail
+      createThumbnail: (sourcePath, targetPath, kind, file) =>
+        createFilesThumbnail(sourcePath, targetPath, kind, file, filesThumbnailer)
     })
     const ai = new AiService(userDataPath)
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)

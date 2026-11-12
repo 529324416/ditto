@@ -5,10 +5,10 @@ The Tasks state is one Workspace-scoped document plus a separate Worker output. 
 ## The document
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace (see [workspace data](../../desktop/workspace.md))
-- schema version 25: `{ projects, collections, items, filter, tagTemplates, lastTagTemplateId, trash, loops }`
-- items carry `projectId`; Tasks carry `tagIds`, `link`, `dueStartDate`, `createdDate`, `completedDate` and `loopTemplateId`; Projects carry `collectionId`, `lastActivityAt`, `tagTemplateId` and `tagSingle`; `trash` carries soft-deleted subtree snapshots; `loops` carries recurring-task templates (`enabled`, `completedCount`)
+- schema version 27: `{ projects, collections, items, filter, tagTemplates, lastTagTemplateId, trash, loops }`
+- items carry `projectId`; Tasks carry `tagIds`, `link`, `dueStartDate`, `createdDate`, `completedDate`, `dateChangeCount` and `loopTemplateId`; Projects carry `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle` and `taskTemplate`; `trash` carries soft-deleted subtree snapshots; `loops` carries recurring-task templates (`enabled`, `completedCount`)
 - completed Tasks with a `loopTemplateId` are retired, never kept as DONE rows
-- the schema 21–25 Task fields (`dependsOn`, `isMilestone`, `flowX` / `flowY`, `fixed`, `markCalendar`) are described in [data model](data-model.md)
+- the schema 21–26 Task fields (`dependsOn`, `isMilestone`, `flowX` / `flowY`, `fixed`, `markCalendar`, `dateChangeCount`) are described in [data model](data-model.md)
 - writes serialize the whole document to plain JSON before crossing IPC: nested Vue reactive proxies (such as `tagIds`) are not structured-cloneable, and an unnormalized payload makes the debounced save fail silently in the status bar
 - mutations trigger a short debounced write; the UI stays optimistic
 - filter mutations use the same debounced persist path as task changes, so closing the app preserves the current TODO view
@@ -17,7 +17,7 @@ The Tasks state is one Workspace-scoped document plus a separate Worker output. 
 
 ## Today brief (separate document)
 
-- separate document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not part of `todos.json` and does not change schema 25
+- separate document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not part of `todos.json` and does not change schema 27
 - a regenerable Worker output, intentionally outside the TODO migration chain: its own sanitizer validates timestamps, arrays, task refs, due dates and lengths, and a corrupt or schema-1 document falls back to empty output without ever affecting `todos.json`
 - refresh settings and provider binding live in the app-level Worker config, not here
 - Workspace export/import includes `todo-brief.json` because it lives under `modules/`; module import of `todos` does not touch it, and the next Worker fingerprint check regenerates a now-stale brief
@@ -27,6 +27,8 @@ The Tasks state is one Workspace-scoped document plus a separate Worker output. 
 
 Per-version summary, newest first:
 
+- v26 data receives the neutral `taskTemplate` on every Project
+- v25 data receives `dateChangeCount: 0` on every Task
 - v19 data receives `completedCount: 0` on every template and retires completed Tasks carrying a `loopTemplateId` into that counter
 - v16 data receives `collections: []` and `collectionId: null` on every Project
 - v15 data receives `filter.tags: []` / `filter.tagMatch: 'any'`
@@ -41,7 +43,7 @@ Per-version summary, newest first:
 Chain:
 
 - v1 → v2 adds collection; v2 → v3 adds node type / parentId; v3 → v4 adds Projects; v4 → v5 adds Task date fields; v5 → v6 adds the document filter; v6 → v7 adds Project activity timestamps; v7 → v8 adds the optional Task expected start date; v8 → v9 drops collection; v9 → v10 removes the automatic default project; v10 → v11 adds tag templates; v11 → v12 adds Task tag ids; v12 → v13 adds the template reference default and per-project tag mode; v13 → v14 adds the empty task recycle bin; v14 → v15 adds the optional Task link; v15 → v16 adds the persisted tag filter (`tags: []`, `tagMatch: any`); v16 → v17 adds Project collections (`collections: []`, `collectionId: null`); v17 → v18 adds recurring templates (`loops: []`) and `loopTemplateId: null` on every Task; v18 → v19 adds `enabled: true` to every template; v19 → v20 adds `completedCount: 0` to every template and retires completed generated Tasks into that counter
-- v20 → v25 adds the dependency, milestone, FLOW position, `fixed` and Calendar-mark fields; each step is recorded under [dependencies](dependencies.md#schema-additions)
+- v20 → v27 adds the dependency, milestone, FLOW position, `fixed`, Calendar-mark, date-change counter and Project template fields; each step is recorded under [dependencies](dependencies.md#schema-additions), and v25 → v26 adds `dateChangeCount: 0` to every Task; v26 → v27 adds the neutral `taskTemplate` (no group, normal priority, no tags, no due offset) to every Project
 
 ## Sanitize on load
 

@@ -86,6 +86,8 @@ the [data model](data-model.md).
   that have no saved position
 - v23 → v24 adds `fixed: false` to every existing Task; no user-visible migration
 - v24 → v25 adds `markCalendar: false` to every existing Task; TaskGroups are left untouched
+- v25 → v26 adds `dateChangeCount: 0` to every existing Task; TaskGroups are left untouched
+- v26 → v27 adds `taskTemplate` to every Project; existing Tasks are not changed
 
 ## Read-only consumers
 

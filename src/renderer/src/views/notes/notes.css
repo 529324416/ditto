@@ -1551,8 +1551,13 @@ body.notes-resizing {
   height: 100%;
   background: transparent;
   color: var(--text-soft);
-  font-family: var(--notes-code-font);
+  font-family: var(--notes-editor-font);
   font-size: calc(var(--notes-editor-size) * 0.92);
+}
+
+.notes-source .cm-codeblock-line,
+.notes-source .cm-inline-code {
+  font-family: var(--notes-code-font);
 }
 
 .notes-source .cm-scroller {

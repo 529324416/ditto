@@ -10,6 +10,19 @@ import {
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_NEXT_SCAN_DAYS = 800
 
+/**
+ * LOOP's day boundary is 06:00 local time, not midnight: a daily template
+ * generates its Task in the morning instead of while the user is asleep. A
+ * check before 06:00 still belongs to the previous logical day.
+ */
+export const TODO_LOOP_DAY_START_HOUR = 6
+
+export function todoLoopToday(now = new Date()): string {
+  const shifted = new Date(now.getTime())
+  shifted.setHours(shifted.getHours() - TODO_LOOP_DAY_START_HOUR)
+  return localDateISO(shifted)
+}
+
 function dateParts(date: string): { year: number; month: number; day: number } {
   const [year, month, day] = date.split('-').map(Number)
   return { year, month, day }

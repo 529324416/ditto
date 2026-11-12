@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Archive, Folder, Plus, RotateCcw, Tags, Trash2, X } from '@lucide/vue'
-import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
+import type {
+  NewProjectInput,
+  TodoPriority,
+  TodoProject,
+  TodoTaskTemplate
+} from '@renderer/features/todo/model'
+import { buildTodoGroupOptions } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoCollectionModal from './TodoCollectionModal.vue'
 import TodoSelect from './TodoSelect.vue'
+import TodoTagPicker from './TodoTagPicker.vue'
 import TodoTagTemplateModal from './TodoTagTemplateModal.vue'
 
 const props = defineProps<{
@@ -37,6 +44,10 @@ const error = ref<string | null>(null)
 const confirmingDelete = ref(false)
 const tagManagerOpen = ref(false)
 const titleInput = ref<HTMLInputElement | null>(null)
+const templateGroupId = ref('')
+const templatePriority = ref<TodoPriority>('normal')
+const templateTagIds = ref<string[]>([])
+const templateDueOffset = ref('')
 
 const isEditing = computed(() => Boolean(props.project))
 const isArchived = computed(() => Boolean(props.project?.archivedAt))
@@ -57,6 +68,20 @@ const selectedTemplate = computed(() =>
 const templateDefaultLabel = computed(() =>
   selectedTemplate.value ? (selectedTemplate.value.singleTag ? 'SINGLE' : 'MULTIPLE') : '—'
 )
+const templateTagOptions = computed(() => selectedTemplate.value?.items ?? [])
+const templateName = computed(() => selectedTemplate.value?.name ?? '')
+const projectGroupOptions = computed(() => {
+  const project = props.project
+  if (!project) return []
+  return buildTodoGroupOptions(store.state.items, project.id).map((option) => ({
+    value: option.id,
+    label: option.path
+  }))
+})
+const templateGroupOptions = computed(() => [
+  { value: '', label: 'NO GROUP' },
+  ...projectGroupOptions.value
+])
 
 function reset(): void {
   title.value = props.project?.title ?? ''
@@ -75,6 +100,23 @@ function reset(): void {
   tagSingle.value = props.project
     ? props.project.tagSingle
     : Boolean(selectedTemplate.value?.singleTag)
+  const template = props.project?.taskTemplate
+  const allowedTagIds = new Set(templateTagOptions.value.map((tag) => tag.id))
+  templateTagIds.value = template
+    ? template.tagIds
+        .filter((id) => allowedTagIds.has(id))
+        .slice(0, tagSingle.value ? 1 : undefined)
+    : []
+  templatePriority.value = template?.priority ?? 'normal'
+  templateGroupId.value =
+    template?.parentId &&
+    projectGroupOptions.value.some((option) => option.value === template.parentId)
+      ? template.parentId
+      : ''
+  templateDueOffset.value =
+    template?.dueOffsetDays === null || template?.dueOffsetDays === undefined
+      ? ''
+      : String(template.dueOffsetDays)
   error.value = null
   confirmingDelete.value = false
   tagManagerOpen.value = false
@@ -93,9 +135,32 @@ watch(
 )
 
 watch(tagTemplateId, (id) => {
-  if (isEditing.value) return
-  tagSingle.value = Boolean(store.tagTemplateById.value.get(id)?.singleTag)
+  if (!isEditing.value) {
+    tagSingle.value = Boolean(store.tagTemplateById.value.get(id)?.singleTag)
+  }
+  const allowedTagIds = new Set(
+    (store.tagTemplateById.value.get(id)?.items ?? []).map((tag) => tag.id)
+  )
+  templateTagIds.value = templateTagIds.value
+    .filter((tagId) => allowedTagIds.has(tagId))
+    .slice(0, tagSingle.value ? 1 : undefined)
 })
+
+watch(tagSingle, (single) => {
+  if (single) templateTagIds.value = templateTagIds.value.slice(0, 1)
+})
+
+watch(
+  () => projectGroupOptions.value.map((option) => option.value).join('|'),
+  () => {
+    if (
+      templateGroupId.value &&
+      !projectGroupOptions.value.some((option) => option.value === templateGroupId.value)
+    ) {
+      templateGroupId.value = ''
+    }
+  }
+)
 
 function createCollectionInline(): void {
   const collection = store.createCollection(newCollectionTitle.value)
@@ -124,12 +189,41 @@ function submit(): void {
     titleInput.value?.focus()
     return
   }
+
+  const offsetText = String(templateDueOffset.value ?? '').trim()
+  let dueOffsetDays: number | null = null
+  if (offsetText) {
+    const parsed = Number(offsetText)
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 365) {
+      error.value = 'DUE IN must be a whole number between 0 and 365.'
+      return
+    }
+    dueOffsetDays = parsed
+  }
+
+  const allowedTagIds = new Set(templateTagOptions.value.map((tag) => tag.id))
+  const tagIds = templateTagIds.value
+    .filter((id) => allowedTagIds.has(id))
+    .slice(0, tagSingle.value ? 1 : undefined)
+
+  const taskTemplate: TodoTaskTemplate = {
+    parentId:
+      templateGroupId.value &&
+      projectGroupOptions.value.some((option) => option.value === templateGroupId.value)
+        ? templateGroupId.value
+        : null,
+    priority: templatePriority.value,
+    tagIds,
+    dueOffsetDays
+  }
+
   emit('save', {
     title: trimmedTitle,
     description: description.value.trim(),
     collectionId: collectionId.value || null,
     tagTemplateId: tagTemplateId.value || null,
-    tagSingle: tagSingle.value
+    tagSingle: tagSingle.value,
+    taskTemplate
   })
 }
 
@@ -234,10 +328,12 @@ onBeforeUnmount(() => {
         </header>
 
         <form class="todo-project-modal__form" @submit.prevent="submit">
-          <div v-if="isArchived" class="todo-project-modal__notice">
-            <span>ARCHIVED</span>
-            <p>This project is archived. Its tasks are read-only until it is restored.</p>
-          </div>
+          <div class="todo-project-modal__columns">
+            <div class="todo-project-modal__column">
+              <div v-if="isArchived" class="todo-project-modal__notice">
+                <span>ARCHIVED</span>
+                <p>This project is archived. Its tasks are read-only until it is restored.</p>
+              </div>
 
           <label class="todo-project-modal__field">
             <span>PROJECT NAME <em>REQUIRED</em></span>
@@ -355,6 +451,66 @@ onBeforeUnmount(() => {
           </label>
 
           <p v-if="error" class="todo-project-modal__error">{{ error }}</p>
+            </div>
+
+            <aside class="todo-project-modal__template">
+              <header class="todo-project-modal__template-head">
+                <span>TASK TEMPLATE</span>
+                <em>APPLIED ON CREATE</em>
+              </header>
+              <p class="todo-project-modal__field-hint">
+                Common defaults for new tasks in this Project. Leave a field neutral to keep the
+                normal default; title, notes, link and dependencies are never preset.
+              </p>
+
+              <div class="todo-project-modal__template-fields">
+                <div class="todo-project-modal__field">
+                  <span>DEFAULT TASK GROUP <em>OPTIONAL</em></span>
+                  <TodoSelect
+                    v-model="templateGroupId"
+                    :options="templateGroupOptions"
+                    :variant="variant"
+                    label="Default task group"
+                  />
+                </div>
+
+                <label class="todo-project-modal__field">
+                  <span>PRIORITY</span>
+                  <select v-model="templatePriority">
+                    <option value="low">LOW</option>
+                    <option value="normal">NORMAL</option>
+                    <option value="high">HIGH</option>
+                  </select>
+                </label>
+
+                <div class="todo-project-modal__field">
+                  <span>TAGS <em>{{ templateName || 'NO TEMPLATE' }}</em></span>
+                  <TodoTagPicker
+                    v-model="templateTagIds"
+                    :options="templateTagOptions"
+                    :single="tagSingle"
+                    :variant="variant"
+                  />
+                  <p v-if="!templateTagOptions.length" class="todo-project-modal__field-hint">
+                    Assign a tag template to this Project to preset tags.
+                  </p>
+                </div>
+
+                <label class="todo-project-modal__field">
+                  <span>DUE IN <em>DAYS AFTER CREATION · OPTIONAL</em></span>
+                  <input
+                    v-model="templateDueOffset"
+                    type="number"
+                    min="0"
+                    max="365"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="NO DUE PRESET"
+                  />
+                </label>
+              </div>
+            </aside>
+          </div>
 
           <div v-if="confirmingDelete" class="todo-project-modal__danger">
             <span>This removes the project and every task inside it. This cannot be undone.</span>
@@ -445,7 +601,7 @@ onBeforeUnmount(() => {
 }
 
 .todo-project-modal {
-  width: min(540px, 100%);
+  width: min(920px, 100%);
   max-height: calc(100vh - 48px);
   overflow: auto;
   border: 1px solid var(--line-strong);
@@ -518,6 +674,90 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 14px;
   padding: 18px 22px 20px;
+}
+
+.todo-project-modal__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 22px;
+  align-items: start;
+}
+
+.todo-project-modal__column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.todo-project-modal__template {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: stretch;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg);
+}
+
+.todo-project-modal__template-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.todo-project-modal__template-head span {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.todo-project-modal__template-head em {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.todo-project-modal__template-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.todo-project-modal__field select {
+  width: 100%;
+  height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.todo-project-modal__field select:focus {
+  border-color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .todo-project-modal__columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .todo-project-modal__template {
+    padding: 14px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+  }
 }
 
 .todo-project-modal__notice {

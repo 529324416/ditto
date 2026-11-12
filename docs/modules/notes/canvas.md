@@ -144,11 +144,11 @@ Markdown-only assumptions that remain are documented under
   card header switches to `SOURCE` for the raw-Markdown textarea. `Esc` cancels,
   Ctrl/Cmd+Enter or blur commits.
 - Card typography follows the Notes settings through `--notes-editor-font` /
-  `--notes-code-font`: card bodies, rich headings and list rows use the body
-  font, code blocks / inline code and the card's Markdown `textarea` use the code
-  font, and glyphs missing from the chosen family fall back to the shared
-  fallback chain and then the theme stack. Canvas chrome (card type label,
-  `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face.
+  `--notes-code-font`: card bodies, rich headings, list rows and the raw-Markdown
+  `textarea` use the body font, code blocks / inline code use the code font, and
+  glyphs missing from the chosen family fall back to the shared fallback chain
+  and then the theme stack. Canvas chrome (card type label, `EMPTY` placeholder,
+  toolbar, stubs) keeps the theme mono face.
 - **Images and videos use the same `files/ref` nodes as Notes** (`FileImage` /
   `FileVideo`), resolved through the `ditto-file://` protocol, so no separate
   media pipeline exists. Clicking an image or video opens the tool-layer Media
@@ -310,8 +310,9 @@ The row fold button is a second, stronger kind of folding. It is deliberately
 ## History
 
 Undo / redo is document-level and snapshot based: every mutation that reaches
-`commit()` pushes the previous serialized `.canvas` text, so reverting restores
-the whole board rather than replaying inverse commands.
+`commit()` records one command on the shared [undo tool](../../tools/undo.md)
+stack. The command carries the previous and next serialized `.canvas` text, so
+reverting restores the whole board rather than replaying inverse commands.
 
 - Bounded to **200 actions** (fixed, not configurable). A new edit clears the
   redo stack; the oldest entry falls off when the limit is reached.
@@ -382,7 +383,6 @@ change.
 - Code blocks inside a card render without the editor's syntax palette.
 - Collapse, pan, zoom, snap and minimap visibility are machine-local; they do not
   travel with the file.
-- No undo history for canvas edits beyond the file-level save / conflict flow.
 
 ## Tests
 

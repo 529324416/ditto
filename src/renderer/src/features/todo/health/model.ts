@@ -10,7 +10,8 @@ export const TODO_HEALTH_DOCUMENT_KEY = 'todo-health'
 // Schema 2 adds the bounded per-Project overall-score history used by the 7-day
 // trend indicator. Schema 1 documents load with an empty history.
 export const TODO_HEALTH_SCHEMA_VERSION = 2
-export const TODO_HEALTH_FORMULA_VERSION = 2
+// Formula 3 adds the date-churn dimension (post-creation due-date edits).
+export const TODO_HEALTH_FORMULA_VERSION = 3
 /** Kept well beyond the 14-day trend window; bounded for document size. */
 export const TODO_COMPLETION_RETENTION_DAYS = 400
 /** One week of daily overall scores, today included. */
@@ -25,6 +26,7 @@ export type HealthDimensionId =
   | 'dueWeek'
   | 'scheduling'
   | 'completionTrend'
+  | 'dateChurn'
 
 export const HEALTH_DIMENSION_LABELS: Record<HealthDimensionId, string> = {
   activity: 'ACTIVITY',
@@ -32,7 +34,8 @@ export const HEALTH_DIMENSION_LABELS: Record<HealthDimensionId, string> = {
   overdue: 'OVERDUE',
   dueWeek: 'DUE THIS WEEK',
   scheduling: 'SCHEDULING',
-  completionTrend: 'COMPLETION TREND'
+  completionTrend: 'COMPLETION TREND',
+  dateChurn: 'DATE CHANGES'
 }
 
 export interface HealthWeights {
@@ -42,15 +45,17 @@ export interface HealthWeights {
   dueWeek: number
   scheduling: number
   completionTrend: number
+  dateChurn: number
 }
 
 export const DEFAULT_HEALTH_WEIGHTS: HealthWeights = {
-  activity: 0.22,
-  staleOpen: 0.18,
-  overdue: 0.23,
-  dueWeek: 0.14,
-  scheduling: 0.1,
-  completionTrend: 0.13
+  activity: 0.2,
+  staleOpen: 0.16,
+  overdue: 0.22,
+  dueWeek: 0.12,
+  scheduling: 0.09,
+  completionTrend: 0.11,
+  dateChurn: 0.1
 }
 
 export interface TodoCompletionDay {
@@ -169,7 +174,8 @@ export function sanitizeHealthWeights(value: unknown): HealthWeights {
     overdue: read('overdue'),
     dueWeek: read('dueWeek'),
     scheduling: read('scheduling'),
-    completionTrend: read('completionTrend')
+    completionTrend: read('completionTrend'),
+    dateChurn: read('dateChurn')
   }
 }
 
@@ -180,7 +186,8 @@ export function healthWeightTotal(weights: HealthWeights): number {
     weights.overdue +
     weights.dueWeek +
     weights.scheduling +
-    weights.completionTrend
+    weights.completionTrend +
+    weights.dateChurn
   )
 }
 
@@ -488,6 +495,15 @@ export function calculateProjectHealth(
   const scheduledOpen = openTasks.filter((task) => task.dueDate !== null).length
   const schedulingRatio = openTasks.length ? scheduledOpen / openTasks.length : 1
 
+  // Date churn is the average number of post-creation due-date edits per Task.
+  // 0 edits = 1, and 3+ edits per Task on average floors the dimension at 0.
+  const dateChangeTotal = tasks.reduce(
+    (sum, task) => sum + Math.max(0, task.dateChangeCount ?? 0),
+    0
+  )
+  const averageDateChanges = tasks.length ? dateChangeTotal / tasks.length : 0
+  const dateChurnRatio = clamp01(1 - averageDateChanges / 3)
+
   const recentFrom = addHealthDays(normalizedToday, -6)
   const previousTo = addHealthDays(normalizedToday, -7)
   const previousFrom = addHealthDays(normalizedToday, -13)
@@ -560,6 +576,18 @@ export function calculateProjectHealth(
       weight: normalizedWeights.completionTrend,
       available: trendRatio !== null,
       raw: { recent: recentCompletions, previous: previousCompletions }
+    },
+    {
+      id: 'dateChurn',
+      label: HEALTH_DIMENSION_LABELS.dateChurn,
+      score: score(dateChurnRatio),
+      weight: normalizedWeights.dateChurn,
+      available: true,
+      raw: {
+        changes: dateChangeTotal,
+        tasks: tasks.length,
+        average: Math.round(averageDateChanges * 100) / 100
+      }
     }
   ]
 
@@ -619,10 +647,11 @@ export function sanitizeTodoHealthDocument(value: unknown): TodoHealthDocument {
     source.weights && typeof source.weights === 'object'
       ? (source.weights as Record<string, unknown>)
       : null
-  // v1 health documents predate the scheduling dimension and used a different
-  // five-weight default. Their weights must not be silently extended with a
-  // sixth key while keeping the old five, so reset them to the current defaults.
+  // v1 health documents predate the scheduling dimension and v2 predates date
+  // churn; both used a different default weight set. Their weights must not be
+  // silently extended with a new key while keeping the old ones, so reset them.
   const hasSchedulingWeight = typeof rawWeights?.scheduling === 'number'
+  const hasDateChurnWeight = typeof rawWeights?.dateChurn === 'number'
   const lastCalculatedOn = isDateOnly(source.lastCalculatedOn)
     ? source.lastCalculatedOn
     : null
@@ -630,7 +659,7 @@ export function sanitizeTodoHealthDocument(value: unknown): TodoHealthDocument {
     seeded: source.seeded === true,
     completionDays: sanitizeCompletionDays(source.completionDays),
     healthDays: sanitizeHealthDays(source.healthDays),
-    weights: hasSchedulingWeight
+    weights: hasSchedulingWeight && hasDateChurnWeight
       ? sanitizeHealthWeights(rawWeights)
       : { ...DEFAULT_HEALTH_WEIGHTS },
     lastCalculatedOn

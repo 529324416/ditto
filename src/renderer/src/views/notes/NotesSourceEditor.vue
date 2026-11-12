@@ -2,7 +2,14 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { EditorView, basicSetup } from 'codemirror'
 import { markdown } from '@codemirror/lang-markdown'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language'
+import type { EditorState, Range } from '@codemirror/state'
+import {
+  Decoration,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate
+} from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 
 const props = defineProps<{ modelValue: string }>()
@@ -11,6 +18,56 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const root = ref<HTMLDivElement | null>(null)
 let view: EditorView | null = null
 let lastValue = props.modelValue
+
+/**
+ * SOURCE is the same Markdown document, so prose keeps the body font. Only
+ * fenced / indented code blocks and inline code switch to the code font; a line
+ * decoration is enough because CodeMirror has no nested inline styling need.
+ */
+const sourceCodeLine = Decoration.line({ class: 'cm-codeblock-line' })
+const sourceInlineCode = Decoration.mark({ class: 'cm-inline-code' })
+
+function buildSourceCodeDecorations(state: EditorState, ranges: readonly { from: number; to: number }[]): DecorationSet {
+  const decorations: Range<Decoration>[] = []
+  const seenLines = new Set<number>()
+  const tree = syntaxTree(state)
+  for (const viewport of ranges) {
+    tree.iterate({
+      from: viewport.from,
+      to: viewport.to,
+      enter: (node) => {
+        if (node.name === 'InlineCode') {
+          decorations.push(sourceInlineCode.range(node.from, node.to))
+          return
+        }
+        if (node.name !== 'FencedCode' && node.name !== 'CodeBlock') return
+        const start = state.doc.lineAt(Math.max(node.from, viewport.from))
+        const end = state.doc.lineAt(Math.min(node.to, viewport.to))
+        for (let number = start.number; number <= end.number; number += 1) {
+          const position = state.doc.line(number).from
+          if (seenLines.has(position)) continue
+          seenLines.add(position)
+          decorations.push(sourceCodeLine.range(position))
+        }
+      }
+    })
+  }
+  return Decoration.set(decorations, true)
+}
+
+const sourceCodeFont = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+    constructor(editor: EditorView) {
+      this.decorations = buildSourceCodeDecorations(editor.state, editor.visibleRanges)
+    }
+    update(update: ViewUpdate) {
+      if (!update.docChanged && !update.viewportChanged) return
+      this.decorations = buildSourceCodeDecorations(update.state, update.view.visibleRanges)
+    }
+  },
+  { decorations: (plugin) => plugin.decorations }
+)
 
 /**
  * Keep source-mode syntax colours inside the active theme's token palette.
@@ -48,6 +105,7 @@ onMounted(() => {
       basicSetup,
       markdown(),
       syntaxHighlighting(notesHighlight),
+      sourceCodeFont,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return
