@@ -65,20 +65,20 @@
   color: var(--hg-ink);
 }
 
-:root[data-theme='hangar'] .ui-segmented {
+:root[data-theme='hangar'] .ui-segmented:not([data-variant='separated']) {
   border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
   box-shadow: var(--hg-shadow-control);
 }
 
-:root[data-theme='hangar'] .ui-segmented > button {
+:root[data-theme='hangar'] .ui-segmented:not([data-variant='separated']) > button {
   border-right-color: var(--hg-hair);
   background: transparent;
   color: var(--hg-ink);
 }
 
-:root[data-theme='hangar'] .ui-segmented > button.is-active {
+:root[data-theme='hangar'] .ui-segmented:not([data-variant='separated']) > button.is-active {
   background: var(--hg-accent-soft-strong);
   color: var(--hg-accent-ink);
 }

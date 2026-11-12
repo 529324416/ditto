@@ -65,19 +65,19 @@
   color: var(--text);
 }
 
-:root[data-theme='techwear'] .ui-segmented {
+:root[data-theme='techwear'] .ui-segmented:not([data-variant='separated']) {
   border: 1px solid var(--tw-hair);
   border-radius: 2px;
   background: var(--tw-glass-soft);
 }
 
-:root[data-theme='techwear'] .ui-segmented > button {
+:root[data-theme='techwear'] .ui-segmented:not([data-variant='separated']) > button {
   border-right: 1px solid var(--tw-hair);
   background: transparent;
   color: var(--text-faint);
 }
 
-:root[data-theme='techwear'] .ui-segmented > button.is-active {
+:root[data-theme='techwear'] .ui-segmented:not([data-variant='separated']) > button.is-active {
   background: rgb(255 255 255 / 10%);
   color: var(--text);
 }

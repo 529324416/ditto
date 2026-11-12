@@ -238,6 +238,51 @@
   color: var(--accent);
 }
 
+.ui-segmented[data-variant='separated'] {
+  gap: 4px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.ui-segmented[data-variant='separated'] > button {
+  width: 51px;
+  height: 27px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition:
+    color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
+}
+
+.ui-segmented[data-variant='separated'] > button:last-child {
+  border-right: 1px solid var(--line);
+}
+
+.ui-segmented[data-variant='separated'] > button:hover {
+  border-color: var(--accent);
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.ui-segmented[data-variant='separated'] > button.is-active {
+  border-color: var(--accent-fill);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ui-segmented[data-variant='separated'] > button:focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 1px;
+}
+
 .ui-nav-row {
   display: flex;
   gap: 7px;

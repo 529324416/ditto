@@ -2083,46 +2083,6 @@ section.notes-modal--settings {
   outline-offset: 1px;
 }
 
-.notes-side-select {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-  align-items: center;
-}
-
-.notes-side-select button {
-  width: 51px;
-  height: 27px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-  transition:
-    color 120ms var(--ease-out),
-    border-color 120ms var(--ease-out),
-    background-color 120ms var(--ease-out);
-}
-
-.notes-side-select button:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.notes-side-select button.is-active {
-  border-color: var(--accent-fill);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.notes-side-select button:focus-visible {
-  outline: 1px solid var(--accent-focus);
-  outline-offset: 1px;
-}
-
 .notes-settings__scope {
   margin: 14px 0 0;
   color: var(--text-faint);

@@ -58,7 +58,9 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   selects use `UiSelect` with `size="sm"` and `tone="sunken"`. The link popover
   and the in-place math editors use `UiInput` (`size="sm"`, `tone="sunken"`,
   `mono`, no focus ring); the math editors create their DOM outside Vue, so they
-  add the same `ui-input` class and data attributes manually.
+  add the same `ui-input` class and data attributes manually. The Notes
+  OUTLINE SIDE / OFF-ON controls use the `UiSegmented` `separated` variant
+  (51×27, 4px gap, individual borders).
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the

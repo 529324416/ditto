@@ -25,6 +25,7 @@ import {
 } from '@renderer/features/notes/store'
 import NotesFontPicker from './NotesFontPicker.vue'
 import NotesModal from './NotesModal.vue'
+import UiSegmented from '@renderer/ui/UiSegmented.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -228,7 +229,11 @@ const fontHint = computed(() => {
                 <span>OUTLINE SIDE</span>
                 <small>Floating heading panel position.</small>
               </span>
-              <div class="notes-side-select" role="group" aria-label="Outline panel side">
+              <UiSegmented
+                variant="separated"
+                role="group"
+                aria-label="Outline panel side"
+              >
                 <button
                   v-for="side in OUTLINE_SIDES"
                   :key="side"
@@ -239,7 +244,7 @@ const fontHint = computed(() => {
                 >
                   {{ side.toUpperCase() }}
                 </button>
-              </div>
+              </UiSegmented>
             </div>
 
             <div class="notes-settings__row">
@@ -274,7 +279,11 @@ const fontHint = computed(() => {
                 <span>FORMATTING TOOLBAR</span>
                 <small>Show the formatting controls above the editor.</small>
               </span>
-              <div class="notes-side-select" role="group" aria-label="Formatting toolbar">
+              <UiSegmented
+                variant="separated"
+                role="group"
+                aria-label="Formatting toolbar"
+              >
                 <button
                   type="button"
                   :class="{ 'is-active': !showToolbar }"
@@ -291,7 +300,7 @@ const fontHint = computed(() => {
                 >
                   ON
                 </button>
-              </div>
+              </UiSegmented>
             </div>
 
             <div class="notes-settings__row">
@@ -299,7 +308,11 @@ const fontHint = computed(() => {
                 <span>SLASH MENU</span>
                 <small>Type / to insert a block; filter with English ids.</small>
               </span>
-              <div class="notes-side-select" role="group" aria-label="Slash insert menu">
+              <UiSegmented
+                variant="separated"
+                role="group"
+                aria-label="Slash insert menu"
+              >
                 <button
                   type="button"
                   :class="{ 'is-active': !slashMenu }"
@@ -316,7 +329,7 @@ const fontHint = computed(() => {
                 >
                   ON
                 </button>
-              </div>
+              </UiSegmented>
             </div>
           </div>
 

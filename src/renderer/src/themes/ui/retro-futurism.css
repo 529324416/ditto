@@ -63,19 +63,19 @@
   font-family: var(--font-mono);
 }
 
-:root[data-theme='retro-futurism'] .ui-segmented {
+:root[data-theme='retro-futurism'] .ui-segmented:not([data-variant='separated']) {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: var(--rtf-paper-hi);
 }
 
-:root[data-theme='retro-futurism'] .ui-segmented > button {
+:root[data-theme='retro-futurism'] .ui-segmented:not([data-variant='separated']) > button {
   border-right: 1px solid var(--rtf-ink);
   background: transparent;
   color: var(--rtf-ink);
 }
 
-:root[data-theme='retro-futurism'] .ui-segmented > button.is-active {
+:root[data-theme='retro-futurism'] .ui-segmented:not([data-variant='separated']) > button.is-active {
   background: var(--rtf-red);
   color: var(--rtf-paper-hi);
 }
