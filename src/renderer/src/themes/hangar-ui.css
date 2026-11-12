@@ -3496,8 +3496,6 @@
   box-shadow: 0 1px 0 var(--hg-hair);
 }
 
-:root[data-theme='hangar'] .notes-toolbar__select,
-:root[data-theme='hangar'] .notes-settings__select,
 :root[data-theme='hangar'] .notes-font-picker__trigger,
 :root[data-theme='hangar'] .notes-link-popover__input {
   border: 0;

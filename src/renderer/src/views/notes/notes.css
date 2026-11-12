@@ -1155,15 +1155,7 @@ body.notes-resizing {
 }
 
 .notes-toolbar__select {
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.04em;
+  width: auto;
 }
 
 .notes-toolbar__label {
@@ -1855,19 +1847,6 @@ section.notes-modal--settings {
   color: var(--text-faint);
   font-size: 11px;
   line-height: 1.4;
-}
-
-.notes-settings__select {
-  flex: 0 0 auto;
-  width: 194px;
-  min-width: 0;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
 }
 
 .notes-settings__font-control {

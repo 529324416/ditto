@@ -185,6 +185,16 @@
   font-size: 9px;
 }
 
+.ui-select[data-size='sm'] {
+  height: 30px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.ui-select[data-tone='sunken'] {
+  background: var(--surface-sunken);
+}
+
 .ui-segmented {
   display: flex;
   flex: 0 0 auto;

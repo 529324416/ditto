@@ -54,7 +54,8 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   notes head / body / footer padding, 32px borderless close). The prompt input
   uses `UiInput` with `size="lg"`, `tone="sunken"` and `:focus-ring="false"`;
   Notes buttons compose `views/notes/NotesButton.vue` (a `UiButton` wrapper with
-  the 14px Notes padding and `--accent-fill` primary).
+  the 14px Notes padding and `--accent-fill` primary). Notes block / language
+  selects use `UiSelect` with `size="sm"` and `tone="sunken"`.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the

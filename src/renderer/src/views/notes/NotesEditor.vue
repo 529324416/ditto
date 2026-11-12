@@ -61,6 +61,7 @@ import {
   type NotesSlashItem
 } from '@renderer/features/notes/slash-menu'
 import NotesSlashMenu from './NotesSlashMenu.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -793,8 +794,10 @@ watch(
   >
     <div v-if="showToolbar" class="notes-toolbar" role="toolbar" aria-label="Markdown formatting">
       <div class="notes-toolbar__group">
-        <select
+        <UiSelect
           class="notes-toolbar__select"
+          size="sm"
+          tone="sunken"
           :value="headingValue"
           aria-label="Block style"
           @change="setBlock(($event.target as HTMLSelectElement).value)"
@@ -803,7 +806,7 @@ watch(
           <option value="1">Heading 1</option>
           <option value="2">Heading 2</option>
           <option value="3">Heading 3</option>
-        </select>
+        </UiSelect>
       </div>
 
       <div class="notes-toolbar__group">

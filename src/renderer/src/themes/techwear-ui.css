@@ -1428,8 +1428,6 @@
   background: rgb(0 0 0 / 16%);
 }
 
-:root[data-theme='techwear'] .notes-toolbar__select,
-:root[data-theme='techwear'] .notes-settings__select,
 :root[data-theme='techwear'] .notes-font-picker__trigger,
 :root[data-theme='techwear'] .notes-link-popover__input {
   border: 1px solid var(--tw-hair);
