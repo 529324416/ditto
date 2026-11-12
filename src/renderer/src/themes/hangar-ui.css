@@ -3608,17 +3608,8 @@
   color: var(--hg-ink);
 }
 
-:root[data-theme='hangar'] .notes-modal {
-  border: 0;
-  border-radius: 6px;
-  background: var(--hg-paper);
-  box-shadow: var(--hg-shadow-popover);
-}
-
-:root[data-theme='hangar'] .notes-modal__head {
-  border-bottom: 0;
-  background: var(--hg-ink);
-  color: var(--hg-paper);
+:root[data-theme='hangar'] .notes-modal__close {
+  border-radius: 4px;
 }
 
 :root[data-theme='hangar'] .notes-modal__title {
@@ -3627,15 +3618,6 @@
 
 :root[data-theme='hangar'] .notes-modal__kicker {
   color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
-}
-
-:root[data-theme='hangar'] .notes-modal__close {
-  border-radius: 4px;
-  color: var(--hg-paper);
-}
-
-:root[data-theme='hangar'] .notes-modal__close:hover {
-  background: rgb(255 255 255 / 10%);
 }
 
 :root[data-theme='hangar'] .notes-modal__message {

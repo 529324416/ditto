@@ -75,7 +75,7 @@ node node_modules/electron/install.js
 | **Techwear** | Dark only | 暗色装甲板 + 磨砂玻璃 + 可替换背景；中性 `--accent`，`--tw-neon` 只用于主操作与少量激活指示。 |
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
-- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳与 FilePicker 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。
+- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。
 - 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
 

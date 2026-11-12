@@ -13,9 +13,11 @@ withDefaults(
     layer?: 'base' | 'confirm'
     overlayClass?: string
     headClass?: string
+    closeClass?: string
     bodyClass?: string
     footerClass?: string
     showClose?: boolean
+    closeTitle?: string
   }>(),
   {
     kicker: '',
@@ -23,9 +25,11 @@ withDefaults(
     layer: 'base',
     overlayClass: '',
     headClass: '',
+    closeClass: '',
     bodyClass: '',
     footerClass: '',
-    showClose: true
+    showClose: true,
+    closeTitle: 'Close'
   }
 )
 
@@ -60,7 +64,8 @@ defineExpose({
               ref="closeButton"
               type="button"
               class="ui-modal__close"
-              title="Close"
+              :class="closeClass"
+              :title="closeTitle"
               @click="emit('close')"
             >
               <X :size="16" :stroke-width="1.8" />
@@ -71,7 +76,8 @@ defineExpose({
             ref="closeButton"
             type="button"
             class="ui-modal__close"
-            title="Close"
+            :class="closeClass"
+            :title="closeTitle"
             @click="emit('close')"
           >
             <X :size="16" :stroke-width="1.8" />

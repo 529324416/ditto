@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { X } from '@lucide/vue'
 import type { NotesEntry } from '@shared/notes'
 import { notesEntryLabel } from '@renderer/features/notes/model'
 import IconPicker from '@renderer/components/IconPicker.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
+import NotesModal from './NotesModal.vue'
 
 const props = defineProps<{
   open: boolean
@@ -56,62 +56,52 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open && entry" class="notes-modal__overlay" @click.self="close">
-      <section class="notes-modal notes-modal--icon" role="dialog" aria-modal="true">
-        <header class="notes-modal__head">
-          <div>
-            <span class="notes-modal__kicker">NOTES / ICON</span>
-            <h2 class="notes-modal__title">
-              {{ entry.kind === 'folder' ? 'Folder icon' : 'File icon' }}
-            </h2>
-          </div>
-          <button type="button" class="notes-modal__close" title="Close" @click="close">
-            <X :size="16" :stroke-width="1.8" />
-          </button>
-        </header>
+  <NotesModal
+    :open="open && Boolean(entry)"
+    kicker="NOTES / ICON"
+    :title="entry?.kind === 'folder' ? 'Folder icon' : 'File icon'"
+    modal-class="notes-modal--icon"
+    @close="close"
+  >
+    <template v-if="entry">
+      <label class="notes-field notes-icon-field">
+        <span class="notes-field__label">ICON POOL</span>
+        <IconPicker
+          v-model="iconId"
+          label="Notes icon"
+          placeholder="Default icon"
+        />
+      </label>
 
-        <div class="notes-modal__body">
-          <label class="notes-field notes-icon-field">
-            <span class="notes-field__label">ICON POOL</span>
-            <IconPicker
-              v-model="iconId"
-              label="Notes icon"
-              placeholder="Default icon"
-            />
-          </label>
-
-          <div class="notes-icon-preview">
-            <span class="notes-icon-preview__mark">
-              <NotesTreeIcon :kind="entry.kind" :icon-id="iconId" :size="24" />
-            </span>
-            <div class="notes-icon-preview__copy">
-              <strong>{{ notesEntryLabel(entry) }}</strong>
-              <span>{{ entry.path }}</span>
-            </div>
-          </div>
-
-          <p class="notes-icon-hint">
-            The selected icon is stored in the notes metadata next to this file or
-            folder. Removing it restores the default file / folder icon.
-          </p>
+      <div class="notes-icon-preview">
+        <span class="notes-icon-preview__mark">
+          <NotesTreeIcon :kind="entry.kind" :icon-id="iconId" :size="24" />
+        </span>
+        <div class="notes-icon-preview__copy">
+          <strong>{{ notesEntryLabel(entry) }}</strong>
+          <span>{{ entry.path }}</span>
         </div>
+      </div>
 
-        <footer class="notes-modal__actions">
-          <button type="button" class="notes-button" :disabled="busy" @click="removeIcon">
-            REMOVE ICON
-          </button>
-          <button type="button" class="notes-button" @click="close">CANCEL</button>
-          <button
-            type="button"
-            class="notes-button is-primary"
-            :disabled="busy"
-            @click="save"
-          >
-            {{ busy ? 'SAVING…' : 'SET ICON' }}
-          </button>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+      <p class="notes-icon-hint">
+        The selected icon is stored in the notes metadata next to this file or
+        folder. Removing it restores the default file / folder icon.
+      </p>
+    </template>
+
+    <template #footer>
+      <button type="button" class="notes-button" :disabled="busy" @click="removeIcon">
+        REMOVE ICON
+      </button>
+      <button type="button" class="notes-button" @click="close">CANCEL</button>
+      <button
+        type="button"
+        class="notes-button is-primary"
+        :disabled="busy"
+        @click="save"
+      >
+        {{ busy ? 'SAVING…' : 'SET ICON' }}
+      </button>
+    </template>
+  </NotesModal>
 </template>

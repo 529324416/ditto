@@ -49,6 +49,10 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   Viewer shell and FilePicker compose `UiModal`; FilePicker also uses `UiButton`,
   `UiSearchField` and `UiSelect`. Media stage / tools and the FilePicker
   filters / row / image-grid internals remain surface-specific.
+- The six Notes modals compose `views/notes/NotesModal.vue`, a thin `UiModal`
+  wrapper that keeps the Notes compact shell (overlay token, 520/560/540 widths,
+  notes head / body / footer padding, 32px borderless close). Notes buttons and
+  field inputs are still Notes-specific until their pass.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the

@@ -37,7 +37,7 @@ Renderer model / repository / store:
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
 
 QA:
 
@@ -53,6 +53,12 @@ A `.canvas` file reuses the same page and header but swaps the editor body for t
 hidden, the footer shows `JSON CANVAS` instead of word counts, and the canvas owns
 its own toolbar and settings. The tree footer and row menu can create a canvas
 next to notes and folders.
+
+All six modals (prompt, confirm, conflict, settings, icon, canvas settings) share
+`views/notes/NotesModal.vue`, a thin wrapper around the shared `UiModal`. It keeps
+the Notes compact shell: `var(--overlay)` scrim, 520 / 560 / 540 widths, notes
+head / body / footer padding, and the 32px borderless close button. The Notes
+buttons and field inputs remain Notes-specific for now.
 
 Wide mode:
 

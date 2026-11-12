@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RotateCcw, X } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 import {
   CANVAS_TENSION_MAX,
   CANVAS_TENSION_MIN,
   canvasEdgeGeometry,
   type CanvasRect
 } from '@renderer/features/notes/canvas'
+import NotesModal from './NotesModal.vue'
 
 const props = defineProps<{ open: boolean; tension: number; minimap: boolean }>()
 const emit = defineEmits<{
@@ -32,21 +33,14 @@ function onInput(event: Event): void {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="notes-modal__overlay" @click.self="emit('close')">
-      <section class="notes-modal notes-modal--settings" role="dialog" aria-modal="true">
-        <header class="notes-modal__head">
-          <div>
-            <span class="notes-modal__kicker">NOTES / CANVAS</span>
-            <h2 class="notes-modal__title">Canvas settings</h2>
-          </div>
-          <button type="button" class="notes-modal__close" title="Close" @click="emit('close')">
-            <X :size="16" :stroke-width="1.8" />
-          </button>
-        </header>
-
-        <div class="notes-modal__body">
-          <div class="notes-settings__group">
+  <NotesModal
+    :open="open"
+    kicker="NOTES / CANVAS"
+    title="Canvas settings"
+    modal-class="notes-modal--settings"
+    @close="emit('close')"
+  >
+    <div class="notes-settings__group">
             <div class="notes-settings__group-head">
               <span>LINKS</span>
               <div class="notes-settings__group-actions">
@@ -117,8 +111,5 @@ function onInput(event: Event): void {
               middle button pans.
             </p>
           </div>
-        </div>
-      </section>
-    </div>
-  </Teleport>
+  </NotesModal>
 </template>

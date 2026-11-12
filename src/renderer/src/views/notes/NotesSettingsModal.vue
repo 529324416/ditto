@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RotateCcw, X } from '@lucide/vue'
+import { RotateCcw } from '@lucide/vue'
 import {
   NOTES_BODY_FONT_SUGGESTIONS,
   NOTES_CODE_FONT_SUGGESTIONS,
@@ -24,6 +24,7 @@ import {
   state as notesState
 } from '@renderer/features/notes/store'
 import NotesFontPicker from './NotesFontPicker.vue'
+import NotesModal from './NotesModal.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -113,21 +114,14 @@ const fontHint = computed(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="notes-modal__overlay" @click.self="emit('close')">
-      <section class="notes-modal notes-modal--settings" role="dialog" aria-modal="true">
-        <header class="notes-modal__head">
-          <div>
-            <span class="notes-modal__kicker">NOTES / SETTINGS</span>
-            <h2 class="notes-modal__title">Editor preferences</h2>
-          </div>
-          <button type="button" class="notes-modal__close" title="Close" @click="emit('close')">
-            <X :size="16" :stroke-width="1.8" />
-          </button>
-        </header>
-
-        <div class="notes-modal__body">
-          <div class="notes-settings__group">
+  <NotesModal
+    :open="open"
+    kicker="NOTES / SETTINGS"
+    title="Editor preferences"
+    modal-class="notes-modal--settings"
+    @close="emit('close')"
+  >
+    <div class="notes-settings__group">
             <div class="notes-settings__group-head">
               <span>TYPOGRAPHY</span>
               <div class="notes-settings__group-actions">
@@ -352,8 +346,5 @@ const fontHint = computed(() => {
             export / cloud sync includes the Notes tree and its metadata; typography
             is a local preference.
           </p>
-        </div>
-      </section>
-    </div>
-  </Teleport>
+  </NotesModal>
 </template>
