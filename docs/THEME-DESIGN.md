@@ -151,7 +151,8 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 
 ## Notes 模块表面
 
-- Notes 是两个并排的表面：左侧文件树、右侧文档；它们是独立面板，不是一张卡片的两个区域。两侧都必须有自己的材质收口。
+- 以下 Notes 表面刻意保留模块专属，不强行原语化：文件树行（缩进、chevron、拖拽、行内 actions、选中线）、字体选择器（自定义 combobox + Teleport 面板）、工具栏图标按钮、树 footer，以及 Canvas 节点 / 边 / 小地图。它们的状态和跨主题材质差异大，且目前只有 Notes 一个消费者；出现第二个消费者时再抽原语。
+- Notes 的两个并排表面：左侧文件树、右侧文档；它们是独立面板，不是一张卡片的两个区域。两侧都必须有自己的材质收口。
 - Notes 的六个 Modal（prompt / confirm / conflict / settings / icon / canvas settings）共用 `views/notes/NotesModal.vue`（`UiModal` 的薄包装）：遮罩用 `var(--overlay)` + blur 3，宽度 520 / 560 / 540，`notes-modal__head/body/actions` 的紧凑间距与 32px 无边框关闭按钮由包装层保持。Modal 外壳材质走 `ui-modal` 与 `themes/ui/*.css`，Prompt 名称输入用 `UiInput`（`size="lg"` / `tone="sunken"` / 无 focus ring），通用按钮用 `NotesButton`（`UiButton` + 14px Notes padding / `--accent-fill` 主色）；Notes 只保留 title / kicker / message 的排版与字段 / 内容样式。
 - 文件树：行、chevron、文件 / 文件夹图标、选中态、拖拽目标、根投放条与底部新建按钮。选中态使用“浅强调底 + 左侧 3px 强调线”，不要整行反色（Techwear 使用中性白线 / 灰底，不使用绿色底）。
 - 文档：文档头（面包屑、保存状态、WYSIWYG / SOURCE 切换）、工具栏、正文、底部字数条。正文标题使用 `--notes-editor-display-font`，正文使用 `--notes-editor-font` / `--notes-editor-size`；代码、表格、引用、任务列表都要有主题材质。

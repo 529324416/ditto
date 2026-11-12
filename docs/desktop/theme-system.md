@@ -62,7 +62,8 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   OUTLINE SIDE / OFF-ON controls use the `UiSegmented` `separated` variant
   (51×27, 4px gap, individual borders); the code tab sizes use the same variant
   with `size="sm"` (32×27). The font-size and canvas tension ranges use
-  `UiRange`.
+  `UiRange`. Notes tree rows, the font combobox, toolbar icon buttons and the
+  canvas graph remain intentionally bespoke; they have no second consumer yet.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the
