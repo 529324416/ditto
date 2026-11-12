@@ -46,9 +46,10 @@ selection modal in [file picker](file-picker.md).
 - OS drops upload to the target folder; internal drag uses
   `application/x-ditto-files` and moves the node to a rail folder, a folder
   card, or back to root
-- `files.css` owns the semantic-token base; Hangar, Retro-Futurism and Techwear
-  add their Files sections in the existing `*-ui.css` files
-  ([theme design](../../THEME-DESIGN.md))
+- the page and its prompt / confirm / trash modals compose the shared UI primitives
+  (`src/renderer/src/ui/`, `styles/ui.css`, `themes/ui/`); `files.css` keeps the
+  Files layout and Files-specific parts. FilePicker and Media Viewer still use
+  the legacy per-module theme sections ([theme design](../../THEME-DESIGN.md))
 - renderer state is `features/files/{store,model,repository}.ts`; the page is
   loaded on demand through `features/index.ts`
 

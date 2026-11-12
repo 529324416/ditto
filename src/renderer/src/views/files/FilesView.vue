@@ -69,6 +69,13 @@ import {
 import FilesPromptModal from './FilesPromptModal.vue'
 import FilesConfirmModal from './FilesConfirmModal.vue'
 import FilesTrashModal from './FilesTrashModal.vue'
+import UiButton from '@renderer/ui/UiButton.vue'
+import UiCard from '@renderer/ui/UiCard.vue'
+import UiNavRow from '@renderer/ui/UiNavRow.vue'
+import UiPanel from '@renderer/ui/UiPanel.vue'
+import UiPanelHead from '@renderer/ui/UiPanelHead.vue'
+import UiSearchField from '@renderer/ui/UiSearchField.vue'
+import UiSegmented from '@renderer/ui/UiSegmented.vue'
 
 const VIEW_KEY = 'ditto:files:view'
 
@@ -506,28 +513,28 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="files-actions">
-        <button type="button" class="files-action is-primary" :disabled="filesState.busy" @click="importHere">
+        <UiButton class="files-action" variant="primary" accent :disabled="filesState.busy" @click="importHere">
           <Upload :size="15" :stroke-width="1.7" />
           ADD FILES
-        </button>
-        <button type="button" class="files-action" :disabled="filesState.busy" @click="openNewFolder">
+        </UiButton>
+        <UiButton class="files-action" :disabled="filesState.busy" @click="openNewFolder">
           <FolderPlus :size="15" :stroke-width="1.7" />
           NEW FOLDER
-        </button>
-        <button type="button" class="files-action" @click="trashOpen = true">
+        </UiButton>
+        <UiButton class="files-action" @click="trashOpen = true">
           <Trash2 :size="15" :stroke-width="1.7" />
           TRASH
           <span v-if="trashCount > 0" class="files-action__badge">{{ trashCount }}</span>
-        </button>
-        <button
-          type="button"
+        </UiButton>
+        <UiButton
           class="files-icon-button"
+          size="icon"
           title="Refresh library"
           :disabled="filesState.loading"
           @click="refreshFiles"
         >
           <RefreshCw :size="16" :stroke-width="1.7" />
-        </button>
+        </UiButton>
       </div>
     </header>
 
@@ -545,7 +552,7 @@ onBeforeUnmount(() => {
           <ChevronRight v-if="index < breadcrumbs.length - 1" :size="12" :stroke-width="1.7" />
         </template>
       </nav>
-      <label class="files-search">
+      <UiSearchField class="files-search">
         <Search :size="15" :stroke-width="1.7" />
         <input
           :value="filesState.query"
@@ -557,8 +564,8 @@ onBeforeUnmount(() => {
         <button v-if="filesState.query" type="button" title="Clear search" @click="clearSearch">
           <X :size="13" :stroke-width="1.8" />
         </button>
-      </label>
-      <div class="files-view-toggle" role="group" aria-label="View mode">
+      </UiSearchField>
+      <UiSegmented role="group" aria-label="View mode">
         <button
           type="button"
           :class="{ 'is-active': viewMode === 'grid' }"
@@ -575,18 +582,17 @@ onBeforeUnmount(() => {
         >
           <List :size="14" :stroke-width="1.7" />
         </button>
-      </div>
+      </UiSegmented>
     </div>
 
     <div class="files-surface">
-      <aside class="files-rail">
-        <header class="files-panel-head">
+      <UiPanel as="aside" class="files-rail">
+        <UiPanelHead class="files-panel-head">
           <span>FOLDERS</span>
           <span>{{ folderOptions.length }}</span>
-        </header>
+        </UiPanelHead>
         <div class="files-rail__scroll">
-          <button
-            type="button"
+          <UiNavRow
             class="files-rail-row"
             :class="{
               'is-active': !filesState.currentFolderId,
@@ -600,11 +606,10 @@ onBeforeUnmount(() => {
             <FolderOpen :size="15" :stroke-width="1.6" />
             <span>ALL FILES</span>
             <em>{{ filesState.totalFiles }}</em>
-          </button>
-          <button
+          </UiNavRow>
+          <UiNavRow
             v-for="folder in folderOptions"
             :key="folder.id"
-            type="button"
             class="files-rail-row"
             :class="{
               'is-active': filesState.currentFolderId === folder.id,
@@ -619,17 +624,17 @@ onBeforeUnmount(() => {
             <Folder :size="15" :stroke-width="1.6" />
             <span>{{ folder.name }}</span>
             <em>{{ folderChildCount(folder.id) }}</em>
-          </button>
+          </UiNavRow>
           <p v-if="folderOptions.length === 0" class="files-rail__empty">NO FOLDERS YET</p>
         </div>
         <div class="files-rail__foot">
           <span>{{ stats.files }} FILES / {{ stats.folders }} FOLDERS</span>
           <span>{{ filesSizeLabel(stats.bytes) }}</span>
         </div>
-      </aside>
+      </UiPanel>
 
-      <main class="files-main">
-        <header class="files-main__head">
+      <UiPanel as="main" class="files-main">
+        <UiPanelHead class="files-main__head">
           <div class="files-main__identity">
             <span class="files-main__kicker">{{ isSearching ? 'SEARCH RESULTS' : 'CURRENT FOLDER' }}</span>
             <h2>{{ currentTitle }}</h2>
@@ -638,16 +643,16 @@ onBeforeUnmount(() => {
             {{ visibleEntries.length }} ITEMS / {{ filesSizeLabel(visibleSize) }}
           </span>
           <div class="files-main__actions">
-            <button type="button" class="files-button is-primary" :disabled="filesState.busy" @click="importHere">
+            <UiButton class="files-button" size="sm" variant="primary" accent :disabled="filesState.busy" @click="importHere">
               <Upload :size="13" :stroke-width="1.7" />
               UPLOAD HERE
-            </button>
-            <button type="button" class="files-button" :disabled="filesState.busy" @click="openNewFolder">
+            </UiButton>
+            <UiButton class="files-button" size="sm" :disabled="filesState.busy" @click="openNewFolder">
               <FolderPlus :size="13" :stroke-width="1.7" />
               NEW FOLDER
-            </button>
+            </UiButton>
           </div>
-        </header>
+        </UiPanelHead>
 
         <div
           class="files-main__body"
@@ -665,7 +670,7 @@ onBeforeUnmount(() => {
           </div>
           <div v-else-if="filesState.error" class="files-error">
             <span>{{ filesState.error }}</span>
-            <button type="button" class="files-button" @click="reloadFilesStore">RETRY</button>
+            <UiButton class="files-button" size="sm" @click="reloadFilesStore">RETRY</UiButton>
           </div>
           <div v-else-if="isEmpty" class="files-empty">
             <FolderOpen :size="34" :stroke-width="1.1" />
@@ -673,25 +678,25 @@ onBeforeUnmount(() => {
             <p v-if="isSearching">Try a different name, extension or folder.</p>
             <p v-else-if="libraryEmpty">Add images, documents or archives to start the library.</p>
             <p v-else>Add files here, or create a folder to organize the library.</p>
-            <button
+            <UiButton
               v-if="!isSearching"
-              type="button"
-              class="files-button is-primary"
+              size="sm"
+              variant="primary"
               :disabled="filesState.busy"
               @click="importHere"
             >
               <Upload :size="13" :stroke-width="1.7" />
               ADD FILES
-            </button>
+            </UiButton>
           </div>
           <div v-else class="files-grid" :class="{ 'is-list': viewMode === 'list' }">
-            <button
+            <UiCard
               v-for="entry in visibleEntries"
               :key="entry.id"
-              type="button"
+              as="button"
               class="file-card"
+              :selected="selectedEntry?.id === entry.id"
               :class="{
-                'is-selected': selectedEntry?.id === entry.id,
                 'is-folder': entry.kind === 'folder',
                 'is-dragging': draggingId === entry.id,
                 'is-drop-target': entry.kind === 'folder' && dropTarget === entry.id
@@ -725,16 +730,16 @@ onBeforeUnmount(() => {
                 <span>{{ metaFor(entry) }}</span>
               </span>
               <ChevronRight class="file-card__chevron" :size="13" :stroke-width="1.6" />
-            </button>
+            </UiCard>
           </div>
         </div>
-      </main>
+      </UiPanel>
 
-      <aside class="files-details">
-        <header class="files-panel-head">
+      <UiPanel as="aside" class="files-details">
+        <UiPanelHead class="files-panel-head">
           <span>DETAILS</span>
           <span>{{ selectedEntry ? filesKindLabel(selectedEntry) : 'LIBRARY' }}</span>
-        </header>
+        </UiPanelHead>
 
         <div v-if="selectedEntry" class="files-details__body">
           <div v-if="selectedPreview" class="files-details__preview">
@@ -780,9 +785,11 @@ onBeforeUnmount(() => {
           </dl>
 
           <div class="files-details__actions">
-            <button
-              type="button"
-              class="files-button is-primary"
+            <UiButton
+              class="files-button"
+              size="sm"
+              variant="primary"
+              accent
               :title="
                 selectedEntry.kind === 'folder'
                   ? 'Open folder'
@@ -795,42 +802,47 @@ onBeforeUnmount(() => {
               <Maximize2 v-if="selectedIsMedia" :size="13" :stroke-width="1.7" />
               <ExternalLink v-else :size="13" :stroke-width="1.7" />
               {{ selectedEntry.kind === 'folder' ? 'OPEN FOLDER' : 'OPEN' }}
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               v-if="selectedEntry.kind === 'file'"
-              type="button"
               class="files-button"
+              size="sm"
               @click="saveAsEntry(selectedEntry)"
             >
               <Download :size="13" :stroke-width="1.7" />
               SAVE AS
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               v-if="selectedEntry.kind === 'file'"
-              type="button"
               class="files-button"
+              size="sm"
               @click="revealEntry(selectedEntry)"
             >
               <HardDrive :size="13" :stroke-width="1.7" />
               REVEAL
-            </button>
-            <button
+            </UiButton>
+            <UiButton
               v-if="selectedEntry.kind === 'file'"
-              type="button"
               class="files-button"
+              size="sm"
               @click="copyRef(selectedEntry)"
             >
               <Copy :size="13" :stroke-width="1.7" />
               COPY LINK
-            </button>
-            <button type="button" class="files-button" @click="openRename">
+            </UiButton>
+            <UiButton class="files-button" size="sm" @click="openRename">
               <Pencil :size="13" :stroke-width="1.7" />
               RENAME
-            </button>
-            <button type="button" class="files-button is-danger" @click="askDelete(selectedEntry)">
+            </UiButton>
+            <UiButton
+              class="files-button"
+              size="sm"
+              variant="danger"
+              @click="askDelete(selectedEntry)"
+            >
               <Trash2 :size="13" :stroke-width="1.7" />
               DELETE
-            </button>
+            </UiButton>
           </div>
 
           <label class="files-move">
@@ -883,10 +895,10 @@ onBeforeUnmount(() => {
           </p>
           <div class="files-details__trash">
             <span>{{ filesItemLabel(trashCount) }} IN TRASH</span>
-            <button type="button" class="files-button" @click="trashOpen = true">OPEN TRASH</button>
+            <UiButton size="sm" @click="trashOpen = true">OPEN TRASH</UiButton>
           </div>
         </div>
-      </aside>
+      </UiPanel>
     </div>
 
     <FilesPromptModal

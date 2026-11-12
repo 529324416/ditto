@@ -1,0 +1,131 @@
+/* Hangar material for the shared UI primitives.
+ * Only `ui-*` classes are styled here; module layout stays in the module CSS. */
+
+:root[data-theme='hangar'] .ui-panel {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .ui-panel-head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-button:hover:not(:disabled) {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-button[data-variant='primary'] {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-button[data-variant='primary']:hover:not(:disabled) {
+  background: var(--hg-accent-hover);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-button[data-variant='danger'] {
+  color: var(--hg-alert);
+}
+
+:root[data-theme='hangar'] .ui-search {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .ui-search input {
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-segmented {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .ui-segmented > button {
+  border-right-color: var(--hg-hair);
+  background: transparent;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-segmented > button.is-active {
+  background: var(--hg-accent-soft-strong);
+  color: var(--hg-accent-ink);
+}
+
+:root[data-theme='hangar'] .ui-nav-row {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .ui-nav-row:hover:not(:disabled) {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-nav-row.is-active {
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .ui-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .ui-card:hover:not(:disabled) {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .ui-card.is-selected {
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .ui-modal {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-popover);
+}
+
+:root[data-theme='hangar'] .ui-modal__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-modal__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-modal__kicker {
+  color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
+}
+
+:root[data-theme='hangar'] .ui-modal__close {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .ui-modal__close:hover {
+  background: rgb(255 255 255 / 10%);
+}

@@ -30,14 +30,39 @@ interface ThemeExperience {
 - The Settings host consumes the same contract; [settings center](settings-center.md) documents the shared shells.
 - The material rules, surface coverage matrix and mandatory new-surface checklist live in [theme design](../THEME-DESIGN.md). A UI change runs the five-theme gate (`npm run qa:themes`); token correctness alone does not finish a Hangar / Retro-Futurism / Techwear surface.
 
+## UI primitive layer
+
+Files is the pilot for the shared, theme-agnostic UI primitive layer. Base
+material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
+`src/renderer/src/ui/`; theme material lives in `src/renderer/src/themes/ui/`.
+
+- `UiPanel`, `UiPanelHead`, `UiButton`, `UiSearchField`, `UiSegmented`,
+  `UiNavRow`, `UiCard` and `UiModal` own material and interaction. Modules keep
+  layout and domain composition in their own CSS.
+- Themes style only the `ui-*` classes. A module must not need a per-theme rule
+  for a surface it builds from primitives. A theme may carry a material value as
+  a token (for example SciFi's `--ui-label-tracking` in `themes/scifi.css`).
+- Structural differences stay in theme components (the Dashboards, HangarPlate,
+  TechwearPanel, FLOW, the Notes canvas); the primitive layer does not flatten
+  them into one style.
+- The Files page and its prompt / confirm / trash modals are migrated. FilePicker
+  and Media Viewer still use the legacy per-module Files overrides until their
+  pass.
+- `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
+  (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
+- Rollback is source-only: there are no workspace or schema changes. Revert the
+  migration commit, or restore `views/files/files.css` plus the Files sections in
+  the three `*-ui.css` files.
+
 ## Adding a theme
 
 1. Register `available` metadata, modes and a generation in `src/shared/theme.ts` (`ThemeGeneration` is currently `1 | 2 | 3 | 4 | 5`).
 2. Add token CSS and import it in `main.ts`; add an optional `<id>-ui.css` for a themed Tasks workflow.
 3. Add a `ThemeExperience`; provide a dashboard and optionally page overrides.
-4. Add visual preview styles if the theme switcher needs a custom thumbnail.
-5. For a single-mode theme, keep the switcher/settings/status-bar copy honest (`LIGHT ONLY` / `DARK ONLY`) and let `sanitizeSettings` resolve the mode.
-6. Add the main-process window background and the QA capture allow-list. If the theme owns a backdrop, route it through the shared wallpaper store and the root CSS custom property rather than reading filesystem paths in the renderer.
+4. If the theme changes primitive material, add `themes/ui/<id>.css` and keep module-specific rules out of the primitive surfaces.
+5. Add visual preview styles if the theme switcher needs a custom thumbnail.
+6. For a single-mode theme, keep the switcher/settings/status-bar copy honest (`LIGHT ONLY` / `DARK ONLY`) and let `sanitizeSettings` resolve the mode.
+7. Add the main-process window background and the QA capture allow-list. If the theme owns a backdrop, route it through the shared wallpaper store and the root CSS custom property rather than reading filesystem paths in the renderer.
 
 ## Wallpaper and backdrops
 

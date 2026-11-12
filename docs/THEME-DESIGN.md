@@ -24,6 +24,22 @@ themes/<theme>-pages.css        Library / Settings 表面迁移（Hangar / Retro
 Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
 圆角、边框、阴影、标题条、控件高度与选中态通常仍然不对，必须显式检查。
 
+## UI 原语层（Files 试点）
+
+- `src/renderer/src/ui/` 是共享语义原语：`UiPanel` / `UiPanelHead` / `UiButton` /
+  `UiSearchField` / `UiSegmented` / `UiNavRow` / `UiCard` / `UiModal`。原语负责材质
+  与交互，模块只保留布局和领域组合。
+- `src/renderer/src/styles/ui.css` 是主题无关的基础材质；
+  `src/renderer/src/themes/ui/<theme>.css` 只覆盖 `ui-*` 类。主题 token 可以携带
+  材质值（例如 SciFi 的 `--ui-label-tracking`）。
+- **新 surface 默认组合原语**。主题 CSS 不再为“由原语组成的面板 / 按钮 / Modal /
+  Select / 行 / 卡片”写模块专用规则；需要结构性差异时，走主题专属大组件
+  （Dashboard、FLOW、Notes Canvas、Gantt / Calendar 等），而不是把原语改造成统一外观。
+- Files 页面与 prompt / confirm / trash Modal 已迁移；FilePicker 与 Media Viewer
+  仍使用旧的 Files 覆盖，下一轮再迁移。迁移验收以五主题截图像素对照为准（顶部时钟除外）。
+- 回退是纯源码操作：没有 Workspace / schema 变更；还原 `files.css`、三个
+  `*-ui.css` 的 Files 段和 `main.ts` 的导入即可。
+
 ## 五个主题的设计逻辑
 
 ### Business（默认）
@@ -223,7 +239,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `retro-futurism-ui.css`（纸面 / 黑头条 / 红选中） | `techwear-ui.css`（玻璃 / 中性选中） |
 | Notes（文件树 / WYSIWYG / 代码块 / 代码语言选择器 / KaTeX / SOURCE / 图标池 / 设置 Modal / 系统字体输入 / Tab 长度 / 插入开关 / Wide mode / 浮动大纲 / 菜单 / 冲突提示） | 共享 token + `views/notes/notes.css`；代码块 `notes-code.css` VS 经典配色 | 共享 token（方角 / 红信号 / Light 反色 / SOURCE 高亮走 token）；代码块 VS 经典配色 | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中；SOURCE 语法色走 token；字体输入 / select 白纸阴影；大纲面板无边框 + 软阴影 + 黑标题栏）；代码块 VS 经典配色 | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中；SOURCE 不引入第四色；字体输入 / select 方角墨线）；代码块 VS 经典配色 | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`；SOURCE 中性高亮；字体输入 / select 玻璃）；代码块 VS 经典配色 |
 | Notes `/` 插入菜单（搜索 / 分组 / 键盘 active / 空结果 / 关闭项） | 共享 token + `views/notes/notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 + 黑搜索条 + 6px + 软阴影 / 蓝选中） | `retro-futurism-ui.css`（纸面 + 1px 墨线 + 方角 + 硬偏移阴影 / ink 选中） | `techwear-ui.css`（玻璃 + hairline + 不对称 bevel / 中性 9% 选中；无 neon 填充） |
-| Files（文件夹 rail / 网格 / 列表 / 缩略图 / 详情 / 搜索 / 回收站 / 上传 / 移动 / 引用） | 共享 token + `views/files/files.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
+| Files（文件夹 rail / 网格 / 列表 / 缩略图 / 详情 / 搜索 / 回收站 / 上传 / 移动 / 引用） | 共享 UI 原语 + `views/files/files.css`（页面 / Modal）；FilePicker / Media Viewer 仍走旧 token 样式 | 共享 UI 原语 token（方角 / 红信号 / Light 反色） | `themes/ui/hangar.css`（原语）+ `hangar-ui.css`（FilePicker / Media Viewer） | `themes/ui/retro-futurism.css`（原语）+ `retro-futurism-ui.css`（FilePicker / Media Viewer） | `themes/ui/techwear.css`（原语）+ `techwear-ui.css`（FilePicker / Media Viewer） |
 | FilePicker（标题搜索 / 类型过滤 / 缩略图列表 / ImagePicker 网格 / 页脚 UPLOAD） | 共享 token + `styles/file-picker.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
 | Notes 多媒体（图片 / 原生视频 / 文件卡片 + 缩略图 / 边框 / 右键 DELETE） | 共享 token + `views/notes/notes.css` + Notes `.notes-menu` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（去媒体边框 + 面板阴影 / 白纸文件卡 / 黑头条菜单） | `retro-futurism-ui.css`（1px 墨线 / 方角 / 红类型徽标 / 纸面菜单） | `techwear-ui.css`（hairline / bevel / 玻璃卡片 / 中性菜单；无 neon） |
 | Notes Canvas（`.canvas` 画布 / 富文本卡片 + 图片 / 视频 / 公式 / 卡片 WYSIWYG 编辑与头部 WYSIWYG / SOURCE 开关 / 列表卡片行与行端口 / 行收纳按钮与 `(n)` 计数 / 四向端口 / 贝塞尔连线与箭头 / 折叠桩 / 浮动工具栏与撤销 / 重做按钮 / Canvas 设置 Modal） | 共享 token + `views/notes/notes-canvas.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸卡片 / 黑标题条 / 6px / 蓝色连线与箭头 / 软阴影工具栏） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 硬偏移阴影 / 墨色连线，黑标题条） | `techwear-ui.css`（玻璃 + bevel / 中性连线与箭头，不使用 `--tw-neon`） |
@@ -236,6 +252,8 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
 | Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
 | WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
+
+Files 页面与三个 Modal 的材质已由 `src/renderer/src/styles/ui.css` + `themes/ui/*.css` 承担；上表 Files 行中的旧选择器只保留 FilePicker / Media Viewer。迁移验收使用逐像素对照（排除顶部时钟）：25 张截图中 20 张完全一致，其余为亚像素文字抗锯齿 / 背景模糊噪声。
 
 已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
 

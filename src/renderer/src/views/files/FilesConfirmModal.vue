@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { X } from '@lucide/vue'
+import UiButton from '@renderer/ui/UiButton.vue'
+import UiModal from '@renderer/ui/UiModal.vue'
 
 withDefaults(
   defineProps<{
@@ -23,38 +24,25 @@ const emit = defineEmits<{ confirm: []; close: [] }>()
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="files-modal__overlay files-modal__overlay--confirm"
-      @click.self="emit('close')"
-    >
-      <section class="files-modal files-modal--confirm" role="alertdialog" aria-modal="true">
-        <header class="files-modal__head">
-          <div>
-            <span class="files-modal__kicker">{{ kicker }}</span>
-            <h2 class="files-modal__title">{{ title }}</h2>
-          </div>
-          <button type="button" class="files-modal__close" title="Close" @click="emit('close')">
-            <X :size="16" :stroke-width="1.8" />
-          </button>
-        </header>
-        <div class="files-modal__body">
-          <p class="files-modal__message">{{ message }}</p>
-        </div>
-        <footer class="files-modal__actions">
-          <button type="button" class="files-button" @click="emit('close')">CANCEL</button>
-          <button
-            type="button"
-            class="files-button"
-            :class="{ 'is-primary': !danger, 'is-danger': danger }"
-            :disabled="busy"
-            @click="emit('confirm')"
-          >
-            {{ busy ? 'WORKING…' : confirmLabel }}
-          </button>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+  <UiModal
+    :open="open"
+    :kicker="kicker"
+    :title="title"
+    role="alertdialog"
+    layer="confirm"
+    @close="emit('close')"
+  >
+    <p class="files-modal__message">{{ message }}</p>
+    <template #footer>
+      <UiButton size="sm" @click="emit('close')">CANCEL</UiButton>
+      <UiButton
+        size="sm"
+        :variant="danger ? 'danger' : 'primary'"
+        :disabled="busy"
+        @click="emit('confirm')"
+      >
+        {{ busy ? 'WORKING…' : confirmLabel }}
+      </UiButton>
+    </template>
+  </UiModal>
 </template>

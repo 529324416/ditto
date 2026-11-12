@@ -1,0 +1,127 @@
+/* Techwear material for the shared UI primitives.
+ * Only `ui-*` classes are styled here; module layout stays in the module CSS. */
+
+:root[data-theme='techwear'] .ui-panel {
+  border: 1px solid var(--tw-hair);
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .ui-panel-head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-paper-strong);
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .ui-button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text-soft);
+}
+
+:root[data-theme='techwear'] .ui-button:hover:not(:disabled) {
+  border-color: var(--tw-hair-strong);
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-button[data-variant='primary'][data-accent='true'] {
+  border-color: var(--tw-neon);
+  background: var(--tw-neon);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+:root[data-theme='techwear'] .ui-button[data-variant='danger'] {
+  color: var(--tw-alert);
+}
+
+:root[data-theme='techwear'] .ui-search {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+}
+
+:root[data-theme='techwear'] .ui-search input {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-segmented {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+}
+
+:root[data-theme='techwear'] .ui-segmented > button {
+  border-right: 1px solid var(--tw-hair);
+  background: transparent;
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .ui-segmented > button.is-active {
+  background: rgb(255 255 255 / 10%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-nav-row {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .ui-nav-row:hover:not(:disabled) {
+  background: rgb(255 255 255 / 6%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-nav-row.is-active {
+  background: rgb(255 255 255 / 9%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-card {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+}
+
+:root[data-theme='techwear'] .ui-card:hover:not(:disabled) {
+  background: rgb(255 255 255 / 6%);
+}
+
+:root[data-theme='techwear'] .ui-card.is-selected {
+  background: rgb(255 255 255 / 9%);
+  box-shadow: inset 3px 0 0 var(--text-soft);
+}
+
+:root[data-theme='techwear'] .ui-modal {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 18px 2px 18px 2px;
+  corner-shape: bevel;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .ui-modal__head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-paper-strong);
+}
+
+:root[data-theme='techwear'] .ui-modal__title {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+:root[data-theme='techwear'] .ui-modal__kicker {
+  color: var(--text-faint);
+}
+
+:root[data-theme='techwear'] .ui-modal__close {
+  border-radius: 2px;
+  color: var(--text-muted);
+}

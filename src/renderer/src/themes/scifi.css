@@ -6,6 +6,7 @@
 :root[data-theme='scifi'] {
   --radius-card: 0;
   --radius-control: 0;
+  --ui-label-tracking: 0.08em;
   --font-display: 'Michroma', 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
   --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;

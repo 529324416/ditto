@@ -37,6 +37,7 @@ then open **only** the documents the task needs.
 | Task | Read |
 | --- | --- |
 | Change or add a UI surface | `docs/THEME-DESIGN.md`, `docs/desktop/theme-system.md`, the owning module doc |
+| Shared UI primitives and theme material | `src/renderer/src/ui/`, `src/renderer/src/styles/ui.css`, `src/renderer/src/themes/ui/` |
 | Window, tray, notice, settings center | `docs/desktop/shell.md`, `docs/desktop/notices.md`, `docs/desktop/settings-center.md` |
 | Workspace layout, registry, migration | `docs/desktop/workspace.md`, `docs/desktop/module-documents.md` |
 | `.ditto` / module import and export | `docs/desktop/import-export.md` |
@@ -66,7 +67,7 @@ then open **only** the documents the task needs.
 | --- | --- |
 | [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, QA display placement |
 | [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
-| [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, wallpapers / backdrops, per-theme engineering notes, adding a theme |
+| [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
 | [config-export.md](desktop/config-export.md) | Machine-level App / WorkerHub / module configuration export and import |
 | [module-framework.md](desktop/module-framework.md) | Module registry, presentation metadata, feature-view mapping |
