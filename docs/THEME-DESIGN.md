@@ -27,8 +27,8 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 ## UI 原语层（Files 试点）
 
 - `src/renderer/src/ui/` 是共享语义原语：`UiPanel` / `UiPanelHead` / `UiButton` /
-  `UiSearchField` / `UiSegmented` / `UiNavRow` / `UiCard` / `UiModal`。原语负责材质
-  与交互，模块只保留布局和领域组合。
+  `UiSearchField` / `UiSegmented` / `UiNavRow` / `UiCard` / `UiModal` / `UiInput` /
+  `UiSelect`。原语负责材质与交互，模块只保留布局和领域组合。
 - `src/renderer/src/styles/ui.css` 是主题无关的基础材质；
   `src/renderer/src/themes/ui/<theme>.css` 只覆盖 `ui-*` 类。主题 token 可以携带
   材质值（例如 SciFi 的 `--ui-label-tracking`）。

@@ -1509,8 +1509,6 @@
 :root[data-theme='retro-futurism'] .files-details__icon { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
 :root[data-theme='retro-futurism'] .files-meta > div { border-bottom: 1px solid var(--rtf-ink); }
 :root[data-theme='retro-futurism'] .files-meta dd { color: var(--rtf-ink); }
-:root[data-theme='retro-futurism'] .files-move select,
-:root[data-theme='retro-futurism'] .files-field__input { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-hi); color: var(--rtf-ink); }
 :root[data-theme='retro-futurism'] .files-refs li { border: 1px solid var(--rtf-ink); }
 :root[data-theme='retro-futurism'] .files-details__summary code { border: 1px solid var(--rtf-ink); }
 :root[data-theme='retro-futurism'] .files-modal__message { color: var(--rtf-ink-soft); }

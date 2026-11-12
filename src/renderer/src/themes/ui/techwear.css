@@ -50,6 +50,14 @@
   color: var(--text);
 }
 
+:root[data-theme='techwear'] .ui-input,
+:root[data-theme='techwear'] .ui-select {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text);
+}
+
 :root[data-theme='techwear'] .ui-segmented {
   border: 1px solid var(--tw-hair);
   border-radius: 2px;

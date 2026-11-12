@@ -1700,8 +1700,6 @@
 :root[data-theme='techwear'] .files-details__icon { border: 1px solid var(--tw-hair); border-radius: 12px 2px 12px 2px; corner-shape: bevel; background: var(--tw-glass-soft); color: var(--text); }
 :root[data-theme='techwear'] .files-meta > div { border-bottom-color: var(--tw-hair); }
 :root[data-theme='techwear'] .files-meta dd { color: var(--text-soft); }
-:root[data-theme='techwear'] .files-move select,
-:root[data-theme='techwear'] .files-field__input { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass-soft); color: var(--text); }
 :root[data-theme='techwear'] .files-refs li { border: 1px solid var(--tw-hair); border-radius: 2px; }
 :root[data-theme='techwear'] .files-details__summary code { border: 1px solid var(--tw-hair); color: var(--text-soft); }
 :root[data-theme='techwear'] .files-modal__message { color: var(--text-soft); }

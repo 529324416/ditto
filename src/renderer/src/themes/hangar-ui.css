@@ -3738,8 +3738,6 @@
 :root[data-theme='hangar'] .files-details__icon { border: 0; border-radius: 6px; background: var(--hg-ink); color: var(--hg-paper); }
 :root[data-theme='hangar'] .files-meta > div { border-bottom-color: var(--hg-hair); }
 :root[data-theme='hangar'] .files-meta dd { color: var(--hg-ink); }
-:root[data-theme='hangar'] .files-move select,
-:root[data-theme='hangar'] .files-field__input { border: 0; border-radius: 6px; background: var(--hg-paper); box-shadow: var(--hg-shadow-control); color: var(--hg-ink); }
 :root[data-theme='hangar'] .files-refs li { border-color: var(--hg-hair); }
 :root[data-theme='hangar'] .files-details__summary code { border-color: var(--hg-hair); color: var(--hg-ink); }
 :root[data-theme='hangar'] .files-modal__message { color: var(--hg-ink); }

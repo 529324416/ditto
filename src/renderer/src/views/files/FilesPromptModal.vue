@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import UiButton from '@renderer/ui/UiButton.vue'
+import UiInput from '@renderer/ui/UiInput.vue'
 import UiModal from '@renderer/ui/UiModal.vue'
 
 const props = withDefaults(
@@ -29,7 +30,7 @@ const props = withDefaults(
 const emit = defineEmits<{ submit: [value: string]; close: [] }>()
 
 const value = ref(props.initialValue)
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<InstanceType<typeof UiInput> | null>(null)
 
 watch(
   () => props.open,
@@ -61,10 +62,9 @@ function submit(): void {
   >
     <label class="files-field">
       <span class="files-field__label">{{ label }}</span>
-      <input
+      <UiInput
         ref="input"
         v-model="value"
-        class="files-field__input"
         type="text"
         :placeholder="placeholder"
         spellcheck="false"

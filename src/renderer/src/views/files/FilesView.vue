@@ -76,6 +76,7 @@ import UiPanel from '@renderer/ui/UiPanel.vue'
 import UiPanelHead from '@renderer/ui/UiPanelHead.vue'
 import UiSearchField from '@renderer/ui/UiSearchField.vue'
 import UiSegmented from '@renderer/ui/UiSegmented.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 
 const VIEW_KEY = 'ditto:files:view'
 
@@ -847,7 +848,7 @@ onBeforeUnmount(() => {
 
           <label class="files-move">
             <span>MOVE TO</span>
-            <select
+            <UiSelect
               :value="selectedEntry.parentId ?? ''"
               :disabled="filesState.busy"
               @change="onMove"
@@ -861,7 +862,7 @@ onBeforeUnmount(() => {
               >
                 {{ '— '.repeat(folder.depth) }}{{ folder.name }}
               </option>
-            </select>
+            </UiSelect>
           </label>
 
           <div v-if="selectedEntry.kind === 'file'" class="files-refs">

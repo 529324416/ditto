@@ -37,8 +37,8 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
 `src/renderer/src/ui/`; theme material lives in `src/renderer/src/themes/ui/`.
 
 - `UiPanel`, `UiPanelHead`, `UiButton`, `UiSearchField`, `UiSegmented`,
-  `UiNavRow`, `UiCard` and `UiModal` own material and interaction. Modules keep
-  layout and domain composition in their own CSS.
+  `UiNavRow`, `UiCard`, `UiModal`, `UiInput` and `UiSelect` own material and
+  interaction. Modules keep layout and domain composition in their own CSS.
 - Themes style only the `ui-*` classes. A module must not need a per-theme rule
   for a surface it builds from primitives. A theme may carry a material value as
   a token (for example SciFi's `--ui-label-tracking` in `themes/scifi.css`).

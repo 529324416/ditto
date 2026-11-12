@@ -52,6 +52,15 @@
   color: var(--hg-ink);
 }
 
+:root[data-theme='hangar'] .ui-input,
+:root[data-theme='hangar'] .ui-select {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
 :root[data-theme='hangar'] .ui-segmented {
   border: 0;
   border-radius: 6px;
