@@ -33,6 +33,9 @@
   border-color: var(--tw-neon);
   background: var(--tw-neon);
   color: var(--bg);
+}
+
+:root[data-theme='techwear'] .ui-button[data-variant='primary'][data-accent='true'][data-strong='true'] {
   font-weight: 600;
 }
 
@@ -47,6 +50,10 @@
 }
 
 :root[data-theme='techwear'] .ui-search input {
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-search[data-tone='strong'] {
   color: var(--text);
 }
 

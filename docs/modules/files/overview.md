@@ -48,8 +48,8 @@ selection modal in [file picker](file-picker.md).
   card, or back to root
 - the page and its prompt / confirm / trash modals compose the shared UI primitives
   (`src/renderer/src/ui/`, `styles/ui.css`, `themes/ui/`); `files.css` keeps the
-  Files layout and Files-specific parts. FilePicker still uses the legacy
-  per-module theme sections; Media Viewer composes `UiModal` ([theme design](../../THEME-DESIGN.md))
+  Files layout and Files-specific parts. FilePicker composes `UiModal` / `UiButton` /
+  `UiSearchField` / `UiSelect`; Media Viewer composes `UiModal` ([theme design](../../THEME-DESIGN.md))
 - renderer state is `features/files/{store,model,repository}.ts`; the page is
   loaded on demand through `features/index.ts`
 

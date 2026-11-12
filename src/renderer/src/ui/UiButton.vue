@@ -9,8 +9,10 @@ withDefaults(
      * toolbar actions opt into the accent explicitly.
      */
     accent?: boolean
+    /** Techwear's accent primary actions use a heavier label; opt in per use. */
+    strong?: boolean
   }>(),
-  { size: 'md', variant: 'default', accent: false }
+  { size: 'md', variant: 'default', accent: false, strong: false }
 )
 </script>
 
@@ -21,6 +23,7 @@ withDefaults(
     :data-size="size"
     :data-variant="variant"
     :data-accent="accent ? 'true' : undefined"
+    :data-strong="strong ? 'true' : undefined"
   >
     <slot />
   </button>

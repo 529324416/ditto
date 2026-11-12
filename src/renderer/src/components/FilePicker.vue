@@ -12,6 +12,10 @@ import {
   type FilesPickerType
 } from '@renderer/features/files/picker'
 import FilesGlyph from './FilesGlyph.vue'
+import UiButton from '@renderer/ui/UiButton.vue'
+import UiModal from '@renderer/ui/UiModal.vue'
+import UiSearchField from '@renderer/ui/UiSearchField.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -109,6 +113,10 @@ function markPreviewFailed(id: string): void {
 
 function select(entry: FilesEntry): void {
   selectedId.value = entry.id
+}
+
+function onTypeChange(event: Event): void {
+  type.value = (event.target as HTMLSelectElement).value as FilesPickerType
 }
 
 /**
@@ -277,26 +285,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="files-picker__overlay" @click.self="close">
-      <section
-        class="files-picker"
-        :class="{ 'is-image': mode === 'image' }"
-        role="dialog"
-        aria-modal="true"
-      >
-        <header class="files-picker__head">
-          <div>
-            <span class="files-picker__kicker">{{ pickerKicker }}</span>
-            <h2>{{ pickerTitle }}</h2>
-          </div>
-          <button type="button" class="files-picker__close" title="Close" @click="close">
-            <X :size="16" :stroke-width="1.8" />
-          </button>
-        </header>
-
-        <div class="files-picker__filters">
-          <label class="files-picker__search">
+  <UiModal
+    :open="open"
+    :kicker="pickerKicker"
+    :title="pickerTitle"
+    class="files-picker"
+    :class="{ 'is-image': mode === 'image' }"
+    role="dialog"
+    overlay-class="files-picker__overlay"
+    head-class="files-picker__head"
+    body-class="files-picker__body"
+    footer-class="files-picker__foot"
+    @close="close"
+  >
+    <div class="files-picker__filters">
+          <UiSearchField class="files-picker__search" tone="strong">
             <Search :size="15" :stroke-width="1.7" />
             <input
               ref="searchInput"
@@ -308,21 +311,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <button v-if="query" type="button" title="Clear search" @click="query = ''">
               <X :size="13" :stroke-width="1.8" />
             </button>
-          </label>
+          </UiSearchField>
           <label v-if="mode !== 'image' && !lockType" class="files-picker__type">
             <span>TYPE</span>
-            <select v-model="type">
+            <UiSelect :value="type" @change="onTypeChange">
               <option v-for="option in typeOptions" :key="option.id" :value="option.id">
                 {{ option.label }}
               </option>
-            </select>
+            </UiSelect>
           </label>
           <span class="files-picker__meta">
             {{ visible.length }} FILES / TITLE → NEWEST
           </span>
         </div>
 
-        <div class="files-picker__body">
+        <div class="files-picker__scroll">
           <div v-if="loading" class="files-picker__state">
             <span class="files-picker__pulse" />
             LOADING FILES…
@@ -390,33 +393,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </div>
         </div>
 
-        <footer class="files-picker__foot">
+        <template #footer>
           <span class="files-picker__selection" :class="{ 'is-error': uploadError }">
             {{ uploadError || (selected ? selected.name : 'NOTHING SELECTED') }}
           </span>
           <div>
-            <button type="button" class="files-picker__button" @click="close">CANCEL</button>
-            <button
-              type="button"
-              class="files-picker__button is-primary"
+            <UiButton size="sm" @click="close">CANCEL</UiButton>
+            <UiButton
+              size="sm"
+              variant="primary"
+              accent
               :disabled="!selected"
               @click="confirm()"
             >
               SELECT
-            </button>
-            <button
-              type="button"
-              class="files-picker__button"
+            </UiButton>
+            <UiButton
+              size="sm"
               :disabled="uploading"
               title="Upload a new file into the Files library"
               @click="upload()"
             >
               <Upload :size="12" :stroke-width="1.7" />
               {{ uploading ? 'UPLOADING' : 'UPLOAD' }}
-            </button>
+            </UiButton>
           </div>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+        </template>
+  </UiModal>
 </template>

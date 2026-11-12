@@ -514,7 +514,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="files-actions">
-        <UiButton class="files-action" variant="primary" accent :disabled="filesState.busy" @click="importHere">
+        <UiButton class="files-action" variant="primary" accent strong :disabled="filesState.busy" @click="importHere">
           <Upload :size="15" :stroke-width="1.7" />
           ADD FILES
         </UiButton>
@@ -644,7 +644,7 @@ onBeforeUnmount(() => {
             {{ visibleEntries.length }} ITEMS / {{ filesSizeLabel(visibleSize) }}
           </span>
           <div class="files-main__actions">
-            <UiButton class="files-button" size="sm" variant="primary" accent :disabled="filesState.busy" @click="importHere">
+            <UiButton class="files-button" size="sm" variant="primary" accent strong :disabled="filesState.busy" @click="importHere">
               <Upload :size="13" :stroke-width="1.7" />
               UPLOAD HERE
             </UiButton>
@@ -791,6 +791,7 @@ onBeforeUnmount(() => {
               size="sm"
               variant="primary"
               accent
+              strong
               :title="
                 selectedEntry.kind === 'folder'
                   ? 'Open folder'

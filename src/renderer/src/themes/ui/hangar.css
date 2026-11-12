@@ -52,6 +52,10 @@
   color: var(--hg-ink);
 }
 
+:root[data-theme='hangar'] .ui-search[data-tone='strong'] {
+  color: var(--hg-ink);
+}
+
 :root[data-theme='hangar'] .ui-input,
 :root[data-theme='hangar'] .ui-select {
   border: 0;

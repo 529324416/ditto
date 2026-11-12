@@ -47,6 +47,10 @@
   color: var(--rtf-ink);
 }
 
+:root[data-theme='retro-futurism'] .ui-search[data-tone='strong'] {
+  color: var(--rtf-ink);
+}
+
 :root[data-theme='retro-futurism'] .ui-input,
 :root[data-theme='retro-futurism'] .ui-select {
   border: 1px solid var(--rtf-ink);

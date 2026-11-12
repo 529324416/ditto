@@ -1,74 +1,20 @@
-/* Shared FilePicker surface — semantic tokens only. */
+/* Shared FilePicker surface — layout on top of the shared UI primitives. */
 
-.files-picker__overlay {
-  position: fixed;
+.ui-modal__overlay.files-picker__overlay {
   z-index: 330;
-  display: grid;
-  padding: 24px;
-  background: rgb(0 0 0 / 55%);
-  backdrop-filter: blur(6px);
-  inset: 0;
-  place-items: center;
 }
 
-.files-picker {
-  display: flex;
-  flex-direction: column;
+section.files-picker {
   width: min(760px, 100%);
   max-height: min(82vh, 760px);
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popover);
-  color: var(--text);
 }
 
-.files-picker.is-image {
+section.files-picker.is-image {
   width: min(860px, 100%);
 }
 
-.files-picker__head {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 12px;
-  align-items: flex-start;
-  justify-content: space-between;
+.ui-modal__head.files-picker__head {
   padding: 14px 18px;
-  border-bottom: 1px solid var(--line);
-}
-
-.files-picker__kicker {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.12em;
-}
-
-.files-picker__head h2 {
-  margin: 3px 0 0;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-}
-
-.files-picker__close {
-  display: grid;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  place-items: center;
-}
-
-.files-picker__close:hover {
-  background: var(--surface-hover);
-  color: var(--text);
 }
 
 .files-picker__filters {
@@ -81,41 +27,16 @@
 }
 
 .files-picker__search {
-  display: flex;
   flex: 1;
-  gap: 7px;
-  align-items: center;
   min-width: 180px;
+}
+
+.files-picker__filters .files-picker__search {
   height: 36px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text-faint);
 }
 
-.files-picker__search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text-soft);
-  font-family: var(--font-mono);
+.files-picker__filters .files-picker__search input {
   font-size: 9.5px;
-}
-
-.files-picker__search input::placeholder {
-  color: var(--text-faint);
-}
-
-.files-picker__search button {
-  display: grid;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-faint);
-  place-items: center;
 }
 
 .files-picker__type {
@@ -129,16 +50,9 @@
   letter-spacing: 0.06em;
 }
 
-.files-picker__type select {
+.files-picker__type .ui-select {
+  width: auto;
   height: 36px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  outline: 0;
-  background: var(--surface);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 9px;
 }
 
 .files-picker__meta {
@@ -150,7 +64,14 @@
   white-space: nowrap;
 }
 
-.files-picker__body {
+.ui-modal__body.files-picker__body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.files-picker__scroll {
   flex: 1;
   min-height: 220px;
   padding: 12px 18px;
@@ -342,14 +263,10 @@
   white-space: nowrap;
 }
 
-.files-picker__foot {
-  display: flex;
-  flex: 0 0 auto;
+.ui-modal__actions.files-picker__foot {
   gap: 12px;
-  align-items: center;
   justify-content: space-between;
   padding: 11px 18px;
-  border-top: 1px solid var(--line);
 }
 
 .files-picker__selection {
@@ -374,52 +291,18 @@
   gap: 7px;
 }
 
-.files-picker__button {
-  display: inline-flex;
+footer.files-picker__foot .ui-button {
   gap: 6px;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
   padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 8.5px;
   letter-spacing: 0.06em;
 }
 
-.files-picker__button:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.files-picker__button.is-primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.files-picker__button.is-primary:hover {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  filter: brightness(1.08);
-}
-
-.files-picker__button:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
 @media (max-width: 1120px) {
-  .files-picker__overlay {
+  .ui-modal__overlay.files-picker__overlay {
     padding: 12px;
   }
 
-  .files-picker {
+  section.files-picker {
     max-height: 90vh;
   }
 

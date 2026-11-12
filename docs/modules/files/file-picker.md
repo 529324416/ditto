@@ -53,8 +53,13 @@ storage rules are in [storage](storage.md); the page itself in
 
 ## Styles
 
-- `styles/file-picker.css` provides the base modal
-- Hangar / Retro-Futurism / Techwear add their FilePicker overrides in the
+- the modal shell composes `UiModal`; search / type / footer controls use
+  `UiSearchField` (with `tone="strong"` for the ink search icon), `UiSelect` and
+  `UiButton`
+- `styles/file-picker.css` keeps the FilePicker layout: filter bar, list rows,
+  image grid, thumbnails and footer
+- Hangar / Retro-Futurism / Techwear add their primitive material in
+  `themes/ui/*.css`; the remaining filter / row / grid overrides stay in the
   existing `*-ui.css` files ([theme design](../../THEME-DESIGN.md))
 
 ## Notes integration
