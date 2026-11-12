@@ -8,6 +8,7 @@ import {
   type CanvasRect
 } from '@renderer/features/notes/canvas'
 import NotesModal from './NotesModal.vue'
+import UiRange from '@renderer/ui/UiRange.vue'
 
 const props = defineProps<{ open: boolean; tension: number; minimap: boolean }>()
 const emit = defineEmits<{
@@ -25,11 +26,6 @@ const previewPath = computed(
 )
 
 const tensionLabel = computed(() => `${Math.round(props.tension * 100)}%`)
-
-function onInput(event: Event): void {
-  const value = Number((event.target as HTMLInputElement).value)
-  if (Number.isFinite(value)) emit('update:tension', value)
-}
 </script>
 
 <template>
@@ -56,14 +52,13 @@ function onInput(event: Event): void {
                 TENSION
                 <em>{{ tensionLabel }}</em>
               </span>
-              <input
-                class="notes-canvas-settings__range"
-                type="range"
+              <UiRange
+                :model-value="tension"
                 :min="CANVAS_TENSION_MIN"
                 :max="CANVAS_TENSION_MAX"
-                step="0.05"
-                :value="tension"
-                @input="onInput"
+                :step="0.05"
+                width="full"
+                @update:model-value="(value) => emit('update:tension', value)"
               />
             </label>
 

@@ -283,6 +283,12 @@
   outline-offset: 1px;
 }
 
+.ui-segmented[data-variant='separated'][data-size='sm'] > button {
+  width: 32px;
+  font-size: 10px;
+  letter-spacing: normal;
+}
+
 .ui-nav-row {
   display: flex;
   gap: 7px;
@@ -357,6 +363,15 @@
   border-color: var(--accent);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.ui-range {
+  width: 150px;
+  accent-color: var(--accent);
+}
+
+.ui-range[data-width='full'] {
+  width: 100%;
 }
 
 .ui-modal__overlay {

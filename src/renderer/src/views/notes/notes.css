@@ -2044,45 +2044,6 @@ section.notes-modal--settings {
   font-size: 10.5px;
 }
 
-.notes-tab-sizes {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-  align-items: center;
-}
-
-.notes-tab-sizes button {
-  width: 32px;
-  height: 27px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  cursor: pointer;
-  transition:
-    color 120ms var(--ease-out),
-    border-color 120ms var(--ease-out),
-    background-color 120ms var(--ease-out);
-}
-
-.notes-tab-sizes button:hover {
-  border-color: var(--accent);
-  color: var(--text);
-}
-
-.notes-tab-sizes button.is-active {
-  border-color: var(--accent-fill);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-.notes-tab-sizes button:focus-visible {
-  outline: 1px solid var(--accent-focus);
-  outline-offset: 1px;
-}
-
 .notes-settings__scope {
   margin: 14px 0 0;
   color: var(--text-faint);
@@ -2101,11 +2062,6 @@ section.notes-modal--settings {
   flex: 0 0 auto;
   gap: 10px;
   align-items: center;
-}
-
-.notes-font-size input[type='range'] {
-  width: 150px;
-  accent-color: var(--accent);
 }
 
 .notes-font-size output {

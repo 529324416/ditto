@@ -25,6 +25,7 @@ import {
 } from '@renderer/features/notes/store'
 import NotesFontPicker from './NotesFontPicker.vue'
 import NotesModal from './NotesModal.vue'
+import UiRange from '@renderer/ui/UiRange.vue'
 import UiSegmented from '@renderer/ui/UiSegmented.vue'
 
 const props = defineProps<{ open: boolean }>()
@@ -96,10 +97,6 @@ watch(
   },
   { immediate: true }
 )
-
-function onFontSize(event: Event): void {
-  setEditorFontSize(Number((event.target as HTMLInputElement).value))
-}
 
 function resetTypography(): void {
   resetEditorPreferences()
@@ -210,7 +207,12 @@ const fontHint = computed(() => {
                 <span>CODE TAB SIZE</span>
                 <small>Spaces inserted by Tab inside a code block.</small>
               </span>
-              <div class="notes-tab-sizes" role="group" aria-label="Code tab size">
+              <UiSegmented
+                variant="separated"
+                size="sm"
+                role="group"
+                aria-label="Code tab size"
+              >
                 <button
                   v-for="size in NOTES_TAB_SIZES"
                   :key="size"
@@ -221,7 +223,7 @@ const fontHint = computed(() => {
                 >
                   {{ size }}
                 </button>
-              </div>
+              </UiSegmented>
             </div>
 
             <div class="notes-settings__row">
@@ -253,14 +255,13 @@ const fontHint = computed(() => {
                 <small>All Markdown text, including code and tables.</small>
               </span>
               <div class="notes-font-size">
-                <input
-                  type="range"
+                <UiRange
+                  :model-value="fontSize"
                   :min="NOTES_FONT_SIZE_MIN"
                   :max="NOTES_FONT_SIZE_MAX"
                   :step="1"
-                  :value="fontSize"
                   aria-label="Markdown font size"
-                  @input="onFontSize"
+                  @update:model-value="setEditorFontSize"
                 />
                 <output>{{ fontSize }} px</output>
               </div>
