@@ -57,8 +57,9 @@ next to notes and folders.
 All six modals (prompt, confirm, conflict, settings, icon, canvas settings) share
 `views/notes/NotesModal.vue`, a thin wrapper around the shared `UiModal`. It keeps
 the Notes compact shell: `var(--overlay)` scrim, 520 / 560 / 540 widths, notes
-head / body / footer padding, and the 32px borderless close button. The Notes
-buttons and field inputs remain Notes-specific for now.
+head / body / footer padding, and the 32px borderless close button. The prompt
+name input uses `UiInput` (`size="lg"`, `tone="sunken"`, no focus ring); the Notes
+buttons remain Notes-specific for now.
 
 Wide mode:
 

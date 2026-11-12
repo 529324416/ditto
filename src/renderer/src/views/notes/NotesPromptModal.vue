@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
+import UiInput from '@renderer/ui/UiInput.vue'
 import NotesModal from './NotesModal.vue'
 
 const props = withDefaults(
@@ -31,7 +32,7 @@ const emit = defineEmits<{
 }>()
 
 const value = ref(props.initialValue)
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<InstanceType<typeof UiInput> | null>(null)
 
 watch(
   () => props.open,
@@ -63,10 +64,12 @@ function submit(): void {
   >
     <label class="notes-field">
       <span class="notes-field__label">{{ label }}</span>
-      <input
+      <UiInput
         ref="input"
         v-model="value"
-        class="notes-field__input"
+        size="lg"
+        tone="sunken"
+        :focus-ring="false"
         type="text"
         :placeholder="placeholder"
         spellcheck="false"

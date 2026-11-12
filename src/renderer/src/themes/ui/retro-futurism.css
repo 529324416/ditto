@@ -59,6 +59,10 @@
   color: var(--rtf-ink);
 }
 
+:root[data-theme='retro-futurism'] .ui-input[data-tone='sunken'] {
+  font-family: var(--font-mono);
+}
+
 :root[data-theme='retro-futurism'] .ui-segmented {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;

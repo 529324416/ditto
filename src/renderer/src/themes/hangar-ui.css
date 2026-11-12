@@ -3499,8 +3499,7 @@
 :root[data-theme='hangar'] .notes-toolbar__select,
 :root[data-theme='hangar'] .notes-settings__select,
 :root[data-theme='hangar'] .notes-font-picker__trigger,
-:root[data-theme='hangar'] .notes-link-popover__input,
-:root[data-theme='hangar'] .notes-field__input {
+:root[data-theme='hangar'] .notes-link-popover__input {
   border: 0;
   border-radius: 6px;
   background: var(--hg-paper);

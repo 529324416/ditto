@@ -1714,21 +1714,6 @@ section.notes-modal {
   letter-spacing: 0.1em;
 }
 
-.notes-field__input {
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface-sunken);
-  color: var(--text);
-  font-size: 15px;
-}
-
-.notes-field__input:focus {
-  border-color: var(--accent);
-  outline: none;
-}
-
 .notes-button {
   display: inline-flex;
   gap: 6px;
