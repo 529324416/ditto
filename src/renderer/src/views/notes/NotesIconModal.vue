@@ -4,6 +4,7 @@ import type { NotesEntry } from '@shared/notes'
 import { notesEntryLabel } from '@renderer/features/notes/model'
 import IconPicker from '@renderer/components/IconPicker.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
+import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
 
 const props = defineProps<{
@@ -90,18 +91,11 @@ onBeforeUnmount(() => {
     </template>
 
     <template #footer>
-      <button type="button" class="notes-button" :disabled="busy" @click="removeIcon">
-        REMOVE ICON
-      </button>
-      <button type="button" class="notes-button" @click="close">CANCEL</button>
-      <button
-        type="button"
-        class="notes-button is-primary"
-        :disabled="busy"
-        @click="save"
-      >
+      <NotesButton :disabled="busy" @click="removeIcon">REMOVE ICON</NotesButton>
+      <NotesButton @click="close">CANCEL</NotesButton>
+      <NotesButton variant="primary" :disabled="busy" @click="save">
         {{ busy ? 'SAVING…' : 'SET ICON' }}
-      </button>
+      </NotesButton>
     </template>
   </NotesModal>
 </template>

@@ -82,6 +82,7 @@ import NotesIconModal from './NotesIconModal.vue'
 import NotesPromptModal from './NotesPromptModal.vue'
 import NotesConfirmModal from './NotesConfirmModal.vue'
 import NotesConflictModal from './NotesConflictModal.vue'
+import NotesButton from './NotesButton.vue'
 
 type PromptKind = 'note' | 'folder' | 'canvas' | 'rename'
 
@@ -775,10 +776,10 @@ onBeforeUnmount(() => {
             <FileText :size="36" :stroke-width="1.1" />
             <h2>No note open</h2>
             <p>Create a note or select one from the file tree.</p>
-            <button type="button" class="notes-button is-primary" @click="openNewNote()">
+            <NotesButton variant="primary" @click="openNewNote()">
               <FilePlus2 :size="15" :stroke-width="1.7" />
               NEW NOTE
-            </button>
+            </NotesButton>
           </div>
           <div
             v-if="notesState.activeFile && notesState.outlineEnabled && !isCanvas"

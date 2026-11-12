@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { AlertTriangle } from '@lucide/vue'
+import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
 
 defineProps<{
@@ -45,30 +46,16 @@ const emit = defineEmits<{
     </div>
     <template #footer>
       <template v-if="mode === 'conflict'">
-        <button type="button" class="notes-button" :disabled="busy" @click="emit('overwrite')">
-          OVERWRITE DISK
-        </button>
-        <button
-          type="button"
-          class="notes-button is-primary"
-          :disabled="busy"
-          @click="emit('reload')"
-        >
+        <NotesButton :disabled="busy" @click="emit('overwrite')">OVERWRITE DISK</NotesButton>
+        <NotesButton variant="primary" :disabled="busy" @click="emit('reload')">
           RELOAD FROM DISK
-        </button>
+        </NotesButton>
       </template>
       <template v-else>
-        <button type="button" class="notes-button" :disabled="busy" @click="emit('discard')">
-          DISCARD DRAFT
-        </button>
-        <button
-          type="button"
-          class="notes-button is-primary"
-          :disabled="busy"
-          @click="emit('recreate')"
-        >
+        <NotesButton :disabled="busy" @click="emit('discard')">DISCARD DRAFT</NotesButton>
+        <NotesButton variant="primary" :disabled="busy" @click="emit('recreate')">
           RECREATE FILE
-        </button>
+        </NotesButton>
       </template>
     </template>
   </NotesModal>

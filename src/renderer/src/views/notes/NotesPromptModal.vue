@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import UiInput from '@renderer/ui/UiInput.vue'
+import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
 
 const props = withDefaults(
@@ -79,15 +80,14 @@ function submit(): void {
     </label>
     <p v-if="error" class="notes-modal__error">{{ error }}</p>
     <template #footer>
-      <button type="button" class="notes-button" @click="emit('close')">CANCEL</button>
-      <button
-        type="button"
-        class="notes-button is-primary"
+      <NotesButton @click="emit('close')">CANCEL</NotesButton>
+      <NotesButton
+        variant="primary"
         :disabled="busy || !value.trim()"
         @click="submit"
       >
         {{ busy ? 'WORKING…' : submitLabel }}
-      </button>
+      </NotesButton>
     </template>
   </NotesModal>
 </template>

@@ -1608,30 +1608,11 @@
   text-transform: uppercase;
 }
 
-:root[data-theme='techwear'] .notes-button {
-  border: 1px solid var(--tw-hair);
-  border-radius: 2px;
-  background: var(--tw-glass-soft);
-  color: var(--text-soft);
-}
-
-:root[data-theme='techwear'] .notes-button:hover {
-  border-color: var(--tw-hair-strong);
-  background: rgb(255 255 255 / 8%);
-  color: var(--text);
-}
-
-:root[data-theme='techwear'] .notes-button.is-primary,
 :root[data-theme='techwear'] .notes-link-popover__button.is-primary {
   border-color: var(--tw-neon);
   background: var(--tw-neon);
   color: var(--bg);
   font-weight: 600;
-}
-
-:root[data-theme='techwear'] .notes-button.is-danger {
-  border-color: color-mix(in srgb, var(--tw-alert) 50%, var(--tw-hair));
-  color: var(--tw-alert);
 }
 
 :root[data-theme='techwear'] .notes-menu {

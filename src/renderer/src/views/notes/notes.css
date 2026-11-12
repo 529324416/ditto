@@ -1714,47 +1714,42 @@ section.notes-modal {
   letter-spacing: 0.1em;
 }
 
-.notes-button {
-  display: inline-flex;
+.ui-button.notes-button {
   gap: 6px;
-  align-items: center;
-  justify-content: center;
-  height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text-soft);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
   letter-spacing: 0.07em;
 }
 
-.notes-button:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.notes-button.is-primary {
+.ui-button.notes-button[data-variant='primary'] {
   border-color: var(--accent-fill);
   background: var(--accent-fill);
   color: var(--on-accent);
 }
 
-.notes-button.is-primary:hover {
+.ui-button.notes-button[data-variant='primary']:hover:not(:disabled) {
   border-color: var(--accent-fill-hover);
   background: var(--accent-fill-hover);
+  color: var(--on-accent);
 }
 
-.notes-button.is-danger {
+.ui-button.notes-button[data-variant='danger'] {
   border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
   color: var(--danger);
 }
 
-.notes-button:disabled {
-  cursor: default;
+.ui-button.notes-button[data-variant='danger']:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--danger);
+}
+
+.ui-button.notes-button:disabled {
   opacity: 0.5;
+}
+
+:root[data-theme='retro-futurism'] .ui-button.notes-button[data-variant='primary'] {
+  border-color: var(--rtf-ink);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
 }
 
 .notes-settings__empty {

@@ -1415,29 +1415,11 @@
   color: var(--rtf-ink);
 }
 
-:root[data-theme='retro-futurism'] .notes-button {
-  border: 1px solid var(--rtf-ink);
-  border-radius: 0;
-  background: transparent;
-  color: var(--rtf-ink);
-  font-family: var(--font-mono);
-}
-
-:root[data-theme='retro-futurism'] .notes-button:hover {
-  background: var(--rtf-ink);
-  color: var(--rtf-paper-hi);
-}
-
-:root[data-theme='retro-futurism'] .notes-button.is-primary,
 :root[data-theme='retro-futurism'] .notes-link-popover__button.is-primary {
   border-color: var(--rtf-ink);
   background: var(--rtf-red);
   box-shadow: 2px 2px 0 var(--rtf-ink);
   color: var(--rtf-paper-hi);
-}
-
-:root[data-theme='retro-futurism'] .notes-button.is-danger {
-  color: var(--rtf-red);
 }
 
 :root[data-theme='retro-futurism'] .notes-menu {

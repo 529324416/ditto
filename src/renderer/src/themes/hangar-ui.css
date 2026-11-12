@@ -3643,28 +3643,10 @@
   box-shadow: var(--hg-shadow-control);
 }
 
-:root[data-theme='hangar'] .notes-button {
-  border: 0;
-  border-radius: 6px;
-  background: var(--hg-paper);
-  box-shadow: var(--hg-shadow-control);
-  color: var(--hg-ink);
-}
-
-:root[data-theme='hangar'] .notes-button:hover {
-  background: var(--hg-soft);
-  color: var(--hg-ink);
-}
-
-:root[data-theme='hangar'] .notes-button.is-primary,
 :root[data-theme='hangar'] .notes-link-popover__button.is-primary {
   border: 0;
   background: var(--hg-accent);
   color: var(--hg-paper);
-}
-
-:root[data-theme='hangar'] .notes-button.is-danger {
-  color: var(--hg-alert);
 }
 
 :root[data-theme='hangar'] .notes-menu {

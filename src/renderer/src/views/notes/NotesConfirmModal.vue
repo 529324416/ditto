@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
 
 withDefaults(
@@ -33,16 +34,14 @@ const emit = defineEmits<{ confirm: []; close: [] }>()
   >
     <p class="notes-modal__message">{{ message }}</p>
     <template #footer>
-      <button type="button" class="notes-button" @click="emit('close')">CANCEL</button>
-      <button
-        type="button"
-        class="notes-button"
-        :class="{ 'is-primary': !danger, 'is-danger': danger }"
+      <NotesButton @click="emit('close')">CANCEL</NotesButton>
+      <NotesButton
+        :variant="danger ? 'danger' : 'primary'"
         :disabled="busy"
         @click="emit('confirm')"
       >
         {{ busy ? 'WORKING…' : confirmLabel }}
-      </button>
+      </NotesButton>
     </template>
   </NotesModal>
 </template>
