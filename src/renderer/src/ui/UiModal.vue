@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { X } from '@lucide/vue'
 
 defineOptions({ inheritAttrs: false })
@@ -10,19 +11,30 @@ withDefaults(
     title: string
     role?: 'dialog' | 'alertdialog'
     layer?: 'base' | 'confirm'
+    overlayClass?: string
+    headClass?: string
     bodyClass?: string
     footerClass?: string
+    showClose?: boolean
   }>(),
   {
     kicker: '',
     role: 'dialog',
     layer: 'base',
+    overlayClass: '',
+    headClass: '',
     bodyClass: '',
-    footerClass: ''
+    footerClass: '',
+    showClose: true
   }
 )
 
 const emit = defineEmits<{ close: [] }>()
+const closeButton = ref<HTMLButtonElement | null>(null)
+
+defineExpose({
+  focusClose: () => closeButton.value?.focus()
+})
 </script>
 
 <template>
@@ -30,16 +42,38 @@ const emit = defineEmits<{ close: [] }>()
     <div
       v-if="open"
       class="ui-modal__overlay"
-      :class="{ 'ui-modal__overlay--confirm': layer === 'confirm' }"
+      :class="[{ 'ui-modal__overlay--confirm': layer === 'confirm' }, overlayClass]"
       @click.self="emit('close')"
     >
       <section v-bind="$attrs" class="ui-modal" :role="role" aria-modal="true">
-        <header class="ui-modal__head">
-          <div>
-            <span class="ui-modal__kicker">{{ kicker }}</span>
-            <h2 class="ui-modal__title">{{ title }}</h2>
+        <header class="ui-modal__head" :class="headClass">
+          <slot name="heading">
+            <div>
+              <span class="ui-modal__kicker">{{ kicker }}</span>
+              <h2 class="ui-modal__title">{{ title }}</h2>
+            </div>
+          </slot>
+          <div v-if="$slots.actions" class="ui-modal__head-actions">
+            <slot name="actions" />
+            <button
+              v-if="showClose"
+              ref="closeButton"
+              type="button"
+              class="ui-modal__close"
+              title="Close"
+              @click="emit('close')"
+            >
+              <X :size="16" :stroke-width="1.8" />
+            </button>
           </div>
-          <button type="button" class="ui-modal__close" title="Close" @click="emit('close')">
+          <button
+            v-else-if="showClose"
+            ref="closeButton"
+            type="button"
+            class="ui-modal__close"
+            title="Close"
+            @click="emit('close')"
+          >
             <X :size="16" :stroke-width="1.8" />
           </button>
         </header>

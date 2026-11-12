@@ -1,37 +1,28 @@
 /* Shared Media Viewer (tool layer) — semantic tokens only. */
 
-.media-viewer__overlay {
-  position: fixed;
+.ui-modal__overlay.media-viewer__overlay {
   z-index: 340;
-  display: grid;
-  padding: 24px;
   background: rgb(0 0 0 / 76%);
   backdrop-filter: blur(8px);
-  inset: 0;
-  place-items: center;
 }
 
-.media-viewer {
-  display: flex;
-  flex-direction: column;
+section.media-viewer {
   width: min(1240px, 100%);
   height: min(86vh, 880px);
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-popover);
-  color: var(--text);
+  max-height: none;
 }
 
-.media-viewer__head {
-  display: flex;
-  flex: 0 0 auto;
+.ui-modal__head.media-viewer__head {
   gap: 16px;
   align-items: flex-start;
-  justify-content: space-between;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
+}
+
+.ui-modal__body.media-viewer__body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
 }
 
 .media-viewer__heading {
@@ -41,19 +32,15 @@
   min-width: 0;
 }
 
-.media-viewer__kicker {
-  color: var(--accent);
-  font-family: var(--font-mono);
+.ui-modal__kicker.media-viewer__kicker {
   font-size: 8px;
   letter-spacing: 0.14em;
 }
 
-.media-viewer__name {
+.ui-modal__title.media-viewer__name {
   overflow: hidden;
   margin: 0;
-  font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -145,23 +132,6 @@
 
 .media-viewer__tool:hover {
   border-color: var(--line-strong);
-  background: var(--surface-hover);
-  color: var(--text);
-}
-
-.media-viewer__close {
-  display: grid;
-  flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  place-items: center;
-}
-
-.media-viewer__close:hover {
   background: var(--surface-hover);
   color: var(--text);
 }
@@ -310,14 +280,10 @@
   color: var(--text);
 }
 
-.media-viewer__foot {
-  display: flex;
-  flex: 0 0 auto;
+.ui-modal__actions.media-viewer__foot {
   gap: 14px;
-  align-items: center;
   justify-content: space-between;
   padding: 9px 16px;
-  border-top: 1px solid var(--line);
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;
@@ -336,19 +302,19 @@
 }
 
 @media (max-width: 1120px) {
-  .media-viewer__overlay {
+  .ui-modal__overlay.media-viewer__overlay {
     padding: 12px;
   }
 
-  .media-viewer {
+  section.media-viewer {
     height: 90vh;
   }
 
-  .media-viewer__head {
+  .ui-modal__head.media-viewer__head {
     padding: 10px 12px;
   }
 
-  .media-viewer__name {
+  .ui-modal__title.media-viewer__name {
     font-size: 17px;
   }
 

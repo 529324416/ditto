@@ -45,9 +45,10 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
 - Structural differences stay in theme components (the Dashboards, HangarPlate,
   TechwearPanel, FLOW, the Notes canvas); the primitive layer does not flatten
   them into one style.
-- The Files page and its prompt / confirm / trash modals are migrated. FilePicker
-  and Media Viewer still use the legacy per-module Files overrides until their
-  pass.
+- The Files page and its prompt / confirm / trash modals are migrated. The Media
+  Viewer shell also composes `UiModal`; its stage, tools, zoom, audio card and
+  footer stay media-specific. FilePicker still uses the legacy per-module Files
+  overrides until its pass.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the

@@ -318,6 +318,13 @@
   border-bottom: 1px solid var(--line);
 }
 
+.ui-modal__head-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+}
+
 .ui-modal__kicker {
   color: var(--accent);
   font-family: var(--font-mono);

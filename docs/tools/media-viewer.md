@@ -47,9 +47,13 @@ PDF / Office / archives / unknown types are not claimed by the viewer and keep t
 
 ## Theming
 
-- the base uses semantic `surface*` / `line*` / `text*` / `accent` / `radius*` / `shadow-popover` tokens
-- Hangar, Retro-Futurism and Techwear add their material blocks in `*-ui.css`
-- Sci-Fi overrides the filename to the mono face because Michroma is too wide at the shared 20px display size
+- the shell composes the shared `UiModal` (`src/renderer/src/ui/UiModal.vue`), so the
+  modal surface / head / title / close material comes from `styles/ui.css` and
+  `themes/ui/*.css`
+- the stage, zoom, external-open control, audio card and footer still use the
+  media-specific `media-viewer__*` rules in `*-ui.css`
+- Sci-Fi overrides the filename to the mono face because Michroma is too wide at
+  the shared display size
 
 ## Screenshots and tests
 

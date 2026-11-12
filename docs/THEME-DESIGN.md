@@ -213,12 +213,12 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 
 ## Media Viewer 表面
 
-- Media Viewer 是工具层 Modal（`components/MediaViewer.vue` + `styles/media-viewer.css`），不属于 Files / Notes。基础表面只消费语义 token：`surface-raised` / `line-strong` / `text*` / `accent` / `radius-card` / `shadow-popover`；媒体舞台固定黑底，媒体内容本身不参与主题换色。
+- Media Viewer 是工具层 Modal（`components/MediaViewer.vue` + `styles/media-viewer.css`），不属于 Files / Notes。外壳组合共享 `UiModal`，标题 / 关闭按钮 / 面板材质来自 `styles/ui.css` + `themes/ui/*.css`；媒体舞台固定黑底，媒体内容本身不参与主题换色。
 - head：kicker、文件名、`类型 · 大小 · 扩展名`、缩放控件、`OPEN EXTERNALLY` 与关闭按钮。文件名默认使用 display face；**Sci-Fi 例外**用 `--font-body`（Michroma 在 20px 下过宽），meta 与控件始终用 mono。
 - stage：图片 FIT 占满可用区域并保持比例，`−` / `FIT` / `+` 在 1–4× 缩放，缩放后舞台内部滚动而非整页滚动；视频使用原生 `<video controls autoplay>`；音频是居中 glyph 卡 + 原生 `<audio controls autoplay>`。
 - 入口：Notes 的 `EXPAND`、图片 / 视频双击、视频原生全屏按钮（透明 hotspot 覆盖在 Chromium 控件上），以及 Files 的双击 / `OPEN`；`EXPAND` 始终保留，原生全屏按钮不再进入浏览器全屏。
 - footer：`files/ref` 与 Esc / 点击遮罩提示，mono 8px；1440 与 1120 均不换行、不撑破。
-- 材质：Business / Sci-Fi 共享 token；Hangar 黑头条 + 白纸 + 6px + 软阴影 + 白色控件；Retro-Futurism 黑头条 + 纸面 + 1px 墨线 + 方角 + 硬偏移阴影；Techwear 近黑标题条 + 玻璃 + 不对称 bevel + 中性控件（不使用 `--tw-neon`）。
+- 材质：Business / Sci-Fi 走共享 `UiModal` 材质；Hangar / Retro-Futurism / Techwear 的 Modal 外壳、标题条与关闭按钮来自 `themes/ui/*.css`，舞台 / 工具 / 缩放 / 音频 / footer 仍由 `*-ui.css` 的 `media-viewer__*` 规则控制（Hangar 白纸 + 6px + 软阴影；Retro 纸面 + 方角 + 硬偏移阴影；Techwear 玻璃 + 不对称 bevel，不使用 `--tw-neon`）。
 - Notes 的 `.notes-media__expand` 是媒体表面的一部分：默认透明，hover / `focus-visible` 显示；Hangar 白纸 + 软阴影，Retro 方角墨线 + 硬阴影，Techwear 玻璃 + hairline，Business / Sci-Fi 走 token。
 - 状态检查：图片 FIT / 放大 / 长文件名；视频播放 / 暂停 / 进度 / 失败；音频；加载失败时 `OPEN EXTERNALLY` 回退；1120×720 下头部、footer 与舞台不裁切；Esc、点击遮罩、关闭按钮都能退出，关闭后焦点回到原触发点。
 - 验证：`qa:notes` 的 `media-viewer` / `media-viewer-video` / `empty-note-caret`，`qa:module -- files` 的 `files-media-viewer`；全量 `qa:themes` 的 Files 五屏也包含查看器。
@@ -243,7 +243,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | FilePicker（标题搜索 / 类型过滤 / 缩略图列表 / ImagePicker 网格 / 页脚 UPLOAD） | 共享 token + `styles/file-picker.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 黑头条 / 6px / 软阴影 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`） |
 | Notes 多媒体（图片 / 原生视频 / 文件卡片 + 缩略图 / 边框 / 右键 DELETE） | 共享 token + `views/notes/notes.css` + Notes `.notes-menu` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（去媒体边框 + 面板阴影 / 白纸文件卡 / 黑头条菜单） | `retro-futurism-ui.css`（1px 墨线 / 方角 / 红类型徽标 / 纸面菜单） | `techwear-ui.css`（hairline / bevel / 玻璃卡片 / 中性菜单；无 neon） |
 | Notes Canvas（`.canvas` 画布 / 富文本卡片 + 图片 / 视频 / 公式 / 卡片 WYSIWYG 编辑与头部 WYSIWYG / SOURCE 开关 / 列表卡片行与行端口 / 行收纳按钮与 `(n)` 计数 / 四向端口 / 贝塞尔连线与箭头 / 折叠桩 / 浮动工具栏与撤销 / 重做按钮 / Canvas 设置 Modal） | 共享 token + `views/notes/notes-canvas.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸卡片 / 黑标题条 / 6px / 蓝色连线与箭头 / 软阴影工具栏） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 硬偏移阴影 / 墨色连线，黑标题条） | `techwear-ui.css`（玻璃 + bevel / 中性连线与箭头，不使用 `--tw-neon`） |
-| Media Viewer（图片 FIT / 1–4× 缩放 / 视频 / 音频 / OPEN EXTERNALLY / Notes EXPAND + 双击 + 原生全屏热点） | 共享 token + `styles/media-viewer.css` | 共享 token + `scifi.css` 文件名 mono（Michroma 20px 过宽） | `hangar-ui.css`（黑头条 / 白纸 / 6px / 软阴影 / 白色控件） | `retro-futurism-ui.css`（黑头条 / 纸面 / 1px 墨线 / 方角 / 硬偏移阴影） | `techwear-ui.css`（玻璃 / 不对称 bevel / 中性控件；无 neon） |
+| Media Viewer（图片 FIT / 1–4× 缩放 / 视频 / 音频 / OPEN EXTERNALLY / Notes EXPAND + 双击 + 原生全屏热点） | 共享 `UiModal` + `styles/media-viewer.css`（舞台 / 工具 / footer） | 共享 `UiModal` + `scifi.css` 文件名 mono（Michroma 20px 过宽） | `themes/ui/hangar.css`（外壳）+ `hangar-ui.css`（工具 / 缩放 / 音频 / footer） | `themes/ui/retro-futurism.css`（外壳）+ `retro-futurism-ui.css`（工具 / 缩放 / 音频 / footer） | `themes/ui/techwear.css`（外壳）+ `techwear-ui.css`（工具 / 缩放 / 音频 / footer；无 neon） |
 | Task / Project / Tag / Trash / Collection Modal；Project Modal 右侧 TASK TEMPLATE 面板（复用 fields / TodoSelect / TodoTagPicker） | 共享 | 共享 | `hangar-ui.css`（无边框表单 + 软阴影） | `retro-futurism-ui.css`（方角 / 1px 墨线 / 硬阴影） | `techwear-ui.css`（切角玻璃 / 软阴影） |
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |
 | Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） | `techwear-ui.css`（切角玻璃 / 中性信号） |
@@ -253,7 +253,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
 | WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
 
-Files 页面与三个 Modal 的材质已由 `src/renderer/src/styles/ui.css` + `themes/ui/*.css` 承担；上表 Files 行中的旧选择器只保留 FilePicker / Media Viewer。迁移验收使用逐像素对照（排除顶部时钟）：25 张截图中 20 张完全一致，其余为亚像素文字抗锯齿 / 背景模糊噪声。
+Files 页面、三个 Modal 与 Media Viewer 外壳的材质已由 `src/renderer/src/styles/ui.css` + `themes/ui/*.css` 承担；上表 Files 行中的旧选择器只保留 FilePicker 全部与 Media Viewer 的舞台 / 工具 / 缩放 / footer。迁移验收使用逐像素对照（排除顶部时钟）：25 张截图中 15 张完全一致，其余为文字抗锯齿 / 背景模糊噪声（Media Viewer footer 为亚像素文本差异，布局与 bbox 一致）。
 
 已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
 
