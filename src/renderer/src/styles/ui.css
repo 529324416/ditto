@@ -164,6 +164,16 @@
   font-size: 15px;
 }
 
+.ui-input[data-size='sm'] {
+  height: 34px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.ui-input[data-mono='true'] {
+  font-family: var(--font-mono);
+}
+
 .ui-input[data-tone='sunken'] {
   background: var(--surface-sunken);
 }

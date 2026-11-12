@@ -161,6 +161,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - Wide mode 是文档头 toggle，正文 780 → 1180px、SOURCE 920 → 1400px，同时收窄左右 padding；以 token 材质为准，不引入新颜色。
 - 大纲是文档内的浮动覆盖层：固定 300px 宽、正文 13.5px、内容自适应高度并限制到 `min(60vh, 520px)`，使用 `surface-raised` / `line-strong` / `shadow-popover` / `radius-card`；垂直居中，源侧边缘有细虚线 handle，hover 显示、移出隐藏。文档头的 outline 按钮按笔记启停这套 hover 交互（默认开启），关闭时 handle 和面板都移除；可在 Settings 切到左侧或右侧。H1–H6 用缩进与字重区分，不使用额外色相。
 - 代码块使用 Visual Studio 经典 Light / Dark 配色（`views/notes/notes-code.css`），这是**唯一**刻意独立于 Ditto 主题 token 的正文表面；代码块背景、边框和 token 颜色固定，圆角 / 外部形状仍由主题决定。不要为了“统一主题”把代码块重新染成主题色。代码块语言 / 块样式选择器复用 `UiSelect` 的 `size="sm"` / `tone="sunken"` 变体与主题材质；Tab / Enter 缩进是行为层，不引入新材质。
+- 链接弹层输入与数学就地编辑输入复用 `UiInput`（`size="sm"` / `tone="sunken"` / `mono` / 无 focus ring）。数学编辑器由 Tiptap Extension 直接创建 DOM，必须同步加 `ui-input` 类和 `data-size` / `data-tone` / `data-focus-ring` / `data-mono`；行内与块级的尺寸覆盖仍留在 Notes CSS。
 - KaTeX 公式使用主题文本色；块级公式无边框、无背景、无 hover 底色，直接融入正文。行内公式保持正文节奏并保留 hover 高亮；块级公式容器与公式本身居中，超宽时容器横向滚动。行内公式点击后在原位置换成小型输入框；块级公式点击后在块内展开 textarea + 实时预览；提交 / 取消 / REMOVE 复用 popover 输入与按钮材质，不再弹右侧面板。图标 Modal、图标池面板、公式编辑控件与排版设置控件都要检查五主题。
 - 可读性基线：文件树行名 13.5px，模式切换 / 工具栏 / 菜单 / Modal 标签约 9–9.5px，底栏 9px；编辑器正文由用户字号控制（默认 15px，范围 12–24px），不要用 UI chrome 的字号去反向限制正文。
 - Techwear 例外：全局 `:focus-visible` 使用 `--tw-neon`，但 Notes 正文 contenteditable 是文字表面，不应出现绿色 focus 边框；`techwear-ui.css` 必须显式把 `.notes-prose:focus` / `:focus-visible` 的 outline 置空。

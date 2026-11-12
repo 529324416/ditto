@@ -4,11 +4,12 @@ import { ref } from 'vue'
 withDefaults(
   defineProps<{
     modelValue?: string | number
-    size?: 'md' | 'lg'
+    size?: 'sm' | 'md' | 'lg'
     tone?: 'default' | 'sunken'
     focusRing?: boolean
+    mono?: boolean
   }>(),
-  { modelValue: '', size: 'md', tone: 'default', focusRing: true }
+  { modelValue: '', size: 'md', tone: 'default', focusRing: true, mono: false }
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -31,6 +32,7 @@ defineExpose({
     :data-size="size"
     :data-tone="tone"
     :data-focus-ring="focusRing ? undefined : 'false'"
+    :data-mono="mono ? 'true' : undefined"
     :value="modelValue"
     @input="onInput"
   />

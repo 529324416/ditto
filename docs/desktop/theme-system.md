@@ -55,7 +55,10 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   uses `UiInput` with `size="lg"`, `tone="sunken"` and `:focus-ring="false"`;
   Notes buttons compose `views/notes/NotesButton.vue` (a `UiButton` wrapper with
   the 14px Notes padding and `--accent-fill` primary). Notes block / language
-  selects use `UiSelect` with `size="sm"` and `tone="sunken"`.
+  selects use `UiSelect` with `size="sm"` and `tone="sunken"`. The link popover
+  and the in-place math editors use `UiInput` (`size="sm"`, `tone="sunken"`,
+  `mono`, no focus ring); the math editors create their DOM outside Vue, so they
+  add the same `ui-input` class and data attributes manually.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the

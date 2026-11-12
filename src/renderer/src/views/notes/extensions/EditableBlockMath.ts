@@ -36,7 +36,11 @@ export const EditableBlockMath = BlockMath.extend({
       form.hidden = true
 
       const input = document.createElement('textarea')
-      input.className = 'notes-link-popover__input notes-math-block__input'
+      input.className = 'ui-input notes-link-popover__input notes-math-block__input'
+      input.dataset.size = 'sm'
+      input.dataset.tone = 'sunken'
+      input.dataset.focusRing = 'false'
+      input.dataset.mono = 'true'
       input.rows = 4
       input.spellcheck = false
       input.placeholder = '\\int_0^1 x^2\\,dx = \\frac{1}{3}'

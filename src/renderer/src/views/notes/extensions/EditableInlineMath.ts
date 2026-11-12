@@ -32,7 +32,11 @@ export const EditableInlineMath = InlineMath.extend({
 
       const input = document.createElement('input')
       input.type = 'text'
-      input.className = 'notes-link-popover__input notes-inline-math__input'
+      input.className = 'ui-input notes-link-popover__input notes-inline-math__input'
+      input.dataset.size = 'sm'
+      input.dataset.tone = 'sunken'
+      input.dataset.focusRing = 'false'
+      input.dataset.mono = 'true'
       input.spellcheck = false
       input.placeholder = 'E = mc^2'
       input.hidden = true

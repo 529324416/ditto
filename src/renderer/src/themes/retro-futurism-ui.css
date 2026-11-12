@@ -1256,8 +1256,7 @@
   background: var(--rtf-paper);
 }
 
-:root[data-theme='retro-futurism'] .notes-font-picker__trigger,
-:root[data-theme='retro-futurism'] .notes-link-popover__input {
+:root[data-theme='retro-futurism'] .notes-font-picker__trigger {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: var(--rtf-paper-hi);

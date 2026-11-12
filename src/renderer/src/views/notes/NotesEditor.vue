@@ -61,6 +61,7 @@ import {
   type NotesSlashItem
 } from '@renderer/features/notes/slash-menu'
 import NotesSlashMenu from './NotesSlashMenu.vue'
+import UiInput from '@renderer/ui/UiInput.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
 
 const props = withDefaults(
@@ -85,7 +86,7 @@ const lastEmitted = ref(stripEmptyVideoBlocks(props.modelValue))
 const linkOpen = ref(false)
 const linkValue = ref('')
 const linkError = ref<string | null>(null)
-const linkInput = ref<HTMLInputElement | null>(null)
+const linkInput = ref<InstanceType<typeof UiInput> | null>(null)
 type PickerPurpose = 'file' | 'image' | 'video'
 const picker = reactive<{
   open: boolean
@@ -1039,10 +1040,14 @@ watch(
           <X :size="15" :stroke-width="1.8" />
         </button>
       </div>
-      <input
+      <UiInput
         ref="linkInput"
         v-model="linkValue"
         class="notes-link-popover__input"
+        size="sm"
+        tone="sunken"
+        :focus-ring="false"
+        mono
         type="text"
         placeholder="https://example.com"
         @keydown.enter.prevent="applyLink"
