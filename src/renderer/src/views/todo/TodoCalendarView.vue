@@ -342,6 +342,11 @@ function tagLabel(tag: CalendarTag): string {
   color: var(--text);
 }
 
+.calendar-month-nav button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .calendar-month-nav strong {
   min-width: 160px;
   color: var(--text-soft);
@@ -426,6 +431,12 @@ function tagLabel(tag: CalendarTag): string {
 
 .calendar-day:hover:not(.is-outside) {
   background: var(--surface-hover);
+}
+
+.calendar-day:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .calendar-day.is-outside {

@@ -596,12 +596,26 @@
 
 /* CALENDAR ---------------------------------------------------------------- */
 
+:root[data-theme='retro-futurism'] .calendar-month-nav strong {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .calendar-toolbar__hint {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 62%, transparent);
+}
+
 :root[data-theme='retro-futurism'] .calendar-month-nav button,
 :root[data-theme='retro-futurism'] .calendar-toolbar button {
-  border: 1px solid var(--rtf-ink);
+  border: 1px solid var(--rtf-paper-hi);
   border-radius: 0;
   background: transparent;
-  color: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .calendar-month-nav button:hover,
+:root[data-theme='retro-futurism'] .calendar-toolbar button:hover {
+  border-color: var(--rtf-red);
+  color: var(--rtf-red);
 }
 
 :root[data-theme='retro-futurism'] .calendar-weekdays span {

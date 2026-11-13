@@ -267,6 +267,8 @@ FilePicker 的五个主题由 `qa:notes` 的 `file-picker` surface 覆盖；基�
 Media Viewer 的基础结构在 `styles/media-viewer.css`，Hangar / Retro-Futurism / Techwear 的材质覆盖分别写在三个 `*-ui.css` 的 Media viewer 段；Sci-Fi 的显示字体修正在 `scifi.css`。它是工具层 Modal，不属于任何模块的页面表面。
 Tasks KANBAN 是刻意保留的 bespoke 视图：列 / 卡 / 虚线 `+` tile 的结构与悬停 / 拖拽 / 空列状态都在 `TodoKanbanView.vue`，Hangar / Retro-Futurism / Techwear 的材质分别写在三个 `*-ui.css` 的 KANBAN 段；没有强行套共享原语。1440×920 与 1120×720 都有基线，1120 下六列保持 `minmax(200px, 1fr)` 并横向滚动，这是有意的响应式行为。
 
+CALENDAR 同样是 bespoke 视图：月份网格、日期格、右侧选中日详情都在 `TodoCalendarView.vue`。Retro-Futurism 的 `.calendar-toolbar` 是 ink 黑底，因此月份导航按钮、月份标题和 hint 必须用 paper 系列颜色（hover 用红色），不能沿用 ink 字；1440×920 与 1120×720 都有基线。
+
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定
