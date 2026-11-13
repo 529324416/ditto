@@ -39,7 +39,7 @@ Browse surfaces:
 
 Shared shell, controls and dialogs:
 
-- modal shell: `TodoModal.vue` (`UiModal` thin wrapper) + `todo.css` (width, fixed footer, TODO spacing, field recipe); the New Task Modal form fields use `UiInput` / `UiSelect` / `UiTextarea`, and `TodoTaskModal.vue` + `TodoCollectionModal.vue` are the current shell consumers
+- modal shell: `TodoModal.vue` (`UiModal` thin wrapper) + `todo.css` (width, fixed footer, TODO spacing, field recipe); the New Task Modal form fields use `UiInput` / `UiSelect` / `UiTextarea`, and `TodoTaskModal.vue` / `TodoCollectionModal.vue` / `TodoTagTemplateModal.vue` / `TodoTrashModal.vue` are the current shell consumers
 - project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`
 - filter menu: `TodoFilterSelect.vue`; multi-select tag filter: `TodoTagFilter.vue`; browse switch: `TodoModeSwitch.vue`
 - themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`

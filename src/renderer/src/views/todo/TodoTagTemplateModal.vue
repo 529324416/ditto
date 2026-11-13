@@ -11,6 +11,7 @@ import {
 } from '@renderer/features/todo/tag-templates'
 import IconPicker from '@renderer/components/IconPicker.vue'
 import AppIcon from '@renderer/components/AppIcon.vue'
+import TodoModal from './TodoModal.vue'
 
 const props = defineProps<{
   open: boolean
@@ -178,32 +179,27 @@ function requestDelete(): void {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="tag-template-modal__overlay" @click.self="emit('close')">
-      <section
-        class="tag-template-modal"
-        :class="`is-${variant}`"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tag-template-modal-title"
-      >
-        <header class="tag-template-modal__head">
-          <div>
-            <span class="tag-template-modal__kicker">TODO / TAG SYSTEM / TEMPLATES</span>
-            <h2 id="tag-template-modal-title">TAG TEMPLATES</h2>
-          </div>
-          <button
-            type="button"
-            class="tag-template-modal__close"
-            aria-label="Close tag template manager"
-            @click="emit('close')"
-          >
-            <X :size="15" :stroke-width="1.6" />
-          </button>
-        </header>
+  <TodoModal
+    :open="open"
+    title="TAG TEMPLATES"
+    kicker="TODO / TAG SYSTEM / TEMPLATES"
+    :modal-class="`tag-template-modal is-${variant}`"
+    overlay-class="tag-template-modal__overlay"
+    head-class="tag-template-modal__head"
+    close-class="tag-template-modal__close"
+    body-class="tag-template-modal__body"
+    close-title="Close tag template manager"
+    :close-icon-size="15"
+    @close="emit('close')"
+  >
+    <template #heading>
+      <div>
+        <span class="tag-template-modal__kicker">TODO / TAG SYSTEM / TEMPLATES</span>
+        <h2>TAG TEMPLATES</h2>
+      </div>
+    </template>
 
-        <div class="tag-template-modal__body">
-          <aside class="tag-template-modal__list">
+    <aside class="tag-template-modal__list">
             <span class="tag-template-modal__section">BUILT-IN</span>
             <button
               v-for="template in tagTemplates.filter((entry) => entry.builtin)"
@@ -422,54 +418,13 @@ function requestDelete(): void {
             </footer>
           </div>
 
-          <div v-else class="tag-template-modal__editor tag-template-modal__editor--empty">
-            Select a template.
-          </div>
-        </div>
-      </section>
+    <div v-else class="tag-template-modal__editor tag-template-modal__editor--empty">
+      Select a template.
     </div>
-  </Teleport>
+  </TodoModal>
 </template>
 
 <style scoped>
-.tag-template-modal__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 140;
-  display: grid;
-  padding: 24px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.tag-template-modal {
-  display: flex;
-  flex-direction: column;
-  width: min(900px, 100%);
-  height: min(640px, calc(100vh - 48px));
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.tag-template-modal.is-scifi {
-  border-radius: 0;
-}
-
-.tag-template-modal__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--line);
-}
-
 .tag-template-modal__kicker {
   color: var(--accent);
   font-family: var(--font-mono);
@@ -490,25 +445,6 @@ function requestDelete(): void {
   font-weight: 400;
   letter-spacing: 0.02em;
   -webkit-text-stroke: 1px var(--text);
-}
-
-.tag-template-modal__close {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  color: var(--text-faint);
-  place-items: center;
-}
-
-.tag-template-modal__close:hover {
-  color: var(--text);
-}
-
-.tag-template-modal__body {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  min-height: 0;
-  flex: 1;
 }
 
 .tag-template-modal__list {

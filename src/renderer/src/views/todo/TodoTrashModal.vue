@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ArchiveRestore, Trash2, X } from '@lucide/vue'
+import { ArchiveRestore, Trash2 } from '@lucide/vue'
 import { TODO_TRASH_RETENTION_DAYS, type TodoTrashEntry } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import TodoModal from './TodoModal.vue'
 
 const props = defineProps<{
   open: boolean
@@ -103,28 +104,29 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="todo-trash-modal__overlay" @click.self="close">
-      <section
-        class="todo-trash-modal"
-        :class="{ 'is-scifi': variant === 'scifi' }"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Task recycle bin"
-      >
-        <header class="todo-trash-modal__head">
-          <div>
-            <span class="todo-trash-modal__kicker">TASKS / RECYCLE BIN</span>
-            <h2>DELETED ITEMS</h2>
-            <p>删除的 Task / TaskGroup 会保留在这里，也可以立刻用 Undo 恢复。</p>
-          </div>
-          <button type="button" class="todo-trash-modal__close" aria-label="Close" @click="close">
-            <X :size="16" :stroke-width="1.6" />
-          </button>
-        </header>
+  <TodoModal
+    :open="open"
+    title="DELETED ITEMS"
+    kicker="TASKS / RECYCLE BIN"
+    :modal-class="variant === 'scifi' ? 'todo-trash-modal is-scifi' : 'todo-trash-modal'"
+    overlay-class="todo-trash-modal__overlay"
+    head-class="todo-trash-modal__head"
+    close-class="todo-trash-modal__close"
+    body-class="todo-trash-modal__body"
+    footer-class="todo-trash-modal__foot"
+    close-title="Close"
+    :close-icon-size="16"
+    @close="close"
+  >
+    <template #heading>
+      <div>
+        <span class="todo-trash-modal__kicker">TASKS / RECYCLE BIN</span>
+        <h2>DELETED ITEMS</h2>
+        <p>删除的 Task / TaskGroup 会保留在这里，也可以立刻用 Undo 恢复。</p>
+      </div>
+    </template>
 
-        <div class="todo-trash-modal__body">
-          <div v-if="!entries.length" class="todo-trash-empty">
+    <div v-if="!entries.length" class="todo-trash-empty">
             <Trash2 :size="22" :stroke-width="1.4" />
             <strong>RECYCLE BIN IS EMPTY</strong>
             <p>删除任务后会出现在这里，最多保留 {{ TODO_TRASH_RETENTION_DAYS }} 天。</p>
@@ -180,88 +182,39 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               </div>
             </li>
           </ul>
-        </div>
 
-        <footer class="todo-trash-modal__foot">
-          <span>{{ entries.length }} {{ entries.length === 1 ? 'ENTRY' : 'ENTRIES' }}</span>
-          <div class="todo-trash-modal__foot-actions">
-            <template v-if="confirmingEmpty">
-              <span class="todo-trash-entry__warn">EMPTY THE WHOLE BIN?</span>
-              <button
-                type="button"
-                class="todo-trash-action todo-trash-action--danger"
-                @click="requestEmpty"
-              >
-                CONFIRM EMPTY
-              </button>
-              <button type="button" class="todo-trash-action" @click="confirmingEmpty = false">
-                CANCEL
-              </button>
-            </template>
-            <button
-              v-else
-              type="button"
-              class="todo-trash-action todo-trash-action--danger"
-              :disabled="!entries.length"
-              @click="requestEmpty"
-            >
-              EMPTY TRASH
-            </button>
-            <button type="button" class="todo-trash-action" @click="close">CLOSE</button>
-          </div>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+    <template #footer>
+      <span>{{ entries.length }} {{ entries.length === 1 ? 'ENTRY' : 'ENTRIES' }}</span>
+      <div class="todo-trash-modal__foot-actions">
+        <template v-if="confirmingEmpty">
+          <span class="todo-trash-entry__warn">EMPTY THE WHOLE BIN?</span>
+          <button
+            type="button"
+            class="todo-trash-action todo-trash-action--danger"
+            @click="requestEmpty"
+          >
+            CONFIRM EMPTY
+          </button>
+          <button type="button" class="todo-trash-action" @click="confirmingEmpty = false">
+            CANCEL
+          </button>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="todo-trash-action todo-trash-action--danger"
+          :disabled="!entries.length"
+          @click="requestEmpty"
+        >
+          EMPTY TRASH
+        </button>
+        <button type="button" class="todo-trash-action" @click="close">CLOSE</button>
+      </div>
+    </template>
+  </TodoModal>
 </template>
 
 <style scoped>
-.todo-trash-modal__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 130;
-  display: grid;
-  padding: 24px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.todo-trash-modal {
-  display: flex;
-  flex-direction: column;
-  width: min(680px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.todo-trash-modal.is-scifi {
-  border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
-}
-
-.todo-trash-modal__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 20px 22px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
 .todo-trash-modal__kicker {
   color: var(--accent);
   font-family: var(--font-mono);
@@ -293,25 +246,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   color: var(--text-faint);
   font-size: 12px;
   line-height: 1.55;
-}
-
-.todo-trash-modal__close {
-  display: grid;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--text-faint);
-  place-items: center;
-}
-
-.todo-trash-modal__close:hover {
-  color: var(--text);
-}
-
-.todo-trash-modal__body {
-  min-height: 160px;
-  padding: 10px 22px 16px;
-  overflow-y: auto;
 }
 
 .todo-trash-empty {
@@ -450,19 +384,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .todo-trash-action:disabled {
   opacity: 0.4;
-}
-
-.todo-trash-modal__foot {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 22px;
-  border-top: 1px solid var(--line);
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: 0.06em;
 }
 
 .todo-trash-modal__foot-actions {

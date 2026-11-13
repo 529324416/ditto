@@ -34,7 +34,8 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 - `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global `fetch` and
   `WebSocket`.
 - `scripts/qa/capture.mjs` walks Dashboard, the seven Tasks modes, Task Settings, batch
-  selection, global search, the new-task and collection Modals, the Settings center pages
+  selection, global search, the new-task / collection / tag-template / trash Modals, the Settings
+  center pages
   (Appearance / Configure / Data & Storage with its lower backups / portable section / System &
   About with its lower About / Developer section), the
   NETWORK / PROXY panel, the HTTPS and SSH authentication modals, the generated-SSH-key view and
@@ -57,7 +58,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and `git-sync-modal-ssh-key`.
 - the Files module adds `files-library`, `files-details`, `files-media-viewer`, `files-search`
   and `files-trash`.
-- the theme gate therefore covers 28 surfaces per theme.
+- the theme gate therefore covers 30 surfaces per theme.
 
 ## Output and gate
 
