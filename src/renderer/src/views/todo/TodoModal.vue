@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { X } from '@lucide/vue'
 import UiModal from '@renderer/ui/UiModal.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     open: boolean
     title: string
@@ -10,18 +11,40 @@ withDefaults(
     role?: 'dialog' | 'alertdialog'
     layer?: 'base' | 'confirm'
     modalClass?: string
+    overlayClass?: string
+    headClass?: string
+    closeClass?: string
+    bodyClass?: string
+    footerClass?: string
     closeTitle?: string
+    closeIconSize?: number
   }>(),
   {
     kicker: '',
     role: 'dialog',
     layer: 'base',
     modalClass: '',
-    closeTitle: 'Close'
+    overlayClass: '',
+    headClass: '',
+    closeClass: '',
+    bodyClass: '',
+    footerClass: '',
+    closeTitle: 'Close',
+    closeIconSize: 15
   }
 )
 
 const emit = defineEmits<{ close: [] }>()
+
+function mergeClass(base: string, extra: string): string {
+  return extra ? `${base} ${extra}` : base
+}
+
+const overlayClasses = computed(() => mergeClass('todo-modal__overlay', props.overlayClass))
+const headClasses = computed(() => mergeClass('todo-modal__head', props.headClass))
+const bodyClasses = computed(() => mergeClass('todo-modal__body', props.bodyClass))
+const footerClasses = computed(() => mergeClass('todo-modal__foot', props.footerClass))
+const closeClasses = computed(() => mergeClass('ui-modal__close todo-modal__close', props.closeClass))
 </script>
 
 <template>
@@ -34,10 +57,10 @@ const emit = defineEmits<{ close: [] }>()
     class="todo-modal"
     :class="modalClass"
     :show-close="false"
-    overlay-class="todo-modal__overlay"
-    head-class="todo-modal__head"
-    body-class="todo-modal__body"
-    footer-class="todo-modal__foot"
+    :overlay-class="overlayClasses"
+    :head-class="headClasses"
+    :body-class="bodyClasses"
+    :footer-class="footerClasses"
     @close="emit('close')"
   >
     <template #heading>
@@ -51,11 +74,11 @@ const emit = defineEmits<{ close: [] }>()
     <template #actions>
       <button
         type="button"
-        class="ui-modal__close todo-modal__close"
+        :class="closeClasses"
         :aria-label="closeTitle"
         @click="emit('close')"
       >
-        <X :size="15" :stroke-width="1.6" />
+        <X :size="closeIconSize" :stroke-width="1.6" />
       </button>
     </template>
     <slot />

@@ -166,6 +166,27 @@ section.todo-modal .todo-modal__field .ui-textarea:focus {
   box-shadow: none;
 }
 
+/* Collection Modal uses the same shell with its own width / body / footer rhythm. */
+section.todo-modal.collection-modal {
+  width: min(620px, 100%);
+}
+
+section.todo-modal .ui-modal__body.collection-modal__body {
+  min-height: 180px;
+  padding: 16px 22px;
+  background-color: inherit;
+}
+
+section.todo-modal .ui-modal__actions.collection-modal__foot {
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background-color: inherit;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
 @media (max-width: 560px) {
   .ui-modal__overlay.todo-modal__overlay {
     padding: 12px;
