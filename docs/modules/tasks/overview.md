@@ -43,6 +43,7 @@ Shared shell, controls and dialogs:
 - EDIT view fields: the selected-task TITLE / group NOTES / PRIORITY use `UiInput` / `UiTextarea` / `UiSelect`; rows, filters, the mode switch and the read-only detail blocks stay bespoke
 - KANBAN: the columns, cards and dashed `+` tile are a bespoke read-only view; theme material stays in `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css`, with 1440×920 and 1120×720 baselines
 - CALENDAR: month grid + selected-day detail are bespoke; Retro-Futurism's ink toolbar uses paper buttons and month text, with 1440×920 and 1120×720 baselines
+- LOOP editor fields: TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH use `UiInput` / `UiTextarea` / `UiSelect`; STATUS / FREQUENCY / WEEKDAYS stay bespoke
 - project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`
 - filter menu: `TodoFilterSelect.vue`; multi-select tag filter: `TodoTagFilter.vue`; browse switch: `TodoModeSwitch.vue`
 - themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`

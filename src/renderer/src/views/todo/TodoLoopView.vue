@@ -16,6 +16,9 @@ import {
 } from '@renderer/features/todo/model'
 import { describeTodoLoop, nextTodoLoopOccurrence } from '@renderer/features/todo/loop'
 import { useTodoStore } from '@renderer/features/todo/store'
+import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
+import UiTextarea from '@renderer/ui/UiTextarea.vue'
 import TodoTagPicker from './TodoTagPicker.vue'
 
 const props = defineProps<{
@@ -221,6 +224,35 @@ function onProjectChange(): void {
   }
   error.value = null
   status.value = null
+}
+
+function onProjectSelect(event: Event): void {
+  const target = event.target as HTMLSelectElement | null
+  if (!target) return
+  projectId.value = target.value
+  onProjectChange()
+}
+
+function onGroupSelect(event: Event): void {
+  const target = event.target as HTMLSelectElement | null
+  if (!target) return
+  parentId.value = target.value || null
+}
+
+function onPrioritySelect(event: Event): void {
+  const target = event.target as HTMLSelectElement | null
+  if (!target) return
+  priority.value = target.value as TodoPriority
+}
+
+function onMonthDaySelect(event: Event): void {
+  const target = event.target as HTMLSelectElement | null
+  if (!target) return
+  monthDay.value = Number(target.value) || 1
+}
+
+function onIntervalInput(value: string): void {
+  interval.value = Number(value) || 1
 }
 
 function setFrequency(next: TodoLoopFrequency): void {
@@ -464,21 +496,23 @@ onBeforeUnmount(() => {
             </div>
             <label class="loop-field">
               <span>TITLE <em>REQUIRED</em></span>
-              <input
+              <UiInput
                 v-model="title"
                 type="text"
                 maxlength="200"
                 spellcheck="false"
                 placeholder="What repeats?"
+                :focus-ring="false"
               />
             </label>
             <label class="loop-field">
               <span>NOTES</span>
-              <textarea
+              <UiTextarea
                 v-model="notes"
-                rows="3"
+                :rows="3"
                 maxlength="4000"
                 placeholder="Optional detail copied to every generated task."
+                :focus-ring="false"
               />
             </label>
           </div>
@@ -488,21 +522,21 @@ onBeforeUnmount(() => {
             <div class="loop-pair">
               <label class="loop-field">
                 <span>PROJECT</span>
-                <select v-model="projectId" @change="onProjectChange">
+                <UiSelect :value="projectId" @change="onProjectSelect">
                   <option v-if="!projectOptions.length" value="">NO ACTIVE PROJECT</option>
                   <option v-for="project in projectOptions" :key="project.id" :value="project.id">
                     {{ project.title }}{{ project.archivedAt ? ' (ARCHIVED)' : '' }}
                   </option>
-                </select>
+                </UiSelect>
               </label>
               <label class="loop-field">
                 <span>TASK GROUP</span>
-                <select v-model="parentId">
-                  <option :value="null">ROOT OF PROJECT</option>
+                <UiSelect :value="parentId ?? ''" @change="onGroupSelect">
+                  <option value="">ROOT OF PROJECT</option>
                   <option v-for="group in groupOptions" :key="group.id" :value="group.id">
                     {{ group.path }}
                   </option>
-                </select>
+                </UiSelect>
               </label>
             </div>
             <p v-if="selectedProjectArchived" class="loop-warning">
@@ -515,15 +549,20 @@ onBeforeUnmount(() => {
             <div class="loop-pair">
               <label class="loop-field">
                 <span>PRIORITY</span>
-                <select v-model="priority">
+                <UiSelect :value="priority" @change="onPrioritySelect">
                   <option value="low">LOW</option>
                   <option value="normal">NORMAL</option>
                   <option value="high">HIGH</option>
-                </select>
+                </UiSelect>
               </label>
               <label class="loop-field">
                 <span>START DATE</span>
-                <input v-model="startDate" type="date" @change="onStartDateChange" />
+                <UiInput
+                  v-model="startDate"
+                  type="date"
+                  :focus-ring="false"
+                  @change="onStartDateChange"
+                />
               </label>
             </div>
             <div class="loop-field">
@@ -564,7 +603,14 @@ onBeforeUnmount(() => {
               <label class="loop-field">
                 <span>EVERY</span>
                 <div class="loop-interval">
-                  <input v-model.number="interval" type="number" min="1" :max="maxInterval" />
+                  <UiInput
+                    :model-value="interval"
+                    type="number"
+                    min="1"
+                    :max="maxInterval"
+                    :focus-ring="false"
+                    @update:model-value="onIntervalInput"
+                  />
                   <span>{{ frequency === 'daily' ? 'DAYS' : frequency === 'weekly' ? 'WEEKS' : 'MONTHS' }}</span>
                 </div>
               </label>
@@ -592,9 +638,9 @@ onBeforeUnmount(() => {
 
             <label v-if="frequency === 'monthly'" class="loop-field">
               <span>DAY OF MONTH <em>1–31 · SHORT MONTHS ARE SKIPPED</em></span>
-              <select v-model.number="monthDay">
+              <UiSelect :value="monthDay" @change="onMonthDaySelect">
                 <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
-              </select>
+              </UiSelect>
             </label>
 
             <p class="loop-hint">
