@@ -11,6 +11,9 @@ import {
   type TodoProject
 } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
+import UiTextarea from '@renderer/ui/UiTextarea.vue'
 import TodoTagPicker from './TodoTagPicker.vue'
 import TodoDependencyPicker from './TodoDependencyPicker.vue'
 import TodoModal from './TodoModal.vue'
@@ -74,8 +77,8 @@ const dueDate = ref('')
 const selectedTagIds = ref<string[]>([])
 const selectedDependencyIds = ref<string[]>([])
 const error = ref<string | null>(null)
-const titleInput = ref<HTMLInputElement | null>(null)
-const linkInput = ref<HTMLInputElement | null>(null)
+const titleInput = ref<InstanceType<typeof UiInput> | null>(null)
+const linkInput = ref<InstanceType<typeof UiInput> | null>(null)
 
 const linkInvalid = computed(
   () => nodeType.value === 'task' && Boolean(link.value.trim()) && !normalizeExternalUrl(link.value)
@@ -284,23 +287,31 @@ onBeforeUnmount(() => {
               <div v-if="lockProject" class="todo-modal__readonly">
                 {{ selectedProjectLabel }}
               </div>
-              <select v-else v-model="selectedProjectId">
+              <UiSelect
+                v-else
+                :value="selectedProjectId ?? ''"
+                @change="selectedProjectId = ($event.target as HTMLSelectElement).value || null"
+              >
                 <option v-for="project in projectOptions" :key="project.id" :value="project.id">
                   {{ project.title }}
                 </option>
-              </select>
+              </UiSelect>
             </div>
             <div class="todo-modal__field">
               <span>TASK GROUP</span>
               <div v-if="lockGroup" class="todo-modal__readonly">
                 {{ selectedGroupLabel }}
               </div>
-              <select v-else v-model="selectedGroupId">
-                <option :value="null">NO GROUP</option>
+              <UiSelect
+                v-else
+                :value="selectedGroupId ?? ''"
+                @change="selectedGroupId = ($event.target as HTMLSelectElement).value || null"
+              >
+                <option value="">NO GROUP</option>
                 <option v-for="group in groupOptions" :key="group.id" :value="group.id">
                   {{ group.path }}
                 </option>
-              </select>
+              </UiSelect>
             </div>
           </div>
 
@@ -311,7 +322,7 @@ onBeforeUnmount(() => {
 
           <label class="todo-modal__field todo-modal__field--full">
             <span>{{ nodeType === 'group' ? 'GROUP TITLE' : 'TITLE' }} <em>REQUIRED</em></span>
-            <input
+            <UiInput
               ref="titleInput"
               v-model="title"
               type="text"
@@ -324,9 +335,9 @@ onBeforeUnmount(() => {
 
           <label class="todo-modal__field todo-modal__field--full">
             <span>NOTES</span>
-            <textarea
+            <UiTextarea
               v-model="notes"
-              rows="4"
+              :rows="4"
               maxlength="4000"
               placeholder="Optional detail, context or next step."
               @keydown.ctrl.enter.prevent="submit"
@@ -335,7 +346,7 @@ onBeforeUnmount(() => {
 
           <label v-if="nodeType === 'task'" class="todo-modal__field todo-modal__field--full">
             <span>LINK <em>OPTIONAL · HTTP(S)</em></span>
-            <input
+            <UiInput
               ref="linkInput"
               v-model="link"
               class="todo-modal__link-input"
@@ -354,15 +365,18 @@ onBeforeUnmount(() => {
           <div v-if="nodeType === 'task'" class="todo-modal__pair">
             <label class="todo-modal__field">
               <span>PRIORITY</span>
-              <select v-model="priority">
+              <UiSelect
+                :value="priority"
+                @change="priority = ($event.target as HTMLSelectElement).value as TodoPriority"
+              >
                 <option value="low">LOW</option>
                 <option value="normal">NORMAL</option>
                 <option value="high">HIGH</option>
-              </select>
+              </UiSelect>
             </label>
             <label class="todo-modal__field">
               <span>DUE</span>
-              <input v-model="dueDate" type="date" />
+              <UiInput v-model="dueDate" type="date" />
             </label>
           </div>
 
@@ -443,46 +457,6 @@ onBeforeUnmount(() => {
   font-style: normal;
   letter-spacing: 0.04em;
   opacity: 0.7;
-}
-
-.todo-modal__field input,
-.todo-modal__field select,
-.todo-modal__field textarea {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  outline: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 11px;
-}
-
-.todo-modal__field input,
-.todo-modal__field select {
-  height: 34px;
-  padding: 0 9px;
-}
-
-.todo-modal__field select {
-  color-scheme: inherit;
-  font-family: var(--font-mono);
-  font-size: 8px;
-  letter-spacing: 0.04em;
-}
-
-.todo-modal__field textarea {
-  min-height: 82px;
-  padding: 9px;
-  resize: vertical;
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-.todo-modal__field input:focus,
-.todo-modal__field select:focus,
-.todo-modal__field textarea:focus {
-  border-color: var(--accent);
 }
 
 .todo-modal__readonly {
@@ -625,21 +599,6 @@ onBeforeUnmount(() => {
 
 .todo-modal__field em {
   font-size: 7px;
-}
-
-.todo-modal__field input,
-.todo-modal__field select {
-  height: 40px;
-  font-size: 14px;
-}
-
-.todo-modal__field select {
-  font-size: 10px;
-}
-
-.todo-modal__field textarea {
-  min-height: 112px;
-  font-size: 13px;
 }
 
 .todo-modal__pair {

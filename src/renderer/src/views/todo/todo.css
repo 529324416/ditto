@@ -113,6 +113,59 @@ section.todo-modal.is-scroll-body .ui-modal__actions.todo-modal__foot {
   background-color: transparent;
 }
 
+/* TODO form fields — the module's square, `--bg` field recipe.
+ *
+ * The three-class selectors intentionally out-rank the primitive theme material
+ * (`:root[data-theme] .ui-input` is three classes) so the TODO field look stays
+ * stable while it is migrated onto `UiInput` / `UiSelect` / `UiTextarea`.
+ * Hangar and Retro-Futurism keep their `.todo-modal__field` material rules: they
+ * tie on specificity and load later. The field recipe moves into `themes/ui`
+ * once the TODO controls adopt the shared material. */
+
+section.todo-modal .todo-modal__field .ui-input,
+section.todo-modal .todo-modal__field .ui-select {
+  width: 100%;
+  height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+section.todo-modal .todo-modal__field .ui-select {
+  color-scheme: inherit;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+section.todo-modal .todo-modal__field .ui-textarea {
+  width: 100%;
+  height: auto;
+  min-height: 112px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+section.todo-modal .todo-modal__field .ui-input:focus,
+section.todo-modal .todo-modal__field .ui-select:focus,
+section.todo-modal .todo-modal__field .ui-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
 @media (max-width: 560px) {
   .ui-modal__overlay.todo-modal__overlay {
     padding: 12px;

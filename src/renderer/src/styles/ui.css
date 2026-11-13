@@ -182,6 +182,51 @@
   box-shadow: none;
 }
 
+.ui-textarea {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  outline: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.ui-textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.ui-textarea[data-size='sm'] {
+  min-height: 82px;
+  padding: 7px 8px;
+  font-size: 11px;
+}
+
+.ui-textarea[data-size='lg'] {
+  min-height: 112px;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.ui-textarea[data-mono='true'] {
+  font-family: var(--font-mono);
+}
+
+.ui-textarea[data-tone='sunken'] {
+  background: var(--surface-sunken);
+}
+
+.ui-textarea[data-focus-ring='false']:focus {
+  box-shadow: none;
+}
+
 .ui-select {
   width: 100%;
   height: 32px;

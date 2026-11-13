@@ -57,7 +57,8 @@
 }
 
 :root[data-theme='hangar'] .ui-input,
-:root[data-theme='hangar'] .ui-select {
+:root[data-theme='hangar'] .ui-select,
+:root[data-theme='hangar'] .ui-textarea {
   border: 0;
   border-radius: 6px;
   background: var(--hg-paper);

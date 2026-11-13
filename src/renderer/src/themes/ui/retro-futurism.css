@@ -52,7 +52,8 @@
 }
 
 :root[data-theme='retro-futurism'] .ui-input,
-:root[data-theme='retro-futurism'] .ui-select {
+:root[data-theme='retro-futurism'] .ui-select,
+:root[data-theme='retro-futurism'] .ui-textarea {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: var(--rtf-paper-hi);
