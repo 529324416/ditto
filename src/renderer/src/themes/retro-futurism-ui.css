@@ -146,7 +146,6 @@
 :root[data-theme='retro-futurism'] .batch-panel__dep-select,
 :root[data-theme='retro-futurism'] .dep-picker__search input,
 :root[data-theme='retro-futurism'] .task-settings__field input,
-:root[data-theme='retro-futurism'] .task-settings__field select,
 :root[data-theme='retro-futurism'] .task-settings__field textarea,
 :root[data-theme='retro-futurism'] .loop-field input,
 :root[data-theme='retro-futurism'] .loop-field select,
@@ -171,7 +170,6 @@
 :root[data-theme='retro-futurism'] .batch-panel__field select:focus,
 :root[data-theme='retro-futurism'] .batch-panel__dep-select:focus,
 :root[data-theme='retro-futurism'] .task-settings__field input:focus,
-:root[data-theme='retro-futurism'] .task-settings__field select:focus,
 :root[data-theme='retro-futurism'] .task-settings__field textarea:focus,
 :root[data-theme='retro-futurism'] .loop-field input:focus,
 :root[data-theme='retro-futurism'] .dep-picker__search input:focus {
@@ -181,7 +179,6 @@
 }
 
 :root[data-theme='retro-futurism'] .todo-select__menu,
-:root[data-theme='retro-futurism'] .todo-date-picker__panel,
 :root[data-theme='retro-futurism'] .filter-select__menu,
 :root[data-theme='retro-futurism'] .tag-filter__menu {
   border: 1px solid var(--rtf-ink);

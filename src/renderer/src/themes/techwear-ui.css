@@ -744,7 +744,6 @@
   color: var(--text-soft);
 }
 
-:root[data-theme='techwear'] .gantt-grid,
 :root[data-theme='techwear'] .gantt-day-head {
   border-color: rgb(255 255 255 / 7%);
 }
@@ -1035,8 +1034,7 @@
   border-color: rgb(255 255 255 / 8%);
 }
 
-:root[data-theme='techwear'] .task-settings__section-head,
-:root[data-theme='techwear'] .tag-template-modal__section-head {
+:root[data-theme='techwear'] .task-settings__section-head {
   color: color-mix(in srgb, var(--text-soft) 54%, transparent 46%);
 }
 
