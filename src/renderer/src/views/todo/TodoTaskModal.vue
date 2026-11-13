@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Plus, X } from '@lucide/vue'
+import { Plus } from '@lucide/vue'
 import { normalizeExternalUrl } from '@shared/links'
 import {
   buildTodoGroupOptions,
@@ -13,6 +13,7 @@ import {
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoTagPicker from './TodoTagPicker.vue'
 import TodoDependencyPicker from './TodoDependencyPicker.vue'
+import TodoModal from './TodoModal.vue'
 
 const props = defineProps<{
   open: boolean
@@ -79,6 +80,18 @@ const linkInput = ref<HTMLInputElement | null>(null)
 const linkInvalid = computed(
   () => nodeType.value === 'task' && Boolean(link.value.trim()) && !normalizeExternalUrl(link.value)
 )
+
+const modalTitle = computed(() => {
+  if (props.variant === 'scifi') {
+    return nodeType.value === 'group' ? 'NEW GROUP NODE' : 'NEW TASK NODE'
+  }
+  return nodeType.value === 'group' ? 'NEW TASK GROUP' : 'NEW TASK'
+})
+
+const submitLabel = computed(() => {
+  if (nodeType.value === 'group') return 'ADD GROUP'
+  return props.variant === 'scifi' ? 'ADD NODE' : 'ADD TASK'
+})
 
 function resolveInitialProject(): string | null {
   const active = store.activeProjects.value
@@ -234,43 +247,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="todo-modal__overlay"
-      @click.self="requestClose"
-      @keydown.esc.stop.prevent="requestClose"
-    >
-      <section
-        class="todo-modal"
-        :class="{ 'is-scifi': variant === 'scifi', 'is-business': variant === 'business' }"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="todo-modal-title"
-      >
-        <header class="todo-modal__head">
-          <div>
-            <span class="todo-modal__kicker">
-              {{ parentTitle ? 'TASK MATRIX / CHILD ENTRY' : 'TASK MATRIX / NEW ENTRY' }}
-            </span>
-            <h2 id="todo-modal-title">
-              {{
-                variant === 'scifi'
-                  ? nodeType === 'group'
-                    ? 'NEW GROUP NODE'
-                    : 'NEW TASK NODE'
-                  : nodeType === 'group'
-                    ? 'NEW TASK GROUP'
-                    : 'NEW TASK'
-              }}
-            </h2>
-          </div>
-          <button type="button" class="todo-modal__close" aria-label="Close new task" @click="requestClose">
-            <X :size="15" :stroke-width="1.6" />
-          </button>
-        </header>
-
-        <form class="todo-modal__form" @submit.prevent="submit">
+  <TodoModal
+    :open="open"
+    :kicker="parentTitle ? 'TASK MATRIX / CHILD ENTRY' : 'TASK MATRIX / NEW ENTRY'"
+    :title="modalTitle"
+    :modal-class="variant === 'scifi' ? 'is-scifi is-scroll-body' : 'is-business is-scroll-body'"
+    close-title="Close new task"
+    @close="requestClose"
+  >
+        <form id="todo-task-form" class="todo-modal__form" @submit.prevent="submit">
           <div v-if="!taskOnly" class="todo-modal__type">
             <span>CREATE AS</span>
             <div class="todo-modal__type-toggle" role="group" aria-label="Create as">
@@ -412,116 +397,22 @@ onBeforeUnmount(() => {
           </div>
 
           <p v-if="error" class="todo-modal__error">{{ error }}</p>
-
-          <footer class="todo-modal__foot">
-            <span class="todo-modal__hint">ENTER TO ADD · ESC TO CLOSE</span>
-            <div class="todo-modal__actions">
-              <button type="button" class="todo-modal__cancel" @click="requestClose">CANCEL</button>
-              <button type="submit" class="todo-modal__submit">
-                <Plus :size="13" :stroke-width="1.8" />
-                {{
-                  variant === 'scifi'
-                    ? nodeType === 'group'
-                      ? 'ADD GROUP'
-                      : 'ADD NODE'
-                    : nodeType === 'group'
-                      ? 'ADD GROUP'
-                      : 'ADD TASK'
-                }}
-              </button>
-            </div>
-          </footer>
         </form>
-      </section>
-    </div>
-  </Teleport>
+
+    <template #footer>
+      <span class="todo-modal__hint">ENTER TO ADD · ESC TO CLOSE</span>
+      <div class="todo-modal__actions">
+        <button type="button" class="todo-modal__cancel" @click="requestClose">CANCEL</button>
+        <button type="submit" form="todo-task-form" class="todo-modal__submit">
+          <Plus :size="13" :stroke-width="1.8" />
+          {{ submitLabel }}
+        </button>
+      </div>
+    </template>
+  </TodoModal>
 </template>
 
 <style scoped>
-.todo-modal__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  display: grid;
-  padding: 24px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.todo-modal {
-  width: min(560px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.todo-modal.is-scifi {
-  border-color: var(--line-strong);
-  border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
-}
-
-.todo-modal__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 17px 18px 13px;
-  border-bottom: 1px solid var(--line);
-}
-
-.todo-modal__kicker {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 6px;
-  letter-spacing: 0.08em;
-}
-
-.todo-modal h2 {
-  margin: 7px 0 0;
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-
-.todo-modal.is-scifi h2 {
-  color: transparent;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  -webkit-text-stroke: 1px var(--text);
-}
-
-.todo-modal__close {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  color: var(--text-faint);
-  place-items: center;
-  transition: color 130ms var(--ease-out);
-}
-
-.todo-modal__close:hover {
-  color: var(--text);
-}
-
 .todo-modal__form {
   display: flex;
   flex-direction: column;
@@ -634,14 +525,6 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
 }
 
-.todo-modal__foot {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 4px;
-}
-
 .todo-modal__hint {
   color: var(--text-faint);
   font-family: var(--font-mono);
@@ -708,18 +591,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 560px) {
-  .todo-modal__overlay {
-    padding: 12px;
-    place-items: start center;
-  }
-
   .todo-modal__pair {
     grid-template-columns: 1fr;
-  }
-
-  .todo-modal__foot {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .todo-modal__actions {
@@ -735,31 +608,6 @@ onBeforeUnmount(() => {
 /* Readability pass: larger working controls, still compact at 1120x720. */
 .todo-modal__link-hint {
   font-size: 7px;
-}
-
-.todo-modal {
-  width: min(640px, 100%);
-}
-
-.todo-modal__head {
-  padding: 20px 22px 16px;
-}
-
-.todo-modal__kicker {
-  font-size: 8px;
-}
-
-.todo-modal h2 {
-  font-size: 27px;
-}
-
-.todo-modal.is-scifi h2 {
-  font-size: 25px;
-}
-
-.todo-modal__close {
-  width: 32px;
-  height: 32px;
 }
 
 .todo-modal__form {
@@ -800,10 +648,6 @@ onBeforeUnmount(() => {
 
 .todo-modal__error {
   font-size: 9px;
-}
-
-.todo-modal__foot {
-  padding-top: 6px;
 }
 
 .todo-modal__hint {

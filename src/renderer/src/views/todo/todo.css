@@ -1,0 +1,126 @@
+/* TODO modal shell — layout and fixed-footer behaviour only.
+ *
+ * Material comes from `ui-modal` + `themes/ui/<theme>.css`; this file keeps the
+ * TODO width, header/body/footer rhythm and the close button geometry that the
+ * Notes modal also owns through `notes.css`. Mirrors the NotesModal approach:
+ * wrapper-level selectors are two-class so they beat `styles/ui.css` defaults
+ * without out-ranking the per-theme `:root[data-theme] .ui-modal*` material.
+ */
+
+section.todo-modal {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 48px);
+  background: var(--surface);
+  color: var(--text);
+}
+
+section.todo-modal.is-scifi {
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.ui-modal__overlay.todo-modal__overlay {
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  backdrop-filter: blur(9px);
+}
+
+.ui-modal__head.todo-modal__head {
+  gap: 16px;
+  padding: 20px 22px 16px;
+  background-color: inherit;
+}
+
+/* The task form always overflows, so the body owns a 9px scrollbar. Reserve the
+   same gutter in the header so the close button keeps its old screen position. */
+section.todo-modal.is-scroll-body .ui-modal__head.todo-modal__head {
+  padding-right: 31px;
+}
+
+section.todo-modal.is-scroll-body .ui-modal__actions.todo-modal__foot {
+  padding-right: 31px;
+}
+
+/* Hangar already scrolled the form, not the modal frame, so its old header kept
+   the full width; do not reserve the body scrollbar gutter there. */
+:root[data-theme='hangar'] section.todo-modal.is-scroll-body .ui-modal__head.todo-modal__head {
+  padding-right: 22px;
+}
+
+.todo-modal__kicker {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.todo-modal__title {
+  margin: 7px 0 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 27px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.todo-modal.is-scifi .todo-modal__title {
+  color: transparent;
+  font-family: var(--font-display);
+  font-size: 25px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  -webkit-text-stroke: 1px var(--text);
+}
+
+.ui-modal__close.todo-modal__close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  transition: color 130ms var(--ease-out);
+}
+
+.ui-modal__close.todo-modal__close:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+.ui-modal__body.todo-modal__body {
+  padding: 0;
+  background-color: inherit;
+}
+
+.ui-modal__actions.todo-modal__foot {
+  gap: 12px;
+  justify-content: space-between;
+  padding: 6px 22px 20px;
+  border-top: 0;
+  background-color: inherit;
+}
+
+/* Techwear paints the glass on the modal section; the scroll body/footer stay
+   transparent so the translucent material is not applied twice. */
+:root[data-theme='techwear'] .ui-modal__body.todo-modal__body,
+:root[data-theme='techwear'] .ui-modal__actions.todo-modal__foot {
+  background-color: transparent;
+}
+
+@media (max-width: 560px) {
+  .ui-modal__overlay.todo-modal__overlay {
+    padding: 12px;
+    place-items: start center;
+  }
+
+  .ui-modal__actions.todo-modal__foot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
