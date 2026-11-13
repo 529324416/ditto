@@ -328,7 +328,7 @@ onBeforeUnmount(() => {
 
 .todo-date-picker__popover {
   position: fixed;
-  z-index: 200;
+  z-index: 380;
   width: 252px;
   padding: 10px;
   border: 1px solid var(--line-strong);

@@ -83,6 +83,17 @@ const templateGroupOptions = computed(() => [
   { value: '', label: 'NO GROUP' },
   ...projectGroupOptions.value
 ])
+const templatePriorityOptions = [
+  { value: 'low', label: 'LOW' },
+  { value: 'normal', label: 'NORMAL' },
+  { value: 'high', label: 'HIGH' }
+]
+const templatePriorityValue = computed<string>({
+  get: () => templatePriority.value,
+  set: (value) => {
+    templatePriority.value = value as TodoPriority
+  }
+})
 
 function reset(): void {
   title.value = props.project?.title ?? ''
@@ -465,14 +476,15 @@ onBeforeUnmount(() => {
                   />
                 </div>
 
-                <label class="todo-project-modal__field">
+                <div class="todo-project-modal__field">
                   <span>PRIORITY</span>
-                  <select v-model="templatePriority">
-                    <option value="low">LOW</option>
-                    <option value="normal">NORMAL</option>
-                    <option value="high">HIGH</option>
-                  </select>
-                </label>
+                  <TodoSelect
+                    v-model="templatePriorityValue"
+                    :options="templatePriorityOptions"
+                    :variant="variant"
+                    label="Default priority"
+                  />
+                </div>
 
                 <div class="todo-project-modal__field">
                   <span>TAGS <em>{{ templateName || 'NO TEMPLATE' }}</em></span>
@@ -666,23 +678,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.todo-project-modal__field select {
-  width: 100%;
-  height: 40px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 0;
-  outline: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 13px;
-}
-
-.todo-project-modal__field select:focus {
-  border-color: var(--accent);
 }
 
 @media (max-width: 900px) {

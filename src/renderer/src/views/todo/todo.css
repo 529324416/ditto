@@ -222,6 +222,66 @@ section.todo-modal.todo-trash-modal {
   letter-spacing: 0.06em;
 }
 
+/* Dependency Modal: 640px, scroll body and fine-line footer. */
+section.todo-modal.dep-modal {
+  width: min(640px, 100%);
+}
+
+.ui-modal__body.dep-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px 22px;
+  background-color: inherit;
+}
+
+.ui-modal__actions.dep-modal__foot {
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background-color: inherit;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+/* Task Settings Modal: 720px, scroll body and fine-line footer. */
+section.todo-modal.task-settings {
+  width: min(720px, 100%);
+}
+
+.ui-modal__body.task-settings__body {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 16px 22px;
+  background-color: inherit;
+}
+
+.ui-modal__actions.task-settings__foot {
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+  background-color: inherit;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+}
+
+@media (max-width: 680px) {
+  .ui-modal__overlay.task-settings__overlay {
+    padding: 12px;
+    place-items: start center;
+  }
+
+  .ui-modal__actions.task-settings__foot {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 /* Project Modal: 920px two-column form with a fixed footer. */
 section.todo-modal.todo-project-modal {
   width: min(920px, 100%);

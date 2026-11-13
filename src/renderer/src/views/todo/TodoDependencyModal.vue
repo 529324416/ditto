@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { isTodoTask, type TodoTask } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import TodoModal from './TodoModal.vue'
 import TodoDependencyPicker from './TodoDependencyPicker.vue'
 
 const props = defineProps<{
@@ -85,30 +86,32 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 </script>
 
 <template>
-  <Teleport to="body">
-    <div v-if="open" class="dep-modal__overlay" @click.self="requestClose">
-      <section
-        class="dep-modal"
-        :class="{ 'is-scifi': variant === 'scifi' }"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Task dependencies"
-      >
-        <header class="dep-modal__head">
-          <div>
-            <span class="dep-modal__kicker">TASK MATRIX / DEPENDENCIES</span>
-            <h2>DEPENDENCIES</h2>
-            <p v-if="task">
-              {{ task.title }} <span>· {{ projectTitle }}</span>
-            </p>
-            <p v-else class="dep-modal__context">The selected Task is no longer available.</p>
-          </div>
-          <button type="button" class="dep-modal__close" aria-label="Close dependencies" @click="requestClose">
-            <X :size="16" :stroke-width="1.6" />
-          </button>
-        </header>
+  <TodoModal
+    :open="open"
+    title="DEPENDENCIES"
+    kicker="TASK MATRIX / DEPENDENCIES"
+    :modal-class="variant === 'scifi' ? 'dep-modal is-scifi' : 'dep-modal'"
+    overlay-class="dep-modal__overlay"
+    head-class="dep-modal__head"
+    close-class="dep-modal__close"
+    body-class="dep-modal__body"
+    footer-class="dep-modal__foot"
+    close-title="Close dependencies"
+    :close-icon-size="16"
+    @close="requestClose"
+  >
+    <template #heading>
+      <div>
+        <span class="dep-modal__kicker">TASK MATRIX / DEPENDENCIES</span>
+        <h2>DEPENDENCIES</h2>
+        <p v-if="task">
+          {{ task.title }} <span>· {{ projectTitle }}</span>
+        </p>
+        <p v-else class="dep-modal__context">The selected Task is no longer available.</p>
+      </div>
+    </template>
 
-        <div v-if="task" class="dep-modal__body">
+    <template v-if="task">
           <div class="dep-modal__selected">
             <div class="dep-modal__selected-head">
               <span>PREREQUISITES</span>
@@ -148,74 +151,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
             :disabled="readOnly"
             @update:model-value="apply"
           />
-        </div>
+    </template>
 
-        <footer class="dep-modal__foot">
-          <span>TASK → PREREQUISITE · SAME PROJECT · ACYCLIC</span>
-          <div class="dep-modal__actions">
-            <button
-              v-if="selectedTasks.length && !readOnly"
-              type="button"
-              class="dep-modal__clear"
-              @click="clearAll"
-            >
-              CLEAR ALL
-            </button>
-            <button type="button" class="dep-modal__done" @click="requestClose">CLOSE</button>
-          </div>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+    <template #footer>
+      <span>TASK → PREREQUISITE · SAME PROJECT · ACYCLIC</span>
+      <div class="dep-modal__actions">
+        <button
+          v-if="selectedTasks.length && !readOnly"
+          type="button"
+          class="dep-modal__clear"
+          @click="clearAll"
+        >
+          CLEAR ALL
+        </button>
+        <button type="button" class="dep-modal__done" @click="requestClose">CLOSE</button>
+      </div>
+    </template>
+  </TodoModal>
 </template>
 
 <style scoped>
-.dep-modal__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 148;
-  display: grid;
-  padding: 24px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.dep-modal {
-  display: flex;
-  flex-direction: column;
-  width: min(640px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.dep-modal.is-scifi {
-  border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
-}
-
-.dep-modal__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 20px 22px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
 .dep-modal__kicker {
   color: var(--accent);
   font-family: var(--font-mono);
@@ -256,27 +211,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
 .dep-modal__context {
   color: var(--text-faint) !important;
-}
-
-.dep-modal__close {
-  display: grid;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--text-faint);
-  place-items: center;
-}
-
-.dep-modal__close:hover {
-  color: var(--text);
-}
-
-.dep-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  padding: 16px 22px;
-  overflow-y: auto;
 }
 
 .dep-modal__selected {
@@ -358,19 +292,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   letter-spacing: 0.04em;
 }
 
-.dep-modal__foot {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 22px;
-  border-top: 1px solid var(--line);
-  color: var(--text-faint);
-  font-family: var(--font-mono);
-  font-size: 7px;
-  letter-spacing: 0.05em;
-}
-
 .dep-modal__actions {
   display: flex;
   flex: none;
@@ -397,15 +318,5 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   color: var(--accent);
 }
 
-@media (max-width: 560px) {
-  .dep-modal__overlay {
-    padding: 12px;
-    place-items: start center;
-  }
 
-  .dep-modal__foot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
 </style>
