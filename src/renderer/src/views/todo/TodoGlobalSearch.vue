@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { ArrowUpRight, Search, X } from '@lucide/vue'
+import { ArrowUpRight, Search } from '@lucide/vue'
 import {
   todoPriorityLabel,
   type TodoPriority,
@@ -17,6 +17,7 @@ import {
 } from '@renderer/features/todo/search'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoLinkChip from './TodoLinkChip.vue'
+import TodoModal from './TodoModal.vue'
 import TodoMilestoneBadge from './TodoMilestoneBadge.vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTagFilter from './TodoTagFilter.vue'
@@ -168,36 +169,27 @@ onBeforeUnmount(() => {
     <Search :size="13" :stroke-width="1.7" />
   </button>
 
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="todo-gsearch__overlay"
-      @click.self="close"
-      @keydown.esc.stop.prevent="close"
-    >
-      <section
-        class="todo-gsearch"
-        :class="`is-${props.variant}`"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="todo-gsearch-title"
-      >
-        <header class="todo-gsearch__head">
-          <div>
-            <span class="todo-gsearch__kicker">// GLOBAL SEARCH / TASK INDEX</span>
-            <h2 id="todo-gsearch-title">Task Search <em>跨项目任务检索</em></h2>
-          </div>
-          <button
-            type="button"
-            class="todo-gsearch__close"
-            aria-label="Close global search"
-            @click="close"
-          >
-            <X :size="16" :stroke-width="1.6" />
-          </button>
-        </header>
+  <TodoModal
+    :open="open"
+    title="Task Search"
+    kicker="// GLOBAL SEARCH / TASK INDEX"
+    :modal-class="`todo-gsearch is-${props.variant}`"
+    overlay-class="todo-gsearch__overlay"
+    head-class="todo-gsearch__head"
+    close-class="todo-gsearch__close"
+    body-class="todo-gsearch__body-shell"
+    close-title="Close global search"
+    :close-icon-size="16"
+    @close="close"
+  >
+    <template #heading>
+      <div>
+        <span class="todo-gsearch__kicker">// GLOBAL SEARCH / TASK INDEX</span>
+        <h2>Task Search <em>跨项目任务检索</em></h2>
+      </div>
+    </template>
 
-        <div class="todo-gsearch__filters">
+    <div class="todo-gsearch__filters">
           <label class="todo-gsearch__query">
             <Search :size="12" :stroke-width="1.7" />
             <input
@@ -377,9 +369,7 @@ onBeforeUnmount(() => {
             </div>
           </aside>
         </div>
-      </section>
-    </div>
-  </Teleport>
+  </TodoModal>
 </template>
 
 <style scoped>
@@ -411,52 +401,6 @@ onBeforeUnmount(() => {
 .todo-gsearch-trigger:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.todo-gsearch__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 150;
-  display: grid;
-  padding: 20px;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.todo-gsearch {
-  display: flex;
-  flex-direction: column;
-  width: min(1120px, 100%);
-  height: min(760px, calc(100vh - 40px));
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.todo-gsearch.is-scifi {
-  border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
-}
-
-.todo-gsearch__head {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 18px 22px 14px;
-  border-bottom: 1px solid var(--line);
 }
 
 .todo-gsearch__kicker {
@@ -498,19 +442,6 @@ onBeforeUnmount(() => {
 .todo-gsearch.is-scifi h2 em {
   color: var(--text-muted);
   -webkit-text-stroke: 0;
-}
-
-.todo-gsearch__close {
-  display: grid;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  color: var(--text-faint);
-  place-items: center;
-}
-
-.todo-gsearch__close:hover {
-  color: var(--text);
 }
 
 .todo-gsearch__filters {

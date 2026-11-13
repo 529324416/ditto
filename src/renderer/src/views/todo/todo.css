@@ -222,6 +222,42 @@ section.todo-modal.todo-trash-modal {
   letter-spacing: 0.06em;
 }
 
+/* Global Search: 1120x760 two-pane shell; filters row above the panes. */
+section.todo-modal.todo-gsearch {
+  width: min(1120px, 100%);
+  height: min(760px, calc(100vh - 40px));
+  max-height: calc(100vh - 40px);
+}
+
+.ui-modal__overlay.todo-gsearch__overlay {
+  padding: 20px;
+}
+
+/* Retro-Futurism's Global Search scrim is paper, not the dark generic modal
+   scrim; the later generic .todo-modal__overlay rule would otherwise win. */
+:root[data-theme='retro-futurism'] .ui-modal__overlay.todo-modal__overlay.todo-gsearch__overlay {
+  background: color-mix(in srgb, var(--rtf-paper) 88%, transparent);
+  backdrop-filter: blur(9px);
+}
+
+.ui-modal__head.todo-gsearch__head {
+  padding: 18px 22px 14px;
+}
+
+.ui-modal__close.todo-gsearch__close {
+  width: 30px;
+  height: 30px;
+}
+
+.ui-modal__body.todo-gsearch__body-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: inherit;
+}
+
 /* Dependency Modal: 640px, scroll body and fine-line footer. */
 section.todo-modal.dep-modal {
   width: min(640px, 100%);
