@@ -29,8 +29,9 @@ then open **only** the documents the task needs.
 - Adjacent references: `README.md` for the product surface, `TODO.md` for the
   backlog (do not implement without confirming the request),
   `docs/THEME-DESIGN.md` for material rules and the surface coverage matrix,
-  `docs/THEME-GENERATIONS.md` for theme generations and rollback, `devlog/` for
-  session history.
+  `docs/THEME-GENERATIONS.md` for theme generations and rollback,
+  `docs/THEME-MIGRATION-COST.md` for the TODO modularization cost review,
+  `devlog/` for session history.
 
 ## Quick routing
 

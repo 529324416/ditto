@@ -277,6 +277,8 @@ Tasks STATS 是纯只读图表页：热力图、三张指标板、项目活动 /
 
 阶段 E 之后，TODO 主题文件里仍保留 `.todo-*` / `.collection-modal*` / `.task-settings*` / `.dep-modal*` 材质规则：它们仍服务 EDIT / KANBAN / CALENDAR / LOOP / FLOW / GANTT / STATS 的 bespoke 结构。已删除的只有不再命中的选择器（`.task-settings__field select`、`.gantt-grid`、`.tag-template-modal__section-head`、`.todo-date-picker__panel`、`.todo-date-focus-banner`）。不要在没有字段材质归一化的前提下把剩余规则当“重复”整体删掉。
 
+这次 TODO 模块化的行数、selector 与 QA 成本对比写在 [THEME-MIGRATION-COST.md](THEME-MIGRATION-COST.md)；它同时说明了“新表面成本下降”和“新主题成本下降有限”这两个不同结论。
+
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定
