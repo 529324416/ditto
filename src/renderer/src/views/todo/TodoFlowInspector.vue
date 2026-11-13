@@ -6,6 +6,8 @@ import {
   type TodoTask
 } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 import TodoCompletedTaskCard from './TodoCompletedTaskCard.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
 import TodoDependencySummary from './TodoDependencySummary.vue'
@@ -106,11 +108,12 @@ function reopen(): void {
       <template v-else>
         <label class="flow-inspector__field flow-inspector__field--stacked">
           <span>TITLE</span>
-          <input
+          <UiInput
             v-model="title"
             type="text"
             maxlength="200"
             spellcheck="false"
+            :focus-ring="false"
             @keydown.enter.prevent="commitTitle"
             @blur="commitTitle"
           />
@@ -132,11 +135,11 @@ function reopen(): void {
         <div class="flow-inspector__pair">
           <label class="flow-inspector__field">
             <span>PRIORITY</span>
-            <select :value="task.priority" @change="commitPriority">
+            <UiSelect :value="task.priority" @change="commitPriority">
               <option value="low">LOW</option>
               <option value="normal">NORMAL</option>
               <option value="high">HIGH</option>
-            </select>
+            </UiSelect>
           </label>
           <div class="flow-inspector__field">
             <span>DUE</span>
@@ -291,6 +294,7 @@ function reopen(): void {
   height: 28px;
   padding: 0 7px;
   border: 1px solid var(--line);
+  border-radius: 0;
   background: var(--surface-sunken);
   color: var(--text);
   font-size: 11px;

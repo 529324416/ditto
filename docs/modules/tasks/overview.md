@@ -60,7 +60,7 @@ Dashboard and shared widgets:
 ## Module contract
 
 - theme pages (`TodoBusinessView.vue`, `TodoSciFiView.vue`) own the top bar and mount one browse surface at a time; shared mode state is the only switch between them
-- the surfaces are EDIT, STATS, GANTT, CALENDAR, KANBAN, LOOP and FLOW
+- the surfaces are EDIT, STATS, GANTT, CALENDAR, KANBAN, LOOP and FLOW (plus the FLOW task inspector)
 - EDIT reads and writes through `useTodoView` + the store; STATS, GANTT, CALENDAR and KANBAN are read-only consumers (KANBAN can navigate into EDIT and its `+` tile, like the Calendar `+` tile, creates a Task through the shared modal, but neither mutates existing Task data); LOOP edits templates through store actions and never creates Tasks from the view
 - Dashboard Today Brief is a dashboard summary consumer; it is never a second task editor
 - completed Tasks are read-only at both the view and store layer; `toggleTask` is the only way back to an editable state

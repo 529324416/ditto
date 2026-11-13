@@ -147,7 +147,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 9. **五主题截图**：`npm run qa:themes`（Notes 用 `npm run qa:notes`），并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
 10. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
 
-`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash / Dependency Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 32 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑五主题 × 26 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / Canvas 六态）。
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式 + FLOW 属性面板 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash / Dependency Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 33 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑五主题 × 26 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / Canvas 六态）。
 
 ## Notes 模块表面
 
@@ -268,6 +268,8 @@ Media Viewer 的基础结构在 `styles/media-viewer.css`，Hangar / Retro-Futur
 Tasks KANBAN 是刻意保留的 bespoke 视图：列 / 卡 / 虚线 `+` tile 的结构与悬停 / 拖拽 / 空列状态都在 `TodoKanbanView.vue`，Hangar / Retro-Futurism / Techwear 的材质分别写在三个 `*-ui.css` 的 KANBAN 段；没有强行套共享原语。1440×920 与 1120×720 都有基线，1120 下六列保持 `minmax(200px, 1fr)` 并横向滚动，这是有意的响应式行为。
 
 CALENDAR 同样是 bespoke 视图：月份网格、日期格、右侧选中日详情都在 `TodoCalendarView.vue`。Retro-Futurism 的 `.calendar-toolbar` 是 ink 黑底，因此月份导航按钮、月份标题和 hint 必须用 paper 系列颜色（hover 用红色），不能沿用 ink 字；1440×920 与 1120×720 都有基线。
+
+Tasks FLOW 的画布 / 节点 / 连线 / 时间线保持 bespoke；选中节点后的 TASK DETAIL 属性面板是表单，TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，其余只读信息 / tags / dependencies / COMPLETE / FIXED 保持原有结构。属性面板有独立 QA surface `tasks-flow-inspector`（1440×920 + 1120×720 基线），不要把它和整张 FLOW 画布混在一起判断。
 
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
