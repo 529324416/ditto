@@ -27,6 +27,9 @@ import { useTodoCompletionHeatmap } from '@renderer/features/todo/useTodoHeatmap
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoHealth } from '@renderer/features/todo/health/store'
 import CompletionHeatmap from '@renderer/components/CompletionHeatmap.vue'
+import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
+import UiTextarea from '@renderer/ui/UiTextarea.vue'
 import TodoBatchPanel from './TodoBatchPanel.vue'
 import TodoDateFocusBanner from './TodoDateFocusBanner.vue'
 import TodoFilterSelect from './TodoFilterSelect.vue'
@@ -121,6 +124,13 @@ const {
   restoreActiveProject,
   trashCount
 } = useTodoView()
+
+function onDraftPriorityChange(event: Event): void {
+  const target = event.target as HTMLSelectElement | null
+  if (!target) return
+  draft.priority = target.value as 'low' | 'normal' | 'high'
+  commitPriority()
+}
 
 const priorityOptions = [
   { value: 'all', label: 'ALL' },
@@ -694,12 +704,13 @@ function openCompletedDay(date: string): void {
             <template v-else>
               <label class="todo-field todo-field--stacked">
               <span>{{ selectedIsGroup ? 'GROUP TITLE' : 'TITLE' }}</span>
-              <input
+              <UiInput
                 v-model="draft.title"
                 type="text"
                 maxlength="200"
                 spellcheck="false"
                 :disabled="activeProjectArchived"
+                :focus-ring="false"
                 @input="clearFormError"
                 @keydown.enter.prevent="commitTitle"
                 @blur="commitTitle"
@@ -713,12 +724,13 @@ function openCompletedDay(date: string): void {
 
             <label v-if="selectedIsGroup" class="todo-field todo-field--stacked">
               <span>NOTES <em>CTRL + ENTER TO SAVE</em></span>
-              <textarea
+              <UiTextarea
                 v-model="draft.notes"
-                rows="4"
+                :rows="4"
                 maxlength="4000"
                 placeholder="Optional detail…"
                 :disabled="activeProjectArchived"
+                :focus-ring="false"
                 @input="clearFormError"
                 @keydown.ctrl.enter.prevent="commitNotes"
                 @keydown.meta.enter.prevent="commitNotes"
@@ -754,11 +766,15 @@ function openCompletedDay(date: string): void {
             <div v-else class="todo-editor__pair">
               <label class="todo-field">
                 <span>PRIORITY</span>
-                <select v-model="draft.priority" :disabled="activeProjectArchived" @change="commitPriority">
+                <UiSelect
+                  :value="draft.priority"
+                  :disabled="activeProjectArchived"
+                  @change="onDraftPriorityChange"
+                >
                   <option value="low">LOW</option>
                   <option value="normal">NORMAL</option>
                   <option value="high">HIGH</option>
-                </select>
+                </UiSelect>
               </label>
               <div class="todo-field">
                 <span>DUE</span>
@@ -1108,6 +1124,7 @@ function openCompletedDay(date: string): void {
 .todo-field textarea {
   width: 100%;
   border: 1px solid var(--line);
+  border-radius: 0;
   outline: 0;
   background: var(--bg);
   color: var(--text);
