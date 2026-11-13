@@ -265,6 +265,8 @@ Notes 的五个主题由 `qa:notes` 单独验证，不进入 `qa:themes` 的 TOD
 Files 的五个主题由全量 `qa:themes` 覆盖（library / details / media viewer / search / trash）；基础结构在 `views/files/files.css`，材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` 的 Files 段。
 FilePicker 的五个主题由 `qa:notes` 的 `file-picker` surface 覆盖；基础结构在 `styles/file-picker.css`，材质覆盖写在三个 `*-ui.css` 的 FilePicker 段。ImagePicker 模式复用同一套材质，Notes 图片入口已接入。
 Media Viewer 的基础结构在 `styles/media-viewer.css`，Hangar / Retro-Futurism / Techwear 的材质覆盖分别写在三个 `*-ui.css` 的 Media viewer 段；Sci-Fi 的显示字体修正在 `scifi.css`。它是工具层 Modal，不属于任何模块的页面表面。
+Tasks KANBAN 是刻意保留的 bespoke 视图：列 / 卡 / 虚线 `+` tile 的结构与悬停 / 拖拽 / 空列状态都在 `TodoKanbanView.vue`，Hangar / Retro-Futurism / Techwear 的材质分别写在三个 `*-ui.css` 的 KANBAN 段；没有强行套共享原语。1440×920 与 1120×720 都有基线，1120 下六列保持 `minmax(200px, 1fr)` 并横向滚动，这是有意的响应式行为。
+
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定

@@ -667,7 +667,6 @@
   color: var(--text-soft);
 }
 
-:root[data-theme='techwear'] .kanban-column--overdue .kanban-column__head,
 :root[data-theme='techwear'] .kanban-column.is-overdue .kanban-column__head {
   border-bottom-color: rgb(255 106 85 / 38%);
   background: rgb(255 106 85 / 14%);

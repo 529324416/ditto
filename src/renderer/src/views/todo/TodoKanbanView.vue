@@ -124,7 +124,7 @@ function addTask(columnId: TodoFocusBucket): void {
       </div>
     </header>
 
-    <div class="kanban-board">
+    <div class="kanban-board" role="list" aria-label="Kanban board">
       <section
         v-for="column in data.columns"
         :key="column.id"
@@ -136,13 +136,15 @@ function addTask(columnId: TodoFocusBucket): void {
             'is-drop-target': dropTarget === column.id
           }
         ]"
+        role="listitem"
+        :aria-label="`${column.label} tasks`"
         @dragover="onDragOver(column.id, $event)"
         @dragleave="onDragLeave(column.id, $event)"
         @drop="onDrop(column.id, $event)"
       >
         <header class="kanban-column__head">
           <div>
-            <strong>{{ column.label }}</strong>
+            <strong role="heading" aria-level="2">{{ column.label }}</strong>
             <span>{{ column.hint }}</span>
           </div>
           <span class="kanban-column__count">{{ column.items.length }}</span>
@@ -435,6 +437,11 @@ function addTask(columnId: TodoFocusBucket): void {
 .kanban-card:hover {
   border-color: var(--accent);
   background: var(--surface-hover);
+}
+
+.kanban-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .kanban-card[draggable='true'] {
