@@ -531,6 +531,14 @@
   background: var(--rtf-red);
 }
 
+:root[data-theme='retro-futurism'] .stats-board__head span:first-child {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .stats-board__head span:last-child {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 62%, transparent);
+}
+
 :root[data-theme='retro-futurism'] .stats-board__list div {
   border-bottom-color: var(--rtf-hair);
 }

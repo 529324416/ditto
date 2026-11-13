@@ -273,6 +273,8 @@ Tasks FLOW 的画布 / 节点 / 连线 / 时间线保持 bespoke；选中节点�
 
 Tasks GANTT 没有原生表单字段：SCOPE 是 `TodoSelect`，FROM / TO 是 `TodoDatePicker`，LENGTH / presets 是看板自己的分段按钮；左表 / 时间轴 / bars / 依赖线全部保持 bespoke。1440×920 与 1120×720 的基线覆盖五主题；不要为了共享原语覆盖率硬换这些控件。
 
+Tasks STATS 是纯只读图表页：热力图、三张指标板、项目活动 / 排名都由数据驱动，没有表单控件可迁。Retro-Futurism 的 `.stats-board__head` 是 ink 黑底，首列标题必须显式使用 paper，因为 base scoped 的 `span:first-child` 比主题 head 规则更具体；1440×920 与 1120×720 都有基线。
+
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定

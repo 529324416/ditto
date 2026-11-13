@@ -45,6 +45,7 @@ Shared shell, controls and dialogs:
 - CALENDAR: month grid + selected-day detail are bespoke; Retro-Futurism's ink toolbar uses paper buttons and month text, with 1440×920 and 1120×720 baselines
 - LOOP editor fields: TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH use `UiInput` / `UiTextarea` / `UiSelect`; STATUS / FREQUENCY / WEEKDAYS stay bespoke
 - GANTT: the left task table, timeline, bars and dependency lines are bespoke; SCOPE uses `TodoSelect` and FROM / TO use `TodoDatePicker`; 1440×920 and 1120×720 baselines
+- STATS: read-only heatmap / board / ranking charts; no shared primitive fits; Retro-Futurism's ink board header uses paper first-column text; 1440×920 and 1120×720 baselines
 - project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`
 - filter menu: `TodoFilterSelect.vue`; multi-select tag filter: `TodoTagFilter.vue`; browse switch: `TodoModeSwitch.vue`
 - themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`
