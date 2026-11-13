@@ -271,6 +271,8 @@ CALENDAR 同样是 bespoke 视图：月份网格、日期格、右侧选中日�
 
 Tasks FLOW 的画布 / 节点 / 连线 / 时间线保持 bespoke；选中节点后的 TASK DETAIL 属性面板是表单，TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，其余只读信息 / tags / dependencies / COMPLETE / FIXED 保持原有结构。属性面板有独立 QA surface `tasks-flow-inspector`（1440×920 + 1120×720 基线），不要把它和整张 FLOW 画布混在一起判断。
 
+Tasks GANTT 没有原生表单字段：SCOPE 是 `TodoSelect`，FROM / TO 是 `TodoDatePicker`，LENGTH / presets 是看板自己的分段按钮；左表 / 时间轴 / bars / 依赖线全部保持 bespoke。1440×920 与 1120×720 的基线覆盖五主题；不要为了共享原语覆盖率硬换这些控件。
+
 新增视图时，如果选择“只靠 token”而不加 `-ui.css`，请在矩阵中明确写出，而不是默默略过。
 
 ## 给 AI 的阅读约定

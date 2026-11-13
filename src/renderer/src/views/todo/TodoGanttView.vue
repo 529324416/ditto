@@ -232,6 +232,7 @@ function onEndChange(value: string): void {
               <button
                 type="button"
                 :class="{ 'is-active': lengthMode === 'planned' }"
+                :aria-pressed="lengthMode === 'planned'"
                 @click="setLengthMode('planned')"
               >
                 PLANNED
@@ -239,6 +240,7 @@ function onEndChange(value: string): void {
               <button
                 type="button"
                 :class="{ 'is-active': lengthMode === 'actual' }"
+                :aria-pressed="lengthMode === 'actual'"
                 @click="setLengthMode('actual')"
               >
                 ACTUAL
@@ -346,6 +348,7 @@ function onEndChange(value: string): void {
                 }"
                 :style="barStyle(bar)"
                 :title="barTooltip(bar)"
+                :aria-label="bar.title"
                 @click="emit('openTask', bar.id)"
               >
                 <span v-if="barTextVisible(bar)">{{ bar.title }}</span>
@@ -566,6 +569,12 @@ function onEndChange(value: string): void {
   border-color: var(--accent);
   color: var(--text);
   background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.gantt-segment button:focus-visible,
+.gantt-presets button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .todo-gantt.is-scifi .gantt-segment {
