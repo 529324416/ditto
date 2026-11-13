@@ -147,7 +147,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 9. **五主题截图**：`npm run qa:themes`（Notes 用 `npm run qa:notes`），并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
 10. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
 
-`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式 + Task Settings + Global Search + Batch + New Task Modal + Collection Modal + Tag Template Modal + Trash Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 30 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑五主题 × 26 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / Canvas 六态）。
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 31 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑五主题 × 26 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / Canvas 六态）。
 
 ## Notes 模块表面
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Archive, Folder, Plus, RotateCcw, Tags, Trash2, X } from '@lucide/vue'
+import { Archive, Folder, Plus, RotateCcw, Tags, Trash2 } from '@lucide/vue'
 import type {
   NewProjectInput,
   TodoPriority,
@@ -10,6 +10,7 @@ import type {
 import { buildTodoGroupOptions } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoCollectionModal from './TodoCollectionModal.vue'
+import TodoModal from './TodoModal.vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTagPicker from './TodoTagPicker.vue'
 import TodoTagTemplateModal from './TodoTagTemplateModal.vue'
@@ -289,45 +290,35 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="open"
-      class="todo-project-modal__overlay"
-      @click.self="requestClose"
-    >
-      <section
-        class="todo-project-modal"
-        :class="{ 'is-scifi': variant === 'scifi', 'is-business': variant === 'business' }"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="todo-project-modal-title"
-      >
-        <header class="todo-project-modal__head">
-          <div>
-            <span class="todo-project-modal__kicker">
-              {{
-                isEditing
-                  ? isArchived
-                    ? 'PROJECT ARCHIVE / EDIT'
-                    : 'PROJECT / EDIT'
-                  : 'PROJECT MATRIX / NEW PROJECT'
-              }}
-            </span>
-            <h2 id="todo-project-modal-title">
-              {{ isEditing ? 'EDIT PROJECT' : 'NEW PROJECT' }}
-            </h2>
-          </div>
-          <button
-            type="button"
-            class="todo-project-modal__close"
-            aria-label="Close project editor"
-            @click="requestClose"
-          >
-            <X :size="15" :stroke-width="1.6" />
-          </button>
-        </header>
+  <TodoModal
+    :open="open"
+    :title="isEditing ? 'EDIT PROJECT' : 'NEW PROJECT'"
+    :modal-class="`todo-project-modal is-${variant}`"
+    overlay-class="todo-project-modal__overlay"
+    head-class="todo-project-modal__head"
+    close-class="todo-project-modal__close"
+    body-class="todo-project-modal__body"
+    footer-class="todo-project-modal__foot"
+    close-title="Close project editor"
+    :close-icon-size="15"
+    @close="requestClose"
+  >
+    <template #heading>
+      <div>
+        <span class="todo-project-modal__kicker">
+          {{
+            isEditing
+              ? isArchived
+                ? 'PROJECT ARCHIVE / EDIT'
+                : 'PROJECT / EDIT'
+              : 'PROJECT MATRIX / NEW PROJECT'
+          }}
+        </span>
+        <h2>{{ isEditing ? 'EDIT PROJECT' : 'NEW PROJECT' }}</h2>
+      </div>
+    </template>
 
-        <form class="todo-project-modal__form" @submit.prevent="submit">
+    <form id="todo-project-form" class="todo-project-modal__form" @submit.prevent="submit">
           <div class="todo-project-modal__columns">
             <div class="todo-project-modal__column">
               <div v-if="isArchived" class="todo-project-modal__notice">
@@ -525,113 +516,72 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <footer class="todo-project-modal__foot">
-            <div v-if="isEditing" class="todo-project-modal__secondary">
-              <button
-                v-if="isArchived"
-                type="button"
-                class="todo-project-modal__restore"
-                @click="requestRestore"
-              >
-                <RotateCcw :size="12" :stroke-width="1.6" />
-                RESTORE
-              </button>
-              <button
-                v-else
-                type="button"
-                class="todo-project-modal__archive"
-                title="Archive project"
-                @click="requestArchive"
-              >
-                <Archive :size="12" :stroke-width="1.6" />
-                ARCHIVE
-              </button>
-              <button
-                type="button"
-                class="todo-project-modal__delete-text"
-                title="Delete project"
-                @click="requestDelete"
-              >
-                <Trash2 :size="12" :stroke-width="1.6" />
-                DELETE
-              </button>
-            </div>
-            <span v-else class="todo-project-modal__hint">PROJECTS HOLD TASKS / TASK GROUPS</span>
+    </form>
 
-            <div class="todo-project-modal__actions">
-              <button type="button" class="todo-project-modal__cancel" @click="requestClose">
-                CANCEL
-              </button>
-              <button type="submit" class="todo-project-modal__submit">
-                {{ isEditing ? 'SAVE PROJECT' : 'CREATE PROJECT' }}
-              </button>
-            </div>
-          </footer>
-        </form>
-      </section>
+    <template #footer>
+      <div v-if="isEditing" class="todo-project-modal__secondary">
+        <button
+          v-if="isArchived"
+          type="button"
+          class="todo-project-modal__restore"
+          @click="requestRestore"
+        >
+          <RotateCcw :size="12" :stroke-width="1.6" />
+          RESTORE
+        </button>
+        <button
+          v-else
+          type="button"
+          class="todo-project-modal__archive"
+          title="Archive project"
+          @click="requestArchive"
+        >
+          <Archive :size="12" :stroke-width="1.6" />
+          ARCHIVE
+        </button>
+        <button
+          type="button"
+          class="todo-project-modal__delete-text"
+          title="Delete project"
+          @click="requestDelete"
+        >
+          <Trash2 :size="12" :stroke-width="1.6" />
+          DELETE
+        </button>
+      </div>
+      <span v-else class="todo-project-modal__hint">PROJECTS HOLD TASKS / TASK GROUPS</span>
 
-      <TodoTagTemplateModal
-        :open="tagManagerOpen"
-        :variant="variant"
-        :initial-template-id="tagTemplateId || null"
-        @close="tagManagerOpen = false"
-        @select="handleTemplateSelected"
-      />
+      <div class="todo-project-modal__actions">
+        <button type="button" class="todo-project-modal__cancel" @click="requestClose">
+          CANCEL
+        </button>
+        <button
+          type="submit"
+          form="todo-project-form"
+          class="todo-project-modal__submit"
+        >
+          {{ isEditing ? 'SAVE PROJECT' : 'CREATE PROJECT' }}
+        </button>
+      </div>
+    </template>
+  </TodoModal>
 
-      <TodoCollectionModal
-        :open="collectionManagerOpen"
-        :variant="variant"
-        @close="collectionManagerOpen = false"
-      />
-    </div>
-  </Teleport>
+  <TodoTagTemplateModal
+    :open="tagManagerOpen"
+    :variant="variant"
+    :initial-template-id="tagTemplateId || null"
+    @close="tagManagerOpen = false"
+    @select="handleTemplateSelected"
+  />
+
+  <TodoCollectionModal
+    :open="collectionManagerOpen"
+    :variant="variant"
+    @close="collectionManagerOpen = false"
+  />
 </template>
 
 <style scoped>
-.todo-project-modal__overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 130;
-  display: grid;
-  padding: 24px;
-  overflow: auto;
-  background: color-mix(in srgb, var(--bg) 58%, transparent);
-  backdrop-filter: blur(9px);
-  place-items: center;
-}
-
-.todo-project-modal {
-  width: min(920px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-popover);
-}
-
-.todo-project-modal.is-scifi {
-  border-radius: 0;
-  clip-path: polygon(
-    0 0,
-    calc(100% - 14px) 0,
-    100% 14px,
-    100% 100%,
-    14px 100%,
-    0 calc(100% - 14px)
-  );
-}
-
-.todo-project-modal__head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 20px 22px 16px;
-  border-bottom: 1px solid var(--line);
-}
-
 .todo-project-modal__kicker {
   color: var(--accent);
   font-family: var(--font-mono);
@@ -657,23 +607,11 @@ onBeforeUnmount(() => {
   -webkit-text-stroke: 1px var(--text);
 }
 
-.todo-project-modal__close {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  color: var(--text-faint);
-  place-items: center;
-}
-
-.todo-project-modal__close:hover {
-  color: var(--text);
-}
-
 .todo-project-modal__form {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px 22px 20px;
+  padding: 18px 22px 0;
 }
 
 .todo-project-modal__columns {
@@ -955,14 +893,6 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
 }
 
-.todo-project-modal__foot {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  justify-content: space-between;
-  padding-top: 6px;
-}
-
 .todo-project-modal__hint {
   color: var(--text-faint);
   font-family: var(--font-mono);
@@ -1076,16 +1006,6 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 560px) {
-  .todo-project-modal__overlay {
-    padding: 12px;
-    place-items: start center;
-  }
-
-  .todo-project-modal__foot {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   .todo-project-modal__actions {
     width: 100%;
   }

@@ -99,6 +99,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 <template>
   <TodoModal
     :open="open"
+    layer="confirm"
     title="COLLECTIONS"
     kicker="PROJECTS / COLLECTIONS"
     :modal-class="variant === 'scifi' ? 'collection-modal is-scifi' : 'collection-modal'"

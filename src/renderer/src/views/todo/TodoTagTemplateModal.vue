@@ -181,6 +181,7 @@ function requestDelete(): void {
 <template>
   <TodoModal
     :open="open"
+    layer="confirm"
     title="TAG TEMPLATES"
     kicker="TODO / TAG SYSTEM / TEMPLATES"
     :modal-class="`tag-template-modal is-${variant}`"

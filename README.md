@@ -76,7 +76,7 @@ node node_modules/electron/install.js
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
 - 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。
-- TODO Modal 开始迁移：New Task Modal、Collection Modal、Tag Template Modal 与 Trash Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；其余 TODO Modal / 视图仍保留旧主题覆盖，按批次迁移。
+- TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal 与 Trash Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；其余 TODO Modal / 视图仍保留旧主题覆盖，按批次迁移。
 - 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
 

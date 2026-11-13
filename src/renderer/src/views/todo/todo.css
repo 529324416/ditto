@@ -222,6 +222,24 @@ section.todo-modal.todo-trash-modal {
   letter-spacing: 0.06em;
 }
 
+/* Project Modal: 920px two-column form with a fixed footer. */
+section.todo-modal.todo-project-modal {
+  width: min(920px, 100%);
+}
+
+.ui-modal__body.todo-project-modal__body {
+  padding: 0;
+  background-color: inherit;
+}
+
+.ui-modal__actions.todo-project-modal__foot {
+  gap: 14px;
+  margin: 14px 0 20px;
+  padding: 6px 22px 0;
+  border-top: 0;
+  background-color: inherit;
+}
+
 /* Collection Modal uses the same shell with its own width / body / footer rhythm. */
 section.todo-modal.collection-modal {
   width: min(620px, 100%);
