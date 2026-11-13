@@ -12,6 +12,7 @@ const props = defineProps<{
   options: readonly SelectOption[]
   variant: 'business' | 'scifi'
   label: string
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -22,7 +23,11 @@ const open = ref(false)
 const activeIndex = ref(0)
 const root = ref<HTMLElement | null>(null)
 const button = ref<HTMLButtonElement | null>(null)
+const menu = ref<HTMLElement | null>(null)
 const optionButtons = ref<HTMLButtonElement[]>([])
+const menuWidth = ref(250)
+const menuMaxHeight = ref(290)
+const position = ref({ top: 'auto', bottom: 'auto', left: '0px' })
 
 const selectedIndex = computed(() =>
   props.options.findIndex((option) => option.value === props.modelValue)
@@ -32,6 +37,20 @@ const selectedLabel = computed(
 )
 
 function openMenu(index = selectedIndex.value): void {
+  if (props.disabled) return
+  const rect = button.value?.getBoundingClientRect()
+  if (rect) {
+    const width = Math.max(rect.width, 250)
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+    const spaceBelow = window.innerHeight - rect.bottom - 12
+    const spaceAbove = rect.top - 12
+    const openUp = spaceBelow < 180 && spaceAbove > spaceBelow
+    menuWidth.value = width
+    menuMaxHeight.value = Math.min(290, Math.max(120, openUp ? spaceAbove : spaceBelow))
+    position.value = openUp
+      ? { top: 'auto', bottom: `${window.innerHeight - rect.top + 5}px`, left: `${left}px` }
+      : { top: `${rect.bottom + 5}px`, bottom: 'auto', left: `${left}px` }
+  }
   open.value = true
   activeIndex.value = Math.max(0, index)
   void nextTick(() => optionButtons.value[activeIndex.value]?.focus())
@@ -88,16 +107,29 @@ function onMenuKeydown(event: KeyboardEvent): void {
 function onDocumentPointerDown(event: PointerEvent): void {
   if (!open.value) return
   const target = event.target
-  if (target instanceof Node && root.value?.contains(target)) return
+  if (target instanceof Node && (root.value?.contains(target) || menu.value?.contains(target))) {
+    return
+  }
+  close()
+}
+
+function onViewportChange(event: Event): void {
+  if (!open.value) return
+  const target = event.target
+  if (target instanceof Node && menu.value?.contains(target)) return
   close()
 }
 
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  window.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('resize', onViewportChange)
 })
 </script>
 
@@ -111,6 +143,7 @@ onBeforeUnmount(() => {
       :aria-label="props.label"
       aria-haspopup="listbox"
       :aria-expanded="open"
+      :disabled="props.disabled"
       @click="toggle"
       @keydown="onTriggerKeydown"
     >
@@ -118,13 +151,22 @@ onBeforeUnmount(() => {
       <ChevronDown :size="12" :stroke-width="1.7" />
     </button>
 
-    <ul
-      v-if="open"
-      class="todo-select__menu"
-      role="listbox"
-      :aria-label="props.label"
-      @keydown="onMenuKeydown"
-    >
+    <Teleport to="body">
+      <ul
+        v-if="open"
+        ref="menu"
+        class="todo-select__menu"
+        :style="{
+          top: position.top,
+          bottom: position.bottom,
+          left: position.left,
+          width: `${menuWidth}px`,
+          maxHeight: `${menuMaxHeight}px`
+        }"
+        role="listbox"
+        :aria-label="props.label"
+        @keydown="onMenuKeydown"
+      >
       <li v-for="(option, index) in props.options" :key="option.value">
         <button
           :ref="(element) => setOptionButton(element, index)"
@@ -138,7 +180,8 @@ onBeforeUnmount(() => {
           <Check v-if="option.value === props.modelValue" :size="13" :stroke-width="1.8" />
         </button>
       </li>
-    </ul>
+      </ul>
+    </Teleport>
   </div>
 </template>
 
@@ -187,16 +230,18 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
+.todo-select__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .todo-select__button.is-open svg {
   transform: rotate(180deg);
 }
 
 .todo-select__menu {
-  position: absolute;
-  top: calc(100% + 5px);
-  left: 0;
-  z-index: 120;
-  width: max(100%, 250px);
+  position: fixed;
+  z-index: 380;
   max-height: 290px;
   margin: 0;
   padding: 5px;

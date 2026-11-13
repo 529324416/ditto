@@ -12,6 +12,7 @@ import { useTodoStore } from '@renderer/features/todo/store'
 import AppIcon from '@renderer/components/AppIcon.vue'
 import TodoModal from './TodoModal.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
+import TodoSelect from './TodoSelect.vue'
 import TodoDependencyPicker from './TodoDependencyPicker.vue'
 import TodoTagEditor from './TodoTagEditor.vue'
 
@@ -60,6 +61,23 @@ const error = ref<string | null>(null)
 const readOnly = computed(
   () => !task.value || task.value.status === 'done' || Boolean(project.value?.archivedAt)
 )
+
+const groupSelectOptions = computed(() => [
+  { value: '', label: 'NO GROUP / PROJECT ROOT' },
+  ...groupOptions.value.map((group) => ({ value: group.id, label: group.path }))
+])
+const prioritySelectOptions = [
+  { value: 'low', label: 'LOW' },
+  { value: 'normal', label: 'NORMAL' },
+  { value: 'high', label: 'HIGH' }
+]
+const prioritySelectValue = computed<string>({
+  get: () => priority.value,
+  set: (value) => {
+    priority.value = value as TodoPriority
+    commitPriority()
+  }
+})
 
 function resetFromTask(): void {
   const value = task.value
@@ -164,17 +182,12 @@ function toggleMarkCalendar(): void {
   store.updateNode(value.id, { markCalendar: isMarkCalendar.value })
 }
 
-function commitGroup(event: Event): void {
-  const value = task.value
-  if (!value || readOnly.value) return
-  const select = event.target as HTMLSelectElement | null
-  if (!select) return
-  const parentId = select.value || null
-  if (parentId === value.parentId) return
-  if (!store.moveNode(value.id, parentId)) {
-    // Restore the selector if the move was rejected.
-    select.value = value.parentId ?? ''
-  }
+function commitGroupValue(value: string): void {
+  const taskValue = task.value
+  if (!taskValue || readOnly.value) return
+  const parentId = value || null
+  if (parentId === taskValue.parentId) return
+  store.moveNode(taskValue.id, parentId)
 }
 
 function commitDueStartDate(value: string): void {
@@ -316,19 +329,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 @blur="commitLink"
               />
             </label>
-            <label class="task-settings__field">
+            <div class="task-settings__field">
               <span>TASK GROUP <em>MOVE TO A GROUP OR PROJECT ROOT</em></span>
-              <select
-                :value="task.parentId ?? ''"
+              <TodoSelect
+                :model-value="task.parentId ?? ''"
+                :options="groupSelectOptions"
+                :variant="variant"
+                label="Task group"
                 :disabled="readOnly"
-                @change="commitGroup"
-              >
-                <option value="">NO GROUP / PROJECT ROOT</option>
-                <option v-for="groupOption in groupOptions" :key="groupOption.id" :value="groupOption.id">
-                  {{ groupOption.path }}
-                </option>
-              </select>
-            </label>
+                @update:model-value="commitGroupValue"
+              />
+            </div>
           </section>
 
           <section class="task-settings__section">
@@ -337,14 +348,16 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               <span>{{ task.priority.toUpperCase() }}</span>
             </header>
             <div class="task-settings__grid">
-              <label class="task-settings__field">
+              <div class="task-settings__field">
                 <span>PRIORITY</span>
-                <select v-model="priority" :disabled="readOnly" @change="commitPriority">
-                  <option value="low">LOW</option>
-                  <option value="normal">NORMAL</option>
-                  <option value="high">HIGH</option>
-                </select>
-              </label>
+                <TodoSelect
+                  v-model="prioritySelectValue"
+                  :options="prioritySelectOptions"
+                  :variant="variant"
+                  label="Task priority"
+                  :disabled="readOnly"
+                />
+              </div>
               <div class="task-settings__field">
                 <span>EXPECTED START</span>
                 <TodoDatePicker
@@ -519,8 +532,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   opacity: 0.7;
 }
 
+.task-settings__field :deep(.todo-select) {
+  width: 100%;
+}
+
 .task-settings__field input,
-.task-settings__field select,
 .task-settings__field textarea {
   width: 100%;
   border: 1px solid var(--line);
@@ -532,16 +548,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   font-size: 13px;
 }
 
-.task-settings__field input,
-.task-settings__field select {
+.task-settings__field input {
   height: 38px;
   padding: 0 10px;
-}
-
-.task-settings__field select {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
 }
 
 .task-settings__field textarea {
@@ -552,7 +561,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 }
 
 .task-settings__field input:focus,
-.task-settings__field select:focus,
 .task-settings__field textarea:focus {
   border-color: var(--accent);
 }
