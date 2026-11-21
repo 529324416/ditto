@@ -66,8 +66,7 @@ created at the target TaskGroup or Project root.
 ## Completion as retirement
 
 - completing a generated Task is a retirement, not a normal DONE state
-- `toggleTask` records the completion in `todo-health` (see [health](health.md)), increments the
-  template's `completedCount`, removes the Task from `items` and never sends it to the recycle bin
+- `toggleTask` increments the template's `completedCount`, removes the Task from `items` and never sends it to the recycle bin; it does not add to the daily completion history (recurring work is tracked on the template instead)
 - `lastGeneratedOn` stays so the same occurrence is not recreated
 - the v19 → v20 migration performs the same retirement for existing done Tasks with a
   `loopTemplateId`, counting them into their template

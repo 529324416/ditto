@@ -74,6 +74,11 @@ export interface NotesBridge {
   rename(path: string, nextName: string): Promise<NotesEntry>
   move(path: string, targetFolder: string): Promise<NotesEntry>
   setIcon(path: string, iconId: string | null): Promise<NotesEntry>
+  panelConfig(): Promise<NotesPanelConfig>
+  setPanelConfig(config: NotesPanelConfig): Promise<NotesPanelConfig>
+  /** Opens a note in the main window (used by the external draft panel). */
+  openInMain(path: string): Promise<void>
+  onOpenInMain(callback: (path: string) => void): () => void
   reveal(path: string): Promise<void>
   remove(path: string): Promise<void>
 }
@@ -89,6 +94,11 @@ export interface NotesArchiveFile {
   mtimeMs?: number
 }
 
+/** Notes-module machine UI config that travels with the Workspace. */
+export interface NotesPanelConfig {
+  draftFolder: string | null
+}
+
 /**
  * Portable Notes payload embedded in workspace exports / cloud snapshots.
  * Folders are explicit so empty folders survive a `.ditto` round-trip.
@@ -98,6 +108,8 @@ export interface NotesArchive {
   folders: string[]
   files: NotesArchiveFile[]
   icons: Record<string, string>
+  /** Optional for archives written before the draft panel existed. */
+  panel?: NotesPanelConfig
 }
 
 export function isNotesArchive(value: unknown): value is NotesArchive {
@@ -143,6 +155,15 @@ export function isNotesArchive(value: unknown): value is NotesArchive {
     for (const [path, iconId] of Object.entries(archive.icons)) {
       if (normalizeNotesPath(path) === null) return false
       if (!isValidNotesIconId(iconId)) return false
+    }
+    if (archive.panel !== undefined) {
+      const panel = archive.panel
+      if (!panel || typeof panel !== 'object' || Array.isArray(panel)) return false
+      const draftFolder = (panel as Record<string, unknown>).draftFolder
+      if (draftFolder !== null && typeof draftFolder !== 'string') return false
+      if (typeof draftFolder === 'string') {
+        if (normalizeNotesPath(draftFolder, { allowRoot: true }) === null) return false
+      }
     }
   } catch {
     return false

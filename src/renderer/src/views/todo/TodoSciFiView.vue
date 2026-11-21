@@ -6,6 +6,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
   Plus,
   Search,
   SlidersHorizontal,
@@ -119,6 +121,7 @@ const {
   commitPriority,
   commitDueDate,
   toggleTask,
+  toggleSoftDone,
   removeNode,
   clearCompleted,
   restoreActiveProject,
@@ -238,6 +241,10 @@ function createFromModal(input: NewTodoInput): void {
 
 function taskDone(row: TodoRow): boolean {
   return row.node.type === 'task' && row.node.status === 'done'
+}
+
+function taskSoftDone(row: TodoRow): boolean {
+  return row.node.type === 'task' && row.node.status === 'open' && row.node.softDone
 }
 
 function taskPriority(row: TodoRow): 'low' | 'normal' | 'high' {
@@ -499,6 +506,7 @@ function openCompletedDay(date: string): void {
               :class="{
                 'is-group': isTodoGroup(row.node),
                 'is-done': taskDone(row),
+                'is-soft-done': taskSoftDone(row),
                 'is-nested': row.depth > 0,
                 'is-selected': selectedIds.includes(row.node.id),
                 'is-dragging': draggingId === row.node.id,
@@ -588,8 +596,34 @@ function openCompletedDay(date: string): void {
                     {{ todoNotesPreview(row.node.notes) }}
                   </span>
                 </div>
-                <span class="tsf-row__state">{{ taskDone(row) ? 'DONE' : 'OPEN' }}</span>
+                <span class="tsf-row__state">
+                  {{ taskSoftDone(row) ? 'IN PROGRESS' : taskDone(row) ? 'DONE' : 'OPEN' }}
+                </span>
               </template>
+
+              <button
+                v-if="
+                  !activeProjectArchived &&
+                  row.node.type === 'task' &&
+                  row.node.status === 'open'
+                "
+                type="button"
+                class="tsf-delete tsf-soft"
+                :class="{ 'is-active': taskSoftDone(row) }"
+                :aria-label="
+                  taskSoftDone(row) ? 'Remove in-progress mark' : 'Mark as in progress'
+                "
+                :aria-pressed="taskSoftDone(row)"
+                :title="
+                  taskSoftDone(row)
+                    ? 'Remove in-progress mark'
+                    : 'Mark as in progress (hidden from AI Helper)'
+                "
+                @click.stop="toggleSoftDone(row.node.id)"
+              >
+                <Pause v-if="taskSoftDone(row)" :size="12" :stroke-width="1.6" />
+                <Play v-else :size="12" :stroke-width="1.6" />
+              </button>
 
               <button
                 v-if="!activeProjectArchived"
@@ -1550,6 +1584,14 @@ function openCompletedDay(date: string): void {
   opacity: 0.58;
 }
 
+.tsf-row.is-soft-done {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+.tsf-row.is-soft-done .tsf-row__state {
+  color: var(--accent);
+}
+
 .tsf-row__index {
   color: var(--text-faint);
   font-family: var(--font-mono);
@@ -1672,6 +1714,11 @@ function openCompletedDay(date: string): void {
 }
 
 .tsf-delete:hover {
+  color: var(--accent);
+}
+
+.tsf-soft.is-active,
+.tsf-delete.tsf-soft:hover {
   color: var(--accent);
 }
 

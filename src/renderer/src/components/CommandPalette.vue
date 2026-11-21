@@ -1,30 +1,40 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type Component } from 'vue'
-import { useRouter } from 'vue-router'
 import {
   ArrowUpRight,
   Bot,
   Boxes,
+  Command,
   Cpu,
   Crosshair,
+  FileText,
+  FolderPlus,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
   LibraryBig,
   Moon,
   Palette,
+  Pencil,
   Printer,
+  Save,
   Scan,
   Search,
   Settings,
   Shield,
   Sun,
-  Terminal
+  Terminal,
+  Trash2
 } from '@lucide/vue'
-import { AVAILABLE_THEMES } from '@shared/theme'
-import { MODULES } from '@renderer/data/modules'
-import { activeTheme, isLight, setMode, setTheme, state } from '@renderer/stores/appearance'
+import { state } from '@renderer/stores/appearance'
 import { closeCommandPalette, commandPaletteOpen } from '@renderer/stores/ui'
+import {
+  availableCommands,
+  commandBindingLabel,
+  commandMetaText,
+  PALETTE_GROUP_ORDER,
+  runCommand
+} from '@renderer/tools/commands'
 
 interface PaletteCommand {
   id: string
@@ -36,137 +46,63 @@ interface PaletteCommand {
   run: () => void
 }
 
-const themeIcons: Record<string, Component> = {
+const ICONS: Record<string, Component> = {
+  'layout-grid': LayoutGrid,
+  library: LibraryBig,
+  settings: Settings,
+  workers: Boxes,
+  image: ImageIcon,
+  ai: Bot,
+  command: Command,
+  window: LayoutGrid,
+  'sun-moon': Sun,
+  sun: Sun,
+  moon: Moon,
+  module: Boxes,
+  save: Save,
+  'notes-new': FileText,
+  'notes-folder': FolderPlus,
+  'notes-rename': Pencil,
+  'notes-draft': FileText,
+  'notes-draft-new': FileText,
+  'files-new-folder': FolderPlus,
+  'files-rename': Pencil,
+  'files-delete': Trash2,
   business: Palette,
-  industrial: Cpu,
-  terminal: Terminal,
-  blackline: Crosshair,
-  thermal: Printer,
-  glass: Layers,
   scifi: Scan,
-  hangar: Shield
+  hangar: Shield,
+  'retro-futurism': Palette,
+  techwear: Shield
 }
 
-const router = useRouter()
+function iconFor(name: string | undefined): Component {
+  return (name && ICONS[name]) || Command
+}
+
 const query = ref('')
 const activeIndex = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const commands = computed<PaletteCommand[]>(() => {
-  const navigate: PaletteCommand[] = [
-    {
-      id: 'nav-dashboard',
-      label: 'Dashboard',
-      meta: 'OVERVIEW',
-      group: 'GO',
-      icon: LayoutGrid,
-      keywords: 'home overview dashboard 总览',
-      run: () => void router.push('/')
-    },
-    {
-      id: 'nav-modules',
-      label: 'Module Library',
-      meta: '06 INSTALLED',
-      group: 'GO',
-      icon: LibraryBig,
-      keywords: 'modules extensions library 模块 扩展',
-      run: () => void router.push('/modules')
-    },
-    {
-      id: 'nav-settings',
-      label: 'Settings',
-      meta: 'APPEARANCE / SYSTEM',
-      group: 'GO',
-      icon: Settings,
-      keywords: 'settings preferences config 设置 偏好',
-      run: () => void router.push('/settings')
-    },
-    {
-      id: 'system-workers',
-      label: 'Worker Hub',
-      meta: 'SYSTEM / WORKERS',
-      group: 'GO',
-      icon: Boxes,
-      keywords: 'worker hub background service todo brief 后台 服务 工作者',
-      run: () => void router.push('/workers')
+  const mapped = availableCommands.value.map((definition) => ({
+    id: definition.id,
+    label: definition.title,
+    meta: [commandMetaText(definition), commandBindingLabel(definition)]
+      .filter(Boolean)
+      .join(' · '),
+    group: definition.group,
+    icon: iconFor(definition.icon),
+    keywords: definition.keywords.join(' '),
+    run: () => {
+      void runCommand(definition.id, 'palette')
     }
-  ]
-
-  const tools: PaletteCommand[] = [
-    {
-      id: 'tools-icons',
-      label: 'Icon Pool',
-      meta: 'TOOL LAYER / ICONS',
-      group: 'TOOLS',
-      icon: ImageIcon,
-      keywords: 'icons icon pool svg upload library 图标 图标池',
-      run: () => void router.push('/tools/icons')
-    },
-    {
-      id: 'tools-ai',
-      label: 'AI Console',
-      meta: 'TOOL LAYER / AI',
-      group: 'TOOLS',
-      icon: Bot,
-      keywords: 'ai llm provider ollama deepseek openai model api key 模型 工具 提供商',
-      run: () => void router.push('/tools/ai')
-    }
-  ]
-
-  const modules: PaletteCommand[] = MODULES.map((module) => ({
-    id: `module-${module.id}`,
-    label: `${module.name} — ${module.nameZh}`,
-    meta: `MODULE ${module.index}`,
-    group: 'MODULES',
-    icon: module.icon,
-    keywords: `${module.name} ${module.nameZh} ${module.tags.join(' ')}`,
-    run: () => void router.push(`/module/${module.id}`)
   }))
-
-  const themes: PaletteCommand[] = AVAILABLE_THEMES.map((theme) => ({
-    id: `theme-${theme.id}`,
-    label: `${theme.label} theme`,
-    meta:
-      theme.id === state.themeId
-        ? 'CURRENT THEME'
-        : theme.modes.length === 1
-          ? theme.modes[0] === 'light'
-            ? 'LIGHT ONLY'
-            : 'DARK ONLY'
-          : 'DARK / LIGHT',
-    group: 'THEMES',
-    icon: themeIcons[theme.id] ?? Palette,
-    keywords: `theme skin ${theme.label} ${theme.caption} 主题 皮肤`,
-    run: () => setTheme(theme.id, { x: window.innerWidth / 2, y: window.innerHeight / 2 })
-  }))
-
-  const appearance: PaletteCommand[] = []
-
-  if (activeTheme.value.modes.includes('light')) {
-    appearance.push({
-      id: 'mode-light',
-      label: 'Switch to light mode',
-      meta: isLight.value ? 'CURRENT MODE' : `${state.themeId.toUpperCase()}.LIGHT`,
-      group: 'APPEARANCE',
-      icon: Sun,
-      keywords: 'light theme appearance 明亮 白',
-      run: () => setMode('light', { x: window.innerWidth / 2, y: window.innerHeight / 2 })
-    })
-  }
-
-  if (activeTheme.value.modes.includes('dark')) {
-    appearance.push({
-      id: 'mode-dark',
-      label: 'Switch to dark mode',
-      meta: !isLight.value ? 'CURRENT MODE' : `${state.themeId.toUpperCase()}.DARK`,
-      group: 'APPEARANCE',
-      icon: Moon,
-      keywords: 'dark theme appearance 黑暗 夜间',
-      run: () => setMode('dark', { x: window.innerWidth / 2, y: window.innerHeight / 2 })
-    })
-  }
-
-  return [...navigate, ...modules, ...tools, ...themes, ...appearance]
+  // Definitions are registered by area; sort by the palette's group order while
+  // keeping the declared order inside each group.
+  return mapped.sort(
+    (left, right) =>
+      PALETTE_GROUP_ORDER.indexOf(left.group) - PALETTE_GROUP_ORDER.indexOf(right.group)
+  )
 })
 
 const filtered = computed(() => {

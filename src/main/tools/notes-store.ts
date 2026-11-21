@@ -37,6 +37,7 @@ import {
   sortNotesEntries,
   type NotesEntry,
   type NotesFile,
+  type NotesPanelConfig,
   type NotesTree,
   type NotesWriteResult
 } from '../../shared/notes'
@@ -44,6 +45,7 @@ import {
 interface NotesMetaFile {
   schemaVersion: number
   icons: Record<string, string>
+  panel: NotesPanelConfig
 }
 
 interface NotesStoreOptions {
@@ -218,7 +220,11 @@ export class NotesStore {
   }
 
   private emptyMeta(): NotesMetaFile {
-    return { schemaVersion: NOTES_META_SCHEMA_VERSION, icons: {} }
+    return {
+      schemaVersion: NOTES_META_SCHEMA_VERSION,
+      icons: {},
+      panel: { draftFolder: null }
+    }
   }
 
   private async readMeta(): Promise<NotesMetaFile> {
@@ -240,7 +246,22 @@ export class NotesStore {
         if (!isValidNotesIconId(iconId)) continue
         icons[path] = iconId
       }
-      return { schemaVersion: NOTES_META_SCHEMA_VERSION, icons }
+
+      let draftFolder: string | null = null
+      const panelRaw =
+        record.panel && typeof record.panel === 'object' && !Array.isArray(record.panel)
+          ? (record.panel as Record<string, unknown>)
+          : null
+      if (panelRaw && typeof panelRaw.draftFolder === 'string') {
+        const normalized = normalizeNotesPath(panelRaw.draftFolder, { allowRoot: true })
+        draftFolder = normalized ? normalized : null
+      }
+
+      return {
+        schemaVersion: NOTES_META_SCHEMA_VERSION,
+        icons,
+        panel: { draftFolder }
+      }
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') return this.emptyMeta()
       console.warn('[ditto] notes metadata could not be read', error)
@@ -304,6 +325,29 @@ export class NotesStore {
     )
   }
 
+  async panelConfig(): Promise<NotesPanelConfig> {
+    const meta = await this.readMeta()
+    return { ...meta.panel }
+  }
+
+  /** Stored in `notes/.ditto/notes.json`; the renderer only sends validated paths. */
+  async setPanelConfig(value: unknown): Promise<NotesPanelConfig> {
+    const raw =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {}
+    let draftFolder: string | null = null
+    if (typeof raw.draftFolder === 'string' && raw.draftFolder.trim()) {
+      const normalized = normalizeNotesPath(raw.draftFolder, { allowRoot: true })
+      if (normalized === null) throw new Error('Invalid draft folder')
+      draftFolder = normalized || null
+    }
+    const meta = await this.readMeta()
+    meta.panel = { draftFolder }
+    await this.writeMeta(meta)
+    return { ...meta.panel }
+  }
+
   private async remapIcons(source: string, target: string): Promise<string | null> {
     const meta = await this.readMeta()
     const icons: Record<string, string> = {}
@@ -320,7 +364,11 @@ export class NotesStore {
       }
     }
     if (!changed) return meta.icons[target] ?? null
-    const next: NotesMetaFile = { schemaVersion: NOTES_META_SCHEMA_VERSION, icons }
+    const next: NotesMetaFile = {
+      schemaVersion: NOTES_META_SCHEMA_VERSION,
+      icons,
+      panel: meta.panel
+    }
     try {
       await this.writeMeta(next)
     } catch (error) {
@@ -342,7 +390,11 @@ export class NotesStore {
     }
     if (!changed) return
     try {
-      await this.writeMeta({ schemaVersion: NOTES_META_SCHEMA_VERSION, icons })
+      await this.writeMeta({
+        schemaVersion: NOTES_META_SCHEMA_VERSION,
+        icons,
+        panel: meta.panel
+      })
     } catch (error) {
       console.warn('[ditto] notes icons could not be cleaned up', error)
     }

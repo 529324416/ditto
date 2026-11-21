@@ -23,7 +23,9 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // Schema 23 adds FLOW canvas coordinates (`flowX` / `flowY`). Schema 24 adds the
 // FLOW-only `fixed` flag. Schema 25 adds the calendar reminder flag. Schema 26
 // adds the per-Task date-change counter. Schema 27 adds Project task templates.
-export const TODO_SCHEMA_VERSION = 27
+// Schema 28 adds the soft-completion (in-progress) flag. Schema 29 adds the
+// Project repository folder tree and active/idle Project activity.
+export const TODO_SCHEMA_VERSION = 29
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -58,6 +60,20 @@ export interface TodoCollection {
   title: string
 }
 
+export type TodoProjectActivity = 'active' | 'idle'
+export type TodoProjectState = TodoProjectActivity | 'archived'
+
+export interface TodoRepositoryFolder {
+  id: string
+  title: string
+  /** Parent folder; `null` is the repository root. */
+  parentId: string | null
+  /** Mixed order among sibling folders and Projects. */
+  order: number
+  createdAt: string
+  updatedAt: string
+}
+
 export interface TodoProject {
   id: string
   title: string
@@ -69,10 +85,21 @@ export interface TodoProject {
   tagSingle: boolean
   /** Defaults applied when a new Task is created in this Project. */
   taskTemplate: TodoTaskTemplate
+  /** `archivedAt` wins over this field when deriving the visible state. */
+  activity: TodoProjectActivity
+  /** Repository tree parent; `null` is the repository root. */
+  repositoryFolderId: string | null
+  /** Mixed order among sibling folders and Projects. */
+  repositoryOrder: number
   archivedAt: string | null
   lastActivityAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+export function todoProjectState(project: TodoProject): TodoProjectState {
+  if (project.archivedAt) return 'archived'
+  return project.activity
 }
 
 /**
@@ -217,6 +244,11 @@ export interface TodoNodeBase {
 export interface TodoTask extends TodoNodeBase {
   type: 'task'
   status: TodoStatus
+  /**
+   * Soft completion: the Task is being worked on but is not finished. It stays
+   * open for lists / completion, while TODO AI Helper omits it from its brief.
+   */
+  softDone: boolean
   priority: TodoPriority
   tagIds: string[]
   /** Optional external reference; only absolute http(s) URLs are stored. */
@@ -270,6 +302,8 @@ export interface TodoDocument {
   projects: TodoProject[]
   /** Flat user-created Project collections; array order is display order. */
   collections: TodoCollection[]
+  /** Repository file tree; folders are flat and parentId forms the hierarchy. */
+  repositoryFolders: TodoRepositoryFolder[]
   items: TodoNode[]
   filter: TodoFilterState
   /** Custom templates only; built-in templates live in `tag-templates.ts`. */
@@ -289,6 +323,8 @@ export interface NewProjectInput {
   tagTemplateId?: string | null
   tagSingle?: boolean
   taskTemplate?: TodoTaskTemplate
+  repositoryFolderId?: string | null
+  activity?: TodoProjectActivity
 }
 
 export interface TodoProjectPatch {
@@ -328,10 +364,15 @@ export interface TodoPatch {
   dueDate?: string | null
   isMilestone?: boolean
   markCalendar?: boolean
+  softDone?: boolean
 }
 
 export function isTodoTask(node: TodoNode): node is TodoTask {
   return node.type === 'task'
+}
+
+export function isTodoSoftDone(task: TodoTask): boolean {
+  return task.status === 'open' && task.softDone
 }
 
 export function isTodoGroup(node: TodoNode): node is TodoGroup {
@@ -407,6 +448,9 @@ export function createLegacyDefaultProject(now = new Date().toISOString()): Todo
     tagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     tagSingle: false,
     taskTemplate: { ...DEFAULT_TODO_TASK_TEMPLATE, tagIds: [] },
+    activity: 'active',
+    repositoryFolderId: null,
+    repositoryOrder: 0,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -428,6 +472,7 @@ export function createEmptyTodoDocument(): TodoDocument {
   return {
     projects: [],
     collections: [],
+    repositoryFolders: [],
     items: [],
     filter: defaultTodoFilterState(),
     tagTemplates: [],
@@ -542,11 +587,34 @@ export function sanitizeTodoCollections(raw: unknown): TodoCollection[] {
   return result
 }
 
+export function sanitizeTodoRepositoryFolder(raw: unknown): TodoRepositoryFolder | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const title = typeof value.title === 'string' ? value.title.trim() : ''
+  if (!title) return null
+  const now = new Date().toISOString()
+  return {
+    id:
+      typeof value.id === 'string' && value.id.length > 0
+        ? value.id.slice(0, 120)
+        : createTodoId(),
+    title: title.slice(0, 120),
+    parentId:
+      typeof value.parentId === 'string' && value.parentId.length > 0
+        ? value.parentId.slice(0, 120)
+        : null,
+    order: sanitizeTodoCounter(value.order),
+    createdAt: validTimestamp(value.createdAt) ?? now,
+    updatedAt: validTimestamp(value.updatedAt) ?? now
+  }
+}
+
 export function sanitizeTodoProject(
   raw: unknown,
   templateIds?: ReadonlySet<string>,
   collectionIds?: ReadonlySet<string>,
-  validTagIds?: ReadonlySet<string>
+  validTagIds?: ReadonlySet<string>,
+  repositoryFolderIds?: ReadonlySet<string>
 ): TodoProject | null {
   if (!raw || typeof raw !== 'object') return null
   const value = raw as Record<string, unknown>
@@ -582,6 +650,16 @@ export function sanitizeTodoProject(
     tagTemplateId,
     tagSingle: value.tagSingle === true,
     taskTemplate: sanitizeTodoTaskTemplate(value.taskTemplate, validTagIds, value.tagSingle === true),
+    activity: value.activity === 'idle' ? 'idle' : 'active',
+    repositoryFolderId:
+      typeof value.repositoryFolderId === 'string' && value.repositoryFolderId.length > 0
+        ? repositoryFolderIds
+          ? repositoryFolderIds.has(value.repositoryFolderId)
+            ? value.repositoryFolderId
+            : null
+          : value.repositoryFolderId.slice(0, 120)
+        : null,
+    repositoryOrder: sanitizeTodoCounter(value.repositoryOrder),
     archivedAt,
     lastActivityAt: validTimestamp(value.lastActivityAt),
     createdAt: validTimestamp(value.createdAt) ?? now,
@@ -906,11 +984,49 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     tagIdsByTemplate.set(template.id, new Set(template.items.map((tag) => tag.id)))
   }
 
+  const rawFolders = Array.isArray(source.repositoryFolders) ? source.repositoryFolders : []
+  const repositoryFolders: TodoRepositoryFolder[] = []
+  const repositoryFolderIds = new Set<string>()
+  for (const raw of rawFolders) {
+    const folder = sanitizeTodoRepositoryFolder(raw)
+    if (!folder || repositoryFolderIds.has(folder.id)) continue
+    repositoryFolderIds.add(folder.id)
+    repositoryFolders.push(folder)
+  }
+  const folderById = new Map(repositoryFolders.map((folder) => [folder.id, folder]))
+  for (const folder of repositoryFolders) {
+    if (!folder.parentId) continue
+    if (!folderById.has(folder.parentId) || folder.parentId === folder.id) {
+      folder.parentId = null
+    }
+  }
+  // A malformed document cannot make a cycle; break it at the higher folder.
+  for (const folder of repositoryFolders) {
+    const visited = new Set<string>([folder.id])
+    let parentId = folder.parentId
+    let guard = 0
+    while (parentId && guard < 128) {
+      if (visited.has(parentId)) {
+        folder.parentId = null
+        break
+      }
+      visited.add(parentId)
+      parentId = folderById.get(parentId)?.parentId ?? null
+      guard += 1
+    }
+  }
+
   // Projects are user-owned: no implicit default, and the stored order is kept.
   const projects: TodoProject[] = []
   const projectIds = new Set<string>()
   for (const raw of rawProjects) {
-    const project = sanitizeTodoProject(raw, templateIds, collectionIds, knownTagIds)
+    const project = sanitizeTodoProject(
+      raw,
+      templateIds,
+      collectionIds,
+      knownTagIds,
+      repositoryFolderIds
+    )
     if (!project || projectIds.has(project.id)) continue
     projectIds.add(project.id)
     projects.push(project)
@@ -1010,6 +1126,7 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
   return {
     projects,
     collections,
+    repositoryFolders,
     items: nodes,
     filter: sanitizeTodoFilter(source.filter, knownTagIds),
     tagTemplates,
@@ -1085,6 +1202,7 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     ...base,
     type: 'task',
     status,
+    softDone: status === 'open' && value.softDone === true,
     priority: isTodoPriority(value.priority) ? value.priority : 'normal',
     tagIds: sanitizeTagIds(value.tagIds, validTagIds),
     link: sanitizeExternalUrl(value.link),

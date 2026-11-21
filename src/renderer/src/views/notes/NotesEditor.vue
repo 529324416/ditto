@@ -15,6 +15,7 @@ import {
   Bold,
   Braces,
   Code,
+  Copy,
   Heading1,
   Heading2,
   Heading3,
@@ -63,6 +64,11 @@ import {
 import NotesSlashMenu from './NotesSlashMenu.vue'
 import UiInput from '@renderer/ui/UiInput.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
+import { copyNotesMedia } from '@renderer/features/notes/media-clipboard'
+import {
+  hasMediaTransfer,
+  insertTransferredMedia
+} from '@renderer/features/notes/media-transfer'
 
 const props = withDefaults(
   defineProps<{
@@ -70,10 +76,13 @@ const props = withDefaults(
     tabSize: number
     showToolbar?: boolean
     slashMenu?: boolean
+    /** Panel hosts focus the editor as soon as a draft is ready. */
+    autofocus?: boolean
   }>(),
   {
     showToolbar: true,
-    slashMenu: true
+    slashMenu: true,
+    autofocus: false
   }
 )
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -107,6 +116,7 @@ const mediaMenu = reactive<{
   y: number
   label: string
   kind: MediaKind
+  src: string
   pos: number
   size: number
   from: number
@@ -117,6 +127,7 @@ const mediaMenu = reactive<{
   y: 0,
   label: '',
   kind: 'image',
+  src: '',
   pos: 0,
   size: 0,
   from: 0,
@@ -227,6 +238,43 @@ const editor = useEditor({
           }
         }
         return false
+      },
+      copy: (view, event) => {
+        const selection = view.state.selection
+        if (!(selection instanceof NodeSelection)) return false
+        const type = selection.node.type.name
+        if (type !== 'fileImage' && type !== 'fileVideo') return false
+        // The default serialization puts a `ditto-file://` URL on the clipboard,
+        // which no external app can read. Write the real media instead.
+        event.preventDefault()
+        void copyNotesMedia(
+          String(selection.node.attrs.src ?? ''),
+          type === 'fileVideo' ? 'video' : 'image'
+        )
+        return true
+      },
+      dragover: (_view, event) => {
+        if (!hasMediaTransfer(event.dataTransfer)) return false
+        event.preventDefault()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+        return true
+      },
+      drop: (view, event) => {
+        if (!hasMediaTransfer(event.dataTransfer)) return false
+        event.preventDefault()
+        event.stopPropagation()
+        const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+        const instance = editor.value
+        if (instance) void insertTransferredMedia(instance, event.dataTransfer, position)
+        return true
+      },
+      paste: (_view, event) => {
+        if (!hasMediaTransfer(event.clipboardData)) return false
+        event.preventDefault()
+        event.stopPropagation()
+        const instance = editor.value
+        if (instance) void insertTransferredMedia(instance, event.clipboardData)
+        return true
       }
     },
     handleClick: (_view, _pos, event) => {
@@ -254,7 +302,8 @@ const editor = useEditor({
       if (props.slashMenu && slash.open && !event.isComposing) {
         if (event.key === 'Escape') {
           event.preventDefault()
-          closeSlash(true)
+          // Keep the typed `/query` as normal text; Esc only closes the menu.
+          closeSlash(false)
           return true
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -265,9 +314,16 @@ const editor = useEditor({
           return true
         }
         if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-          event.preventDefault()
           const item = slashItems.value[slash.active]
-          if (item) applySlashItem(item)
+          if (!item) {
+            // Nothing matched: keep the typed `/query` as ordinary text, close
+            // the menu and swallow this Enter so the cursor stays put.
+            event.preventDefault()
+            closeSlash(false)
+            return true
+          }
+          event.preventDefault()
+          applySlashItem(item)
           return true
         }
       }
@@ -345,9 +401,10 @@ const editor = useEditor({
       return true
     }
   },
-  onCreate: () => {
+  onCreate: ({ editor: instance }) => {
     const cleaned = stripEmptyVideoBlocks(props.modelValue)
     if (cleaned !== props.modelValue) emit('update:modelValue', cleaned)
+    if (props.autofocus) instance.commands.focus('end')
   },
   onUpdate: ({ editor: instance }) => {
     const markdown = instance.getMarkdown()
@@ -726,6 +783,7 @@ function onEditorContextMenu(event: MouseEvent): void {
     }
     if (!node || (node.type.name !== 'fileImage' && node.type.name !== 'fileVideo')) return
     mediaMenu.kind = node.type.name === 'fileVideo' ? 'video' : 'image'
+    mediaMenu.src = String(node.attrs.src ?? '')
     mediaMenu.pos = pos
     mediaMenu.size = node.nodeSize
     mediaMenu.label =
@@ -736,6 +794,13 @@ function onEditorContextMenu(event: MouseEvent): void {
   mediaMenu.x = Math.min(event.clientX, Math.max(8, window.innerWidth - 240))
   mediaMenu.y = Math.min(event.clientY, Math.max(8, window.innerHeight - 120))
   mediaMenu.open = true
+}
+
+function copyMenuMedia(): void {
+  if (mediaMenu.kind === 'file') return
+  const kind = mediaMenu.kind === 'video' ? 'video' : 'image'
+  mediaMenu.open = false
+  void copyNotesMedia(mediaMenu.src, kind)
 }
 
 function deleteMedia(): void {
@@ -782,8 +847,17 @@ watch(
     }
     lastEmitted.value = cleaned
     if (cleaned !== value) emit('update:modelValue', cleaned)
+    if (props.autofocus) void nextTick(() => instance.commands.focus('end'))
   }
 )
+
+function focusEditor(position: 'end' | 'keep' = 'end'): void {
+  if (!editor.value) return
+  if (position === 'end') editor.value.commands.focus('end')
+  else editor.value.commands.focus()
+}
+
+defineExpose({ focusEditor })
 </script>
 
 <template>
@@ -1107,6 +1181,15 @@ watch(
         <div class="notes-menu__head">
           <span>{{ mediaMenu.label }}</span>
         </div>
+        <button
+          v-if="mediaMenu.kind !== 'file'"
+          type="button"
+          class="notes-menu__item"
+          @click="copyMenuMedia"
+        >
+          <Copy :size="14" :stroke-width="1.7" />
+          COPY
+        </button>
         <button type="button" class="notes-menu__item is-danger" @click="deleteMedia">
           <Trash2 :size="14" :stroke-width="1.7" />
           DELETE

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -83,6 +84,7 @@ import NotesPromptModal from './NotesPromptModal.vue'
 import NotesConfirmModal from './NotesConfirmModal.vue'
 import NotesConflictModal from './NotesConflictModal.vue'
 import NotesButton from './NotesButton.vue'
+import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
 
 type PromptKind = 'note' | 'folder' | 'canvas' | 'rename'
 
@@ -535,21 +537,22 @@ function modalOpen(): boolean {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  const modifier = event.ctrlKey || event.metaKey
-  if (modifier && !event.shiftKey && event.key.toLowerCase() === 's') {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    event.code === 'Slash'
+  ) {
+    if (!notesState.activeFile || isCanvas.value || modalOpen()) return
     event.preventDefault()
-    void saveNow()
-    return
-  }
-  if (modifier && event.key.toLowerCase() === 'n' && !modalOpen()) {
-    event.preventDefault()
-    if (event.shiftKey) openNewFolder()
-    else openNewNote()
-    return
-  }
-  if (event.key === 'F2' && !modalOpen() && notesState.activeFile) {
-    event.preventDefault()
-    renameActiveEntry()
+    const nextMode = notesState.mode === 'wysiwyg' ? 'source' : 'wysiwyg'
+    setMode(nextMode)
+    void nextTick(() => {
+      requestAnimationFrame(() => {
+        const selector =
+          nextMode === 'wysiwyg' ? '.notes-prose' : '.notes-source .cm-content'
+        document.querySelector<HTMLElement>(selector)?.focus()
+      })
+    })
     return
   }
   if (event.key === 'Escape') {
@@ -588,6 +591,15 @@ function onKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   void hydrateNotesStore()
   window.addEventListener('keydown', onKeydown)
+  bindSurfaceCommands('notes', {
+    'notes.save': { run: () => void saveNow() },
+    'notes.new-note': { run: () => openNewNote(), when: () => !modalOpen() },
+    'notes.new-folder': { run: () => openNewFolder(), when: () => !modalOpen() },
+    'notes.rename': {
+      run: renameActiveEntry,
+      when: () => !modalOpen() && Boolean(notesState.activeFile)
+    }
+  })
 })
 
 onBeforeUnmount(() => {
@@ -595,6 +607,7 @@ onBeforeUnmount(() => {
   if (outlineHideTimer) clearTimeout(outlineHideTimer)
   outlineHideTimer = null
   window.removeEventListener('keydown', onKeydown)
+  unbindSurfaceCommands('notes')
   closeNotesSettings()
   deleteState.open = false
   iconState.open = false
@@ -716,6 +729,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               :class="{ 'is-active': notesState.mode === 'wysiwyg' }"
+              title="WYSIWYG editor (Ctrl+/ toggles SOURCE)"
               @click="setMode('wysiwyg')"
             >
               WYSIWYG
@@ -723,6 +737,7 @@ onBeforeUnmount(() => {
             <button
               type="button"
               :class="{ 'is-active': notesState.mode === 'source' }"
+              title="SOURCE editor (Ctrl+/ toggles WYSIWYG)"
               @click="setMode('source')"
             >
               SOURCE

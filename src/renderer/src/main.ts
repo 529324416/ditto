@@ -36,7 +36,13 @@ import '@renderer/views/notes/notes-code.css'
 import '@renderer/styles/settings.css'
 import App from './App.vue'
 import router from './router'
-import { hydrateAppearance } from './stores/appearance'
+import { appMeta, hydrateAppearance } from './stores/appearance'
+import { registerBuiltinCommands } from './features/commands/register-builtin'
+import { installNotesOpenHandler } from './features/notes/open-in-main'
+import {
+  hydrateCommandSystem,
+  setCommandPlatform
+} from './tools/commands'
 import {
   hydrateTodoStore,
   flushTodoStore,
@@ -62,6 +68,11 @@ import {
 
 async function bootstrap(): Promise<void> {
   await hydrateAppearance()
+  registerBuiltinCommands()
+  setCommandPlatform(
+    appMeta.platform === 'darwin' ? 'darwin' : appMeta.platform === 'linux' ? 'linux' : 'win32'
+  )
+  await hydrateCommandSystem()
   setWorkspaceLifecycle({
     beforeSwitch: async () => {
       await waitForGitSyncIdle()
@@ -135,6 +146,7 @@ async function bootstrap(): Promise<void> {
   app.use(router)
   await router.isReady()
   app.mount('#app')
+  installNotesOpenHandler()
   void startWorkerRuntime()
   void startGitSyncRuntime()
 }

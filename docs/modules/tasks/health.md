@@ -28,6 +28,8 @@ source while the scores themselves stay in memory.
 - later “clear completed” actions intentionally do not remove history
 - open → done records +1 on the local completion date
 - done → open records -1 on the original completion date
+- completed LOOP instances are retirement records: they increment the template's `completedCount` and
+  do **not** add to completion history or the day's completed total
 - counts never go below zero and empty days are removed
 
 ## Independent writes

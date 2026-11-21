@@ -1,11 +1,12 @@
 import type { Component } from 'vue'
-import { Bot, Boxes, Cpu, Database, ImagePlus, Palette, Settings2, Sparkles } from '@lucide/vue'
+import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, Palette, Settings2, Sparkles } from '@lucide/vue'
 import AppearanceSettings from './AppearanceSettings.vue'
+import CommandsSettings from './CommandsSettings.vue'
 import ConfigureSettings from './ConfigureSettings.vue'
 import DataSettings from './DataSettings.vue'
 import SystemSettings from './SystemSettings.vue'
 
-export type SettingsSectionId = 'appearance' | 'data' | 'configure' | 'system'
+export type SettingsSectionId = 'appearance' | 'commands' | 'data' | 'configure' | 'system'
 
 export interface SettingsSectionDefinition {
   id: SettingsSectionId
@@ -54,6 +55,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     component: ConfigureSettings
   },
   {
+    id: 'commands',
+    title: 'Commands',
+    zh: '命令与快捷键',
+    description: '内置命令、键位绑定与系统级快捷键。',
+    group: 'SYSTEM',
+    icon: Keyboard,
+    component: CommandsSettings
+  },
+  {
     id: 'system',
     title: 'System & About',
     zh: '系统与关于',
@@ -96,7 +106,13 @@ export const SETTINGS_TOOLS: readonly SettingsToolDefinition[] = [
 ]
 
 export function isSettingsSectionId(value: unknown): value is SettingsSectionId {
-  return value === 'appearance' || value === 'data' || value === 'configure' || value === 'system'
+  return (
+    value === 'appearance' ||
+    value === 'commands' ||
+    value === 'data' ||
+    value === 'configure' ||
+    value === 'system'
+  )
 }
 
 export function settingsSectionFromParam(value: unknown): SettingsSectionDefinition {

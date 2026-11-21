@@ -12,7 +12,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 ```
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile (`settings.json`
-  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 27
+  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 29
   `todos.json` with three user projects (two active, one archived), groups, every due-date bucket
   and a year of completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness launches
@@ -33,10 +33,11 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 - `scripts/qa/cdp.mjs` is a small DevTools-protocol client built on Node's global `fetch` and
   `WebSocket`.
-- `scripts/qa/capture.mjs` walks Dashboard, the seven Tasks modes, Task Settings, batch
+- `scripts/qa/capture.mjs` walks Dashboard, the seven Tasks modes, the Project Repository
+  Modal (opened from the rail), Task Settings, batch
   selection, global search, the FLOW inspector, the project / new-task / collection /
   tag-template / trash / task settings / dependency Modals, the Settings center pages
-  (Appearance / Configure / Data & Storage with its lower backups / portable section / System &
+  (Appearance / Commands / Configure / Data & Storage with its lower backups / portable section / System &
   About with its lower About / Developer section), the
   NETWORK / PROXY panel, the HTTPS and SSH authentication modals, the generated-SSH-key view and
   the Files library / details / media viewer / search / trash surfaces.
@@ -53,12 +54,50 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 ## Captured surfaces
 
-- the shared Settings surfaces are captured as `settings-appearance`, `settings-configure`,
-  `settings-data`, `settings-data-proxy`, `settings-data-lower`, `settings-system`,
-  `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and `git-sync-modal-ssh-key`.
+- the shared Settings surfaces are captured as `settings-appearance`, `settings-commands`,
+  `settings-configure`, `settings-data`, `settings-data-proxy`, `settings-data-lower`,
+  `settings-system`, `settings-system-lower`, `git-sync-modal`, `git-sync-modal-ssh` and
+  `git-sync-modal-ssh-key`.
 - the Files module adds `files-library`, `files-details`, `files-media-viewer`, `files-search`
   and `files-trash`.
-- the theme gate therefore covers 33 surfaces per theme.
+- the theme gate therefore covers 37 surfaces per theme.
+
+## Focused panel checks
+
+- `scripts/qa/panel-smoke.mjs` (`npm run qa:panel`) is a single-feature check,
+  not part of the project theme matrix: it launches business/dark, opens
+  `notes-draft` through the bridge, toggles pin, types into the Tiptap editor,
+  verifies the Markdown file through Notes IPC, hides/reopens the panel, checks
+  that the editor regains focus, runs the `notes.draft.new` main command and the
+  `OPEN IN NOTES` handoff, then captures the Notes Settings DRAFT PANEL section.
+- `scripts/qa/panel-matrix.mjs` (`npm run qa:panel:themes`) is the panel-only
+  five-theme check: one app per active theme, opens only the draft panel and
+  captures `panel-<theme>-<mode>.png`. It does not capture main-window surfaces
+  and is not a replacement for `qa:themes`.
+- Outputs live in `devlog/screenshots/`: `panel-smoke-business.png`,
+  `notes-settings-draft-panel.png` and the five `panel-<theme>-<mode>.png`
+  images.
+
+## Focused repository smoke
+
+- `scripts/qa/repository-smoke.mjs` (`npm run qa:repository`) launches one
+  business/dark app and drives the real REPOSITORY surface: verifies fixture
+  folder/Project counts and active-idle-archived metrics, creates and deletes a
+  root folder through the modal, and toggles an idle Project to active and back.
+- It is separate from `qa:module -- tasks`; the module gate captures
+  `tasks-repository` and `tasks-repository-project` for every theme, while this
+  smoke checks the mutations, collapses a folder, closes/reopens the modal and
+  reloads the app to prove the persisted fold state, and fails on renderer
+  errors.
+
+## Focused Notes mode smoke
+
+- `scripts/qa/notes-mode-smoke.mjs` (`npm run qa:notes:mode`) launches the
+  notes-only fixture, opens the Welcome note and exercises `Ctrl+/` twice:
+  WYSIWYG → SOURCE → WYSIWYG, asserting the active element lands inside the new
+  editor both times and that no renderer error occurs.
+- It is separate from `npm run qa:notes`; the latter remains the five-theme
+  screenshot gate.
 
 ## Output and gate
 

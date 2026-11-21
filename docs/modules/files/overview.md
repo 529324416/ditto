@@ -42,10 +42,11 @@ selection modal in [file picker](file-picker.md).
 - trash modal, and prompt / confirm modals
 - actions: upload / new folder / rename / move / open / save-as / reveal /
   copy-link / reference-scan
-- keyboard: `F2` / `Delete` / `Esc`
+- keyboard: `F2` / `Delete` / `Esc`; `Ctrl+C` on a selected file copies its
+  `files/ref` plus media metadata so Notes / Canvas can paste it as media
 - OS drops upload to the target folder; internal drag uses
-  `application/x-ditto-files` and moves the node to a rail folder, a folder
-  card, or back to root
+  `application/x-ditto-files` (plus `application/x-ditto-files-meta` for a file)
+  and moves the node to a rail folder, a folder card, or back to root
 - the page and its prompt / confirm / trash modals compose the shared UI primitives
   (`src/renderer/src/ui/`, `styles/ui.css`, `themes/ui/`); `files.css` keeps the
   Files layout and Files-specific parts. FilePicker composes `UiModal` / `UiButton` /

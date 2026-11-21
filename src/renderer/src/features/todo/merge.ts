@@ -47,7 +47,7 @@ export function mergeTodoDocuments(
   // Projects are user-owned with no shared identity across workspaces, so every
   // incoming project becomes a new project instead of folding into a default.
   const projectIdMap = new Map<string, string>()
-  const importedProjects = incomingDoc.projects.map((project) => {
+  const importedProjects = incomingDoc.projects.map((project, index) => {
     const id = createTodoId()
     projectIdMap.set(project.id, id)
     return {
@@ -58,7 +58,10 @@ export function mergeTodoDocuments(
         : null,
       tagTemplateId: project.tagTemplateId
         ? (templateIdMap.get(project.tagTemplateId) ?? project.tagTemplateId)
-        : null
+        : null,
+      // Repository folders are workspace-local; incoming Projects land at root.
+      repositoryFolderId: null,
+      repositoryOrder: currentDoc.projects.length + index
     }
   })
 
@@ -110,6 +113,7 @@ export function mergeTodoDocuments(
   return sanitizeTodoDocument({
     projects: [...currentDoc.projects, ...importedProjects],
     collections: mergedCollections,
+    repositoryFolders: currentDoc.repositoryFolders,
     items: [...currentDoc.items, ...imported],
     filter: currentDoc.filter,
     tagTemplates: [...currentDoc.tagTemplates, ...importedTemplates],

@@ -72,14 +72,20 @@ export function buildTodoStats(
   options: TodoStatsOptions = {}
 ): TodoStatsSnapshot {
   const endDate = options.endDate ?? new Date()
-  const heatmap = buildTodoCompletionHeatmap(tasks, { endDate })
+  // LOOP instances are retired into their template; legacy completed instances
+  // never count toward daily totals, streaks or the completion heatmap.
+  const countableTasks = tasks.filter(
+    (task) => !(task.status === 'done' && task.loopTemplateId)
+  )
+  const heatmap = buildTodoCompletionHeatmap(countableTasks, { endDate })
   const days = heatmap.months.flatMap((month) => month.days).filter((day) => !day.future)
 
-  const done = tasks.filter((task) => task.status === 'done').length
-  const open = tasks.length - done
-  const completion = tasks.length === 0 ? 0 : Math.round((done / tasks.length) * 100)
-  const dueToday = tasks.filter(isTodoDueToday).length
-  const overdue = tasks.filter(isTodoOverdue).length
+  const done = countableTasks.filter((task) => task.status === 'done').length
+  const open = countableTasks.length - done
+  const completion =
+    countableTasks.length === 0 ? 0 : Math.round((done / countableTasks.length) * 100)
+  const dueToday = countableTasks.filter(isTodoDueToday).length
+  const overdue = countableTasks.filter(isTodoOverdue).length
 
   let maxDayCount = 0
   let maxDayDate: string | null = null
@@ -141,7 +147,7 @@ export function buildTodoStats(
   const delta7 = recent7 - previous7
 
   const taskByProject = new Map<string, TodoTask[]>()
-  for (const task of tasks) {
+  for (const task of countableTasks) {
     const bucket = taskByProject.get(task.projectId)
     if (bucket) bucket.push(task)
     else taskByProject.set(task.projectId, [task])
@@ -186,7 +192,7 @@ export function buildTodoStats(
     )
 
   return {
-    total: tasks.length,
+    total: countableTasks.length,
     done,
     open,
     completion,

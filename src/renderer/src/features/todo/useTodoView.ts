@@ -772,6 +772,10 @@ export function useTodoView() {
     store.toggleTask(id)
   }
 
+  function toggleSoftDone(id: string): void {
+    store.toggleSoftDone(id)
+  }
+
   function removeNode(id: string): void {
     store.removeNode(id)
   }
@@ -855,6 +859,7 @@ export function useTodoView() {
     commitDueStartDate,
     commitDueDate,
     toggleTask,
+    toggleSoftDone,
     removeNode,
     clearCompleted,
     restoreActiveProject,

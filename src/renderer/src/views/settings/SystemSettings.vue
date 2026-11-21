@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { ArrowUpRight, Cpu, Keyboard, Layers, Palette, ShieldCheck } from '@lucide/vue'
 import { APP_ID } from '@shared/app'
 import { activeTheme, appMeta, isLight, state } from '@renderer/stores/appearance'
+import { allCommands, commandBindingLabel } from '@renderer/tools/commands'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 
 const { current } = useWorkspaceStore()
@@ -29,11 +30,15 @@ const fontLabel = computed(() => {
   return 'DISPLAY / SPACE GROTESK'
 })
 
-const shortcuts = [
-  { keys: 'CTRL K', label: 'COMMAND PALETTE', zh: '全局命令' },
-  { keys: 'CTRL SHIFT L', label: 'TOGGLE MODE', zh: '明暗切换' },
-  { keys: 'ESC', label: 'CLOSE LAYER', zh: '关闭浮层' }
-]
+const shortcuts = computed(() =>
+  allCommands.value
+    .map((definition) => ({
+      keys: commandBindingLabel(definition),
+      label: definition.title.toUpperCase(),
+      zh: definition.titleZh ?? ''
+    }))
+    .filter((shortcut) => Boolean(shortcut.keys))
+)
 
 const architecture = [
   {
@@ -113,11 +118,12 @@ const tokens = [
           <Keyboard :size="14" :stroke-width="1.5" />
         </header>
         <div class="system-shortcuts">
-          <div v-for="shortcut in shortcuts" :key="shortcut.keys" class="system-shortcut">
+          <div v-for="shortcut in shortcuts" :key="`${shortcut.label}-${shortcut.keys}`" class="system-shortcut">
             <kbd>{{ shortcut.keys }}</kbd>
             <span><strong>{{ shortcut.label }}</strong><small>{{ shortcut.zh }}</small></span>
           </div>
         </div>
+        <p class="settings-note">在 Commands 页编辑、清除或恢复默认键位；全局命令在 Ditto 未聚焦时也会响应。</p>
       </section>
 
       <section class="settings-section">

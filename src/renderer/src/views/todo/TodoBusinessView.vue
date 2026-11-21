@@ -6,6 +6,8 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
   Plus,
   Search,
   SlidersHorizontal,
@@ -119,6 +121,7 @@ const {
   commitPriority,
   commitDueDate,
   toggleTask,
+  toggleSoftDone,
   removeNode,
   clearCompleted,
   restoreActiveProject,
@@ -238,6 +241,10 @@ function createFromModal(input: NewTodoInput): void {
 
 function taskDone(row: TodoRow): boolean {
   return row.node.type === 'task' && row.node.status === 'done'
+}
+
+function taskSoftDone(row: TodoRow): boolean {
+  return row.node.type === 'task' && row.node.status === 'open' && row.node.softDone
 }
 
 function taskPriority(row: TodoRow): 'low' | 'normal' | 'high' {
@@ -492,6 +499,7 @@ function openCompletedDay(date: string): void {
               :class="{
                 'is-group': isTodoGroup(row.node),
                 'is-done': taskDone(row),
+                'is-soft-done': taskSoftDone(row),
                 'is-nested': row.depth > 0,
                 'is-selected': selectedIds.includes(row.node.id),
                 'is-dragging': draggingId === row.node.id,
@@ -560,6 +568,7 @@ function openCompletedDay(date: string): void {
                   <div class="todo-line">
                     <TodoTagStrip v-if="row.tags.length" :tags="row.tags" />
                     <span class="todo-title">{{ row.node.title }}</span>
+                    <span v-if="taskSoftDone(row)" class="todo-soft-badge">IN PROGRESS</span>
                     <TodoLinkChip
                       v-if="taskLink(row)"
                       :url="taskLink(row)"
@@ -583,6 +592,29 @@ function openCompletedDay(date: string): void {
               </template>
 
               <span class="todo-index">{{ String(index + 1).padStart(2, '0') }}</span>
+              <button
+                v-if="
+                  !activeProjectArchived &&
+                  row.node.type === 'task' &&
+                  row.node.status === 'open'
+                "
+                type="button"
+                class="todo-icon-button todo-soft-button"
+                :class="{ 'is-active': taskSoftDone(row) }"
+                :aria-label="
+                  taskSoftDone(row) ? 'Remove in-progress mark' : 'Mark as in progress'
+                "
+                :aria-pressed="taskSoftDone(row)"
+                :title="
+                  taskSoftDone(row)
+                    ? 'Remove in-progress mark'
+                    : 'Mark as in progress (hidden from AI Helper)'
+                "
+                @click.stop="toggleSoftDone(row.node.id)"
+              >
+                <Pause v-if="taskSoftDone(row)" :size="13" :stroke-width="1.6" />
+                <Play v-else :size="13" :stroke-width="1.6" />
+              </button>
               <button
                 v-if="!activeProjectArchived"
                 type="button"
@@ -1539,6 +1571,22 @@ function openCompletedDay(date: string): void {
   opacity: 0.62;
 }
 
+.todo-row.is-soft-done {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.todo-soft-badge {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
 .todo-check {
   display: grid;
   flex: 0 0 auto;
@@ -1671,6 +1719,11 @@ function openCompletedDay(date: string): void {
 
 .todo-icon-button:hover {
   color: var(--danger);
+}
+
+.todo-soft-button.is-active,
+.todo-icon-button.todo-soft-button:hover {
+  color: var(--accent);
 }
 
 .todo-list-foot {

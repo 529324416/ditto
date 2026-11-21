@@ -1,4 +1,5 @@
 import { getFonts } from 'font-list'
+import { execFile } from 'node:child_process'
 import { createReadStream, readFileSync } from 'node:fs'
 import { readFile, open, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
@@ -6,6 +7,8 @@ import { Readable } from 'node:stream'
 import {
   app,
   BrowserWindow,
+  clipboard,
+  ClipboardItem,
   dialog,
   ipcMain,
   Menu,
@@ -54,6 +57,9 @@ import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } fro
 import { NotesStore } from './tools/notes-store'
 import { FilesStore } from './tools/files-store'
 import { FilesThumbnailer } from './tools/files-thumbnailer'
+import { CommandService } from './tools/commands'
+import { PanelManager } from './tools/panels'
+import { PANEL_COMMAND_IDS, PANEL_IDS } from '../shared/panels'
 import { GitSyncConfigStore } from './tools/git-sync/config-store'
 import { GitEngine } from './tools/git-sync/git-engine'
 import { GitSshKeyStore } from './tools/git-sync/key-store'
@@ -115,6 +121,8 @@ let tray: Tray | null = null
 let isQuitting = false
 let workerService: WorkerService | null = null
 let gitSyncService: GitSyncService | null = null
+let commandService: CommandService | null = null
+let panelManager: PanelManager | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -460,6 +468,35 @@ function loadSystemFonts(): Promise<string[]> {
   return systemFontsPromise
 }
 
+/**
+ * Put workspace files on the Windows clipboard as a file-drop list. Electron's
+ * clipboard module has no CF_HDROP writer, so the inbox shell helper sets the
+ * list instead; the paths travel through the environment as JSON so quoting and
+ * wildcard characters in file names never reach the command line.
+ */
+function writeFilesToClipboard(paths: readonly string[]): Promise<boolean> {
+  if (process.platform !== 'win32' || paths.length === 0) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        'Set-Clipboard -LiteralPath (ConvertFrom-Json $env:DITTO_CLIPBOARD_PATHS)'
+      ],
+      {
+        timeout: 10_000,
+        windowsHide: true,
+        env: { ...process.env, DITTO_CLIPBOARD_PATHS: JSON.stringify(paths) }
+      },
+      (error) => resolve(!error)
+    )
+  })
+}
+
+const CLIPBOARD_IMAGE_MAX_BYTES = 256 * 1024 * 1024
+
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
   notes: NotesStore,
@@ -468,7 +505,9 @@ function registerIpc(
   ai: AiService,
   workers: WorkerService,
   gitSync: GitSyncService,
-  gitProxy: GitProxyStore
+  gitProxy: GitProxyStore,
+  commands: CommandService,
+  panels: PanelManager
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
@@ -481,6 +520,12 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.settingsUpdate, (_event, patch: Partial<AppSettings>) => {
     const settings = updateSettings(patch)
     applyWindowBackground(settings)
+    // Panels are separate windows; they repaint their theme from this event.
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.isDestroyed()) {
+        window.webContents.send(IPC_CHANNELS.settingsChanged, settings)
+      }
+    }
     return settings
   })
 
@@ -524,6 +569,19 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.notesSetIcon, (_event, path: unknown, iconId: unknown) =>
     notes.setIcon(path, iconId)
   )
+  ipcMain.handle(IPC_CHANNELS.notesPanelConfigGet, () => notes.panelConfig())
+  ipcMain.handle(IPC_CHANNELS.notesPanelConfigSet, (_event, config: unknown) =>
+    notes.setPanelConfig(config)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesOpenInMain, async (_event, path: unknown) => {
+    // resolvePath validates the relative path before the main window sees it.
+    await notes.resolvePath(path)
+    showMainWindow()
+    const relative = String(path ?? '')
+    setTimeout(() => {
+      mainWindow?.webContents.send(IPC_CHANNELS.notesOpenInMainEvent, relative)
+    }, 80)
+  })
   ipcMain.handle(IPC_CHANNELS.notesReveal, async (_event, path: unknown) => {
     const absolute = await notes.resolvePath(path)
     shell.showItemInFolder(absolute)
@@ -586,6 +644,68 @@ function registerIpc(
     files.refs(String(id ?? ''))
   )
 
+  ipcMain.handle(IPC_CHANNELS.clipboardWriteImage, async (_event, png: unknown) => {
+    const bytes = png instanceof Uint8Array ? png : null
+    if (!bytes || bytes.byteLength === 0 || bytes.byteLength > CLIPBOARD_IMAGE_MAX_BYTES) {
+      return false
+    }
+    try {
+      // Copy into a fresh ArrayBuffer-backed view: IPC hands over a generic
+      // Uint8Array, which the DOM BlobPart type does not accept directly.
+      const copy = new Uint8Array(bytes.byteLength)
+      copy.set(bytes)
+      await clipboard.write([
+        new ClipboardItem({ 'image/png': new Blob([copy], { type: 'image/png' }) })
+      ])
+      return true
+    } catch (error) {
+      console.warn('[ditto] copying an image to the clipboard failed', error)
+      return false
+    }
+  })
+
+  ipcMain.handle(IPC_CHANNELS.clipboardWriteFiles, async (_event, ids: unknown) => {
+    const list = Array.isArray(ids)
+      ? [...new Set(ids.filter((id): id is string => typeof id === 'string'))].slice(0, 50)
+      : []
+    if (list.length === 0) return false
+    const paths: string[] = []
+    for (const id of list) paths.push(await files.materializeForClipboard(id))
+    return writeFilesToClipboard(paths)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.commandsGet, () => commands.getConfig())
+  ipcMain.handle(IPC_CHANNELS.commandsUpdate, (_event, bindings: unknown) =>
+    commands.updateBindings(bindings)
+  )
+  ipcMain.handle(IPC_CHANNELS.commandsSyncGlobal, (_event, entries: unknown) =>
+    commands.syncGlobal(entries)
+  )
+  ipcMain.handle(IPC_CHANNELS.commandsRunMain, (_event, id: unknown) =>
+    commands.runMain(String(id ?? ''))
+  )
+
+  ipcMain.handle(IPC_CHANNELS.panelsToggle, (_event, id: unknown) =>
+    panels.toggle(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.panelsShow, (_event, id: unknown) =>
+    panels.show(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.panelsHide, (_event, id: unknown) => panels.hide(String(id ?? '')))
+  ipcMain.handle(
+    IPC_CHANNELS.panelsSetAlwaysOnTop,
+    (_event, id: unknown, value: unknown) => panels.setAlwaysOnTop(String(id ?? ''), value === true)
+  )
+  ipcMain.handle(IPC_CHANNELS.panelsGetState, (_event, id: unknown) =>
+    panels.getState(String(id ?? ''))
+  )
+  ipcMain.handle(IPC_CHANNELS.panelsReady, (_event, id: unknown) => {
+    panels.markReady(String(id ?? ''))
+  })
+  ipcMain.handle(IPC_CHANNELS.panelsTakePending, (_event, id: unknown) =>
+    panels.takePending(String(id ?? ''))
+  )
+
   ipcMain.handle(IPC_CHANNELS.workspaceBootstrap, () => workspace.getState())
   ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async (event) => {
     try {
@@ -601,6 +721,7 @@ function registerIpc(
       if (result.canceled || !folderPath) return { canceled: true }
       const state = await workspace.openFolder(folderPath)
       gitSync.onWorkspaceChanged()
+      panels.hideAll()
       return { canceled: false, state }
     } catch (error) {
       return {
@@ -613,6 +734,7 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.workspaceSwitch, async (_event, id: string) => {
     const state = await workspace.switch(id)
     gitSync.onWorkspaceChanged()
+    panels.hideAll()
     return state
   })
   ipcMain.handle(IPC_CHANNELS.workspaceLocate, async (event, id: string) => {
@@ -1364,6 +1486,10 @@ if (!singleInstance) {
     workerService?.dispose()
     gitSyncService?.dispose()
     gitSyncService = null
+    commandService?.dispose()
+    commandService = null
+    panelManager?.dispose()
+    panelManager = null
     flushWindowState()
   })
 
@@ -1387,6 +1513,36 @@ if (!singleInstance) {
     })
     await workspace.initialize()
     const userDataPath = app.getPath('userData')
+    const commandRuntime = new CommandService({
+      userDataPath,
+      // QA must not take over the developer's machine-wide accelerators.
+      disabled:
+        Boolean(process.env.DITTO_QA_DISPLAY_INDEX) ||
+        process.env.DITTO_DISABLE_GLOBAL_SHORTCUTS === '1',
+      showWindow: showMainWindow,
+      invokeRenderer: (commandId) => {
+        mainWindow?.webContents.send(IPC_CHANNELS.commandsInvoke, commandId)
+      }
+    })
+    commandRuntime.load()
+    commandService = commandRuntime
+    const panelRuntime = new PanelManager({
+      userDataPath,
+      preloadPath: join(__dirname, '../preload/index.js'),
+      rendererUrl: process.env['ELECTRON_RENDERER_URL'] ?? null,
+      isQuitting: () => isQuitting,
+      getAnchorBounds: () =>
+        mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null
+    })
+    panelRuntime.load()
+    panelManager = panelRuntime
+    commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.notesDraftToggle, () => {
+      panelRuntime.toggle(PANEL_IDS.notesDraft)
+    })
+    commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.notesDraftNew, () => {
+      panelRuntime.show(PANEL_IDS.notesDraft)
+      panelRuntime.sendAction(PANEL_IDS.notesDraft, 'new-draft')
+    })
     const gitTokenCipher = {
       available: () => {
         try {
@@ -1467,10 +1623,23 @@ if (!singleInstance) {
     })
     workerService = workers
     ai.setUsageGuard((consumerId) => workers.consumeAiCall(consumerId))
-    registerIpc(workspace, notes, files, iconLibrary, ai, workers, gitSync, gitProxyStore)
+    registerIpc(
+      workspace,
+      notes,
+      files,
+      iconLibrary,
+      ai,
+      workers,
+      gitSync,
+      gitProxyStore,
+      commandRuntime,
+      panelRuntime
+    )
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()
       gitSyncService?.handlePowerResume()
+      // A resume can drop OS shortcut registrations; restoring is idempotent.
+      commandRuntime.restoreGlobal()
     })
 
     session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
@@ -1481,6 +1650,7 @@ if (!singleInstance) {
 
     createWindow()
     createTray()
+    commandRuntime.restoreGlobal()
 
     app.on('activate', () => {
       showMainWindow()

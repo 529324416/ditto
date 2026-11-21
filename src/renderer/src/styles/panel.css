@@ -1,0 +1,389 @@
+/*
+ * External panel window: a compact Header / Body / Footer surface.
+ *
+ * The panel window is opaque and square by design (native frameless resizing is
+ * reliable). Theme identity comes from semantic tokens; modules only style the
+ * content inside the body.
+ */
+
+html,
+body,
+#panel {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.panel-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Opaque base: panels do not load the page wallpaper / atmosphere. Techwear
+     glass and Retro paper are layered from semantic tokens on top of this. */
+  background: var(--bg);
+  color: var(--text);
+  /* No outer border: separation comes from the native window shadow plus a
+     soft bottom-biased drop shadow. */
+  box-shadow: 0 10px 24px color-mix(in srgb, #000 30%, transparent);
+}
+
+.panel-shell__head {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-raised);
+  -webkit-app-region: drag;
+}
+
+.panel-shell__identity {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.panel-shell__mark {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  background: var(--accent);
+}
+
+.panel-shell__copy {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.panel-shell__copy strong {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-shell__copy small {
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-shell__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+
+.panel-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-faint);
+  -webkit-app-region: no-drag;
+}
+
+.panel-icon-button:hover {
+  border-color: var(--line);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.panel-icon-button.is-active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+.panel-shell__body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.panel-shell__foot {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-raised);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.panel-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.panel-missing strong {
+  color: var(--danger);
+  font-size: 11px;
+}
+
+/* Notes draft panel ------------------------------------------------------- */
+
+.draft-panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.draft-placeholder {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  pointer-events: none;
+  color: var(--text-faint);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+
+.draft-panel .notes-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.draft-panel .notes-editor__scroll {
+  padding: 0 14px;
+}
+
+.draft-panel .notes-prose {
+  max-width: none;
+  padding: 14px 0 40px;
+}
+
+.draft-panel .notes-prose > * {
+  max-width: none;
+}
+
+/* The panel supplies its own compact placeholder. */
+.draft-panel .notes-prose p.is-editor-empty:first-child::before {
+  display: none;
+}
+
+.draft-status {
+  color: var(--text-faint);
+}
+
+.draft-status.is-saved {
+  color: var(--accent);
+}
+
+.draft-status.is-dirty {
+  color: var(--warm, var(--text-soft));
+}
+
+.draft-status.is-busy {
+  color: var(--accent);
+}
+
+.draft-status.is-danger {
+  color: var(--danger);
+}
+
+.draft-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-folder {
+  margin-left: auto;
+  overflow: hidden;
+  max-width: 40%;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-open-notes {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+.draft-open-notes:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--accent);
+}
+
+.draft-open-notes:disabled {
+  opacity: 0.35;
+}
+
+.draft-history {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(280px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+
+.draft-history__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 7px 7px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.draft-history__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+}
+
+.draft-history__item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.draft-history__item.is-active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+}
+
+.draft-history__item strong {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-history__item small {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.draft-history__empty {
+  padding: 12px 8px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-align: center;
+}
+
+.draft-conflict {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  left: 6px;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 9px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, var(--line));
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-raised));
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.draft-conflict span {
+  flex: 1;
+  min-width: 120px;
+}
+
+.draft-conflict button {
+  padding: 3px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.draft-conflict button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.draft-empty {
+  padding: 4px 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}

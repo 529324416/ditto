@@ -12,6 +12,7 @@ import {
   type TodoLoop,
   type TodoNode,
   type TodoProject,
+  type TodoRepositoryFolder,
   type TodoTagTemplate,
   type TodoTrashEntry
 } from './model'
@@ -23,6 +24,7 @@ export async function loadTodos(): Promise<TodoDocument> {
     await saveTodos(
       fresh.projects,
       fresh.collections,
+      fresh.repositoryFolders,
       fresh.items,
       fresh.filter,
       fresh.tagTemplates,
@@ -52,6 +54,7 @@ export async function loadTodos(): Promise<TodoDocument> {
 export async function saveTodos(
   projects: readonly TodoProject[],
   collections: readonly TodoCollection[],
+  repositoryFolders: readonly TodoRepositoryFolder[],
   items: readonly TodoNode[],
   filter: TodoFilterState,
   tagTemplates: readonly TodoTagTemplate[],
@@ -62,6 +65,7 @@ export async function saveTodos(
   const payload: TodoDocument = {
     projects: projects.map((project) => ({ ...project })),
     collections: collections.map((collection) => ({ ...collection })),
+    repositoryFolders: repositoryFolders.map((folder) => ({ ...folder })),
     items: items.map((item) => ({ ...item })),
     filter: { ...filter },
     tagTemplates: tagTemplates.map((template) => ({
@@ -94,6 +98,12 @@ function sameDocumentShape(original: unknown, sanitized: TodoDocument): boolean 
   if (!Array.isArray(source.tagTemplates)) return false
   if (source.tagTemplates.length !== sanitized.tagTemplates.length) return false
   if (!Array.isArray(source.collections) || source.collections.length !== sanitized.collections.length) {
+    return false
+  }
+  if (
+    !Array.isArray(source.repositoryFolders) ||
+    source.repositoryFolders.length !== sanitized.repositoryFolders.length
+  ) {
     return false
   }
   if (source.lastTagTemplateId !== sanitized.lastTagTemplateId) return false

@@ -42,32 +42,38 @@ function inside(root: string, path: string): boolean {
   return path === root || path.startsWith(prefix)
 }
 
-async function readMetadata(root: string): Promise<Record<string, string>> {
+interface NotesMetadata {
+  icons: Record<string, string>
+  panel: { draftFolder: string | null }
+}
+
+async function readMetadata(root: string): Promise<NotesMetadata> {
+  const empty: NotesMetadata = { icons: {}, panel: { draftFolder: null } }
   const directory = join(root, NOTES_META_DIR_NAME)
   const dirInfo = await pathExists(directory)
-  if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) return {}
+  if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) return empty
 
   const metaPath = join(directory, NOTES_META_FILE_NAME)
   const metaInfo = await pathExists(metaPath)
-  if (!metaInfo || metaInfo.isSymbolicLink() || !metaInfo.isFile()) return {}
-  if (metaInfo.size > NOTES_MAX_META_BYTES) return {}
+  if (!metaInfo || metaInfo.isSymbolicLink() || !metaInfo.isFile()) return empty
+  if (metaInfo.size > NOTES_MAX_META_BYTES) return empty
 
   let raw: string
   try {
     raw = await readFile(metaPath, 'utf8')
   } catch (error) {
     console.warn('[ditto] notes metadata could not be read for export', error)
-    return {}
+    return empty
   }
-  if (Buffer.byteLength(raw, 'utf8') > NOTES_MAX_META_BYTES) return {}
+  if (Buffer.byteLength(raw, 'utf8') > NOTES_MAX_META_BYTES) return empty
 
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object') return {}
+    if (!parsed || typeof parsed !== 'object') return empty
     const record = parsed as Record<string, unknown>
-    if (record.schemaVersion !== NOTES_META_SCHEMA_VERSION) return {}
+    if (record.schemaVersion !== NOTES_META_SCHEMA_VERSION) return empty
     if (!record.icons || typeof record.icons !== 'object' || Array.isArray(record.icons)) {
-      return {}
+      return empty
     }
     const icons: Record<string, string> = {}
     for (const [path, iconId] of Object.entries(record.icons as Record<string, unknown>)) {
@@ -75,9 +81,18 @@ async function readMetadata(root: string): Promise<Record<string, string>> {
       if (!isValidNotesIconId(iconId)) continue
       icons[path] = iconId
     }
-    return icons
+    let draftFolder: string | null = null
+    const panel =
+      record.panel && typeof record.panel === 'object' && !Array.isArray(record.panel)
+        ? (record.panel as Record<string, unknown>)
+        : null
+    if (panel && typeof panel.draftFolder === 'string') {
+      const normalized = normalizeNotesPath(panel.draftFolder, { allowRoot: true })
+      draftFolder = normalized ? normalized : null
+    }
+    return { icons, panel: { draftFolder } }
   } catch {
-    return {}
+    return empty
   }
 }
 
@@ -138,12 +153,14 @@ export async function exportNotesArchive(rootPath: string): Promise<NotesArchive
   await walk(root, 0)
   folders.sort((a, b) => a.localeCompare(b))
   files.sort((a, b) => a.path.localeCompare(b.path))
+  const metadata = await readMetadata(root)
 
   return {
     version: NOTES_ARCHIVE_VERSION,
     folders,
     files,
-    icons: await readMetadata(root)
+    icons: metadata.icons,
+    panel: metadata.panel
   }
 }
 
@@ -198,13 +215,14 @@ export async function importNotesArchive(rootPath: string, value: unknown): Prom
     }
 
     const icons = archive.icons
-    if (Object.keys(icons).length > 0) {
+    const panel = archive.panel ?? { draftFolder: null }
+    if (Object.keys(icons).length > 0 || panel.draftFolder) {
       const metaDir = join(temp, NOTES_META_DIR_NAME)
       await mkdir(metaDir, { recursive: true })
       await writeFile(
         join(metaDir, NOTES_META_FILE_NAME),
         `${JSON.stringify(
-          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons },
+          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons, panel },
           null,
           2
         )}\n`,

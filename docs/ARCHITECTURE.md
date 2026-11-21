@@ -39,6 +39,8 @@ then open **only** the documents the task needs.
 | --- | --- |
 | Change or add a UI surface | `docs/THEME-DESIGN.md`, `docs/desktop/theme-system.md`, the owning module doc |
 | Shared UI primitives and theme material | `src/renderer/src/ui/`, `src/renderer/src/styles/ui.css`, `src/renderer/src/themes/ui/` |
+| Command palette, keybindings, global shortcuts | `docs/tools/commands.md`, `src/renderer/src/tools/commands/` |
+| External frameless panel windows | `docs/tools/panels.md`, `src/main/tools/panels.ts` |
 | Window, tray, notice, settings center | `docs/desktop/shell.md`, `docs/desktop/notices.md`, `docs/desktop/settings-center.md` |
 | Workspace layout, registry, migration | `docs/desktop/workspace.md`, `docs/desktop/module-documents.md` |
 | `.ditto` / module import and export | `docs/desktop/import-export.md` |
@@ -93,6 +95,8 @@ then open **only** the documents the task needs.
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
 | [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
+| [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, planned Scripts provider |
+| [panels.md](tools/panels.md) | External frameless panel windows: registry, bounds, always-on-top, actions, theme sync |
 
 ## 模块层 — `docs/modules/`
 
@@ -105,6 +109,7 @@ then open **only** the documents the task needs.
 | [persistence.md](modules/tasks/persistence.md) | Document envelope, migration chain, sanitize, filtering |
 | [editing.md](modules/tasks/editing.md) | Property panel, settings modal, row anatomy, batch edits, global search |
 | [task-template.md](modules/tasks/task-template.md) | Project-scoped task creation presets, precedence and validation |
+| [repository.md](modules/tasks/repository.md) | Project Repository Modal: folder tree, Project active / idle / archived states, fold persistence |
 | [lists.md](modules/tasks/lists.md) | Drag ordering, cross-Project moves, recycle bin, group rows and visibility |
 | [dependencies.md](modules/tasks/dependencies.md) | Dependency graph, completion gate, reopen cascade |
 | [loop.md](modules/tasks/loop.md) | Recurring task templates and generation rules |
@@ -122,6 +127,7 @@ then open **only** the documents the task needs.
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, code blocks, math, slash menu, typography |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings |
+| [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 
 ### Files — `docs/modules/files/`
@@ -146,6 +152,12 @@ conflict merge, self-hosted Git hosts, AI sessions and tool calls, the
 notification / reminder scheduler, arbitrary filesystem browsing, the Reminders /
 Focus / System modules, Mermaid, remote-URL images, Notes search and background
 file watching, and deletion of the checkpoint themes.
+
+Planned command extensions are documented in
+[tools/commands.md](tools/commands.md): a **Python runtime** tool (bundled env or
+system Python, machine-level config under `<userData>`) and an independent
+**Scripts** module that owns the user's script collection and deploys scripts as
+`script.*` commands. See [TODO.md](../TODO.md) for the backlog entry.
 
 Roadmap detail lives in [TODO.md](../TODO.md); known limitations are repeated at
 the end of the document that owns the surface.

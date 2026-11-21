@@ -35,6 +35,8 @@ Tool layer
   IconLibrary (implemented)
   Media viewer (implemented; renderer tool surface for image / video / audio)
   AI provider (implemented; stateless chat + streaming + provider queue)
+  Command registry (implemented; palette + keybinding + global shortcut dispatch)
+  External panel manager (implemented; frameless windows + bounds + theme sync)
   File / Notifier / Timer (later)
         ↓ implemented by
 Main process adapters + typed preload IPC
@@ -56,6 +58,11 @@ The health, AI provider and Worker flow diagrams belong to their owning document
 
 - The `BrowserWindow` runs with `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`; the renderer has no direct Node or Electron access.
 - The renderer reaches main only through the typed preload bridge `window.ditto`; channel contracts live in `src/shared/ipc.ts` / `src/preload/index.ts`, and the main process validates arguments before acting (the Files bridge validates every argument in `src/main/index.ts`).
+- Clipboard writes stay narrow: the renderer sends PNG bytes (size-capped) or Files ids, never host paths. The main process writes images through Electron `clipboard.write` and resolves ids through the Files manifest before materializing a file list; on Windows that file list is set with `Set-Clipboard -LiteralPath` because Electron has no CF_HDROP writer.
+- Command bindings are machine-level: the renderer owns the builtin catalog and conflict rules, main only stores `<userData>/commands.json` and registers the resolved `system` table with `globalShortcut`. Global registration is skipped under `DITTO_QA_DISPLAY_INDEX` so automated runs never take over developer shortcuts.
+- A future script command declares `runtime: 'main'` and executes in the main process (Python spawn); the renderer only receives its metadata. Scripts are user data and must never be synced through Workspace / cloud or silently imported by configuration files.
+- External panels are separate BrowserWindows with the same preload / isolation as the main window, but no main-window shell. Panel ids and actions are validated in main; bounds are sanitized and clamped; navigation / `window.open` are denied. Panel content only reaches data through the existing typed bridges (`notes`, `files`, `settings`).
+- Theme changes are broadcast as `settings:changed` to every window; panels repaint from that event instead of owning theme state.
 - External links go through one shared allow-list: `src/shared/links.ts` sanitizes the URL in the renderer, and the main adapter validates again with `sanitizeExternalUrl` before calling Electron `shell.openExternal`. The renderer cannot launch arbitrary protocols, executables or files; a new URL kind must extend the shared allow-list explicitly.
 - Deletions go to the OS trash where available: Notes delegates to `shell.trashItem`, falling back to `rm` only when no trash callback was injected (tests). Files writes an in-workspace trash snapshot first (30 days, 200 entries); blobs are collected only after a permanent delete, with a 24 hour grace period.
 - User-provided SVG is sanitized on import and on read, `AppIcon` injects only sanitized output, and `v-html` is limited to sanitized output. The page CSP remains the second line of defense.

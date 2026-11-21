@@ -80,7 +80,7 @@ The gate renders twenty-six surfaces per theme:
   - asserts the caret never leaves the table, asserts the editor host has no focus outline, and captures `table-editing`
 - slash
   - types `/`, checks the menu, filters `header`, moves with ArrowDown
-  - closes with Esc, then closes with an outside click
+  - closes with Esc, asserts the typed `/header` remains as text, clears it, then closes a new menu with an outside click
   - filters `table` and inserts a table, and captures `slash-menu`
 - empty note
   - creates a note and asserts the first block is a centered paragraph and the first typed character stays in that column

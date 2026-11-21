@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { Pin, PinOff, X } from '@lucide/vue'
+
+const props = defineProps<{
+  panelId: string
+  title: string
+  subtitle?: string
+}>()
+
+const emit = defineEmits<{ close: [] }>()
+
+const pinned = ref(true)
+
+async function togglePin(): Promise<void> {
+  const state = await window.ditto?.panels?.setAlwaysOnTop(props.panelId, !pinned.value)
+  if (state) pinned.value = state.alwaysOnTop
+}
+
+onMounted(async () => {
+  const state = await window.ditto?.panels?.getState(props.panelId)
+  if (state) pinned.value = state.alwaysOnTop
+})
+</script>
+
+<template>
+  <section class="panel-shell">
+    <header class="panel-shell__head">
+      <div class="panel-shell__identity">
+        <span class="panel-shell__mark" />
+        <div class="panel-shell__copy">
+          <strong>{{ title }}</strong>
+          <small v-if="subtitle">{{ subtitle }}</small>
+        </div>
+      </div>
+
+      <div class="panel-shell__actions">
+        <slot name="actions" />
+        <button
+          type="button"
+          class="panel-icon-button"
+          :class="{ 'is-active': pinned }"
+          :title="pinned ? '取消置顶' : '保持置顶'"
+          :aria-pressed="pinned"
+          @click="togglePin"
+        >
+          <PinOff v-if="pinned" :size="13" :stroke-width="1.7" />
+          <Pin v-else :size="13" :stroke-width="1.7" />
+        </button>
+        <button
+          type="button"
+          class="panel-icon-button"
+          title="隐藏面板 (Esc)"
+          aria-label="Hide panel"
+          @click="emit('close')"
+        >
+          <X :size="14" :stroke-width="1.7" />
+        </button>
+      </div>
+    </header>
+
+    <div class="panel-shell__body">
+      <slot />
+    </div>
+
+    <footer class="panel-shell__foot">
+      <slot name="footer" />
+    </footer>
+  </section>
+</template>

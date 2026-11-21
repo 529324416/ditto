@@ -3,7 +3,7 @@
 Ditto 是一个给自己用的个人杂项桌面软件：Electron + Vue 3 + TypeScript。
 
 - **载体界面**：窗口、Dashboard、模块路由、主题引擎。
-- **工具层**：Workspace、JSON 文档、文件、媒体查看器、AI、通知等跨模块能力。
+- **工具层**：Workspace、JSON 文档、文件、媒体查看器、AI、通知、命令系统等跨模块能力。
 - **功能层**：当前真实模块是 Tasks / TODO、Notes / Markdown 与 Files / 资产库。
 
 > 开发前请先读 [AGENTS.md](AGENTS.md)、[架构索引](docs/ARCHITECTURE.md) 与 [主题设计逻辑](docs/THEME-DESIGN.md)。架构按四层拆成四个文档文件夹（`docs/desktop/`、`docs/tools/`、`docs/modules/`、`docs/workers/`），按需阅读对应文档即可。[TODO.md](TODO.md) 只是未来事项清单，确认需求前不要直接实现。
@@ -27,9 +27,13 @@ node node_modules/electron/install.js
 | `npm test` | 全量纯逻辑单元测试（tsc + node:test） |
 | `npm run test:module -- tasks` | 只跑一个模块的单元测试（`tasks` / `notes` / `files`） |
 | `npm run qa:module -- tasks` | 五主题 × 单模块截图（`dashboard` / `tasks` / `settings` / `files`） |
+| `npm run qa:repository` | Project Repository 功能 smoke（建文件夹 / 改状态 / 删文件夹） |
 | `npm run qa:notes` | Notes 专用五主题截图门禁（独立 fixture） |
+| `npm run qa:notes:mode` | Notes WYSIWYG / SOURCE `Ctrl+/` 切换 smoke |
 | `npm run qa:themes` | 全量五主题门禁；共享层改动或发布前使用 |
 | `npm run qa:flows` | 真实界面行为回归 |
+| `npm run qa:panel` | 外部面板单功能检查（打开、置顶、自动保存、OPEN IN NOTES） |
+| `npm run qa:panel:themes` | 外部面板专用五主题截图（不是全项目门禁） |
 | `npm run build` / `npm run start` | 生成 / 预览生产产物 |
 
 - 开发模式的 Chromium profile 写到项目根目录 `.ditto-data/`，方便隔离和清理。
@@ -40,10 +44,11 @@ node node_modules/electron/install.js
 
 | 模块 | 状态 | 概要 |
 | --- | --- | --- |
-| **Tasks / TODO** | 已实现 | Project / Collection、tag 模板与筛选、Project 任务模板（默认组 / 优先级 / tags / 相对到期日）、任务依赖、里程碑、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；FLOW 右键拖拽平移；LOOP 每日 06:00 刷新；健康度纳入任务日期改动次数；AI 今日建议独立写入 `todo-brief.json`。 |
-| **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；Tiptap WYSIWYG + CodeMirror SOURCE；Visual Studio 经典代码配色、KaTeX、文件图标、主题化字体选择器与按角色 fallback / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer。另支持 Obsidian 兼容的 `.canvas` JSON 画布：富文本卡片（所见即所得编辑 + `/` 插入菜单，标题 / 列表 / 表格 / 代码 / 链接 / KaTeX / 图片 / 视频）、列表卡片（可增删的行 + 行级端口，可整块折叠或按行收纳子树）、四向端口连线、三次贝塞尔曲线、缩放（固定档位 25–250%，100% 精确回滚）与 minimap、SNAP 网格吸附、框选多选、卡片改尺寸、撤销 / 重做（200 步）、右键删除连线 / 收缩下游子树、独立的 Canvas 设置。 |
+| **Tasks / TODO** | 已实现 | Project / Collection、Project Repository Modal（仓库文件树 / 拖拽 / Project active-idle-archived 状态，左侧 Project 栏只显示 active）、tag 模板与筛选、Project 任务模板（默认组 / 优先级 / tags / 相对到期日）、任务依赖、里程碑、软完成 `IN PROGRESS` 状态（不进入 AI Helper 总结）、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；FLOW 右键拖拽平移；LOOP 每日 06:00 刷新且完成实例不计入当天完成总量；健康度纳入任务日期改动次数；AI 今日建议独立写入 `todo-brief.json`。 |
+| **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；Tiptap WYSIWYG + CodeMirror SOURCE（`Ctrl+/` 切换）；Visual Studio 经典代码配色、KaTeX、文件图标、主题化字体选择器与按角色 fallback / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer；图片 / 视频可 `COPY` 到系统剪贴板（图片按原始尺寸转 PNG，视频写成系统文件列表）；支持从 Files / 系统拖拽或粘贴多媒体到 WYSIWYG 与 Canvas；外部草稿浮窗（`Ctrl+Alt+N`）复用 Tiptap 编辑器，支持历史草稿、自动保存、置顶、草稿目录配置与 `OPEN IN NOTES`。另支持 Obsidian 兼容的 `.canvas` JSON 画布：富文本卡片（所见即所得编辑 + `/` 插入菜单，标题 / 列表 / 表格 / 代码 / 链接 / KaTeX / 图片 / 视频）、列表卡片（可增删的行 + 行级端口，可整块折叠或按行收纳子树）、四向端口连线、三次贝塞尔曲线、缩放（固定档位 25–250%，100% 精确回滚）与 minimap、SNAP 网格吸附、框选多选、卡片改尺寸、撤销 / 重做（200 步）、右键删除连线 / 收缩下游子树、独立的 Canvas 设置。 |
 | **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图（PNG / JPEG / WebP / GIF / AVIF / 视频首帧 / PDF）、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter，页脚可直接上传新文件；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
-| **Tools** | 已实现 | AI Console（`#/tools/ai`）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal）；WorkerHub（`#/workers`）管理后台 Worker。 |
+| **Tools** | 已实现 | AI Console（`#/tools/ai`）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal）、外部面板子系统（无边框独立窗口）；WorkerHub（`#/workers`）管理后台 Worker。 |
+| **Commands** | 已实现 | 工具层命令注册表：内置命令由模块声明、不可删除；`Ctrl+K` 面板、导航 / 主题 / 模块命令统一列表；Settings → Commands 录制 / 清除 / 恢复默认键位、`APP` / `SYSTEM` 范围切换；系统级快捷键经 `globalShortcut` 在隐藏到托盘时仍生效。脚本命令（Scripts / Python 运行时）为规划项。 |
 | **Workspace** | 已实现 | `LOCAL` / `GIT CLOUD` 两种模式；Folder cloud、模块导入导出、备份恢复、`.ditto` ZIP v2；Git cloud 云端覆盖 + 本地备份。 |
 
 数据契约、IPC、同步状态机与各模块完整行为按层拆分，从 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 索引入口进入 `docs/desktop/`、`docs/tools/`、`docs/modules/`、`docs/workers/`。
@@ -76,7 +81,7 @@ node node_modules/electron/install.js
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
 - 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。
-- TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal、Trash Modal、Task Settings Modal、Dependency Modal 与 Global Search Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；EDIT 视图右栏 TITLE / GROUP NOTES / PRIORITY 与 LOOP 编辑器的 TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH 也已使用这些原语；行、卡、筛选条、模式切换与只读视图仍保留 bespoke 布局，按批次推进。KANBAN / CALENDAR 已按 bespoke 视图处理并补 1440×920 / 1120×720 基线（CALENDAR 修复了 Retro-Futurism 黑色 toolbar 的月份导航对比度）；FLOW 的属性面板 TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，画布 / 节点 / 连线仍保持 bespoke，并新增 `tasks-flow-inspector` surface；GANTT 已按 bespoke 视图审计并补 1440×920 / 1120×720 基线（SCOPE / FROM / TO 本就用 `TodoSelect` / `TodoDatePicker`）；STATS 是纯只读图表页，已补基线并修复 Retro-Futurism stats board 黑标题条首列文字对比度。阶段 E 已清理可证明 dead 的 TODO 主题选择器，`test:module -- tasks` 180/180、`qa:themes` 五主题 × 33 surfaces 全部通过；剩余 1c（类型切换 / footer 按钮）与字段材质归一化属于可选后续。
+- TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal、Trash Modal、Task Settings Modal、Dependency Modal 与 Global Search Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；EDIT 视图右栏 TITLE / GROUP NOTES / PRIORITY 与 LOOP 编辑器的 TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH 也已使用这些原语；行、卡、筛选条、模式切换与只读视图仍保留 bespoke 布局，按批次推进。KANBAN / CALENDAR 已按 bespoke 视图处理并补 1440×920 / 1120×720 基线（CALENDAR 修复了 Retro-Futurism 黑色 toolbar 的月份导航对比度）；FLOW 的属性面板 TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，画布 / 节点 / 连线仍保持 bespoke，并新增 `tasks-flow-inspector` surface；GANTT 已按 bespoke 视图审计并补 1440×920 / 1120×720 基线（SCOPE / FROM / TO 本就用 `TodoSelect` / `TodoDatePicker`）；STATS 是纯只读图表页，已补基线并修复 Retro-Futurism stats board 黑标题条首列文字对比度。阶段 E 已清理可证明 dead 的 TODO 主题选择器，`test:module -- tasks` 186/186、`qa:themes` 五主题 × 33 surfaces 全部通过；剩余 1c（类型切换 / footer 按钮）与字段材质归一化属于可选后续。
 - 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
 
@@ -110,7 +115,7 @@ node node_modules/electron/install.js
 
 - **单测**：`npm run test` 运行全量；`test:module -- notes` 70 条（9 个文件，含共享 Media Viewer 6 条）、`test:module -- files` 28 条。
 - **主题 QA**：`npm run qa:module -- <module>` 只跑一个模块的五主题；Notes 使用自己的 `qa:notes` 与 notes-only fixture，不读取 TODO 数据。全量 `qa:themes` 只在共享层改动、发布前或明确要求时运行。
-- **行为回归**：`npm run qa:flows` 驱动真实界面，覆盖 Modal、完成态、筛选、拖拽、Project、图标池、tag 等流程。
+- **行为回归**：`npm run qa:flows` 驱动真实界面，覆盖 Modal、完成态、筛选、拖拽、Project、图标池、tag 等流程。外部面板使用 `npm run qa:panel` 单功能检查与 `npm run qa:panel:themes` 面板专用五主题截图；两者都不等同于全项目主题门禁。
 - QA 失败会以非 0 退出并记录 renderer error；完整 harness、fixture 与截图清单见 [QA harness](docs/desktop/qa-harness.md)，单测层见 [testing](docs/desktop/testing.md)。
 
 ## 应用行为与快捷键
@@ -121,6 +126,9 @@ node node_modules/electron/install.js
 | 快捷键 | 功能 |
 | --- | --- |
 | `Ctrl + K` | 打开全局命令面板 |
+| `Ctrl + Alt + N` | 显示 / 隐藏 Notes 草稿浮窗（系统级；可在 Settings → Commands 修改） |
+| `Ctrl + Alt + Shift + N` | 新建草稿并打开 Notes 草稿浮窗（系统级） |
+| `Ctrl + Alt + D` | 显示 / 聚焦 Ditto（系统级；可在 Settings → Commands 修改） |
 | `Ctrl + Shift + L` | 在支持双模式的皮肤中切换明暗 |
 | `Ctrl/Cmd + Z` | 撤销当前模块 / 视图的最近一次操作（焦点在输入框或编辑器内时交给编辑器自身） |
 | `Ctrl/Cmd + Shift + Z`（或 `Ctrl + Y`） | 重做当前模块 / 视图的最近一次撤销 |
@@ -148,7 +156,7 @@ Undo 是工具层的 `tools/undo.ts`：Notes 的 `.canvas` 画布使用 200 步�
 - [AGENTS.md](AGENTS.md)：开发入口、UI / 主题门禁与模块级验证规则。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)：架构索引入口，只做分层路由与阅读指引，不含细节。
 - `docs/desktop/`：桌面载体层——窗口 / 托盘、主题系统、Workspace 数据层与导入导出、Folder / Git cloud、IPC 与安全边界、测试与 QA harness、分发。
-- `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接、Undo。
+- `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接、Undo、命令系统、外部面板。
 - `docs/modules/`：模块层——Tasks / Notes / Files 三个模块各自的文档。
 - `docs/workers/`：Worker 层——WorkerHub 与 TODO AI Helper。
 - [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)：五主题材质规则与 Surface 覆盖矩阵。

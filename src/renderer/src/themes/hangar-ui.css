@@ -3812,3 +3812,277 @@
 :root[data-theme='hangar'] .notes-canvas__resize::after {
   border-color: var(--hg-accent);
 }
+
+/* External panel: Hangar's black header bar, no header border. */
+:root[data-theme='hangar'] .panel-shell__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .panel-shell__copy strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .panel-shell__copy small {
+  color: color-mix(in srgb, var(--hg-paper) 54%, transparent);
+}
+
+:root[data-theme='hangar'] .panel-shell__mark {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .panel-shell__head .panel-icon-button {
+  border-color: transparent;
+  color: color-mix(in srgb, var(--hg-paper) 62%, transparent);
+}
+
+:root[data-theme='hangar'] .panel-shell__head .panel-icon-button:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .panel-shell__head .panel-icon-button.is-active {
+  background: color-mix(in srgb, var(--hg-paper) 16%, transparent);
+  color: var(--hg-paper);
+}
+
+/* Project Repository: black structure bars, paper text, ink selected row. */
+:root[data-theme='hangar'] .todo-repo__tree-head,
+:root[data-theme='hangar'] .todo-repo__props-head {
+  border-color: var(--hg-ink);
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-repo__tree-title,
+:root[data-theme='hangar'] .todo-repo__tree-head small,
+:root[data-theme='hangar'] .todo-repo__props-kicker,
+:root[data-theme='hangar'] .todo-repo__props-title strong,
+:root[data-theme='hangar'] .todo-repo__props-head small {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__tree-head small,
+:root[data-theme='hangar'] .todo-repo__props-head small {
+  color: color-mix(in srgb, var(--hg-paper) 52%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__action {
+  border-color: color-mix(in srgb, var(--hg-paper) 28%, transparent);
+  color: color-mix(in srgb, var(--hg-paper) 72%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__action:hover {
+  border-color: var(--hg-paper);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected {
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+  box-shadow: inset 2px 0 0 var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__meta {
+  color: color-mix(in srgb, var(--hg-paper) 48%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status,
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status.is-idle,
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status.is-archived {
+  border-color: color-mix(in srgb, var(--hg-paper) 28%, transparent);
+  color: color-mix(in srgb, var(--hg-paper) 76%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status.is-active {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__icon {
+  color: color-mix(in srgb, var(--hg-paper) 72%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__menu {
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--hg-paper);
+  box-shadow:
+    0 2px 6px rgb(var(--hg-shadow-rgb) / 6%),
+    0 22px 52px rgb(var(--hg-shadow-rgb) / 20%);
+}
+
+:root[data-theme='hangar'] .todo-repo__menu button {
+  border-radius: 4px;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-repo__menu button:hover {
+  background: var(--hg-soft);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-repo__menu button.is-danger {
+  color: var(--hg-alert);
+}
+
+:root[data-theme='hangar'] .todo-confirm-modal.ui-modal {
+  border: 0;
+  border-radius: 10px;
+  box-shadow:
+    0 2px 6px rgb(var(--hg-shadow-rgb) / 5%),
+    0 22px 52px rgb(var(--hg-shadow-rgb) / 20%);
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .todo-confirm-modal .ui-modal__head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-confirm-modal .ui-modal__kicker,
+:root[data-theme='hangar'] .todo-confirm-modal .ui-modal__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-confirm-modal .ui-modal__close {
+  border: 0;
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--hg-paper) 62%, transparent);
+}
+
+/* Hangar repository: soft plate surfaces, rounded corners, no hard borders. */
+:root[data-theme='hangar'] .todo-repo-modal.ui-modal {
+  border: 0;
+  border-radius: 14px;
+  background: var(--hg-paper);
+  box-shadow:
+    0 2px 6px rgb(var(--hg-shadow-rgb) / 5%),
+    0 24px 70px rgb(var(--hg-shadow-rgb) / 24%);
+}
+
+:root[data-theme='hangar'] .todo-repo-modal .ui-modal__head {
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+
+:root[data-theme='hangar'] .todo-repo__modal-heading .ui-modal__kicker,
+:root[data-theme='hangar'] .todo-repo__modal-heading .ui-modal__title {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__description {
+  color: color-mix(in srgb, var(--hg-paper) 68%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__metric span {
+  color: color-mix(in srgb, var(--hg-paper) 48%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__metric strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__metric.is-total strong {
+  color: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .todo-repo-modal .ui-modal__close {
+  border: 0;
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--hg-paper) 60%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo-modal .ui-modal__close:hover {
+  background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo {
+  padding: 12px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo .todo-repo__tree,
+:root[data-theme='hangar'] .todo-repo .todo-repo__properties {
+  border: 0;
+  border-radius: 10px;
+  background: var(--hg-paper);
+  box-shadow:
+    0 1px 3px rgb(var(--hg-shadow-rgb) / 6%),
+    0 10px 28px rgb(var(--hg-shadow-rgb) / 9%);
+}
+
+:root[data-theme='hangar'] .todo-repo .todo-repo__tree {
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .todo-repo .todo-repo__tree-head,
+:root[data-theme='hangar'] .todo-repo .todo-repo__props-head {
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+
+:root[data-theme='hangar'] .todo-repo .todo-repo__tree-foot {
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-repo__root,
+:root[data-theme='hangar'] .todo-repo__row {
+  border: 0;
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .todo-repo__tree-actions .todo-repo__action,
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__primary,
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__secondary,
+:root[data-theme='hangar'] .todo-repo__state-switch button {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .todo-repo__props-actions {
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__tree-actions .todo-repo__action {
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hg-paper) 10%, transparent);
+  color: color-mix(in srgb, var(--hg-paper) 76%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__primary,
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__secondary,
+:root[data-theme='hangar'] .todo-repo__state-switch button {
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__secondary,
+:root[data-theme='hangar'] .todo-repo__state-switch button {
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .todo-repo__props-actions .todo-repo__primary {
+  box-shadow: 0 6px 16px rgb(var(--hg-shadow-rgb) / 14%);
+}
+
+:root[data-theme='hangar'] .todo-repo__state-switch button.is-active {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-repo__status {
+  border: 0;
+  border-radius: 3px;
+  background: var(--hg-soft);
+}
+
+:root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status {
+  background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
+}

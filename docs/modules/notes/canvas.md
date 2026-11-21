@@ -214,10 +214,10 @@ editor:
   the Notes editor, and `getMarkdown()` is what gets committed.
 - **Slash menu**: typing `/` at an empty selection opens the same
   `NotesSlashMenu` used by Markdown notes, with the same English-id filtering and
-  keyboard control (`↑` / `↓`, `Enter`, `Esc`). The basic blocks act on the
-  current block; the media items open the shared `FilePicker`; the math items
-  insert an empty editable formula. The `/query` text is removed before the
-  command runs.
+  keyboard control (`↑` / `↓`, `Enter`, `Esc`). `Esc` closes the menu but keeps
+  the typed `/query` as text; committing a command still removes the trigger. The
+  basic blocks act on the current block; the media items open the shared
+  `FilePicker`; the math items insert an empty editable formula.
 - The card header shows a `WYSIWYG` / `SOURCE` switch while editing. `SOURCE` is
   the raw-Markdown `<textarea>` (the previous behaviour); `WYSIWYG` is the
   default for every new edit session.
@@ -231,6 +231,13 @@ editor:
   the video fullscreen hotspot open the tool-layer Media Viewer, media never
   starts a card drag, and `mousedown` on the editor never reaches the canvas
   selection / drag path.
+- **Dropping / pasting media**: dropping on a text card appends the media
+  Markdown to that card; dropping on empty canvas (or a non-text card) creates a
+  new text card at the drop point. Pasting while no card editor is open creates a
+  card at the viewport center. OS file drops are imported into the Files library
+  first; Files drags and copied `files/ref` text reuse the existing asset. Inside
+  the card editor, drop / paste inserts the media at the caret. See
+  [multimedia](multimedia.md#drag-drop-and-paste).
 - The editor inherits the card's typography through
   `.notes-canvas__node-body.is-rich`; only the in-place math widgets get a
   card-scoped compact style, because the Notes versions are scoped to

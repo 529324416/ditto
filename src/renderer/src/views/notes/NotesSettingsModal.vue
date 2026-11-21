@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RotateCcw } from '@lucide/vue'
+import { PANEL_IDS } from '@shared/panels'
+import type { NotesEntry } from '@shared/notes'
 import {
   NOTES_BODY_FONT_SUGGESTIONS,
   NOTES_CODE_FONT_SUGGESTIONS,
@@ -10,6 +12,7 @@ import {
   notesFontStack
 } from '@renderer/features/notes/editor-fonts'
 import { loadSystemFonts } from '@renderer/features/notes/font-catalog'
+import { commandBindingLabel, getCommandDefinition } from '@renderer/tools/commands'
 import {
   resetEditorPreferences,
   setEditorBodyFont,
@@ -27,6 +30,7 @@ import NotesFontPicker from './NotesFontPicker.vue'
 import NotesModal from './NotesModal.vue'
 import UiRange from '@renderer/ui/UiRange.vue'
 import UiSegmented from '@renderer/ui/UiSegmented.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -109,6 +113,101 @@ const fontHint = computed(() => {
   }
   return `${systemFonts.value.length} installed families, read once at startup. Restart Ditto after installing a new font.`
 })
+
+/* Draft panel ------------------------------------------------------------ */
+
+const draftFolder = ref('Drafts')
+const draftAlwaysOnTop = ref(true)
+const draftLoading = ref(false)
+const draftSaving = ref(false)
+const draftMessage = ref('')
+const draftError = ref('')
+
+const draftShortcut = computed(() => {
+  const definition = getCommandDefinition('notes.draft.toggle')
+  return definition ? commandBindingLabel(definition) : ''
+})
+
+function folderOptions(entries: readonly NotesEntry[]): { path: string; label: string }[] {
+  const options: { path: string; label: string }[] = []
+  const walk = (list: readonly NotesEntry[]): void => {
+    for (const entry of list) {
+      if (entry.kind !== 'folder') continue
+      options.push({ path: entry.path, label: entry.path })
+      if (entry.children) walk(entry.children)
+    }
+  }
+  walk(entries)
+  return options
+}
+
+const draftFolders = computed(() => {
+  const options = folderOptions(notesState.entries)
+  if (!options.some((option) => option.path === 'Drafts')) {
+    options.push({ path: 'Drafts', label: 'DRAFTS (DEFAULT)' })
+  }
+  if (!options.some((option) => option.path === draftFolder.value)) {
+    options.push({ path: draftFolder.value, label: `${draftFolder.value} (MISSING)` })
+  }
+  return options
+})
+
+async function loadDraftSettings(): Promise<void> {
+  draftLoading.value = true
+  draftError.value = ''
+  draftMessage.value = ''
+  try {
+    const config = await window.ditto?.notes?.panelConfig()
+    draftFolder.value = config?.draftFolder || 'Drafts'
+    const state = await window.ditto?.panels?.getState(PANEL_IDS.notesDraft)
+    draftAlwaysOnTop.value = state?.alwaysOnTop ?? true
+  } catch (error) {
+    draftError.value = error instanceof Error ? error.message : 'DRAFT SETTINGS UNAVAILABLE'
+  } finally {
+    draftLoading.value = false
+  }
+}
+
+watch(
+  () => props.open,
+  (open) => {
+    if (open) void loadDraftSettings()
+  },
+  { immediate: true }
+)
+
+async function saveDraftFolder(event: Event): Promise<void> {
+  const value = (event.target as HTMLSelectElement).value
+  if (!value || value === draftFolder.value) return
+  draftSaving.value = true
+  draftError.value = ''
+  draftMessage.value = ''
+  try {
+    const config = await window.ditto!.notes.setPanelConfig({ draftFolder: value })
+    draftFolder.value = config.draftFolder ?? 'Drafts'
+    draftMessage.value = 'DRAFT FOLDER SAVED'
+    setTimeout(() => {
+      draftMessage.value = ''
+    }, 1800)
+  } catch (error) {
+    draftError.value = error instanceof Error ? error.message : 'FAILED TO SAVE DRAFT FOLDER'
+  } finally {
+    draftSaving.value = false
+  }
+}
+
+async function setDraftAlwaysOnTop(value: boolean): Promise<void> {
+  draftAlwaysOnTop.value = value
+  try {
+    await window.ditto?.panels?.setAlwaysOnTop(PANEL_IDS.notesDraft, value)
+  } catch {
+    // The panel bridge is unavailable in a browser preview.
+  }
+}
+
+async function openDraftPanel(): Promise<void> {
+  await window.ditto?.panels?.show(PANEL_IDS.notesDraft)
+}
 </script>
 
 <template>
@@ -332,6 +431,79 @@ const fontHint = computed(() => {
                 </button>
               </UiSegmented>
             </div>
+          </div>
+
+          <div class="notes-settings__group">
+            <div class="notes-settings__group-head">
+              <span>DRAFT PANEL</span>
+              <div class="notes-settings__group-actions">
+                <p>Quick capture</p>
+                <button type="button" class="notes-settings__reset" @click="openDraftPanel">
+                  OPEN
+                </button>
+              </div>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>DRAFT FOLDER</span>
+                <small>Markdown drafts live in this Notes folder.</small>
+              </span>
+              <UiSelect
+                class="notes-settings__select"
+                :value="draftFolder"
+                :disabled="draftLoading || draftSaving"
+                aria-label="Draft folder"
+                @change="saveDraftFolder"
+              >
+                <option v-for="folder in draftFolders" :key="folder.path" :value="folder.path">
+                  {{ folder.label }}
+                </option>
+              </UiSelect>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>ALWAYS ON TOP</span>
+                <small>Pin the draft window above other apps.</small>
+              </span>
+              <UiSegmented
+                variant="separated"
+                role="group"
+                aria-label="Draft panel always on top"
+              >
+                <button
+                  type="button"
+                  :class="{ 'is-active': !draftAlwaysOnTop }"
+                  :aria-pressed="!draftAlwaysOnTop"
+                  @click="setDraftAlwaysOnTop(false)"
+                >
+                  OFF
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': draftAlwaysOnTop }"
+                  :aria-pressed="draftAlwaysOnTop"
+                  @click="setDraftAlwaysOnTop(true)"
+                >
+                  ON
+                </button>
+              </UiSegmented>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>SHORTCUT</span>
+                <small>Change it under Settings → Commands.</small>
+              </span>
+              <span class="notes-settings__shortcut">
+                <kbd>{{ draftShortcut || 'UNBOUND' }}</kbd>
+                <small>notes.draft.toggle</small>
+              </span>
+            </div>
+
+            <p v-if="draftError" class="notes-settings__error">{{ draftError }}</p>
+            <p v-else-if="draftMessage" class="notes-settings__hint">{{ draftMessage }}</p>
           </div>
 
           <p class="notes-settings__font-hint">{{ fontHint }}</p>

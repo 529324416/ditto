@@ -152,7 +152,16 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
   const activeTasks = input.nodes
     .filter(isTodoTask)
     .filter((task) => activeProjectIds.has(task.projectId))
-  const openTasks = activeTasks.filter((task) => task.status === 'open')
+  // In-progress Tasks are omitted from the brief entirely. Completed LOOP
+  // instances are retirement records, not daily completions, so legacy ones are
+  // omitted as well; open LOOP instances remain actionable.
+  const scopedTasks = activeTasks.filter((task) => {
+    if (task.status === 'open' && task.softDone) return false
+    if (task.status === 'done' && task.loopTemplateId) return false
+    return true
+  })
+  const openTasks = scopedTasks.filter((task) => task.status === 'open')
+  const doneTasks = scopedTasks.filter((task) => task.status === 'done')
 
   const tagTitleById = new Map<string, string>()
   for (const template of input.tagTemplates) {
@@ -161,7 +170,7 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
 
   const projectSnapshots: TodoBriefProjectSnapshot[] = []
   for (const project of activeProjects) {
-    const tasks = activeTasks.filter((task) => task.projectId === project.id)
+    const tasks = scopedTasks.filter((task) => task.projectId === project.id)
     const done = tasks.filter((task) => task.status === 'done').length
     const open = tasks.length - done
     const overdue = tasks.filter(
@@ -223,7 +232,8 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
     .slice(0, maxTasks)
     .map((task) => toSnapshot(task, projectTitleById.get(task.projectId) ?? ''))
 
-  const recentCompleted = activeTasks
+  const recentCompleted = scopedTasks
+    .filter((task) => task.status === 'done')
     .filter((task) => {
       const date = completionDate(task)
       return date !== null && date >= sevenDaysAgo && date <= today
@@ -239,14 +249,13 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
     .slice(0, TODO_BRIEF_RECENT_COMPLETED_LIMIT)
     .map((task) => toSnapshot(task, projectTitleById.get(task.projectId) ?? ''))
 
-  const completedToday = activeTasks.filter(
+  const completedToday = scopedTasks.filter(
     (task) => task.status === 'done' && completionDate(task) === today
   ).length
-  const completedLast7 = activeTasks.filter((task) => {
+  const completedLast7 = scopedTasks.filter((task) => {
     const date = completionDate(task)
     return task.status === 'done' && date !== null && date >= sevenDaysAgo && date <= today
   }).length
-  const doneTasks = activeTasks.length - openTasks.length
 
   return {
     today,
@@ -254,11 +263,13 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
     metrics: {
       activeProjects: activeProjects.length,
       archivedProjects: input.projects.length - activeProjects.length,
-      totalTasks: activeTasks.length,
+      totalTasks: scopedTasks.length,
       openTasks: openTasks.length,
-      doneTasks,
+      doneTasks: doneTasks.length,
       completionPercent:
-        activeTasks.length === 0 ? 0 : Math.round((doneTasks / activeTasks.length) * 100),
+        scopedTasks.length === 0
+          ? 0
+          : Math.round((doneTasks.length / scopedTasks.length) * 100),
       overdue: openTasks.filter((task) => Boolean(task.dueDate && task.dueDate < today)).length,
       dueToday: openTasks.filter((task) => task.dueDate === today).length,
       dueNext7: openTasks.filter(

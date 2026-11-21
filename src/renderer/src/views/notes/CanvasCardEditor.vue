@@ -34,6 +34,10 @@ import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 import NotesSlashMenu from './NotesSlashMenu.vue'
+import {
+  hasMediaTransfer,
+  insertTransferredMedia
+} from '@renderer/features/notes/media-transfer'
 
 const props = withDefaults(
   defineProps<{
@@ -346,12 +350,39 @@ const editor = useEditor({
       class: 'notes-canvas__prose',
       spellcheck: 'false'
     },
+    handleDOMEvents: {
+      dragover: (_view, event) => {
+        if (!hasMediaTransfer(event.dataTransfer)) return false
+        event.preventDefault()
+        event.stopPropagation()
+        if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+        return true
+      },
+      drop: (view, event) => {
+        if (!hasMediaTransfer(event.dataTransfer)) return false
+        event.preventDefault()
+        event.stopPropagation()
+        const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+        const instance = editor.value
+        if (instance) void insertTransferredMedia(instance, event.dataTransfer, position)
+        return true
+      },
+      paste: (_view, event) => {
+        if (!hasMediaTransfer(event.clipboardData)) return false
+        event.preventDefault()
+        event.stopPropagation()
+        const instance = editor.value
+        if (instance) void insertTransferredMedia(instance, event.clipboardData)
+        return true
+      }
+    },
     handleKeyDown: (view, event) => {
       if (slash.open && !event.isComposing) {
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
-          closeSlash(true)
+          // Keep the typed `/query` as normal text; Esc only closes the menu.
+          closeSlash(false)
           return true
         }
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {

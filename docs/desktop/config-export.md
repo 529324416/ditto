@@ -20,7 +20,9 @@ Workspace content.
 Every file carries a bundle subset, so the same reader handles one section and
 the full profile:
 
-- `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop }`
+- `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop }` — command keybindings
+  live in `<userData>/commands.json` and are deliberately **not** part of the App section yet
+  (follow-up; importing a profile must never silently rebind global shortcuts)
 - `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig }` — Worker bindings
   and every provider's base URL / model / **plaintext API key**
 - `modules.notes` / `modules.tasks` / `modules.files`: `{ preferences }`, a map

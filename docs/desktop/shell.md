@@ -33,6 +33,29 @@ persisted across sessions.
   `DITTO_QA_DISPLAY_INDEX` placement still controls where the automated window
   opens.
 
+## Panel windows
+
+- `src/main/tools/panels.ts` owns optional frameless panel BrowserWindows. They
+  are top-level windows (not children of the main window), so they stay usable
+  while Ditto is hidden in the tray.
+- A panel closes to hidden, persists bounds / always-on-top in
+  `<userData>/panels.json`, and is destroyed only on quit. Workspace switches
+  hide every panel because panel data is workspace-scoped.
+- Panel commands execute in main (`runtime: 'main'`) and therefore do not reveal
+  the main window. See [panels](../tools/panels.md).
+
+## Global shortcuts
+
+- `src/main/tools/commands.ts` registers the resolved global-shortcut table from
+  `<userData>/commands.json` after the window exists, and re-registers on
+  `powerMonitor.resume`.
+- A renderer command is invoked only after the window is restored/focused; the
+  future main-runtime Scripts commands execute without revealing the window.
+- `will-quit` unregisters every accelerator; QA runs skip registration entirely
+  (`DITTO_QA_DISPLAY_INDEX`), so the harness never owns machine-wide keys.
+- Binding editing, conflicts and the resolved table are documented in
+  [commands](../tools/commands.md).
+
 ## Related documents
 
 - [Global notices](notices.md) render above the shell.

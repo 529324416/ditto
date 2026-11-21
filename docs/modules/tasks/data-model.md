@@ -4,11 +4,12 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 
 ## Containers
 
-- outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `archivedAt`, `lastActivityAt`, timestamps
-- `taskTemplate` (schema 27) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
+- outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `activity`, `repositoryFolderId`, `repositoryOrder`, `archivedAt`, `lastActivityAt`, timestamps
+- `taskTemplate` (introduced in schema 27; current document schema 29) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
 - `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores `collections` in display order and each Project has an optional `collectionId`
 - a Collection is a classification, not a container: no tasks, no nesting, no completion state and no independent archive state
-- Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order
+- Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order. The repository tree is a separate hierarchy: `repositoryFolders` is a flat list of `{ id, title, parentId, order, timestamps }`, and each Project carries `repositoryFolderId` / `repositoryOrder`. See [repository](repository.md)
+- Project state is derived: `archivedAt` wins (archived), otherwise `activity` (`active` / `idle`). Only active Projects enter the left Project rail; idle and archived Projects live in the repository
 - a Workspace may legitimately have zero Projects; nodes always require an existing Project and are dropped otherwise
 - `TodoTagTemplate` groups `TodoTag` items (`id`, `title`, `iconId`, `color`) and carries `singleTag`; built-in templates live in code, custom templates persist in the document
 - the document carries `tagTemplates` (custom templates only) and `lastTagTemplateId`, the default for the next new Project
@@ -19,7 +20,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`, implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
-- `Task` adds `status`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt` and `loopTemplateId`
+- `Task` adds `status`, `softDone`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt` and `loopTemplateId`
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root), and the renderer builds `childrenByParent` and group progress maps from that list
 - the current Project scopes the visible roots, stats and task mutations
 
@@ -38,6 +39,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 
 ### Task-only flags
 
+- `softDone` (schema 28) marks an open Task as **in progress**. It is a soft completion: the Task stays open for lists, filters and completion, but TODO AI Helper omits it from its snapshot. Completing or reopening clears the flag; done Tasks are always `softDone: false`
 - `link` is an optional absolute http(s) URL; it is Task-only and renders as a host chip in the row — presentation in [editing](editing.md)
 - `dependsOn` is a bounded list of same-project prerequisite Task ids (schema 21); TaskGroups never carry it — rules in [dependencies](dependencies.md)
 - `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. It has no completion semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)

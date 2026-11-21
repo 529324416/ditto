@@ -1,5 +1,15 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
+import type {
+  CommandBindingOverride,
+  CommandConfigDocument,
+  CommandGlobalSyncResult,
+  CommandSystemEntry
+} from './commands'
+import type {
+  PanelActionMessage,
+  PanelState
+} from './panels'
 import type { ConfigExportResult, ConfigImportPickResult } from './config'
 import type { DocumentTool } from './documents'
 import type { FilesBridge } from './files'
@@ -14,6 +24,7 @@ export const IPC_CHANNELS = {
   settingsGet: 'ditto:settings:get',
   settingsGetSync: 'ditto:settings:get-sync',
   settingsUpdate: 'ditto:settings:update',
+  settingsChanged: 'ditto:settings:changed',
   appMeta: 'ditto:app:meta',
   documentsRead: 'ditto:documents:read',
   documentsWrite: 'ditto:documents:write',
@@ -27,6 +38,10 @@ export const IPC_CHANNELS = {
   notesRename: 'ditto:notes:rename',
   notesMove: 'ditto:notes:move',
   notesSetIcon: 'ditto:notes:set-icon',
+  notesPanelConfigGet: 'ditto:notes:panel-config-get',
+  notesPanelConfigSet: 'ditto:notes:panel-config-set',
+  notesOpenInMain: 'ditto:notes:open-in-main',
+  notesOpenInMainEvent: 'ditto:notes:open-in-main-event',
   notesReveal: 'ditto:notes:reveal',
   notesRemove: 'ditto:notes:remove',
   filesList: 'ditto:files:list',
@@ -47,6 +62,21 @@ export const IPC_CHANNELS = {
   filesOpen: 'ditto:files:open',
   filesReveal: 'ditto:files:reveal',
   filesRefs: 'ditto:files:refs',
+  clipboardWriteImage: 'ditto:clipboard:write-image',
+  clipboardWriteFiles: 'ditto:clipboard:write-files',
+  commandsGet: 'ditto:commands:get',
+  commandsUpdate: 'ditto:commands:update',
+  commandsSyncGlobal: 'ditto:commands:sync-global',
+  commandsInvoke: 'ditto:commands:invoke',
+  commandsRunMain: 'ditto:commands:run-main',
+  panelsToggle: 'ditto:panels:toggle',
+  panelsShow: 'ditto:panels:show',
+  panelsHide: 'ditto:panels:hide',
+  panelsSetAlwaysOnTop: 'ditto:panels:set-always-on-top',
+  panelsGetState: 'ditto:panels:get-state',
+  panelsReady: 'ditto:panels:ready',
+  panelsTakePending: 'ditto:panels:take-pending',
+  panelsAction: 'ditto:panels:action',
   workspaceBootstrap: 'ditto:workspace:bootstrap',
   workspaceOpenFolder: 'ditto:workspace:open-folder',
   workspaceSwitch: 'ditto:workspace:switch',
@@ -133,6 +163,8 @@ export interface DittoBridge {
     get(): Promise<AppSettings>
     getSync(): AppSettings
     update(patch: Partial<AppSettings>): Promise<AppSettings>
+    /** Fires in every window when the app-wide appearance changes. */
+    onChange(callback: (settings: AppSettings) => void): () => void
   }
   app: {
     meta(): AppMeta
@@ -140,6 +172,34 @@ export interface DittoBridge {
   documents: DocumentTool
   notes: NotesBridge
   files: FilesBridge
+  clipboard: {
+    /** Writes PNG bytes (already rasterized by the caller) to the OS clipboard. */
+    writeImage(png: Uint8Array): Promise<boolean>
+    /** Puts Files entries on the clipboard as an OS file list. */
+    writeFiles(fileIds: string[]): Promise<boolean>
+  }
+  commands: {
+    get(): Promise<CommandConfigDocument>
+    update(bindings: Record<string, CommandBindingOverride>): Promise<CommandConfigDocument>
+    syncGlobal(entries: CommandSystemEntry[]): Promise<CommandGlobalSyncResult>
+    /** Executes a command whose handler lives in the main process. */
+    runMain(commandId: string): Promise<boolean>
+    /** Fires when a global shortcut asks the renderer to run a command. */
+    onInvoke(callback: (commandId: string) => void): () => void
+  }
+  panels: {
+    toggle(panelId: string): Promise<PanelState | null>
+    show(panelId: string): Promise<PanelState | null>
+    hide(panelId: string): Promise<void>
+    setAlwaysOnTop(panelId: string, value: boolean): Promise<PanelState | null>
+    getState(panelId: string): Promise<PanelState | null>
+    /** Marks the panel renderer as ready to receive queued main actions. */
+    ready(panelId: string): Promise<void>
+    /** Drains actions queued before the panel renderer subscribed. */
+    takePending(panelId: string): Promise<string[]>
+    /** Main-process actions such as "new-draft" from a global shortcut. */
+    onAction(callback: (message: PanelActionMessage) => void): () => void
+  }
   workspace: WorkspaceBridge
   moduleData: ModuleBridge
   cloudSync: CloudSyncBridge

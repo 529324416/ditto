@@ -35,7 +35,7 @@ Markdown text is the single persisted form. The editor serializes on every trans
 ## Slash insert menu
 
 - typing `/` in a non-code paragraph inserts the slash and opens a floating command menu anchored to the caret. The query is the text between the slash and the cursor, and filtering is English-only: stable ids such as `text`, `header1`–`header4`, `table`, `image`, `video`, `file`, `math-block` plus English keywords match; Chinese labels are display-only
-- Arrow Up/Down wraps the active row, Enter applies it, Esc or a click outside closes the menu and removes the `/query` trigger
+- Arrow Up/Down wraps the active row, Enter applies it; a click outside closes the menu and removes the `/query` trigger. `Esc` only closes the menu and keeps the typed `/query` as ordinary text. When the query matches no item, Enter also closes the menu without a line break and keeps the trigger text
 - applying an item deletes the trigger and runs the same Tiptap command as the toolbar (headings, lists, quote, code, table, divider, media picker); `math-inline` / `math-block` instead insert an empty `inlineMath` / `blockMath` node and immediately enter its in-place editor, with no floating math panel
 - `NotesSlashMenu.vue` owns presentation and `slash-menu.ts` owns the pure list / filter / navigation helpers; the menu and the formatting toolbar are independent, so users can enable either or both
 
@@ -62,3 +62,5 @@ Markdown text is the single persisted form. The editor serializes on every trans
 ## SOURCE
 
 SOURCE is CodeMirror 6 `basicSetup` + `markdown()` + line wrapping. Its base text uses the body font; a `ViewPlugin` decorates `FencedCode` / `CodeBlock` lines and `InlineCode` marks with the code font, so only actual code switches family. A custom `HighlightStyle` uses only theme tokens (`--text`, `--text-soft`, `--text-faint`, `--accent`, `--danger`) so Retro-Futurism stays within its three colours and Techwear stays neutral.
+
+`Ctrl+/` (`Cmd+/` on macOS) toggles WYSIWYG and SOURCE for the active Markdown note. The shortcut is ignored for Canvas files and while a Notes modal is open; after switching, focus moves into the new editor so typing can continue without another click. The WYSIWYG / SOURCE buttons in the document header expose the same state and show the shortcut in their tooltips.

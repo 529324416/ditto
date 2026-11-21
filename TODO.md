@@ -105,9 +105,21 @@
 
 ---
 
+## Scripts — 用户脚本（规划，未开始）
+
+> 定位：**独立功能模块**（用户自己的数据），不是命令系统的一部分；Python 执行环境属于**工具层**，配置跟随 `<userData>`。命令系统已预留 `origin: 'user'`、`runtime: 'main'` 与 CommandProvider 接口，本轮只留占位，不实现。
+
+- [ ] Scripts 模块：管理用户的 Python 脚本集合；每个脚本可配置名称、脚本路径、参数、工作目录、超时、是否部署为命令；部署后通过 CommandProvider 动态出现在命令列表，id 使用 `script.<uuid>` 前缀。
+- [ ] Python 运行时（工具层）：解析内置 `python-env` / 系统 `py -3` / `python3` / `python`；解释器路径、版本、超时与日志配置写入 `<userData>`；主进程 `spawn` 执行，渲染层不执行代码。
+- [ ] 命令触发：脚本命令 `runtime: 'main'`，默认 `reveal: 'silent'`，可在 Ditto 未聚焦时直接运行；命令系统只负责触发与冲突管理。
+- [ ] 安全：脚本不随 Workspace / 云同步 / `ditto-config` 自动导入；导入配置不得创建或覆盖脚本；首次运行确认；无 shell 拼接、环境变量白名单、超时与输出上限。
+- [ ] 文档：实现时新增 `docs/modules/scripts/` 与 `docs/tools/python-runtime.md`，并在 `docs/tools/commands.md` 的 provider 契约上扩展。
+
+---
+
 ## 后续实现顺序
 
-1. Notes 媒体粘贴 / 拖拽导入 / Git LFS 配额 UI / Folder cloud 并发冲突细化
+1. Git LFS 配额 UI / Folder cloud 并发冲突细化
 2. 每日自动备份
 3. 通知
 4. Dashboard 有限配置框架

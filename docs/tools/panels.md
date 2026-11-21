@@ -1,0 +1,106 @@
+# External panels
+
+A panel is an independent, frameless top-level window that hosts one compact
+surface. It is intentionally not a modal of the main window: it can be opened
+while Ditto is hidden in the tray, it keeps its own bounds, and it receives theme
+updates without the full application shell.
+
+The Notes draft window is the first consumer. The generic panel tool knows
+nothing about Notes.
+
+## Layers
+
+```text
+module           notes/draft-panel (PanelDefinition + content component)
+      ↓ registerPanel
+renderer panel   src/renderer/panel.html + src/renderer/src/panel/*
+                 PanelApp → the registered component
+      ↓ window.ditto.panels
+main adapter     src/main/tools/panels.ts (PanelManager)
+                 BrowserWindow lifecycle · bounds · always-on-top · actions
+```
+
+- `src/shared/panels.ts` — panel ids, bounds / config document, sanitizers,
+  command ids, action message shape.
+- `src/main/tools/panels.ts` — `PanelManager`, one `BrowserWindow` per panel id.
+- `src/preload/index.ts` — `window.ditto.panels` bridge.
+- `src/renderer/panel.html` + `src/renderer/src/panel/main.ts` — slim renderer
+  entry (theme, panel registry, Vue app); it does not load the main shell.
+- `src/renderer/src/tools/panels/` — `PanelDefinition` registry and the shared
+  `PanelShell` (Header / Body / Footer, drag region, pin, close).
+- `src/renderer/src/panel/register-panels.ts` — composition root; modules
+  register their definitions here.
+
+## Window lifecycle
+
+- One window per panel id. The `toggle` path is **visibility-based, not
+  focus-based**: if the panel is visible it hides even when another app owns
+  focus; if it is hidden it shows and focuses. This keeps the OS-global shortcut
+  working after the panel loses focus.
+- `frame: false`, `resizable: true`, `skipTaskbar: true`, fixed min size,
+  opaque background, native window shadow. Native frameless resizing is used;
+  the window itself stays square so resize handles remain reliable.
+- The panel has no outer CSS border. Elevation comes from `hasShadow` plus a
+  soft bottom-biased `box-shadow`; the shell background is opaque `--bg` so page
+  wallpapers / `body::before` textures never leak into the panel.
+- Close / `Esc` hides the panel instead of destroying it, so reopening is
+  instant and unsaved renderer state survives.
+- Every `show()` sends a `focus` action after revealing the window; content
+  panels use it to return focus to their editor without resetting the selection.
+- `will-quit` destroys all panels; `workspace` switch hides them because draft
+  folders are workspace-scoped.
+- Bounds and `alwaysOnTop` persist in `<userData>/panels.json` (machine-level,
+  never Workspace data). Bounds are clamped to a visible work area on open.
+- The renderer can signal `panels.ready(id)` and drain actions queued before it
+  subscribed; `notes.draft.new` relies on this.
+
+## Command integration
+
+- A panel command is a normal builtin command with `runtime: 'main'`:
+  `notes.draft.toggle` and `notes.draft.new` are declared by the Notes manifest.
+- `CommandService.registerMainHandler()` owns the executable side; the global
+  shortcut triggers it without revealing the main window. Selecting the same
+  command in the palette goes through `window.ditto.commands.runMain(id)`.
+- Default bindings (`Ctrl+Alt+N`, `Ctrl+Alt+Shift+N`) can be changed in
+  Settings → Commands like any other command.
+
+## Theme sync
+
+- The panel entry calls `hydrateAppearance()` once and subscribes to
+  `settings.onChange`.
+- `settingsUpdate` in main broadcasts `settings:changed` to every window, so a
+  theme / mode change in the main window repaints open panels immediately.
+- Panels do not load `ThemeAtmosphere` or the wallpaper; the shell uses an
+  opaque `--bg` base and `--surface` body, so the five theme experiences keep
+  their fonts / materials / accents without leaking the page backdrop.
+- `npm run qa:panel:themes` is a panel-only matrix: it launches one app per
+  active theme, opens only the draft panel and captures that window. It is not
+  the full project theme gate.
+
+## Security
+
+- Same preload and isolation as the main window (`contextIsolation: true`,
+  `nodeIntegration: false`, `sandbox: true`).
+- Panel ids and actions are pattern-validated in main; bounds are finite-number
+  sanitized and clamped.
+- Navigation and `window.open` are denied by the panel window.
+- A panel renderer never executes filesystem or shell code; Notes access goes
+  through the existing typed `window.ditto.notes` bridge.
+
+## Adding another panel
+
+1. Create the content component under the owning module.
+2. Export a `PanelDefinition` (`id`, `title`, `component`, optional sizes).
+3. Register it in `src/renderer/src/panel/register-panels.ts`.
+4. If main-process actions are needed, add a command id to `PANEL_COMMAND_IDS`
+   (or a module command with `runtime: 'main'`) and register the handler in
+   `src/main/index.ts`.
+5. Keep panel-specific storage in its module; generic bounds / pin state stay in
+   `panels.json`.
+
+## Related
+
+- [Notes draft panel](../modules/notes/draft-panel.md)
+- [Command system](commands.md)
+- [Layer contracts](../desktop/boundaries.md)
+- [QA harness](../desktop/qa-harness.md)

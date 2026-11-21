@@ -38,6 +38,8 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 ## Task list rows
 
 - an EDIT row renders at most two lines: the title line carries the priority tag and the due date on the right, the second line is the notes preview
+- an open Task has a small play/pause control next to delete. Play marks it **IN PROGRESS** (`softDone`): the row gets a subtle accent tint and an `IN PROGRESS` badge, but the Task stays open. Pause clears the mark. Task Settings → SCHEDULE exposes the same `IN PROGRESS` ON/OFF control. Completed Tasks are always cleared and read-only
+- in-progress Tasks are omitted from the TODO AI Helper snapshot; they remain in EDIT / KANBAN / focus lists so the user can keep working on them
 - rows without notes stay single-line; group rows use the same shape with the `GROUP` tag and the leaf-task count in place of the priority tag
 - priority and due keep their right-aligned column so the eye can scan dates without reading the whole row; the list does not stack title / notes / meta as three separate lines
 - a linked Task shows a compact host chip after its title, ahead of the priority column; the chip is the only one-click action in the list besides completion and selection

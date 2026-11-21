@@ -3,7 +3,7 @@ import { isValidDueDate, type TodoPriority } from '../model'
 
 export const TODO_BRIEF_DOCUMENT_KEY = 'todo-brief'
 export const TODO_BRIEF_SCHEMA_VERSION = 1
-export const TODO_BRIEF_PROMPT_VERSION = 1
+export const TODO_BRIEF_PROMPT_VERSION = 2
 export const TODO_BRIEF_DEFAULT_INTERVAL_MINUTES = 60
 export const TODO_BRIEF_INTERVAL_OPTIONS = [30, 60, 120, 240] as const
 export const TODO_BRIEF_MAX_RECOMMENDATIONS = 5

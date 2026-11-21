@@ -1818,6 +1818,7 @@ section.notes-modal--settings {
 
 .notes-settings__label {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
@@ -1832,6 +1833,57 @@ section.notes-modal--settings {
 
 .notes-settings__label small {
   color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.notes-settings__select {
+  flex: 0 0 auto;
+  width: 246px;
+}
+
+/* `ui.css` loads after notes.css and sets .ui-select to 100%; raise specificity. */
+.notes-settings__row select.notes-settings__select {
+  flex: 0 0 246px;
+  width: 246px;
+}
+
+.notes-settings__shortcut {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-end;
+}
+
+.notes-settings__shortcut kbd {
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  background: var(--bg);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.notes-settings__shortcut small {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.notes-settings__hint {
+  margin: 6px 0 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+}
+
+.notes-settings__error {
+  margin: 6px 0 0;
+  color: var(--danger);
   font-size: 11px;
   line-height: 1.4;
 }

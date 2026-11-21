@@ -60,6 +60,36 @@ files/ref/<id>.<ext>
 - a `files/ref` link is intercepted by `handleClick`: image / video / audio open in the tool-layer media viewer, other types keep `window.ditto.files.open`
 - relative links other than `files/ref`, remote images and Mermaid are not part of this stage
 
+## Clipboard
+
+- `Ctrl+C` on a selected image / video block, or `COPY` in the multimedia context menu, writes the real media to the OS clipboard; the default ProseMirror serialization would only expose a `ditto-file://` URL that no external app can read
+- images are decoded by Chromium at natural size and re-encoded as PNG, then handed to the main process (`clipboard.writeImage` bridge) because the clipboard only accepts raster data; WebP / GIF / AVIF therefore also work, with an animated GIF copied as its first frame
+- videos are not representable as clipboard bitmaps: the Files entry is materialized as a real file with its display name (hard link, copy fallback) and put on the clipboard as a Windows file-drop list via `Set-Clipboard -LiteralPath`; Explorer and chat clients then receive the video file itself
+- the renderer only sends file ids / PNG bytes; the main process resolves the Files manifest and validates the payload, so the renderer never holds a host path
+- text copy is untouched: the handler only intercepts a `NodeSelection` of `fileImage` / `fileVideo`. Success and failure are reported through the shared notice bus
+
+## Drag, drop and paste
+
+- Notes accepts three media sources: a Files drag, an OS file drop / paste, and a
+  copied `files/ref/...` line (the Files module's `Ctrl+C` or `COPY REFERENCE`).
+- `features/notes/media-transfer.ts` normalizes them into `{ id, name, ext, mime }`
+  and decides image / video / other. Images become `fileImage`, videos
+  `fileVideo`, and other files a `FilesLink` text link.
+- A Files drag carries `application/x-ditto-files` plus
+  `application/x-ditto-files-meta`; the metadata avoids a manifest round-trip.
+  OS file drops are imported into the Files library root first
+  (`files.importPaths`), then referenced; a copied `files/ref` is resolved
+  through the Files manifest for its display name.
+- WYSIWYG drop inserts at the pointer position; paste inserts at the caret.
+  `hasMediaTransfer` only intercepts real media so normal text / HTML paste and
+  ProseMirror's own drop handling remain unchanged.
+- Canvas: dropping on a text card appends the Markdown to that card; dropping on
+  empty canvas (or a non-text card) creates a new text card at the drop point;
+  pasting with no card editor open creates a card at the viewport center. Inside
+  a card editor, drop / paste inserts at the caret.
+- Clipboard-only bitmaps (for example a screenshot with no host path) are not
+  imported; copy the file through Files or drag the file instead.
+
 ## Toolbar media buttons
 
 - the toolbar has `IMAGE`, `VIDEO` and `FILE` buttons that open the shared [FilePicker](../files/file-picker.md) (`mode="image"` for images, locked `video` type for video, file mode for attachments)

@@ -56,8 +56,12 @@
     "qa:shots:scifi": "node scripts/qa/capture.mjs --theme=scifi",
     "qa:themes": "node scripts/qa/theme-matrix.mjs",
     "qa:module": "node scripts/qa/theme-matrix.mjs --module",
+    "qa:repository": "node scripts/qa/repository-smoke.mjs",
     "qa:notes": "node scripts/qa/notes-matrix.mjs",
+    "qa:notes:mode": "node scripts/qa/notes-mode-smoke.mjs",
     "qa:notes:shots": "node scripts/qa/notes.mjs",
+    "qa:panel": "node scripts/qa/panel-smoke.mjs",
+    "qa:panel:themes": "node scripts/qa/panel-matrix.mjs",
     "qa:flows": "node scripts/qa/flows.mjs",
     "dist:win": "npm run typecheck && npm run build && electron-builder --win nsis"
   },

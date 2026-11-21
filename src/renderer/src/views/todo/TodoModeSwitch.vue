@@ -94,4 +94,11 @@ const options: Array<{ value: TodoBrowseMode; label: string }> = [
   border-color: var(--accent);
   color: var(--accent);
 }
+
+@media (max-width: 1180px) {
+  .mode-switch button {
+    padding: 0 6px;
+    font-size: 8px;
+  }
+}
 </style>

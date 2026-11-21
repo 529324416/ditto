@@ -144,6 +144,7 @@ export function buildTodoFocus(
     (task) =>
       isTodoTask(task) &&
       task.status === 'done' &&
+      !task.loopTemplateId &&
       activeProjectIds.has(task.projectId) &&
       task.completedDate === today
   ).length

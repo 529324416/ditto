@@ -1614,3 +1614,59 @@
 :root[data-theme='retro-futurism'] .notes-canvas-settings__segment {
   border-radius: 0;
 }
+
+/* Project Repository: ink structure bars and an ink selected row. */
+:root[data-theme='retro-futurism'] .todo-repo__tree-head,
+:root[data-theme='retro-futurism'] .todo-repo__props-head {
+  border-color: var(--rtf-ink);
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__tree-title,
+:root[data-theme='retro-futurism'] .todo-repo__tree-head small,
+:root[data-theme='retro-futurism'] .todo-repo__props-kicker,
+:root[data-theme='retro-futurism'] .todo-repo__props-title strong,
+:root[data-theme='retro-futurism'] .todo-repo__props-head small {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__tree-head small,
+:root[data-theme='retro-futurism'] .todo-repo__props-head small {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 52%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__action {
+  border-color: color-mix(in srgb, var(--rtf-paper-hi) 32%, transparent);
+  color: color-mix(in srgb, var(--rtf-paper-hi) 72%, transparent);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__action:hover {
+  border-color: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+  box-shadow: inset 2px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__meta {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 48%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__status,
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__status.is-idle,
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__status.is-archived {
+  border-color: color-mix(in srgb, var(--rtf-paper-hi) 32%, transparent);
+  color: color-mix(in srgb, var(--rtf-paper-hi) 76%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__status.is-active {
+  color: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__icon {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 72%, transparent);
+}

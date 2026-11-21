@@ -77,6 +77,7 @@ import UiPanelHead from '@renderer/ui/UiPanelHead.vue'
 import UiSearchField from '@renderer/ui/UiSearchField.vue'
 import UiSegmented from '@renderer/ui/UiSegmented.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
+import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
 
 const VIEW_KEY = 'ditto:files:view'
 
@@ -234,10 +235,51 @@ function onSelectedPreviewError(): void {
 function onDragStart(event: DragEvent, entry: FilesEntry): void {
   const transfer = event.dataTransfer
   if (!transfer) return
-  transfer.effectAllowed = 'move'
+  transfer.effectAllowed = 'copyMove'
   transfer.setData('application/x-ditto-files', entry.id)
+  if (entry.kind === 'file') {
+    transfer.setData(
+      'application/x-ditto-files-meta',
+      JSON.stringify({
+        id: entry.id,
+        name: entry.name,
+        ext: entry.ext,
+        mime: entry.mime
+      })
+    )
+  }
   draggingId.value = entry.id
   dropTarget.value = null
+}
+
+/** Ctrl+C on a selected file copies a reference Notes / Canvas can paste. */
+function onCopy(event: ClipboardEvent): void {
+  const entry = selectedEntry.value
+  if (!entry || entry.kind !== 'file' || modalOpen()) return
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+  if (window.getSelection()?.toString().trim()) return
+  const ref = filesRefLabel(entry)
+  if (!ref) return
+  event.preventDefault()
+  event.clipboardData?.setData('text/plain', ref)
+  event.clipboardData?.setData('application/x-ditto-files', entry.id)
+  event.clipboardData?.setData(
+    'application/x-ditto-files-meta',
+    JSON.stringify({
+      id: entry.id,
+      name: entry.name,
+      ext: entry.ext,
+      mime: entry.mime
+    })
+  )
 }
 
 function onDragEnd(): void {
@@ -462,22 +504,6 @@ function onKeydown(event: KeyboardEvent): void {
       event.preventDefault()
       resetRefs()
     }
-    return
-  }
-  if (modalOpen()) return
-  if (event.key === 'F2' && selectedEntry.value) {
-    event.preventDefault()
-    openRename()
-    return
-  }
-  if (event.key === 'Delete' && selectedEntry.value) {
-    event.preventDefault()
-    askDelete(selectedEntry.value)
-    return
-  }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
-    event.preventDefault()
-    openNewFolder()
   }
 }
 
@@ -494,10 +520,27 @@ watch(
 onMounted(() => {
   void hydrateFilesStore()
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('copy', onCopy)
+  bindSurfaceCommands('files', {
+    'files.new-folder': { run: openNewFolder, when: () => !modalOpen() },
+    'files.rename': {
+      run: openRename,
+      when: () => !modalOpen() && Boolean(selectedEntry.value)
+    },
+    'files.delete': {
+      run: () => {
+        const entry = selectedEntry.value
+        if (entry) askDelete(entry)
+      },
+      when: () => !modalOpen() && Boolean(selectedEntry.value)
+    }
+  })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('copy', onCopy)
+  unbindSurfaceCommands('files')
 })
 </script>
 

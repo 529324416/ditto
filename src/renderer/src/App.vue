@@ -6,27 +6,9 @@ import CommandPalette from '@renderer/components/CommandPalette.vue'
 import MediaViewer from '@renderer/components/MediaViewer.vue'
 import NoticeMessageBox from '@renderer/components/NoticeMessageBox.vue'
 import ThemeAtmosphere from '@renderer/components/ThemeAtmosphere.vue'
-import { toggleMode } from '@renderer/stores/appearance'
-import { closeCommandPalette, commandPaletteOpen, toggleCommandPalette } from '@renderer/stores/ui'
+import { closeCommandPalette, commandPaletteOpen } from '@renderer/stores/ui'
 
 function onKeydown(event: KeyboardEvent): void {
-  const key = event.key.toLowerCase()
-  const modifier = event.ctrlKey || event.metaKey
-
-  if (modifier && !event.shiftKey && key === 'k') {
-    event.preventDefault()
-    if (event.repeat) return
-    toggleCommandPalette()
-    return
-  }
-
-  if (modifier && event.shiftKey && key === 'l') {
-    event.preventDefault()
-    if (event.repeat) return
-    toggleMode({ x: window.innerWidth - 90, y: 26 })
-    return
-  }
-
   if (event.key === 'Escape' && commandPaletteOpen.value) {
     closeCommandPalette()
   }

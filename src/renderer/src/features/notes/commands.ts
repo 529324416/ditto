@@ -1,0 +1,115 @@
+import type { CommandDefinition } from '@renderer/tools/commands/model'
+
+/**
+ * Notes declares its commands; the handlers are supplied by the mounted
+ * `NotesView` through `bindSurfaceCommands`, so opening a note never pulls view
+ * code into the boot bundle.
+ */
+export const notesCommands: readonly CommandDefinition[] = [
+  {
+    id: 'notes.save',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Save note',
+    titleZh: '保存笔记',
+    description: '立即保存当前笔记（与自动保存一致）。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'NOTES',
+    icon: 'save',
+    keywords: ['save', 'notes', '保存', '笔记'],
+    defaultBinding: 'CommandOrControl+S',
+    defaultScope: 'app',
+    scopes: ['app'],
+    allowInEditable: true,
+    surface: true
+  },
+  {
+    id: 'notes.new-note',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'New note',
+    titleZh: '新建笔记',
+    description: '在 Notes 当前目录打开新建笔记对话框。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'NOTES',
+    icon: 'notes-new',
+    keywords: ['new', 'note', 'create', '新建', '笔记'],
+    defaultBinding: 'CommandOrControl+N',
+    defaultScope: 'app',
+    scopes: ['app'],
+    allowInEditable: true,
+    surface: true
+  },
+  {
+    id: 'notes.new-folder',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'New note folder',
+    titleZh: '新建笔记文件夹',
+    description: '在 Notes 当前目录打开新建文件夹对话框。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'NOTES',
+    icon: 'notes-folder',
+    keywords: ['new', 'folder', 'directory', '新建', '文件夹'],
+    defaultBinding: 'CommandOrControl+Shift+N',
+    defaultScope: 'app',
+    scopes: ['app'],
+    allowInEditable: true,
+    surface: true
+  },
+  {
+    id: 'notes.rename',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Rename current note',
+    titleZh: '重命名当前笔记',
+    description: '重命名当前打开的笔记或画布。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'NOTES',
+    icon: 'notes-rename',
+    keywords: ['rename', 'title', '重命名', '改名'],
+    defaultBinding: 'F2',
+    defaultScope: 'app',
+    scopes: ['app'],
+    allowInEditable: true,
+    surface: true
+  },
+  {
+    id: 'notes.draft.toggle',
+    origin: 'builtin',
+    runtime: 'main',
+    title: 'Draft panel',
+    titleZh: '草稿浮窗',
+    description: '显示 / 隐藏 Notes 草稿浮窗；Ditto 隐藏到托盘时也可用。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'DRAFT / PANEL',
+    icon: 'notes-draft',
+    keywords: ['draft', 'panel', 'capture', '草稿', '浮窗', '便签'],
+    defaultBinding: 'CommandOrControl+Alt+N',
+    defaultScope: 'system',
+    scopes: ['system'],
+    reveal: 'silent'
+  },
+  {
+    id: 'notes.draft.new',
+    origin: 'builtin',
+    runtime: 'main',
+    title: 'New draft',
+    titleZh: '新建草稿',
+    description: '打开草稿浮窗并立即新建一篇草稿。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'DRAFT / NEW',
+    icon: 'notes-draft-new',
+    keywords: ['draft', 'new', 'capture', '草稿', '新建', '便签'],
+    defaultBinding: 'CommandOrControl+Alt+Shift+N',
+    defaultScope: 'system',
+    scopes: ['system'],
+    reveal: 'silent'
+  }
+]

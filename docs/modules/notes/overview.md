@@ -5,14 +5,14 @@ edited in a WYSIWYG or SOURCE editor, and JSON Canvas boards edited on a pannabl
 canvas. There is no JSON module document. This page is the module entry point:
 the file map, the module position and the full-page surface. Detail lives in
 [storage](storage.md), [editor](editor.md), [multimedia](multimedia.md),
-[canvas](canvas.md) and the [QA gate](qa.md).
+[canvas](canvas.md), the [draft panel](draft-panel.md) and the [QA gate](qa.md).
 
 ## Module position
 
 - root: `<workspace-folder>/notes/`; it is created lazily on the first list or mutation and is intentionally outside `modules/`
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data, and only `.md` / `.markdown` / `.canvas` files are listed and editable
 - Markdown files open in the editor; `.canvas` files open in the [canvas view](canvas.md), which shares the same page, save state and conflict handling but has its own surface and settings
-- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map), read and written only by `NotesStore`
+- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map and the draft panel's `panel.draftFolder`), read and written only by `NotesStore`
 - notes live outside the module store, so a native note edit reaches folder-cloud status by bumping `workspace.json.updatedAt` through `WorkspaceManager.touchCurrent()`; see [workspace data](../../desktop/workspace.md)
 - the renderer addresses notes only through validated relative POSIX paths over `window.ditto.notes` and never receives an absolute path
 
@@ -38,6 +38,7 @@ Renderer model / repository / store:
 Page and components:
 
 - `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+- `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 
 QA:
 
@@ -88,6 +89,7 @@ Settings modal:
 
 - the typography group is split into `BODY` and `CODE` subgroups; each has a `FONT` and a `FALLBACK` slot driven by the themed font picker (search, keyboard navigation, per-family preview), plus code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live preview, and a compact RESET action in the group head. Families are read once at startup; the modal states that a new system font needs a restart
 - an INSERTION group exposes independent FORMATTING TOOLBAR and SLASH MENU OFF / ON controls
+- a DRAFT PANEL group selects the draft folder (stored in the Notes sidecar, not localStorage), toggles the panel's always-on-top default, shows the `notes.draft.toggle` binding and opens the panel
 - it writes family names, size, tab size and both insertion switches to `localStorage`; changing a control applies immediately behind the modal
 - file/folder icons live in the tree context menu. A compact scope line explains `<workspace>/notes/` and Workspace export / cloud inclusion; the old empty-state contract card was removed so the modal fits 1120×720
 

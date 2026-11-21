@@ -40,9 +40,14 @@ import type {
   FilesTrashEntry,
   FilesTree
 } from '../shared/files'
-import type { NotesEntry, NotesFile, NotesTree, NotesWriteResult } from '../shared/notes'
+import type { NotesEntry, NotesFile, NotesPanelConfig, NotesTree, NotesWriteResult } from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
+import type {
+  CommandConfigDocument,
+  CommandGlobalSyncResult
+} from '../shared/commands'
+import type { PanelActionMessage, PanelState } from '../shared/panels'
 import type { ConfigExportResult, ConfigImportPickResult } from '../shared/config'
 import type {
   ModuleBackupEntry,
@@ -68,7 +73,14 @@ const bridge: DittoBridge = {
     get: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGet) as Promise<AppSettings>,
     getSync: () => ipcRenderer.sendSync(IPC_CHANNELS.settingsGetSync) as AppSettings,
     update: (patch) =>
-      ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<AppSettings>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsUpdate, patch) as Promise<AppSettings>,
+    onChange: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, settings: AppSettings): void => {
+        callback(settings)
+      }
+      ipcRenderer.on(IPC_CHANNELS.settingsChanged, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.settingsChanged, listener)
+    }
   },
   app: {
     meta: () => ipcRenderer.sendSync(IPC_CHANNELS.appMeta) as AppMeta
@@ -113,6 +125,22 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.notesMove, path, targetFolder) as Promise<NotesEntry>,
     setIcon: (path: string, iconId: string | null) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesSetIcon, path, iconId) as Promise<NotesEntry>,
+    panelConfig: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesPanelConfigGet) as Promise<NotesPanelConfig>,
+    setPanelConfig: (config) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesPanelConfigSet,
+        config
+      ) as Promise<NotesPanelConfig>,
+    openInMain: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesOpenInMain, path) as Promise<void>,
+    onOpenInMain: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, path: string): void => {
+        callback(path)
+      }
+      ipcRenderer.on(IPC_CHANNELS.notesOpenInMainEvent, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.notesOpenInMainEvent, listener)
+    },
     reveal: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesReveal, path) as Promise<void>,
     remove: (path: string) =>
@@ -154,6 +182,60 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.filesReveal, id) as Promise<void>,
     refs: (id: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesRefs, id) as Promise<FilesReference[]>
+  },
+  clipboard: {
+    writeImage: (png) =>
+      ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteImage, png) as Promise<boolean>,
+    writeFiles: (fileIds) =>
+      ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteFiles, fileIds) as Promise<boolean>
+  },
+  commands: {
+    get: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.commandsGet) as Promise<CommandConfigDocument>,
+    update: (bindings) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.commandsUpdate,
+        bindings
+      ) as Promise<CommandConfigDocument>,
+    syncGlobal: (entries) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.commandsSyncGlobal,
+        entries
+      ) as Promise<CommandGlobalSyncResult>,
+    runMain: (commandId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.commandsRunMain, commandId) as Promise<boolean>,
+    onInvoke: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, commandId: string): void => {
+        callback(commandId)
+      }
+      ipcRenderer.on(IPC_CHANNELS.commandsInvoke, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.commandsInvoke, listener)
+    }
+  },
+  panels: {
+    toggle: (panelId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.panelsToggle, panelId) as Promise<PanelState | null>,
+    show: (panelId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.panelsShow, panelId) as Promise<PanelState | null>,
+    hide: (panelId) => ipcRenderer.invoke(IPC_CHANNELS.panelsHide, panelId) as Promise<void>,
+    setAlwaysOnTop: (panelId, value) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.panelsSetAlwaysOnTop,
+        panelId,
+        value
+      ) as Promise<PanelState | null>,
+    getState: (panelId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.panelsGetState, panelId) as Promise<PanelState | null>,
+    ready: (panelId) => ipcRenderer.invoke(IPC_CHANNELS.panelsReady, panelId) as Promise<void>,
+    takePending: (panelId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.panelsTakePending, panelId) as Promise<string[]>,
+    onAction: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, message: PanelActionMessage): void => {
+        callback(message)
+      }
+      ipcRenderer.on(IPC_CHANNELS.panelsAction, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.panelsAction, listener)
+    }
   },
   workspace: {
     bootstrap: () =>

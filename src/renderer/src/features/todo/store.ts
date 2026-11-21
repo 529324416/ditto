@@ -28,6 +28,8 @@ import {
   type TodoPatch,
   type TodoProject,
   type TodoProjectPatch,
+  type TodoProjectState,
+  type TodoRepositoryFolder,
   type TodoCollection,
   type TodoLoop,
   type TodoLoopPatch,
@@ -37,6 +39,11 @@ import {
   type TodoTrashEntry
 } from './model'
 import { planTodoLoopRefresh, todoLoopToday } from './loop'
+import {
+  canMoveRepositoryFolder,
+  nextRepositoryOrder,
+  repositoryFolderDescendants
+} from './repository-tree'
 import {
   dropTodoDependencyReferences,
   sanitizeTodoDependencies,
@@ -65,6 +72,7 @@ import { clearTodoUndo, recordTodoUndo, suspendTodoUndo } from './undo'
 export interface TodoState {
   projects: TodoProject[]
   collections: TodoCollection[]
+  repositoryFolders: TodoRepositoryFolder[]
   items: TodoNode[]
   filter: TodoFilterState
   tagTemplates: TodoTagTemplate[]
@@ -106,6 +114,7 @@ export interface TodoStats {
 const state = reactive<TodoState>({
   projects: [],
   collections: [],
+  repositoryFolders: [],
   items: [],
   filter: defaultTodoFilterState(),
   tagTemplates: [],
@@ -189,7 +198,13 @@ const collectionById = computed(
   () => new Map(state.collections.map((collection) => [collection.id, collection]))
 )
 
-const activeProjects = computed(() => state.projects.filter((project) => !project.archivedAt))
+const activeProjects = computed(() =>
+  state.projects.filter((project) => !project.archivedAt && project.activity === 'active')
+)
+
+const idleProjects = computed(() =>
+  state.projects.filter((project) => !project.archivedAt && project.activity === 'idle')
+)
 
 const archivedProjects = computed(() =>
   state.projects.filter((project) => Boolean(project.archivedAt))
@@ -201,7 +216,9 @@ const lastUndo = computed(() => undoState.value)
 const activeProject = computed(() => {
   const byId = state.activeProjectId ? projectById.value.get(state.activeProjectId) : undefined
   if (byId) return byId
-  return state.projects.find((project) => !project.archivedAt) ?? null
+  return (
+    state.projects.find((project) => !project.archivedAt && project.activity === 'active') ?? null
+  )
 })
 
 const activeProjectArchived = computed(() => Boolean(activeProject.value?.archivedAt))
@@ -350,6 +367,7 @@ async function persist(): Promise<void> {
     const updatedAt = await saveTodos(
       state.projects,
       state.collections,
+      state.repositoryFolders,
       state.items,
       state.filter,
       state.tagTemplates,
@@ -381,6 +399,7 @@ export function hydrateTodoStore(): Promise<void> {
       const document = await loadTodos()
       state.projects = document.projects
       state.collections = document.collections
+      state.repositoryFolders = document.repositoryFolders
       state.items = document.items
       state.filter = document.filter
       state.tagTemplates = document.tagTemplates
@@ -390,18 +409,21 @@ export function hydrateTodoStore(): Promise<void> {
       state.trash = nextTrash
       state.loops = document.loops
       undoState.value = null
-      const hasActiveProject = document.projects.some((project) => !project.archivedAt)
-      const hasArchivedProject = document.projects.some((project) => Boolean(project.archivedAt))
+      const hasActiveProject = document.projects.some(
+        (project) => !project.archivedAt && project.activity === 'active'
+      )
       state.activeProjectId = hasActiveProject
         ? initialProjectId(document.projects)
-        : (document.projects[0]?.id ?? null)
-      // A workspace with only archived projects opens straight into that view.
-      state.showArchivedProjects = !hasActiveProject && hasArchivedProject
+        : null
+      // Active is the only state the left rail exposes; idle and archived live
+      // in the Project Repository.
+      state.showArchivedProjects = false
       state.error = null
       await hydrateTodoHealth(state.projects, state.items)
     } catch (error) {
       state.projects = []
       state.collections = []
+      state.repositoryFolders = []
       state.items = []
       state.filter = defaultTodoFilterState()
       state.tagTemplates = []
@@ -470,11 +492,16 @@ export async function reloadTodoStore(): Promise<void> {
 }
 
 function initialProjectId(projects: readonly TodoProject[]): string | null {
-  return projects.find((project) => !project.archivedAt)?.id ?? null
+  return (
+    projects.find((project) => !project.archivedAt && project.activity === 'active')?.id ?? null
+  )
 }
 
 function fallbackProjectId(): string | null {
-  return state.projects.find((project) => !project.archivedAt)?.id ?? null
+  return (
+    state.projects.find((project) => !project.archivedAt && project.activity === 'active')?.id ??
+    null
+  )
 }
 
 function isProjectArchived(projectId: string): boolean {
@@ -583,6 +610,16 @@ export function createProject(input: NewProjectInput): TodoProject | null {
     input.tagSingle === undefined ? Boolean(template?.singleTag) : input.tagSingle
   const collectionId =
     input.collectionId && collectionById.value.has(input.collectionId) ? input.collectionId : null
+  const repositoryFolderId =
+    input.repositoryFolderId &&
+    state.repositoryFolders.some((folder) => folder.id === input.repositoryFolderId)
+      ? input.repositoryFolderId
+      : null
+  const repositoryOrder = nextRepositoryOrder(
+    state.projects,
+    state.repositoryFolders,
+    repositoryFolderId
+  )
   const project: TodoProject = {
     id: createTodoId(),
     title: title.slice(0, 120),
@@ -591,6 +628,9 @@ export function createProject(input: NewProjectInput): TodoProject | null {
     tagTemplateId,
     tagSingle,
     taskTemplate: sanitizeProjectTaskTemplate(null, input.taskTemplate, tagTemplateId, tagSingle),
+    activity: input.activity === 'idle' ? 'idle' : 'active',
+    repositoryFolderId,
+    repositoryOrder,
     archivedAt: null,
     lastActivityAt: null,
     createdAt: now,
@@ -598,7 +638,7 @@ export function createProject(input: NewProjectInput): TodoProject | null {
   }
 
   state.projects.push(project)
-  state.activeProjectId = project.id
+  state.activeProjectId = project.activity === 'active' ? project.id : fallbackProjectId()
   state.showArchivedProjects = false
   if (tagTemplateId) state.lastTagTemplateId = tagTemplateId
   scheduleSave()
@@ -794,25 +834,154 @@ export function deleteTagTemplate(id: string): boolean {
   return true
 }
 
-export function archiveProject(id: string): boolean {
+export function setProjectState(id: string, next: TodoProjectState): boolean {
   const project = projectById.value.get(id)
-  if (!project || project.archivedAt) return false
+  if (!project) return false
+  const current = project.archivedAt ? 'archived' : project.activity
+  if (current === next) return true
 
-  project.archivedAt = new Date().toISOString()
-  project.updatedAt = project.archivedAt
-  if (state.activeProjectId === id) state.activeProjectId = fallbackProjectId()
+  const now = new Date().toISOString()
+  if (next === 'archived') {
+    project.archivedAt = now
+  } else {
+    project.archivedAt = null
+    project.activity = next
+  }
+  project.updatedAt = now
+  if (state.activeProjectId === id && next !== 'active') {
+    state.activeProjectId = fallbackProjectId()
+  }
+  if (next === 'active' && !state.activeProjectId) {
+    state.activeProjectId = id
+  }
+  state.showArchivedProjects = false
   scheduleSave()
   return true
 }
 
-export function restoreProject(id: string): boolean {
-  const project = projectById.value.get(id)
-  if (!project || !project.archivedAt) return false
+export function archiveProject(id: string): boolean {
+  return setProjectState(id, 'archived')
+}
 
-  project.archivedAt = null
+export function restoreProject(id: string): boolean {
+  return setProjectState(id, 'active')
+}
+
+function repositoryFolderTitleTaken(
+  parentId: string | null,
+  title: string,
+  exceptId: string | null = null
+): boolean {
+  const key = title.trim().toLocaleLowerCase()
+  return state.repositoryFolders.some(
+    (folder) =>
+      folder.id !== exceptId &&
+      folder.parentId === parentId &&
+      folder.title.toLocaleLowerCase() === key
+  )
+}
+
+export function createRepositoryFolder(
+  parentId: string | null,
+  title: string
+): TodoRepositoryFolder | null {
+  if (!state.loaded) return null
+  const trimmed = title.trim()
+  if (!trimmed) return null
+  const parent =
+    parentId && state.repositoryFolders.some((folder) => folder.id === parentId)
+      ? parentId
+      : null
+  if (repositoryFolderTitleTaken(parent, trimmed)) return null
+  const now = new Date().toISOString()
+  const folder: TodoRepositoryFolder = {
+    id: createTodoId(),
+    title: trimmed.slice(0, 120),
+    parentId: parent,
+    order: nextRepositoryOrder(state.projects, state.repositoryFolders, parent),
+    createdAt: now,
+    updatedAt: now
+  }
+  state.repositoryFolders.push(folder)
+  scheduleSave()
+  return folder
+}
+
+export function renameRepositoryFolder(id: string, title: string): boolean {
+  const folder = state.repositoryFolders.find((candidate) => candidate.id === id)
+  if (!folder) return false
+  const trimmed = title.trim()
+  if (!trimmed) return false
+  if (repositoryFolderTitleTaken(folder.parentId, trimmed, id)) return false
+  folder.title = trimmed.slice(0, 120)
+  folder.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+/**
+ * Deleting a repository folder never deletes Projects. Its child folders and
+ * Projects move up to the parent and receive fresh sibling orders.
+ */
+export function deleteRepositoryFolder(id: string): boolean {
+  const folder = state.repositoryFolders.find((candidate) => candidate.id === id)
+  if (!folder) return false
+  const parentId = folder.parentId
+  let order = nextRepositoryOrder(state.projects, state.repositoryFolders, parentId)
+  const now = new Date().toISOString()
+  for (const child of state.repositoryFolders) {
+    if (child.parentId !== id) continue
+    child.parentId = parentId
+    child.order = order
+    child.updatedAt = now
+    order += 1
+  }
+  for (const project of state.projects) {
+    if (project.repositoryFolderId !== id) continue
+    project.repositoryFolderId = parentId
+    project.repositoryOrder = order
+    project.updatedAt = now
+    order += 1
+  }
+  state.repositoryFolders = state.repositoryFolders.filter((candidate) => candidate.id !== id)
+  scheduleSave()
+  return true
+}
+
+export function moveRepositoryFolder(
+  id: string,
+  parentId: string | null
+): boolean {
+  const folder = state.repositoryFolders.find((candidate) => candidate.id === id)
+  if (!folder) return false
+  const parent =
+    parentId && state.repositoryFolders.some((candidate) => candidate.id === parentId)
+      ? parentId
+      : null
+  if (folder.parentId === parent) return true
+  if (!canMoveRepositoryFolder(state.repositoryFolders, id, parent)) return false
+  if (repositoryFolderTitleTaken(parent, folder.title, id)) return false
+  folder.parentId = parent
+  folder.order = nextRepositoryOrder(state.projects, state.repositoryFolders, parent)
+  folder.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+export function moveProjectToRepository(
+  projectId: string,
+  parentId: string | null
+): boolean {
+  const project = projectById.value.get(projectId)
+  if (!project) return false
+  const parent =
+    parentId && state.repositoryFolders.some((folder) => folder.id === parentId)
+      ? parentId
+      : null
+  if (project.repositoryFolderId === parent) return true
+  project.repositoryFolderId = parent
+  project.repositoryOrder = nextRepositoryOrder(state.projects, state.repositoryFolders, parent)
   project.updatedAt = new Date().toISOString()
-  state.activeProjectId = id
-  state.showArchivedProjects = false
   scheduleSave()
   return true
 }
@@ -930,6 +1099,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       ...base,
       type: 'task',
       status: 'open',
+      softDone: false,
       priority: isTodoPriority(input.priority) ? input.priority : template.priority,
       tagIds: project.tagSingle ? resolvedTagIds.slice(0, 1) : resolvedTagIds,
       link: sanitizeExternalUrl(input.link),
@@ -1026,6 +1196,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     }
     if (patch.markCalendar !== undefined) {
       node.markCalendar = patch.markCalendar === true
+    }
+    if (patch.softDone !== undefined) {
+      node.softDone = patch.softDone === true
     }
   }
   // An untagged Task picks its title-derived tag up on a title edit; a Task that
@@ -1388,15 +1561,14 @@ export function toggleTask(id: string): boolean {
   }
 
   // A completed recurring instance is retired: it is counted on the template
-  // and removed from the live document instead of becoming a DONE Task. The
-  // completion history is recorded first so health still sees the event.
+  // and removed from the live document instead of becoming a DONE Task. LOOP
+  // completions intentionally do not feed the daily completion history.
   if (!wasDone && node.loopTemplateId) {
     const loop = state.loops.find((candidate) => candidate.id === node.loopTemplateId)
     if (loop) {
       loop.completedCount = Math.min(1_000_000_000, loop.completedCount + 1)
       loop.updatedAt = now
     }
-    recordTodoCompletion(node.projectId, localDateISO(nowDate))
     touchProjectActivity(node.projectId, now)
     state.items = state.items.filter((item) => item.id !== node.id)
     dropTodoDependencyReferences(state.items, new Set([node.id]))
@@ -1410,6 +1582,7 @@ export function toggleTask(id: string): boolean {
   ]
 
   node.status = node.status === 'open' ? 'done' : 'open'
+  node.softDone = false
   node.completedAt = node.status === 'done' ? now : null
   node.completedDate = node.status === 'done' ? localDateISO(nowDate) : null
   node.updatedAt = now
@@ -1475,6 +1648,17 @@ export function toggleTask(id: string): boolean {
   return true
 }
 
+/**
+ * Soft completion marks an open Task as actively in progress. It is not a
+ * completion: the Task stays open, but TODO AI Helper leaves it out of its brief.
+ */
+export function toggleSoftDone(id: string): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node) || node.status !== 'open') return false
+  if (isProjectArchived(node.projectId)) return false
+  return updateNode(id, { softDone: !node.softDone })
+}
+
 function cloneNode(node: TodoNode): TodoNode {
   return JSON.parse(JSON.stringify(node)) as TodoNode
 }
@@ -1491,6 +1675,7 @@ interface TaskFieldSnapshot {
   dueDate: string | null
   isMilestone: boolean
   markCalendar: boolean
+  softDone: boolean
   dateChangeCount: number
   updatedAt: string
 }
@@ -1506,6 +1691,7 @@ function snapshotTaskFields(node: TodoTask): TaskFieldSnapshot {
     dueDate: node.dueDate,
     isMilestone: node.isMilestone,
     markCalendar: node.markCalendar,
+    softDone: node.softDone,
     dateChangeCount: node.dateChangeCount,
     updatedAt: node.updatedAt
   }
@@ -1523,6 +1709,7 @@ function applyTaskFields(id: string, snapshot: TaskFieldSnapshot): boolean {
   node.dueDate = snapshot.dueDate
   node.isMilestone = snapshot.isMilestone
   node.markCalendar = snapshot.markCalendar
+  node.softDone = snapshot.softDone
   node.dateChangeCount = snapshot.dateChangeCount
   node.updatedAt = snapshot.updatedAt
   scheduleSave()
@@ -2160,11 +2347,13 @@ export function useTodoStore(): {
   tagTemplateById: typeof tagTemplateById
   activeProjectTagTemplate: typeof activeProjectTagTemplate
   activeProjects: typeof activeProjects
+  idleProjects: typeof idleProjects
   archivedProjects: typeof archivedProjects
   activeProject: typeof activeProject
   activeProjectArchived: typeof activeProjectArchived
   projectById: typeof projectById
   collections: typeof collections
+  repositoryFolders: TodoRepositoryFolder[]
   collectionById: typeof collectionById
   trashCount: typeof trashCount
   lastUndo: typeof lastUndo
@@ -2177,6 +2366,7 @@ export function useTodoStore(): {
   refreshTodoLoops: typeof refreshTodoLoops
   loopOpenTaskCount: typeof loopOpenTaskCount
   toggleTask: typeof toggleTask
+  toggleSoftDone: typeof toggleSoftDone
   removeNode: typeof removeNode
   removeTasks: typeof removeTasks
   clearCompletedTasks: typeof clearCompletedTasks
@@ -2197,7 +2387,13 @@ export function useTodoStore(): {
   moveProject: typeof moveProject
   archiveProject: typeof archiveProject
   restoreProject: typeof restoreProject
+  setProjectState: typeof setProjectState
   removeProject: typeof removeProject
+  createRepositoryFolder: typeof createRepositoryFolder
+  renameRepositoryFolder: typeof renameRepositoryFolder
+  deleteRepositoryFolder: typeof deleteRepositoryFolder
+  moveRepositoryFolder: typeof moveRepositoryFolder
+  moveProjectToRepository: typeof moveProjectToRepository
   createCollection: typeof createCollection
   renameCollection: typeof renameCollection
   deleteCollection: typeof deleteCollection
@@ -2231,11 +2427,15 @@ export function useTodoStore(): {
     tagTemplateById,
     activeProjectTagTemplate,
     activeProjects,
+    idleProjects,
     archivedProjects,
     activeProject,
     activeProjectArchived,
     projectById,
     collections,
+    get repositoryFolders(): TodoRepositoryFolder[] {
+      return state.repositoryFolders
+    },
     collectionById,
     createCollection,
     renameCollection,
@@ -2252,6 +2452,7 @@ export function useTodoStore(): {
     refreshTodoLoops,
     loopOpenTaskCount,
     toggleTask,
+    toggleSoftDone,
     removeNode,
     removeTasks,
     clearCompletedTasks,
@@ -2272,7 +2473,13 @@ export function useTodoStore(): {
     moveProject,
     archiveProject,
     restoreProject,
+    setProjectState,
     removeProject,
+    createRepositoryFolder,
+    renameRepositoryFolder,
+    deleteRepositoryFolder,
+    moveRepositoryFolder,
+    moveProjectToRepository,
     createTagTemplate,
     saveTagTemplate,
     duplicateTagTemplate,

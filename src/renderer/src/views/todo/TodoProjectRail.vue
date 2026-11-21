@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Archive, Pencil, Plus, RotateCcw } from '@lucide/vue'
+import { FolderTree, Pencil, Plus } from '@lucide/vue'
 import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoProjectModal from './TodoProjectModal.vue'
+import TodoRepositoryView from './TodoRepositoryView.vue'
 import TodoSelect from './TodoSelect.vue'
 
 defineProps<{
@@ -15,11 +16,9 @@ const {
   state,
   collections,
   activeProjects,
-  archivedProjects,
   activeProject,
   projectStats,
   setActiveProject,
-  setArchivedView,
   createProject,
   updateProject,
   moveProject,
@@ -28,6 +27,8 @@ const {
   removeProject,
   moveNodeToProject
 } = store
+
+const repositoryOpen = ref(false)
 
 const modalOpen = ref(false)
 const editingProject = ref<TodoProject | null>(null)
@@ -48,9 +49,7 @@ onBeforeUnmount(() => {
   dropTimer = null
 })
 
-const scopedProjects = computed(() =>
-  state.showArchivedProjects ? archivedProjects.value : activeProjects.value
-)
+const scopedProjects = computed(() => activeProjects.value)
 const visibleProjects = computed(() =>
   collectionFilter.value
     ? scopedProjects.value.filter((project) => project.collectionId === collectionFilter.value)
@@ -136,8 +135,13 @@ function handleDelete(): void {
   modalOpen.value = false
 }
 
-function toggleArchivedView(): void {
-  setArchivedView(!state.showArchivedProjects)
+function openRepository(): void {
+  repositoryOpen.value = true
+}
+
+function openRepositoryProject(id: string): void {
+  if (!setActiveProject(id)) return
+  repositoryOpen.value = false
 }
 
 /* ---- project reordering (drag a project card up/down) ---- */
@@ -249,7 +253,7 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
 <template>
   <aside class="project-rail" :class="`is-${variant}`">
     <header class="project-rail__head">
-      <span>{{ state.showArchivedProjects ? 'ARCHIVED' : 'PROJECTS' }}</span>
+      <span>PROJECTS</span>
       <span>{{ visibleProjects.length }}</span>
     </header>
 
@@ -284,14 +288,12 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
           type="button"
           class="project-card"
           :class="{
-            'is-active': project.id === activeProject?.id,
-            'is-archived': Boolean(project.archivedAt)
+            'is-active': project.id === activeProject?.id
           }"
           @click="selectProject(project)"
         >
           <span class="project-card__title">{{ project.title }}</span>
           <span class="project-card__meta">
-            <span v-if="project.archivedAt" class="project-card__tag is-archived">ARCHIVED</span>
             <span>{{ projectSummary(project).open }} OPEN / {{ projectSummary(project).total }}</span>
           </span>
           <span class="project-card__bar">
@@ -313,16 +315,13 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
         {{
           collectionFilter
             ? 'NO PROJECTS IN THIS COLLECTION'
-            : state.showArchivedProjects
-              ? 'NO ARCHIVED PROJECTS'
-              : 'NO ACTIVE PROJECTS'
+            : 'NO ACTIVE PROJECTS'
         }}
       </p>
     </div>
 
     <footer class="project-rail__foot">
       <button
-        v-if="!state.showArchivedProjects"
         type="button"
         class="project-rail__new"
         :disabled="!state.loaded"
@@ -331,10 +330,9 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
         <Plus :size="12" :stroke-width="1.7" />
         NEW PROJECT
       </button>
-      <button type="button" class="project-rail__toggle" @click="toggleArchivedView">
-        <RotateCcw v-if="state.showArchivedProjects" :size="11" :stroke-width="1.5" />
-        <Archive v-else :size="11" :stroke-width="1.5" />
-        {{ state.showArchivedProjects ? 'ACTIVE PROJECTS' : `ARCHIVED (${archivedProjects.length})` }}
+      <button type="button" class="project-rail__toggle" @click="openRepository">
+        <FolderTree :size="11" :stroke-width="1.5" />
+        PROJECT REPOSITORY
       </button>
     </footer>
 
@@ -348,6 +346,13 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
       @archive="handleArchive"
       @restore="handleRestore"
       @delete="handleDelete"
+    />
+
+    <TodoRepositoryView
+      :open="repositoryOpen"
+      :variant="variant"
+      @close="repositoryOpen = false"
+      @open-project="openRepositoryProject"
     />
   </aside>
 </template>

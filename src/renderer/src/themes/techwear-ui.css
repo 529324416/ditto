@@ -1792,3 +1792,22 @@
 :root[data-theme='techwear'] .notes-canvas-settings__segment {
   border-radius: 2px;
 }
+
+/* Project Repository: glass bars and the same clipped surface language. */
+:root[data-theme='techwear'] .todo-repo__tree-head,
+:root[data-theme='techwear'] .todo-repo__props-head {
+  border-color: var(--tw-hair);
+  background: var(--tw-paper-strong);
+}
+
+:root[data-theme='techwear'] .todo-repo__action,
+:root[data-theme='techwear'] .todo-repo__primary,
+:root[data-theme='techwear'] .todo-repo__secondary,
+:root[data-theme='techwear'] .todo-repo__state-switch button {
+  border-radius: 2px;
+}
+
+:root[data-theme='techwear'] .todo-repo__row.is-selected {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}

@@ -493,6 +493,38 @@ function migrateV26ToV27(data: unknown): unknown {
   return { ...source, projects }
 }
 
+// Schema 28 adds the soft-completion (in-progress) flag. Existing Tasks start
+// open and unflagged; only an explicit user toggle sets it.
+function migrateV27ToV28(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, softDone: false }
+    )
+  }
+}
+
+// Schema 29 adds the Project repository: a folder tree plus active/idle state.
+// Existing Projects are active and sit at the repository root in rail order.
+function migrateV28ToV29(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const projects = Array.isArray(source.projects)
+    ? source.projects.map((raw, index) =>
+        raw && typeof raw === 'object'
+          ? {
+              ...(raw as Record<string, unknown>),
+              activity: 'active',
+              repositoryFolderId: null,
+              repositoryOrder: index
+            }
+          : raw
+      )
+    : []
+  return { ...source, projects, repositoryFolders: [] }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -522,7 +554,9 @@ registerModuleMigration({
     { from: 23, to: 24, migrate: migrateV23ToV24 },
     { from: 24, to: 25, migrate: migrateV24ToV25 },
     { from: 25, to: 26, migrate: migrateV25ToV26 },
-    { from: 26, to: 27, migrate: migrateV26ToV27 }
+    { from: 26, to: 27, migrate: migrateV26ToV27 },
+    { from: 27, to: 28, migrate: migrateV27ToV28 },
+    { from: 28, to: 29, migrate: migrateV28ToV29 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

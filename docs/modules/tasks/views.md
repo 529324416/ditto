@@ -8,6 +8,8 @@ not Workspace data.
 
 - `features/todo/browse-mode.ts` owns the shared mode ref and the localStorage key `ditto:tasks:browse-mode`; the modes are `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
 - the mode switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
+- the [Project Repository](repository.md) is a large Modal opened from the Project rail, not a
+  browse mode. It keeps the Tasks page underneath and closes back to the current mode.
 - each theme view keeps the top bar and branches its body: `edit` renders the existing editor, `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders `TodoCalendarView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop` renders `TodoLoopView`
 - FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
 - switching modes resets the Task page scroll container to the top

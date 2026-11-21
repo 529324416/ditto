@@ -383,6 +383,19 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                   @update:model-value="commitDueDate"
                 />
               </div>
+              <div class="task-settings__field task-settings__field--wide">
+                <span>IN PROGRESS <em>HIDDEN FROM AI HELPER</em></span>
+                <button
+                  type="button"
+                  class="task-settings__soft"
+                  :class="{ 'is-active': task.softDone }"
+                  :aria-pressed="task.softDone"
+                  :disabled="readOnly"
+                  @click="store.toggleSoftDone(task.id)"
+                >
+                  {{ task.softDone ? 'ON' : 'OFF' }}
+                </button>
+              </div>
             </div>
           </section>
 
@@ -532,6 +545,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
   opacity: 0.7;
 }
 
+.task-settings__field--wide {
+  grid-column: 1 / -1;
+}
+
 .task-settings__field :deep(.todo-select) {
   width: 100%;
 }
@@ -607,6 +624,36 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 }
 
 .task-settings__milestone:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.task-settings__soft {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.task-settings__soft:not(:disabled):hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.task-settings__soft.is-active {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+}
+
+.task-settings__soft:disabled {
   cursor: default;
   opacity: 0.55;
 }

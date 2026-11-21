@@ -12,8 +12,8 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 - `.md` / `.markdown` files are Markdown notes; `.canvas` files are JSON Canvas boards ([canvas](canvas.md)).
   Both are plain UTF-8 text and share the same list / read / write / archive path
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data
-- the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map) and is read/written only by `NotesStore`
-- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with `folders`, `files` (path, content, optional mtimeMs) and `icons`
+- the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map and the optional `panel.draftFolder` used by the draft window) and is read/written only by `NotesStore`
+- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with `folders`, `files` (path, content, optional mtimeMs), `icons` and an optional `panel` block carried by newer exports; older archives without `panel` import with a null draft folder
 - the archive is embedded optionally in `WorkspaceBundle.notes` and validated by `isNotesArchive` before any write
 - empty folders are explicit; hidden / symlink / unsupported-extension entries are skipped; icon ids use the icon-pool pattern
 - hidden names (leading `.`), symlinks, files without a Notes extension, reserved Windows names (`CON`, `NUL`, `COM1`, ...), trailing dots / spaces, invalid path characters and names over 120 characters are rejected or skipped
@@ -37,10 +37,10 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 ## Main `NotesStore`
 
 - constructed once with `getWorkspaceRoot: () => workspace.getCurrentRootPath()` so a workspace switch is picked up without re-instantiating the store
-- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`, `move`, `setIcon`, `remove`
+- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`, `move`, `setIcon`, `panelConfig`, `setPanelConfig`, `remove`
 - every successful mutation calls `onNotesChanged`, wired in `index.ts` to `WorkspaceManager.touchCurrent()`
 - notes live outside the module store, so bumping `workspace.json.updatedAt` is what lets folder-cloud status detect a native note edit; a manifest-write failure only logs and never fails the note operation
-- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must not be a symlink), `remapIcons`, `clearIcons`
+- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must not be a symlink), `remapIcons`, `clearIcons`; icon remap and cleanup preserve `panel.draftFolder`
 - corrupt or unsupported metadata falls back to an empty map instead of breaking the tree
 - `list` reads metadata once and attaches `iconId` to each entry; the metadata folder itself is hidden from the tree
 - `move` reuses `canMoveNotesEntry`; it refuses the same folder, a folder into itself and a folder into a descendant. Renaming a folder keeps its subtree
@@ -50,7 +50,7 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 
 ## IPC and renderer state
 
-- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:reveal`, `notes:remove`, `fonts:list`
+- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:panel-config-get`, `notes:panel-config-set`, `notes:reveal`, `notes:remove`, `fonts:list`
 - `features/notes/repository.ts` wraps `window.ditto.notes`; `features/notes/store.ts` owns the reactive state and autosave
 - localStorage keys are UI-only: `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
 - `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, tab size, toolbar and slash-menu switches

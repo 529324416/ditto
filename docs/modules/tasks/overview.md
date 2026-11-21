@@ -46,7 +46,7 @@ Shared shell, controls and dialogs:
 - LOOP editor fields: TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH use `UiInput` / `UiTextarea` / `UiSelect`; STATUS / FREQUENCY / WEEKDAYS stay bespoke
 - GANTT: the left task table, timeline, bars and dependency lines are bespoke; SCOPE uses `TodoSelect` and FROM / TO use `TodoDatePicker`; 1440×920 and 1120×720 baselines
 - STATS: read-only heatmap / board / ranking charts; no shared primitive fits; Retro-Futurism's ink board header uses paper first-column text; 1440×920 and 1120×720 baselines
-- project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`
+- project rail and editor: `TodoProjectRail.vue`, `TodoProjectModal.vue`; collection manager: `TodoCollectionModal.vue`; repository: `TodoRepositoryView.vue` / `features/todo/repository-tree.ts`
 - filter menu: `TodoFilterSelect.vue`; multi-select tag filter: `TodoTagFilter.vue`; browse switch: `TodoModeSwitch.vue`
 - themed controls: `TodoSelect.vue`, `TodoDatePicker.vue`
 - recycle bin: `TodoTrashModal.vue`, `TodoUndoToast.vue`; date focus: `TodoDateFocusBanner.vue`
@@ -62,7 +62,8 @@ Dashboard and shared widgets:
 ## Module contract
 
 - theme pages (`TodoBusinessView.vue`, `TodoSciFiView.vue`) own the top bar and mount one browse surface at a time; shared mode state is the only switch between them
-- the surfaces are EDIT, STATS, GANTT, CALENDAR, KANBAN, LOOP and FLOW (plus the FLOW task inspector)
+- the surfaces are EDIT, STATS, GANTT, CALENDAR, KANBAN, LOOP, FLOW (plus the FLOW task inspector) and REPOSITORY
+- the left Project rail lists active Projects only; idle/archived Projects live in the [Project Repository](repository.md), which owns the folder tree and Project state management
 - EDIT reads and writes through `useTodoView` + the store; STATS, GANTT, CALENDAR and KANBAN are read-only consumers (KANBAN can navigate into EDIT and its `+` tile, like the Calendar `+` tile, creates a Task through the shared modal, but neither mutates existing Task data); LOOP edits templates through store actions and never creates Tasks from the view
 - Dashboard Today Brief is a dashboard summary consumer; it is never a second task editor
 - completed Tasks are read-only at both the view and store layer; `toggleTask` is the only way back to an editable state
@@ -71,11 +72,11 @@ Dashboard and shared widgets:
 
 ## Persisted and ephemeral state
 
-Persisted in the Tasks document (schema 27):
+Persisted in the Tasks document (schema 29):
 
-- Tasks with `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
+- Tasks with `softDone`, `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
 - `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`)
-- Project `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle` and `taskTemplate`; `collections`
+- Project `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle`, `activity`, `repositoryFolderId`, `repositoryOrder` and `taskTemplate`; `collections`; `repositoryFolders`
 - custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
 - `trash` snapshots and recurring `loops` (with `enabled` and `completedCount`)
 

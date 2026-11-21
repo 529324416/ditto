@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import {
   copyFile,
+  link,
   lstat,
   mkdir,
   readFile,
@@ -735,6 +736,18 @@ export class FilesStore {
     this.showItemInFolder(target)
   }
 
+  /**
+   * Materialize a real file with its display name and extension so the OS
+   * clipboard can reference it (file-drop list) instead of Ditto's hashed blob.
+   * The clipboard consumer only reads / copies it, so a hard link avoids
+   * duplicating large media; cross-volume setups fall back to a file copy.
+   */
+  async materializeForClipboard(id: string): Promise<string> {
+    const document = await this.load()
+    const file = this.requireFile(document, id)
+    return this.materialize(file, true)
+  }
+
   async refs(id: string): Promise<FilesReference[]> {
     const document = await this.load()
     const file = this.requireFile(document, id)
@@ -931,13 +944,21 @@ export class FilesStore {
     }
   }
 
-  private async materialize(file: FilesFile): Promise<string> {
+  private async materialize(file: FilesFile, linkBlob = false): Promise<string> {
     await this.requireBlob(file)
     const directory = join(this.tmpRoot(), 'open', randomUUID())
     await mkdir(directory, { recursive: true })
     const safeName =
       normalizeFilesName(file.name) ?? `file-${file.id}${file.ext ? `.${file.ext}` : ''}`
     const target = join(directory, safeName.slice(0, FILES_MAX_NAME_LENGTH))
+    if (linkBlob) {
+      try {
+        await link(this.blobPath(file.hash, file.tier), target)
+        return target
+      } catch {
+        // Different volume or a filesystem without hard links: copy instead.
+      }
+    }
     await copyFile(this.blobPath(file.hash, file.tier), target)
     return target
   }

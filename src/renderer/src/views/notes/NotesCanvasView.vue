@@ -76,6 +76,12 @@ import {
   type CanvasSettings
 } from '@renderer/features/notes/canvas-storage'
 import { state as notesState, updateDraft } from '@renderer/features/notes/store'
+import {
+  hasMediaTransfer,
+  mediaMarkdown,
+  resolveMediaFiles,
+  type MediaFile
+} from '@renderer/features/notes/media-transfer'
 import { renderCanvasMarkdown } from './canvas-markdown'
 import CanvasCardEditor from './CanvasCardEditor.vue'
 import NotesCanvasSettingsModal from './NotesCanvasSettingsModal.vue'
@@ -619,6 +625,7 @@ onMounted(() => {
   }
   window.addEventListener('keydown', onWindowKeyDown)
   window.addEventListener('keyup', onWindowKeyUp)
+  document.addEventListener('paste', onCanvasPaste)
 })
 
 let sizeObserver: ResizeObserver | null = null
@@ -628,6 +635,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onLinkKeydown, true)
   window.removeEventListener('keydown', onWindowKeyDown)
   window.removeEventListener('keyup', onWindowKeyUp)
+  document.removeEventListener('paste', onCanvasPaste)
   sizeObserver?.disconnect()
   sizeObserver = null
   if (persistTimer) clearTimeout(persistTimer)
@@ -1501,6 +1509,87 @@ function addListFromMenu(): void {
   addListCard(toWorld(menu.x, menu.y))
 }
 
+function addMediaCard(point: CanvasPoint, markdown: string): void {
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+  const node = createTextCanvasNode(point, new Set(board.value.nodes.map((item) => item.id)))
+  node.text = markdown
+  if (settings.snapGrid) {
+    node.x = snapCanvasValue(node.x)
+    node.y = snapCanvasValue(node.y)
+    node.width = snapCanvasValue(node.width)
+    node.height = snapCanvasValue(node.height)
+  }
+  board.value.nodes.push(node)
+  commit()
+  void nextTick(() => startEditing(node))
+}
+
+function onCanvasDragOver(event: DragEvent): void {
+  if (!hasMediaTransfer(event.dataTransfer)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+async function onCanvasDrop(event: DragEvent): Promise<void> {
+  if (!hasMediaTransfer(event.dataTransfer)) return
+  event.preventDefault()
+  event.stopPropagation()
+  let files: MediaFile[] = []
+  try {
+    files = await resolveMediaFiles(event.dataTransfer)
+  } catch (error) {
+    console.warn('[ditto] canvas media drop failed', error)
+    return
+  }
+  if (files.length === 0) return
+  const markdown = mediaMarkdown(files)
+  const card = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+    '[data-canvas-node-id]'
+  )
+  const node = card
+    ? board.value.nodes.find((item) => item.id === card.dataset.canvasNodeId)
+    : null
+  if (node && node.type === 'text' && editingId.value !== node.id) {
+    if (editingId.value) commitEditing()
+    node.text = [(node.text ?? '').trimEnd(), markdown].filter(Boolean).join('\n\n')
+    commit()
+    return
+  }
+  addMediaCard(toWorld(event.clientX, event.clientY), markdown)
+}
+
+async function onCanvasPaste(event: ClipboardEvent): Promise<void> {
+  if (editingId.value || listEditId.value) return
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.closest?.('.notes-canvas__card-editor, .notes-canvas__node-input') ||
+      target.isContentEditable ||
+      target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA')
+  ) {
+    return
+  }
+  if (!hasMediaTransfer(event.clipboardData)) return
+  event.preventDefault()
+  let files: MediaFile[] = []
+  try {
+    files = await resolveMediaFiles(event.clipboardData)
+  } catch (error) {
+    console.warn('[ditto] canvas media paste failed', error)
+    return
+  }
+  if (files.length === 0) return
+  addMediaCard(
+    {
+      x: (containerSize.width / 2 - viewport.x) / viewport.scale,
+      y: (containerSize.height / 2 - viewport.y) / viewport.scale
+    },
+    mediaMarkdown(files)
+  )
+}
+
 /** `EDIT` in the node menu: text cards edit Markdown, list cards edit rows. */
 function editFromMenu(): void {
   const node = menu.nodeId ? nodeIndex.value.get(menu.nodeId) : null
@@ -1786,6 +1875,8 @@ function nodeBody(node: CanvasNode): string {
       @pointerdown="onBackgroundPointerDown"
       @contextmenu="onBackgroundContextMenu"
       @dblclick="addCard(toWorld($event.clientX, $event.clientY))"
+      @dragover="onCanvasDragOver"
+      @drop="onCanvasDrop"
       @wheel="onWheel"
     >
       <div class="notes-canvas__grid" aria-hidden="true" />

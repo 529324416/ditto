@@ -7,14 +7,14 @@ Settings is a persistent-left-navigation configuration center rather than one de
 - section / tool registry: `src/renderer/src/views/settings/sections.ts`
 - shared shell: `src/renderer/src/views/SettingsView.vue`; Sci-Fi shell: `src/renderer/src/views/scifi/SciFiSettings.vue`
 - navigation and outlet: `src/renderer/src/views/settings/SettingsNav.vue`, `src/renderer/src/views/settings/SettingsSectionOutlet.vue`
-- sections: `src/renderer/src/views/settings/AppearanceSettings.vue`, `ConfigureSettings.vue`, `DataSettings.vue`, `SystemSettings.vue`
+- sections: `src/renderer/src/views/settings/AppearanceSettings.vue`, `CommandsSettings.vue`, `ConfigureSettings.vue`, `DataSettings.vue`, `SystemSettings.vue`
 - shared type scale and panel styles: `src/renderer/src/styles/settings.css`
 
 ## Routes and registry
 
-- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
+- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `commands`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
 - There is no separate overview page: the left navigation is the configuration list.
-- `views/settings/sections.ts` owns the four sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
+- `views/settings/sections.ts` owns the five sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage and the SYSTEM group holds Commands and System & About. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
 
 ## Shells
 
@@ -38,6 +38,21 @@ The theme still provides fonts, materials and accent colour; configuration text 
 
 - theme cards, Dark/Light and the Techwear backdrop.
 - the semantic token specimen, font sample and theme QA information live under System → Developer.
+
+## Commands
+
+- lists every builtin command grouped by source (Shell / Navigation /
+  Appearance / Notes / Files); a command cannot be deleted, only its binding can
+  be set, cleared or reset.
+- click a binding to record a new one; `Esc` cancels, `Backspace` clears, and a
+  conflicting accelerator shows the owning command instead of saving.
+- commands that declare both scopes expose an `APP` / `SYSTEM` toggle; system
+  commands are registered with Electron `globalShortcut` and keep working while
+  Ditto is hidden in the tray.
+- global registration failures (key already owned by the OS / another app) are
+  listed inline; QA runs deliberately skip global registration.
+- the full model and the planned Scripts provider are in
+  [commands](../tools/commands.md).
 
 ## Configure
 
@@ -63,13 +78,13 @@ The theme still provides fonts, materials and accent colour; configuration text 
 
 ## System & About
 
-- runtime, shortcuts, three-layer architecture, About and Developer theme tokens.
+- runtime, a read-only shortcut summary derived from the command registry, three-layer architecture, About and Developer theme tokens. Editable bindings live under Commands.
 
 ## Removed panel and Command Palette
 
 - the old narrow `WorkspaceDataPanel` is removed; data configuration is consolidated in `DataSettings.vue`.
 - the workspace switcher keeps quick switching and export/import shortcuts, but the Settings center is the complete configuration entry.
-- Command Palette entries are intentionally unchanged; the Settings entry still opens `/settings` (Appearance), and tool shortcuts remain a second entry point.
+- the Command Palette is now a view over the command registry, so navigation, tools, themes, appearance and module commands share one list; binding hints come from the same overrides edited under Commands.
 
 ## Related documents
 
