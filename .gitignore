@@ -12,8 +12,12 @@ release/
 .qa/
 .test-build/
 .test-tmp/
-devlog/screenshots/
 *.log
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Local-only: dev logs and dev/test scripts, never pushed
+scripts/
+tests/
+devlog/
