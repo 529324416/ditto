@@ -33,11 +33,11 @@ IPC / preload:
 
 Renderer model / repository / store:
 
-- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `search.ts`
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 
 QA:
@@ -48,6 +48,11 @@ QA:
 ## Surface
 
 `NotesView` is a full module page: top bar, resizable/collapsible file tree, document header (breadcrumb, save state, Wide mode toggle, per-note outline toggle, WYSIWYG/SOURCE switch), editor body, word/character/line footer. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px; the editor body is independently controlled by the user's Markdown font size (15px default) so UI readability and document density can be tuned separately. The font controls themselves are documented in [editor](editor.md).
+
+The top-bar actions hold a **search** button immediately before refresh; together
+with the internal `Ctrl`/`Cmd`+`Shift`+`F` shortcut it opens the
+[global search](search.md) modal. The shortcut is Notes-local, not a command
+binding, and the modal scans the whole tree without requiring an open note.
 
 A `.canvas` file reuses the same page and header but swaps the editor body for the
 [canvas view](canvas.md): the WYSIWYG/SOURCE switch, Wide mode and the outline are
@@ -61,7 +66,8 @@ the Notes compact shell: `var(--overlay)` scrim, 520 / 560 / 540 widths, notes
 head / body / footer padding, and the 32px borderless close button. The prompt
 name input uses `UiInput` (`size="lg"`, `tone="sunken"`, no focus ring); common
 Notes buttons compose `NotesButton` (`UiButton` + Notes padding / `--accent-fill`
-primary).
+primary). The [global search](search.md) modal uses the same wrapper with the
+`notes-modal--search` wide variant (780px, scrollable result list).
 
 Wide mode:
 
@@ -71,6 +77,7 @@ Wide mode:
 File tree:
 
 - tree actions: create note / folder / canvas, rename, reveal in the OS file manager (`SHOW IN FOLDER`), delete, drag into a folder or the root drop bar, context menu, and `SET ICON`
+- multi-select: `Ctrl`/`Cmd`+click toggles one row, `Shift`+click selects every visible row from the anchor to the target (folders included, collapsed children excluded), plain file click opens and resets the selection, plain folder click only expands / collapses so a selection can span folders; right-clicking an unselected row selects it, and clicking blank tree space clears the selection. The open note (`is-active`) and the multi-selection (`is-selected`) are separate states
 - the selected row is an accent surface, not a black inversion
 - `NotesTreeIcon` renders `AppIcon` for an `iconId` and falls back to Lucide file/folder icons, with a canvas glyph for `.canvas` rows; icon ids come from the [icon pool](../../tools/icon-pool.md)
 - `NotesIconModal` hosts the shared `IconPicker` and writes the chosen `iconId` through `NotesStore.setIcon`; `body.notes-icon-picker-open` raises the shared picker panel above the Notes modal

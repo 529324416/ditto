@@ -18,8 +18,8 @@ material, never its behaviour.
 
 - `notify(string | NotifyOptions)` is importable from any renderer module.
 - one active message at a time; further messages queue (bounded to six)
-- each active message is dismissed after `NOTICE_DURATION_MS = 2000`; the close
-  button dismisses early
+- each active message is dismissed after `NOTICE_DURATION_MS = 5000` (hardcoded,
+  deliberately not configurable); the close button dismisses early
 - `startNoticeBridge()` subscribes to `window.ditto.notices` at bootstrap, so
   main-process Worker warnings use exactly the same UI/queue without the Worker
   knowing the renderer
@@ -29,8 +29,8 @@ material, never its behaviour.
 - `src/renderer/src/components/NoticeMessageBox.vue` is mounted once in `App.vue`
   and teleported to `body`.
 - It sits fixed top-right below the header, at `z-index: 300`, with
-  `role="status"` (`alert` for errors), `aria-live="polite"`, and a 2-second
-  progress line.
+  `role="status"` (`alert` for errors), `aria-live="polite"`, and a 5-second
+  progress line matching `NOTICE_DURATION_MS`.
 - The Notice is never persisted or exported.
 
 ## Theme material contract

@@ -133,7 +133,24 @@ function scrollToLine(line: number): void {
   view.focus()
 }
 
-defineExpose({ scrollToLine })
+/**
+ * Focus from a click on the SOURCE pane's blank area. `end` puts the caret after
+ * the last character (the common case: clicking below the document) and scrolls
+ * it into view; `keep` preserves the current selection.
+ */
+function focusEditor(position: 'end' | 'keep' = 'end'): void {
+  if (!view) return
+  if (position === 'end') {
+    const end = view.state.doc.length
+    view.dispatch({
+      selection: { anchor: end },
+      effects: EditorView.scrollIntoView(end, { y: 'end' })
+    })
+  }
+  view.focus()
+}
+
+defineExpose({ scrollToLine, focusEditor })
 
 watch(
   () => props.modelValue,

@@ -2,7 +2,7 @@
 import { computed, type Component } from 'vue'
 import { AlertTriangle, Check, CircleAlert, Info, X } from '@lucide/vue'
 import type { NoticeLevel } from '@shared/notices'
-import { dismissNotice, useNotices } from '@renderer/stores/notices'
+import { dismissNotice, NOTICE_DURATION_MS, useNotices } from '@renderer/stores/notices'
 
 const notices = useNotices()
 const active = computed(() => notices.active)
@@ -35,6 +35,7 @@ const role = computed(() => (active.value?.level === 'error' ? 'alert' : 'status
           class="notice-box"
           :class="`is-${active.level}`"
           :role="role"
+          :style="{ '--notice-duration': `${NOTICE_DURATION_MS}ms` }"
         >
           <span class="notice-box__icon" aria-hidden="true">
             <component :is="icon" :size="15" :stroke-width="1.8" />
@@ -202,7 +203,7 @@ const role = computed(() => (active.value?.level === 'error' ? 'alert' : 'status
   height: 2px;
   background: var(--notice-tone);
   transform-origin: left;
-  animation: notice-countdown 2000ms linear forwards;
+  animation: notice-countdown var(--notice-duration, 5000ms) linear forwards;
 }
 
 .notice-enter-active,

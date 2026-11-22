@@ -3443,6 +3443,11 @@
   box-shadow: inset 3px 0 0 var(--hg-accent);
 }
 
+:root[data-theme='hangar'] .notes-tree-row.is-selected:not(.is-active) {
+  background: color-mix(in srgb, var(--hg-accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--hg-accent);
+}
+
 :root[data-theme='hangar'] .notes-tree-row.is-folder .notes-entry-icon,
 :root[data-theme='hangar'] .notes-tree-row.is-folder .notes-tree-row__name {
   color: var(--hg-ink);

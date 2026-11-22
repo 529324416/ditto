@@ -9,6 +9,7 @@ but rendered as a pannable canvas instead of a text editor.
 - contract / extension gate: `src/shared/notes.ts` (`NOTES_CANVAS_EXTENSION`,
   `notesFileKind`, `isNotesCanvasPath`)
 - document model, sanitizer, geometry and collapse: `src/renderer/src/features/notes/canvas.ts`
+- in-session card clipboard (shared across canvas files): `src/renderer/src/features/notes/canvas-clipboard.ts`
 - machine-local view state and canvas settings: `src/renderer/src/features/notes/canvas-storage.ts`
 - page: `src/renderer/src/views/notes/NotesCanvasView.vue`
 - card WYSIWYG editor: `src/renderer/src/views/notes/CanvasCardEditor.vue`
@@ -134,6 +135,22 @@ Markdown-only assumptions that remain are documented under
   Shift / Ctrl / Cmd to add to the current selection), a plain click on empty
   canvas clears it, `Esc` clears it, and `Delete` / `Backspace` removes the
   selected cards and their links.
+- **Copy / paste**: `Ctrl`/`Cmd`+`C` snapshots the selected cards plus every link
+  whose two endpoints are both selected and writes a random
+  `application/x-ditto-canvas` token (plus an HTML marker) to the OS clipboard;
+  `Ctrl`/`Cmd`+`V` inserts the cards only when the token matches the in-memory
+  snapshot. Paste regenerates node ids, list row ids and remaps `fromRow`
+  anchors, then selects the pasted cards. A same-canvas paste cascades by 24 px
+  per paste; a paste into another canvas is centred in the current viewport.
+  Pasting is one document mutation / undo step and respects the 500-node /
+  1000-edge caps. The node right-click menu has `COPY`, and the canvas menu has
+  `PASTE CARDS` once something is copied; a real text selection inside a card
+  preview keeps the native copy behaviour. Card data stays in memory — only the
+  token and the HTML marker touch the OS clipboard.
+- **Duplicate**: `Ctrl`/`Cmd`+`D` copies the current selection through the same
+  snapshot path and pastes it immediately one grid step (24 px) away, selecting
+  the new cards. Repeating it duplicates the new selection, so each copy steps
+  further out instead of stacking.
 - Card content is rendered as **rich Markdown**: one headless Tiptap editor
   (`views/notes/canvas-markdown.ts`) serializes the card's Markdown with the same
   schema as the Markdown editor, then KaTeX fills in the formula placeholders.
@@ -326,7 +343,7 @@ reverting restores the whole board rather than replaying inverse commands.
 - Recorded: creating cards (text / list), moving and resizing cards, deleting
   cards or a multi-selection, editing card content (WYSIWYG or `SOURCE` commit),
   list row edits and height changes, creating / deleting links, releasing a
-  stash (it changes positions), and `ADD CARD` / `ADD LIST CARD`.
+  stash (it changes positions), pasting cards, and `ADD CARD` / `ADD LIST CARD`.
 - Not recorded: pan / zoom, selection, collapse state, stash folding, minimap,
   snap or the WYSIWYG / SOURCE switch — those are view state and never call
   `commit()`.

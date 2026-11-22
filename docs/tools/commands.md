@@ -72,7 +72,8 @@ Registry files:
 - `reveal: 'focus' | 'silent'` decides whether a global trigger restores the
   window before the renderer runs the command. Main-runtime commands (panel
   toggles today, script commands later) default to `silent`; `app.window.show`
-  uses `focus`.
+  uses `focus` and toggles: a focused visible window is hidden, a hidden or
+  background window is shown / focused.
 - `runtime: 'main'` executes a handler registered through
   `CommandService.registerMainHandler` (external panel windows today, future
   script commands). These commands can open a window without revealing the main

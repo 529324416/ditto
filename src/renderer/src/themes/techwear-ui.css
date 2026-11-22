@@ -1384,6 +1384,11 @@
   color: var(--text);
 }
 
+:root[data-theme='techwear'] .notes-tree-row.is-selected:not(.is-active) {
+  background: rgb(255 255 255 / 6%);
+  box-shadow: inset 2px 0 0 var(--text-soft);
+}
+
 :root[data-theme='techwear'] .notes-tree-row.is-folder .notes-tree-row__name,
 :root[data-theme='techwear'] .notes-tree-row.is-active .notes-tree-row__name {
   color: var(--text);

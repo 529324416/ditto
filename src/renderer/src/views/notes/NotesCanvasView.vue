@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
+  ClipboardPaste,
+  Copy,
   Grid3x3,
   List,
   Maximize2,
@@ -18,8 +20,11 @@ import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
 import { UndoStack } from '@renderer/tools/undo'
 import {
+  CANVAS_GRID_SIZE,
   CANVAS_LIST_HEADER_HEIGHT,
   CANVAS_LIST_ROW_HEIGHT,
+  CANVAS_MAX_EDGES,
+  CANVAS_MAX_NODES,
   CANVAS_NODE_MAX_SIZE,
   CANVAS_NODE_MIN_SIZE,
   CANVAS_SIDES,
@@ -75,6 +80,10 @@ import {
   writeCanvasView,
   type CanvasSettings
 } from '@renderer/features/notes/canvas-storage'
+import {
+  readCanvasClipboard,
+  writeCanvasClipboard
+} from '@renderer/features/notes/canvas-clipboard'
 import { state as notesState, updateDraft } from '@renderer/features/notes/store'
 import {
   hasMediaTransfer,
@@ -103,6 +112,19 @@ const editingText = ref('')
 /** Row-editing state for a `list` card. */
 const listEditId = ref<string | null>(null)
 const listDraft = ref<CanvasListRow[]>([])
+
+/**
+ * Card copy / paste lives in the module-scoped clipboard (see
+ * `features/notes/canvas-clipboard.ts`), so switching canvas files does not lose
+ * the copied payload. Only the token travels through the OS clipboard.
+ */
+const hasNodeClipboard = ref(Boolean(readCanvasClipboard()))
+/** How many times the current clipboard was pasted, for the cascade offset. */
+let pasteGeneration = 0
+/** First-paste offset for the current clipboard: zero here, centred if it came from another canvas. */
+let pasteToken = ''
+let pasteBaseX = 0
+let pasteBaseY = 0
 const panning = ref(false)
 const spaceHeld = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
@@ -574,6 +596,17 @@ function canScrollWithin(element: HTMLElement, deltaX: number, deltaY: number): 
   return false
 }
 
+/**
+ * Wheel deltas arrive in pixels, lines or pages depending on the platform /
+ * device. Normalise them to pixels so the ~100px step means the same thing for
+ * a mouse wheel and a trackpad.
+ */
+function normalizeWheelDelta(event: WheelEvent): { x: number; y: number } {
+  const unit =
+    event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? Math.max(1, containerSize.height) : 1
+  return { x: event.deltaX * unit, y: event.deltaY * unit }
+}
+
 function onWheel(event: WheelEvent): void {
   const target = event.target as HTMLElement | null
   // A card that is being edited owns the wheel: its textarea / row list scrolls
@@ -592,23 +625,33 @@ function onWheel(event: WheelEvent): void {
     return
   }
   event.preventDefault()
+  const delta = normalizeWheelDelta(event)
   // Shift + wheel pans (an escape hatch for trackpads).
   if (event.shiftKey) {
-    viewport.x -= event.deltaY
-    viewport.y -= event.deltaX
+    viewport.x -= delta.y
+    viewport.y -= delta.x
     persistViewSoon()
     return
   }
-  const dominant =
-    Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX
+  const dominant = Math.abs(delta.y) >= Math.abs(delta.x) ? delta.y : delta.x
   if (dominant === 0) return
+  // One event contributes at most one rung. A page-mode / very fast delta must
+  // not leave a surplus that keeps zooming after the user reverses direction.
+  const stepDelta = Math.max(
+    -WHEEL_STEP_THRESHOLD,
+    Math.min(WHEEL_STEP_THRESHOLD, dominant)
+  )
   const now = Date.now()
   if (now - wheelLastAt > 300) wheelAccumulator = 0
   wheelLastAt = now
-  wheelAccumulator += dominant
+  wheelAccumulator += stepDelta
   if (Math.abs(wheelAccumulator) < WHEEL_STEP_THRESHOLD) return
   const direction: 1 | -1 = wheelAccumulator < 0 ? 1 : -1
-  wheelAccumulator -= direction * WHEEL_STEP_THRESHOLD
+  // Consume one threshold towards zero. The previous `-= direction * threshold`
+  // grew the accumulator on both sides instead, which latched the wheel to a
+  // single zoom direction until the 300 ms pause (the "zoom in, but it zooms
+  // out" bug).
+  wheelAccumulator += direction * WHEEL_STEP_THRESHOLD
   zoomStepAt(event.clientX, event.clientY, direction)
 }
 
@@ -626,6 +669,7 @@ onMounted(() => {
   window.addEventListener('keydown', onWindowKeyDown)
   window.addEventListener('keyup', onWindowKeyUp)
   document.addEventListener('paste', onCanvasPaste)
+  document.addEventListener('copy', onCanvasCopy)
 })
 
 let sizeObserver: ResizeObserver | null = null
@@ -636,6 +680,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onWindowKeyDown)
   window.removeEventListener('keyup', onWindowKeyUp)
   document.removeEventListener('paste', onCanvasPaste)
+  document.removeEventListener('copy', onCanvasCopy)
   sizeObserver?.disconnect()
   sizeObserver = null
   if (persistTimer) clearTimeout(persistTimer)
@@ -1088,6 +1133,197 @@ function deleteSelected(): void {
   commit()
 }
 
+/* ----- copy / paste ------------------------------------------------------ */
+
+function cloneCanvasRecord<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
+/** Copies the current selection plus the links that stay inside it. */
+function copySelectedNodes(
+  source: 'keyboard' | 'menu' | 'duplicate' = 'keyboard'
+): boolean {
+  if (selectedIds.value.length === 0) return false
+  const ids = new Set(selectedIds.value)
+  const nodes = board.value.nodes.filter((node) => ids.has(node.id))
+  if (nodes.length === 0) return false
+  writeCanvasClipboard({
+    token: createCanvasId(),
+    path: activePath.value,
+    nodes: nodes.map((node) => cloneCanvasRecord(node)),
+    edges: board.value.edges
+      .filter((edge) => ids.has(edge.fromNode) && ids.has(edge.toNode))
+      .map((edge) => cloneCanvasRecord(edge)),
+    tokenless: source !== 'keyboard'
+  })
+  hasNodeClipboard.value = true
+  pasteGeneration = 0
+  return true
+}
+
+/**
+ * The `copy` event is the only place that can write to the OS clipboard. Cards
+ * are copied to `application/x-ditto-canvas` plus an HTML marker so the next
+ * paste can recognise the copy and use the in-memory payload. A real text
+ * selection inside a card preview keeps the native copy behaviour.
+ */
+function onCanvasCopy(event: ClipboardEvent): void {
+  if (editingId.value || listEditId.value) return
+  if (isTypingTarget(event.target)) return
+  if (selectedIds.value.length === 0) return
+  const target = event.target as Node | null
+  if (
+    target &&
+    target !== document &&
+    target !== document.body &&
+    !containerRef.value?.contains(target)
+  ) {
+    return
+  }
+  const selection = window.getSelection()
+  if (selection && !selection.isCollapsed && selection.toString().trim()) {
+    const anchor = selection.anchorNode
+    if (anchor && containerRef.value?.contains(anchor)) return
+  }
+  if (!copySelectedNodes('keyboard')) return
+  const clipboard = readCanvasClipboard()
+  const token = clipboard?.token
+  if (!token) return
+  event.preventDefault()
+  event.clipboardData?.setData('application/x-ditto-canvas', token)
+  event.clipboardData?.setData('text/html', `<!--ditto-canvas:${token}-->`)
+  // Keep a non-empty plain-text entry so the clipboard is a valid write on
+  // every platform; the card payload itself stays in memory.
+  const count = clipboard?.nodes.length ?? 0
+  event.clipboardData?.setData(
+    'text/plain',
+    count > 1 ? `Ditto canvas cards (${count})` : 'Ditto canvas card'
+  )
+}
+
+/** Token written by `onCanvasCopy`; empty for any non-card clipboard content. */
+function clipboardCanvasToken(data: DataTransfer | null): string {
+  if (!data) return ''
+  const direct = data.getData('application/x-ditto-canvas')
+  if (direct) return direct
+  const html = data.getData('text/html')
+  return /ditto-canvas:([0-9a-z]+)/i.exec(html)?.[1] ?? ''
+}
+
+/** Menu entry: copy the node / multi-selection without an OS clipboard event. */
+function copyFromMenu(): void {
+  closeMenu()
+  if (copySelectedNodes('menu')) {
+    // Menu copy cannot populate `clipboardData`; menu / keyboard paste use the
+    // in-memory snapshot, while the next native Ctrl+C overwrites it with a
+    // token as usual.
+    hasNodeClipboard.value = true
+  }
+}
+
+/** Menu entry: paste the in-session card snapshot. */
+function pasteFromMenu(): void {
+  closeMenu()
+  pasteNodes()
+}
+
+/** `Ctrl`/`Cmd`+`D`: duplicate the selection one grid step from the original. */
+function duplicateSelectedNodes(): void {
+  if (selectedIds.value.length === 0) return
+  if (!copySelectedNodes('duplicate')) return
+  pasteNodes()
+}
+
+/**
+ * Pastes the clipboard snapshot with fresh node / edge / row ids. A same-canvas
+ * paste cascades by one grid cell per paste; a paste into another canvas is
+ * centred in the viewport instead, because the original coordinates may be far
+ * outside it. Pasting is one document mutation and therefore one undo step.
+ */
+function pasteNodes(): boolean {
+  const clipboard = readCanvasClipboard()
+  if (!clipboard || clipboard.nodes.length === 0) return false
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+  const capacity = CANVAS_MAX_NODES - board.value.nodes.length
+  if (capacity <= 0) return false
+  const sourceNodes = clipboard.nodes.slice(0, capacity)
+  if (pasteToken !== clipboard.token) {
+    pasteToken = clipboard.token
+    pasteGeneration = 0
+    pasteBaseX = 0
+    pasteBaseY = 0
+    if (clipboard.path !== activePath.value) {
+      const bounds = canvasContentBounds(clipboard.nodes.map((node) => canvasNodeRect(node)))
+      if (bounds) {
+        const centerX = (containerSize.width / 2 - viewport.x) / viewport.scale
+        const centerY = (containerSize.height / 2 - viewport.y) / viewport.scale
+        pasteBaseX = centerX - (bounds.x + bounds.width / 2)
+        pasteBaseY = centerY - (bounds.y + bounds.height / 2)
+      }
+    }
+  }
+  const offsetX = pasteBaseX + CANVAS_GRID_SIZE * (pasteGeneration + 1)
+  const offsetY = pasteBaseY + CANVAS_GRID_SIZE * (pasteGeneration + 1)
+
+  const usedNodeIds = new Set(board.value.nodes.map((node) => node.id))
+  const nodeIdMap = new Map<string, string>()
+  const rowIdMap = new Map<string, string>()
+  const nodes = sourceNodes.map((source) => {
+    const node = cloneCanvasRecord(source)
+    let id = createCanvasId()
+    while (usedNodeIds.has(id)) id = createCanvasId()
+    usedNodeIds.add(id)
+    nodeIdMap.set(source.id, id)
+    node.id = id
+    node.x = Math.round(source.x + offsetX)
+    node.y = Math.round(source.y + offsetY)
+    if (settings.snapGrid) {
+      node.x = snapCanvasValue(node.x)
+      node.y = snapCanvasValue(node.y)
+    }
+    if (Array.isArray(node.rows)) {
+      node.rows = node.rows.map((row) => {
+        const nextRow = { ...row, id: createCanvasId() }
+        rowIdMap.set(row.id, nextRow.id)
+        return nextRow
+      })
+    }
+    return node
+  })
+
+  const usedEdgeIds = new Set(board.value.edges.map((edge) => edge.id))
+  const edgeCapacity = Math.max(0, CANVAS_MAX_EDGES - board.value.edges.length)
+  const edges: CanvasEdge[] = []
+  for (const source of clipboard.edges) {
+    if (edges.length >= edgeCapacity) break
+    const fromNode = nodeIdMap.get(source.fromNode)
+    const toNode = nodeIdMap.get(source.toNode)
+    if (!fromNode || !toNode) continue
+    const edge = cloneCanvasRecord(source)
+    let id = createCanvasId()
+    while (usedEdgeIds.has(id)) id = createCanvasId()
+    usedEdgeIds.add(id)
+    edge.id = id
+    edge.fromNode = fromNode
+    edge.toNode = toNode
+    if (edge.fromRow) {
+      const rowId = rowIdMap.get(edge.fromRow)
+      if (rowId) edge.fromRow = rowId
+      else delete edge.fromRow
+    }
+    edges.push(edge)
+  }
+
+  board.value.nodes.push(...nodes)
+  board.value.edges.push(...edges)
+  selectedIds.value = nodes.map((node) => node.id)
+  pasteGeneration += 1
+  closeMenu()
+  commit()
+  return true
+}
+
 function onWindowKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     if (listEditId.value) {
@@ -1126,6 +1362,13 @@ function onWindowKeyDown(event: KeyboardEvent): void {
       redo()
       return
     }
+    if (key === 'd' && selectedIds.value.length > 0) {
+      event.preventDefault()
+      duplicateSelectedNodes()
+      return
+    }
+    // Card copy lives in the `copy` event handler: it needs clipboardData to
+    // tag the OS clipboard, so it cannot run from keydown.
   }
   if (isTypingTarget(event.target) || editingId.value) return
   if (event.code === 'Space' && !spaceHeld.value) {
@@ -1569,6 +1812,27 @@ async function onCanvasPaste(event: ClipboardEvent): Promise<void> {
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA')
   ) {
+    return
+  }
+  if (
+    target &&
+    target !== document.body &&
+    !containerRef.value?.contains(target)
+  ) {
+    return
+  }
+  const token = clipboardCanvasToken(event.clipboardData)
+  const clipboard = readCanvasClipboard()
+  if (token) {
+    // The OS clipboard identifies a card copy. Paste only when the in-memory
+    // payload belongs to the same token; another window / session has none.
+    if (clipboard?.token === token && pasteNodes()) event.preventDefault()
+    return
+  }
+  if (clipboard?.tokenless && !hasMediaTransfer(event.clipboardData)) {
+    // A menu copy cannot populate `clipboardData`; its explicit paste still
+    // uses the in-memory snapshot unless the OS clipboard holds real media.
+    if (pasteNodes()) event.preventDefault()
     return
   }
   if (!hasMediaTransfer(event.clipboardData)) return
@@ -2266,6 +2530,15 @@ function nodeBody(node: CanvasNode): string {
             <List :size="14" :stroke-width="1.7" />
             ADD LIST CARD
           </button>
+          <button
+            v-if="hasNodeClipboard"
+            type="button"
+            class="notes-menu__item"
+            @click="pasteFromMenu"
+          >
+            <ClipboardPaste :size="14" :stroke-width="1.7" />
+            PASTE CARDS
+          </button>
         </template>
         <template v-else-if="menu.kind === 'node'">
           <button
@@ -2276,6 +2549,10 @@ function nodeBody(node: CanvasNode): string {
           >
             <Maximize2 :size="14" :stroke-width="1.7" />
             {{ menuEditLabel }}
+          </button>
+          <button type="button" class="notes-menu__item" @click="copyFromMenu">
+            <Copy :size="14" :stroke-width="1.7" />
+            COPY
           </button>
           <button
             v-if="menuListLinks.length > 0"

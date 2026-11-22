@@ -134,6 +134,24 @@ function showMainWindow(): void {
   mainWindow.focus()
 }
 
+/**
+ * System-level "show Ditto" shortcut: pressing it while the window is already
+ * visible and focused hides it again, so the same key toggles the main window
+ * from anywhere. A visible-but-background window is brought forward instead.
+ */
+function toggleMainWindow(): boolean {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return true
+  }
+  if (mainWindow.isVisible() && !mainWindow.isMinimized() && mainWindow.isFocused()) {
+    mainWindow.hide()
+    return false
+  }
+  showMainWindow()
+  return true
+}
+
 function quitApp(): void {
   isQuitting = true
   app.quit()
@@ -1519,7 +1537,7 @@ if (!singleInstance) {
       disabled:
         Boolean(process.env.DITTO_QA_DISPLAY_INDEX) ||
         process.env.DITTO_DISABLE_GLOBAL_SHORTCUTS === '1',
-      showWindow: showMainWindow,
+      toggleWindow: toggleMainWindow,
       invokeRenderer: (commandId) => {
         mainWindow?.webContents.send(IPC_CHANNELS.commandsInvoke, commandId)
       }

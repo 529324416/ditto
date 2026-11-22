@@ -165,7 +165,7 @@ const appCommands: CommandDefinition[] = [
     runtime: 'renderer',
     title: 'Show Ditto',
     titleZh: '显示 Ditto',
-    description: '从托盘恢复并聚焦主窗口。',
+    description: '从托盘恢复并聚焦主窗口；系统级触发时，窗口已聚焦会再次隐藏到托盘。',
     source: 'shell',
     group: 'GO',
     meta: 'WINDOW / GLOBAL',

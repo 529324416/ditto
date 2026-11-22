@@ -283,6 +283,21 @@ function openTaskSettings(): void {
   settingsOpen.value = true
 }
 
+/**
+ * Double-clicking a Task row opens the full TASK SETTINGS detail modal, the
+ * same destination as the DETAILS button. Groups, archived Projects and
+ * completed Tasks keep their existing single-click / read-only behaviour, and
+ * the row's own buttons keep their own double-click semantics.
+ */
+function openTaskDetailsFromRow(event: MouseEvent, row: TodoRow): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, select')) return
+  if (isTodoGroup(row.node) || activeProjectArchived.value) return
+  if (row.node.type !== 'task' || row.node.status !== 'open') return
+  settingsTaskId.value = row.node.id
+  settingsOpen.value = true
+}
+
 function closeTaskSettings(): void {
   settingsOpen.value = false
   reloadDraft()
@@ -517,6 +532,7 @@ function openCompletedDay(date: string): void {
               :style="{ '--depth': row.depth }"
               :draggable="!activeProjectArchived"
               @click="selectRow(row, $event)"
+              @dblclick="openTaskDetailsFromRow($event, row)"
               @dragstart="startDrag($event, row.node.id)"
               @dragend="endDrag"
               @dragover="dragOverRow($event, row)"
@@ -1557,7 +1573,7 @@ function openCompletedDay(date: string): void {
 
 .tsf-row {
   display: grid;
-  grid-template-columns: 24px 20px minmax(0, 1fr) 44px 24px;
+  grid-template-columns: 24px 20px minmax(0, 1fr) 44px 24px 24px;
   gap: 8px;
   align-items: center;
   min-height: 47px;
@@ -1711,6 +1727,12 @@ function openCompletedDay(date: string): void {
   height: 22px;
   color: var(--text-faint);
   place-items: center;
+}
+
+/* In-progress and delete are two separate icons after the state column; pin the
+   last one so it never wraps into an implicit second row. */
+.tsf-row > .tsf-delete:last-child {
+  grid-column: 6;
 }
 
 .tsf-delete:hover {
@@ -2137,7 +2159,7 @@ function openCompletedDay(date: string): void {
 }
 
 .tsf-row {
-  grid-template-columns: 26px 22px minmax(0, 1fr) 48px 26px;
+  grid-template-columns: 26px 22px minmax(0, 1fr) 48px 26px 26px;
   gap: 9px;
   min-height: 54px;
   padding: 6px 10px;

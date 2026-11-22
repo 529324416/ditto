@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from '@tiptap/markdown'
 import { Placeholder } from '@tiptap/extensions'
@@ -55,6 +55,7 @@ import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
+import { CompactClipboardText } from './extensions/CompactClipboardText'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 import {
   filterNotesSlashItems,
@@ -165,6 +166,9 @@ function initialEditorContent(value: string): string | typeof EMPTY_EDITOR_DOC {
 const editor = useEditor({
   content: initialEditorContent(props.modelValue),
   contentType: 'markdown',
+  // The default block serializer adds a separator before every nested block,
+  // turning a tight list into `A\n\n\n\nB`. `CompactClipboardText` replaces it.
+  enableCoreExtensions: { clipboardTextSerializer: false },
   extensions: [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
@@ -202,7 +206,8 @@ const editor = useEditor({
     }),
     FileImage,
     FileVideo,
-    FilesLink
+    FilesLink,
+    CompactClipboardText
   ],
   editorProps: {
     attributes: {
@@ -328,6 +333,11 @@ const editor = useEditor({
         }
       }
 
+      const slashSelection = view.state.selection
+      const allSelected = slashSelection instanceof AllSelection
+      const topLevelNodeSelected =
+        slashSelection instanceof NodeSelection &&
+        slashSelection.$from.parent.type.name === 'doc'
       if (
         event.key === '/' &&
         props.slashMenu &&
@@ -336,10 +346,24 @@ const editor = useEditor({
         !event.metaKey &&
         !event.altKey &&
         !event.isComposing &&
-        view.state.selection.empty &&
-        view.state.selection.$from.parent.type.name !== 'codeBlock'
+        (slashSelection.empty || allSelected || topLevelNodeSelected) &&
+        slashSelection.$from.parent.type.name !== 'codeBlock'
       ) {
         event.preventDefault()
+        // Select-all + Backspace can leave an AllSelection or a top-level node
+        // selection; typing `/` replaces it with a fresh paragraph that starts
+        // the menu instead of silently typing a literal slash.
+        if (allSelected || topLevelNodeSelected) {
+          const paragraph = view.state.schema.nodes.paragraph
+          if (!paragraph) return false
+          const tr = view.state.tr
+          tr.replaceSelectionWith(paragraph.create(null, view.state.schema.text('/')))
+          const from = slashSelection.from + 1
+          tr.setSelection(TextSelection.create(tr.doc, from + 1))
+          view.dispatch(tr.scrollIntoView())
+          openSlash(from)
+          return true
+        }
         const from = view.state.selection.from
         view.dispatch(view.state.tr.insertText('/').scrollIntoView())
         openSlash(from)

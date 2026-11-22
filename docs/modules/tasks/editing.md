@@ -43,6 +43,7 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 - rows without notes stay single-line; group rows use the same shape with the `GROUP` tag and the leaf-task count in place of the priority tag
 - priority and due keep their right-aligned column so the eye can scan dates without reading the whole row; the list does not stack title / notes / meta as three separate lines
 - a linked Task shows a compact host chip after its title, ahead of the priority column; the chip is the only one-click action in the list besides completion and selection
+- double-clicking an editable Task row opens the same full TASK SETTINGS modal as `DETAILS`. Groups, completed Tasks and archived Projects are excluded, and clicks on the row's own controls (complete, in-progress, delete, link chip) do not trigger it
 
 ## External links
 

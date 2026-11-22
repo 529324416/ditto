@@ -1,7 +1,12 @@
 import { reactive } from 'vue'
 import type { NoticeLevel, NoticeMessage } from '@shared/notices'
 
-export const NOTICE_DURATION_MS = 2000
+/**
+ * Hardcoded MessageBox dwell time. Deliberately not a setting: the notice is a
+ * transient confirmation surface, and five seconds is enough to read one line
+ * without it feeling sticky.
+ */
+export const NOTICE_DURATION_MS = 5000
 const NOTICE_QUEUE_LIMIT = 6
 
 export interface NotifyOptions {
@@ -28,7 +33,7 @@ let bridgeCleanup: (() => void) | null = null
 /**
  * Global notice utility. Call `notify()` from any renderer module; the host
  * component renders one message at a time in the app's top-right corner and
- * removes it after two seconds. Main-process Worker notices come through the
+ * removes it after five seconds. Main-process Worker notices come through the
  * same queue via `startNoticeBridge()`.
  */
 export function notify(input: string | NotifyOptions): string {

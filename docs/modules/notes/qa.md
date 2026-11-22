@@ -1,6 +1,6 @@
 # Notes tests and QA
 
-Notes has unit coverage for the contracts and a dedicated Electron gate, `npm run qa:notes`, that renders twenty-six surfaces per theme and drives the editor and the canvas end to end. This page lists the tests, the fixture, the surface set and every flow assertion; the shared harness mechanics are documented in the [QA harness](../../desktop/qa-harness.md).
+Notes has unit coverage for the contracts and a dedicated Electron gate, `npm run qa:notes`, that renders twenty-seven surfaces per theme and drives the editor and the canvas end to end. This page lists the tests, the fixture, the surface set and every flow assertion; the shared harness mechanics are documented in the [QA harness](../../desktop/qa-harness.md).
 
 ## Unit tests
 
@@ -13,6 +13,7 @@ Notes has unit coverage for the contracts and a dedicated Electron gate, `npm ru
 - `tests/notes-multimedia.test.ts` covers the FileImage / FileVideo / FilesLink Markdown round-trip
 - `tests/notes-table.test.ts` covers table Markdown round-trip and the empty-Markdown document shape
 - `tests/notes-slash.test.ts` covers English id / keyword filtering, Chinese-label non-matching, wrapping arrow navigation and group order
+- `tests/notes-search.test.ts` covers tree flattening, case-insensitive literal matching, segment highlighting, whitespace collapse / long-line snippets, per-file line caps with full totals, canvas text / rows / labels / files / urls, invalid canvas JSON and empty queries ([search](search.md))
 
 ## QA fixture
 
@@ -24,9 +25,10 @@ Notes has unit coverage for the contracts and a dedicated Electron gate, `npm ru
 
 ## Surfaces
 
-The gate renders twenty-six surfaces per theme:
+The gate renders twenty-seven surfaces per theme:
 
 - WYSIWYG
+- the global search modal (progressive results, highlight, click-to-open)
 - hovered outline
 - icon pool picker
 - applied custom icon
@@ -58,6 +60,10 @@ The gate renders twenty-six surfaces per theme:
 - autosave / conflict
   - inserts text in SOURCE, waits for the on-disk file to contain it, and checks that WYSIWYG renders it
   - writes the file externally, types again and waits for the conflict modal
+- search
+  - opens the modal from `Ctrl+Shift+F` and from the header button
+  - types `Markdown`, waits for progressive results and the highlighted snippet, captures `search`
+  - clicks the `Markdown Notes` result and asserts the note opens
 - icon
   - selects a pool icon and verifies the `notes/.ditto/notes.json` entry
 - math

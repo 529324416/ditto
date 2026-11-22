@@ -13,7 +13,8 @@ export interface CommandServiceOptions {
   userDataPath: string
   /** QA / development opt-out: keep the machine's global keys untouched. */
   disabled: boolean
-  showWindow: () => void
+  /** System-level reveal shortcut; returns whether the window ended up shown. */
+  toggleWindow: () => boolean
   invokeRenderer: (commandId: string) => void
 }
 
@@ -153,7 +154,8 @@ export class CommandService {
       return
     }
     if (entry.reveal === 'focus') {
-      this.options.showWindow()
+      const visible = this.options.toggleWindow()
+      if (!visible) return
       // The window may have been hidden; let it become visible / focused before
       // the renderer runs a command that expects a live surface.
       setTimeout(() => this.options.invokeRenderer(entry.id), 60)

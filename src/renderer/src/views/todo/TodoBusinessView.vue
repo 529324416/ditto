@@ -283,6 +283,21 @@ function openTaskSettings(): void {
   settingsOpen.value = true
 }
 
+/**
+ * Double-clicking a Task row opens the full TASK SETTINGS detail modal, the
+ * same destination as the DETAILS button. Groups, archived Projects and
+ * completed Tasks keep their existing single-click / read-only behaviour, and
+ * the row's own buttons keep their own double-click semantics.
+ */
+function openTaskDetailsFromRow(event: MouseEvent, row: TodoRow): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, select')) return
+  if (isTodoGroup(row.node) || activeProjectArchived.value) return
+  if (row.node.type !== 'task' || row.node.status !== 'open') return
+  settingsTaskId.value = row.node.id
+  settingsOpen.value = true
+}
+
 function closeTaskSettings(): void {
   settingsOpen.value = false
   reloadDraft()
@@ -510,6 +525,7 @@ function openCompletedDay(date: string): void {
               :style="{ '--depth': row.depth }"
               :draggable="!activeProjectArchived"
               @click="selectRow(row, $event)"
+              @dblclick="openTaskDetailsFromRow($event, row)"
               @dragstart="startDrag($event, row.node.id)"
               @dragend="endDrag"
               @dragover="dragOverRow($event, row)"

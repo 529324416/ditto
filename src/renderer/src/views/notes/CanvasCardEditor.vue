@@ -32,6 +32,7 @@ import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
+import { CompactClipboardText } from './extensions/CompactClipboardText'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 import NotesSlashMenu from './NotesSlashMenu.vue'
 import {
@@ -308,6 +309,7 @@ onBeforeUnmount(() => {
 const editor = useEditor({
   content: initialEditorContent(props.markdown),
   contentType: 'markdown',
+  enableCoreExtensions: { clipboardTextSerializer: false },
   extensions: [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
@@ -343,7 +345,8 @@ const editor = useEditor({
       katexOptions: { throwOnError: false, strict: 'ignore', trust: false }
     }),
     FileImage,
-    FileVideo
+    FileVideo,
+    CompactClipboardText
   ],
   editorProps: {
     attributes: {

@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ChevronRight, MoreHorizontal, Plus } from '@lucide/vue'
-import { canMoveNotesEntry, isNotesCanvasPath, notesParentPath, type NotesEntry } from '@shared/notes'
+import {
+  canMoveNotesEntry,
+  flattenNotesEntries,
+  isNotesCanvasPath,
+  notesParentPath,
+  type NotesEntry
+} from '@shared/notes'
 import { notesEntryLabel } from '@renderer/features/notes/model'
 import {
   isFolderExpanded,
@@ -27,6 +33,10 @@ interface Row {
 const draggingPath = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
 
+/** Multi-selection is independent from the open note (`activePath`). */
+const selectedPaths = ref<string[]>([])
+const selectionAnchor = ref<string | null>(null)
+
 const rows = computed<Row[]>(() => {
   const result: Row[] = []
   const visit = (entries: readonly NotesEntry[], depth: number): void => {
@@ -45,6 +55,41 @@ const rows = computed<Row[]>(() => {
   return result
 })
 
+const rowIndex = computed(() => {
+  const index = new Map<string, number>()
+  rows.value.forEach((row, position) => index.set(row.entry.path, position))
+  return index
+})
+
+/** Every path in the tree, including collapsed children; used to prune selection. */
+const allPaths = computed(
+  () => new Set(flattenNotesEntries(notesState.entries).map((entry) => entry.path))
+)
+
+// Opening a note (tree, search, restore) resets multi-selection to that note.
+watch(
+  () => notesState.activePath,
+  (path) => {
+    if (!path) {
+      selectedPaths.value = []
+      selectionAnchor.value = null
+      return
+    }
+    selectedPaths.value = [path]
+    selectionAnchor.value = path
+  },
+  { immediate: true }
+)
+
+// Rename / delete / external refresh can remove selected entries.
+watch(allPaths, (paths) => {
+  if (notesState.entries.length === 0) return
+  selectedPaths.value = selectedPaths.value.filter((path) => paths.has(path))
+  if (selectionAnchor.value && !paths.has(selectionAnchor.value)) {
+    selectionAnchor.value = null
+  }
+})
+
 const footerParent = computed(() =>
   notesState.activePath ? notesParentPath(notesState.activePath) : ''
 )
@@ -57,29 +102,101 @@ function isActive(entry: NotesEntry): boolean {
   return notesState.activePath === entry.path
 }
 
-function onRowClick(entry: NotesEntry): void {
-  if (entry.kind === 'folder') toggleFolder(entry.path)
-  else void openNote(entry.path)
+function isSelected(entry: NotesEntry): boolean {
+  return selectedPaths.value.includes(entry.path)
+}
+
+function clearSelection(): void {
+  selectedPaths.value = []
+  selectionAnchor.value = null
+}
+
+function selectOnly(entry: NotesEntry): void {
+  selectedPaths.value = [entry.path]
+  selectionAnchor.value = entry.path
+}
+
+function toggleSelection(entry: NotesEntry): void {
+  selectedPaths.value = isSelected(entry)
+    ? selectedPaths.value.filter((path) => path !== entry.path)
+    : [...selectedPaths.value, entry.path]
+  selectionAnchor.value = entry.path
+}
+
+/** Shift selection over the currently visible row order, folders included. */
+function selectRange(entry: NotesEntry, additive: boolean): void {
+  const fallback =
+    notesState.activePath && rowIndex.value.has(notesState.activePath)
+      ? notesState.activePath
+      : entry.path
+  const anchor =
+    selectionAnchor.value && rowIndex.value.has(selectionAnchor.value)
+      ? selectionAnchor.value
+      : fallback
+  if (!selectionAnchor.value || !rowIndex.value.has(selectionAnchor.value)) {
+    selectionAnchor.value = anchor
+  }
+  const from = rowIndex.value.get(anchor) ?? 0
+  const to = rowIndex.value.get(entry.path) ?? from
+  const start = Math.min(from, to)
+  const end = Math.max(from, to)
+  const range = rows.value.slice(start, end + 1).map((row) => row.entry.path)
+  selectedPaths.value = additive
+    ? [...new Set([...selectedPaths.value, ...range])]
+    : range
+}
+
+function activateRow(entry: NotesEntry): void {
+  if (entry.kind === 'folder') {
+    // Expanding / collapsing is structural and must not drop a multi-selection
+    // the user is building across folders.
+    toggleFolder(entry.path)
+    return
+  }
+  selectOnly(entry)
+  void openNote(entry.path)
+}
+
+function onRowClick(event: MouseEvent, entry: NotesEntry): void {
+  if (event.shiftKey) {
+    selectRange(entry, event.ctrlKey || event.metaKey)
+    return
+  }
+  if (event.ctrlKey || event.metaKey) {
+    toggleSelection(entry)
+    return
+  }
+  activateRow(entry)
 }
 
 function onRowKeydown(event: KeyboardEvent, entry: NotesEntry): void {
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    onRowClick(entry)
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  if (event.shiftKey) {
+    selectRange(entry, event.ctrlKey || event.metaKey)
+    return
   }
+  if (event.ctrlKey || event.metaKey) {
+    toggleSelection(entry)
+    return
+  }
+  activateRow(entry)
 }
 
 function onContextMenu(event: MouseEvent, entry: NotesEntry): void {
   event.preventDefault()
+  if (!isSelected(entry)) selectOnly(entry)
   emit('context', entry, event.clientX, event.clientY)
 }
 
 function onMoreClick(event: MouseEvent, entry: NotesEntry): void {
   event.stopPropagation()
+  if (!isSelected(entry)) selectOnly(entry)
   emit('context', entry, event.clientX, event.clientY)
 }
 
 function startDrag(event: DragEvent, entry: NotesEntry): void {
+  if (!isSelected(entry)) selectOnly(entry)
   draggingPath.value = entry.path
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
@@ -146,14 +263,15 @@ function isCanvasEntry(entry: NotesEntry): boolean {
 </script>
 
 <template>
-  <div class="notes-tree" role="tree" aria-label="Notes files">
-    <div class="notes-tree__scroll">
+  <div class="notes-tree" role="tree" aria-label="Notes files" aria-multiselectable="true">
+    <div class="notes-tree__scroll" @click.self="clearSelection">
       <div
         v-for="row in rows"
         :key="row.entry.path"
         class="notes-tree-row"
         :class="{
           'is-active': isActive(row.entry),
+          'is-selected': isSelected(row.entry),
           'is-folder': isFolder(row.entry),
           'is-drop-target': dropTarget === row.entry.path,
           'is-dragging': draggingPath === row.entry.path
@@ -161,9 +279,10 @@ function isCanvasEntry(entry: NotesEntry): boolean {
         :style="{ paddingLeft: `${10 + row.depth * 15}px` }"
         role="treeitem"
         :aria-expanded="isFolder(row.entry) ? isFolderExpanded(row.entry.path) : undefined"
+        :aria-selected="isSelected(row.entry)"
         :tabindex="0"
         draggable="true"
-        @click="onRowClick(row.entry)"
+        @click="onRowClick($event, row.entry)"
         @keydown="onRowKeydown($event, row.entry)"
         @contextmenu="onContextMenu($event, row.entry)"
         @dragstart="startDrag($event, row.entry)"

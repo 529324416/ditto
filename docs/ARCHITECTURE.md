@@ -127,6 +127,7 @@ then open **only** the documents the task needs.
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, code blocks, math, slash menu, typography |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings |
+| [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 

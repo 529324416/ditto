@@ -1230,6 +1230,11 @@
   color: var(--rtf-paper-hi);
 }
 
+:root[data-theme='retro-futurism'] .notes-tree-row.is-selected:not(.is-active) {
+  background: color-mix(in srgb, var(--rtf-red) 10%, transparent);
+  box-shadow: inset 2px 0 0 var(--rtf-red);
+}
+
 :root[data-theme='retro-futurism'] .notes-tree-row.is-active .notes-tree-row__name,
 :root[data-theme='retro-futurism'] .notes-tree-row.is-active .notes-entry-icon {
   color: var(--rtf-paper-hi);

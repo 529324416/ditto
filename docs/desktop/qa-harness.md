@@ -129,13 +129,13 @@ Notes has its own gate, summarised here and detailed in [the notes gate](../modu
   links; assert image load, card render, video metadata / seek, that the empty fence produces no
   second video, then return to `Welcome`.
 - context-menu pass: right-click the image, video and file card and assert each `DELETE`.
-- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the five themes × 24 surfaces and
+- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the five themes × 27 surfaces and
   forwards `--width` / `--height`; `npm run qa:notes:shots -- --theme=...` runs one case (for
   example Sci-Fi Light). Any renderer error fails the run. Notes screenshots and reports live
   under `devlog/screenshots/` with the `notes-` prefix so they never collide with the
-  Tasks/Settings matrix. The canvas surfaces are `canvas`, `canvas-collapsed`,
-  `canvas-selection`, `canvas-snap`, `canvas-list` and `canvas-settings`; see
-  [notes canvas](../modules/notes/canvas.md).
+  Tasks/Settings matrix. The editor pass includes the global `search` surface; the canvas
+  surfaces are `canvas`, `canvas-collapsed`, `canvas-selection`, `canvas-snap`, `canvas-list`
+  and `canvas-settings`; see [notes canvas](../modules/notes/canvas.md).
 
 ## Process constraints
 

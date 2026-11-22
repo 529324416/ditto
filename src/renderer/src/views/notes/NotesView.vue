@@ -22,6 +22,7 @@ import {
   PanelLeftOpen,
   Pencil,
   RefreshCw,
+  Search,
   Settings,
   Shapes,
   Trash2
@@ -83,6 +84,7 @@ import NotesIconModal from './NotesIconModal.vue'
 import NotesPromptModal from './NotesPromptModal.vue'
 import NotesConfirmModal from './NotesConfirmModal.vue'
 import NotesConflictModal from './NotesConflictModal.vue'
+import NotesSearchModal from './NotesSearchModal.vue'
 import NotesButton from './NotesButton.vue'
 import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
 
@@ -124,12 +126,17 @@ const menu = reactive<{ open: boolean; x: number; y: number; entry: NotesEntry |
 })
 
 const conflictOpen = ref(false)
+const searchOpen = ref(false)
 const resolveBusy = ref(false)
 let stopResize: (() => void) | null = null
 
 const wordStats = computed(() => notesWordStats(notesState.draft))
 const outlineItems = computed(() => notesOutline(notesState.draft))
-const sourceEditor = ref<{ scrollToLine: (line: number) => void } | null>(null)
+const editorRef = ref<InstanceType<typeof NotesEditor> | null>(null)
+const sourceEditor = ref<{
+  scrollToLine: (line: number) => void
+  focusEditor: (position?: 'end' | 'keep') => void
+} | null>(null)
 const outlineVisible = ref(false)
 let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -532,11 +539,63 @@ function modalOpen(): boolean {
     deleteState.open ||
     iconState.open ||
     notesState.settingsOpen ||
-    conflictOpen.value
+    conflictOpen.value ||
+    searchOpen.value
   )
 }
 
+function openSearch(): void {
+  searchOpen.value = true
+}
+
+function focusActiveEditor(): void {
+  if (notesState.mode === 'wysiwyg') editorRef.value?.focusEditor('end')
+  else sourceEditor.value?.focusEditor('end')
+}
+
+/**
+ * The document body is a click-to-focus surface. Clicks inside an editor or on
+ * a control keep their native behaviour; a click on the soft margins outside
+ * the text column moves focus into the active editor (WYSIWYG or SOURCE)
+ * instead of leaving it on the page body.
+ */
+function onDocumentPaneClick(event: MouseEvent): void {
+  if (event.button !== 0 || isCanvas.value || !notesState.activeFile || modalOpen()) return
+  // Dragging a selection across blocks dispatches `click` on the common
+  // ancestor, often `.notes-prose` itself. Never refocus (which moves the caret
+  // to the end) while a live text selection exists.
+  const domSelection = window.getSelection()
+  if (domSelection && !domSelection.isCollapsed && domSelection.rangeCount > 0) return
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (
+    target.closest(
+      'button, a, input, textarea, select, .notes-media, .notes-toolbar, .notes-link-popover, .notes-outline-hover, .notes-loading, .notes-empty, .notes-menu'
+    )
+  ) {
+    return
+  }
+  // Clicks on real editor content keep the editor's own caret placement. A
+  // click on the ProseMirror root itself lands in its padding / below the last
+  // block, so it is treated like the blank margin.
+  const prose = target.closest('.notes-prose')
+  if (prose && target !== prose) return
+  if (target.closest('.cm-content, .cm-line')) return
+  focusActiveEditor()
+}
+
 function onKeydown(event: KeyboardEvent): void {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.shiftKey &&
+    !event.altKey &&
+    event.code === 'KeyF'
+  ) {
+    if (modalOpen()) return
+    event.preventDefault()
+    searchOpen.value = true
+    return
+  }
   if (
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
@@ -556,6 +615,11 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.key === 'Escape') {
+    if (searchOpen.value) {
+      event.preventDefault()
+      searchOpen.value = false
+      return
+    }
     if (menu.open) {
       event.preventDefault()
       menu.open = false
@@ -641,6 +705,14 @@ onBeforeUnmount(() => {
         <button type="button" class="notes-action" @click="openNewFolder()">
           <FolderPlus :size="15" :stroke-width="1.7" />
           NEW FOLDER
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
+          title="Search notes (Ctrl+Shift+F)"
+          @click="openSearch"
+        >
+          <Search :size="16" :stroke-width="1.7" />
         </button>
         <button
           type="button"
@@ -763,7 +835,7 @@ onBeforeUnmount(() => {
           <span>{{ notesState.error }}</span>
         </div>
 
-        <div class="notes-doc-body">
+        <div class="notes-doc-body" @click="onDocumentPaneClick">
           <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
             <span class="notes-loading__pulse" />
             LOADING NOTES…
@@ -773,6 +845,7 @@ onBeforeUnmount(() => {
             <NotesEditor
               v-else-if="notesState.mode === 'wysiwyg'"
               :key="notesState.activePath ?? 'note'"
+              ref="editorRef"
               :model-value="notesState.draft"
               :tab-size="notesState.editor.tabSize"
               :show-toolbar="notesState.editor.showToolbar"
@@ -923,6 +996,8 @@ onBeforeUnmount(() => {
     />
 
     <NotesSettingsModal :open="notesState.settingsOpen" @close="closeNotesSettings" />
+
+    <NotesSearchModal :open="searchOpen" @close="searchOpen = false" />
 
     <NotesIconModal
       :open="iconState.open"
