@@ -36,7 +36,8 @@ The theme still provides fonts, materials and accent colour; configuration text 
 
 ## Appearance
 
-- theme cards, Dark/Light and the Techwear backdrop.
+- theme cards, Dark/Light, the Techwear backdrop and the Studio palette.
+- Studio palette edits are per-mode local colours; soft / hover / focus / ink values are derived automatically and `RESET CURRENT MODE` clears only that mode.
 - the semantic token specimen, font sample and theme QA information live under System → Developer.
 
 ## Commands
@@ -62,10 +63,10 @@ The theme still provides fonts, materials and accent colour; configuration text 
 - exports `ditto-config-<scope>-<timestamp>.json`; valid JSON, format, version
   and section structure are checked before import writes anything, and invalid
   data shows an inline error plus an `INVALID CONFIG DATA` notice
-- includes the App theme / mode / wallpaper / Techwear backdrop, WorkerHub +
-  AI provider config (plaintext keys) and module-level localStorage preferences;
-  it deliberately excludes Workspace documents, Notes content, Files blobs,
-  icon-pool SVGs and Worker logs
+- includes the App theme / mode / wallpaper / Techwear backdrop / Studio
+  palette, WorkerHub + AI provider config (plaintext keys) and module-level
+  localStorage preferences; Workspace documents, Notes content, Files blobs,
+  icon-pool SVGs and Worker logs stay out
 - a successful import applies through the normal bridges and reloads the
   renderer so module stores hydrate from their standard path
 - format, scopes and security notes: [configuration export](config-export.md)

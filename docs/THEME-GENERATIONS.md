@@ -6,7 +6,7 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Five themes are available in the UI:
+Six themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ Five themes are available in the UI:
 | Hangar | Experimental | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and Hangar Library / Settings surfaces; Module Shell uses the shared page |
 | Retro-Futurism | Archive | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and shared Library / Settings / WorkerHub / AI Console surfaces via `retro-futurism-pages.css` |
 | Techwear | New | Dark | Dedicated Dashboard with a replaceable backdrop; themed HeaderBar, full Tasks workflow and shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool surfaces via `techwear-pages.css` |
+| Studio | Next | Dark / Light | Dedicated rounded / flat business Dashboard; shared Business pages with `studio.css`, `themes/ui/studio.css`, `studio-ui.css` and `studio-pages.css` |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -89,6 +90,13 @@ Techwear screenshots:
 - Kanban / Stats / Gantt / Calendar: `tasks-*-techwear.png`
 - Library / Settings / Switcher: `module-library-techwear.png`, `settings-techwear.png`, `theme-switcher-techwear.png`
 - WorkerHub / AI Console / Icon Pool: `worker-hub-techwear.png`, `ai-console-techwear.png`, `icon-pool-techwear.png`
+
+Studio screenshots (local QA output, `devlog/screenshots/`):
+
+- Dashboard: `studio-dark-dashboard.png`, `studio-light-dashboard.png`, `studio-dark-1120x720-dashboard.png`
+- Tasks: `studio-*-tasks-edit.png`, `studio-*-tasks-kanban.png`, `studio-*-tasks-*.png`
+- Files / Settings: `studio-*-files-library.png`, `studio-*-settings-appearance.png`
+- Notes: `notes-studio-dark-editor.png`, `notes-studio-light-editor.png`, `notes-studio-*-canvas.png`
 
 ### Page implementation
 
@@ -168,6 +176,42 @@ flat dark glass, and one hard-chamfer armored-plate silhouette family.
 - 1440×920 keeps hero + Operator Log + Project Index + Module Bay; 1120×720
   compresses the hero, hides secondary coordinates and module Chinese names.
 
+## Generation 06 / Rounded Flat Business
+
+Studio is the first dual-mode generation-6 theme. It deliberately removes the
+grid, paper tint and heavy chrome of the earlier themes: the dark ground is near
+black `#08090c`, the light ground is pure white `#ffffff`, and the identity comes
+from 12px cards, 6px controls, 2px internal buttons and a three-colour budget.
+
+- Palette: neutral ground plus `--st-primary` (interactive blue), `--st-accent`
+  (coral overdue / destructive) and `--st-secondary` (mint positive / secondary
+  data). Light uses `#2f6bff` / `#e05252` / `#0f9f86`; dark uses `#5b8dff` /
+  `#ff6b6b` / `#35d0b0`. Semantic `--accent`, `--success` and `--danger` map onto
+  this local layer.
+- Material: flat surfaces, 1px soft separators, no background grid, no warm
+  paper, no large gradients or coloured shadows. Cards round to 12px, controls
+  to 6px and internal small buttons / chips to 2px. Selection is a soft primary
+  fill; there is no inset left rule.
+- Scope: `studio.css` owns tokens / chrome; `themes/ui/studio.css` owns shared
+  primitives; `studio-ui.css` owns Tasks / Notes / Files; `studio-pages.css`
+  owns Library / Settings. No page or workflow is forked.
+- Dashboard: `views/dashboards/StudioDashboard.vue` is deliberately denser than
+  the first pass. A compact view bar sits above a 12-column grid: one Tasks tile
+  with real open / overdue / completion values and six due-date-sorted rows, a
+  two independent Notes panels above the matrix (left: Markdown workspace entry;
+  right: the five most recently edited Markdown / Canvas files), a compact 3×2 Module Matrix
+  (Tasks / Files / AI / Icons / Workers / Library), four module explanation
+  cards (Settings / Files / AI / Workers) and a Library bar. The 1120×720 layout
+  keeps the same information hierarchy and compresses spacing, not module data.
+- Palette editing: Settings → Appearance → `STUDIO PALETTE` stores primary /
+  accent / secondary per mode under `ditto:studio:colors`; derived hover / focus
+  / soft / ink values keep the custom colours readable. The override is
+  machine-local and reset restores the built-in palette for the current mode.
+- Verification: the scoped gate is `npm run qa:studio` (dark / light full
+  surface at 1440, Dashboard + Tasks at 1120, Notes dark / light); the unit test
+  is `npm run test:studio`. Full `qa:themes` is not required for a Studio-only
+  change.
+
 ## Design rules learned
 
 1. A new theme must change the **skeleton**, not only tokens.
@@ -226,21 +270,22 @@ flat dark glass, and one hard-chamfer armored-plate silhouette family.
 
 ## Known boundaries
 
-- Business, Sci-Fi, Hangar, Retro-Futurism and Techwear are exposed and
+- Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio are exposed and
   imported; Hangar is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all five themes; Hangar,
-  Retro-Futurism and Techwear reuse the Business page, and the other module
-  shells remain placeholders.
+- Tasks is now a real feature module shared by all six themes; Hangar,
+  Retro-Futurism, Techwear and Studio reuse the Business page, and the other
+  module shells remain placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
   `hangar-pages.css`; Retro-Futurism's Library / Settings / WorkerHub / AI
   Console are restyled via `retro-futurism-pages.css`; Techwear's Library /
   Settings / WorkerHub / AI Console / Icon Pool are restyled via
-  `techwear-pages.css`. None forks a page component, and Module Shell still uses
-  the shared layout.
-- Sci-Fi, Hangar, Retro-Futurism and Techwear are integrations of a reference /
-  brief, not 1:1 copies of one image. Hangar deliberately avoids a literal
+  `techwear-pages.css`; Studio's Library / Settings / WorkerHub / AI Console /
+  Icon Pool use token material plus `studio-pages.css`. None forks a page
+  component, and Module Shell still uses the shared layout.
+- Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio are integrations of a
+  reference / brief, not 1:1 copies of one image. Hangar deliberately avoids a literal
   object: its art is an abstract armored-plate assembly diagram, not a suit or
   character. Retro-Futurism replaces the reference's CRT device with a
   typographic engineering field. Techwear uses an original tactical-field

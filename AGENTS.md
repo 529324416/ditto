@@ -16,8 +16,8 @@ code it names.
 
 ## UI / theme gate (mandatory)
 
-Ditto has five active theme experiences: Business, Sci-Fi, Hangar,
-Retro-Futurism and Techwear. A surface that looks right in Business is not
+Ditto has six active theme experiences: Business, Sci-Fi, Hangar,
+Retro-Futurism, Techwear and Studio. A surface that looks right in Business is not
 finished.
 
 For any new or changed UI:
@@ -27,14 +27,15 @@ For any new or changed UI:
 2. Build the base surface from the shared primitives in `src/renderer/src/ui/`
    when one fits; otherwise use semantic tokens. Verify Business and Sci-Fi,
    including Sci-Fi Light.
-3. Check Hangar, Retro-Futurism and Techwear explicitly. Primitive material goes
-   in `src/renderer/src/themes/ui/<theme>.css` and targets `ui-*` classes only;
-   do not add a module-specific theme rule for a surface built from primitives.
-   If token styling is not enough for a non-primitive surface, add overrides to
-   `src/renderer/src/themes/hangar-ui.css` / `retro-futurism-ui.css` /
-   `techwear-ui.css` (or the `*-pages.css` files for Library / Settings)
-   **in the same change**. “Only tokens” is acceptable only when the design
-   really is unchanged; record that decision in the coverage matrix.
+3. Check Hangar, Retro-Futurism, Techwear and Studio explicitly. Primitive
+   material goes in `src/renderer/src/themes/ui/<theme>.css` and targets `ui-*`
+   classes only; do not add a module-specific theme rule for a surface built
+   from primitives. If token styling is not enough for a non-primitive surface,
+   add overrides to `src/renderer/src/themes/hangar-ui.css` /
+   `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` (or the
+   `*-pages.css` files for Library / Settings) **in the same change**. “Only
+   tokens” is acceptable only when the design really is unchanged; record that
+   decision in the coverage matrix.
 4. Check default / hover / active / focus / disabled / empty / long-content and
    1440×920 plus 1120×720.
 5. Run `npm run typecheck`. For verification prefer the module-scoped commands

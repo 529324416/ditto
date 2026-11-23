@@ -1,0 +1,101 @@
+/*
+ * Studio primitive material. Only `ui-*` surfaces live here; the module
+ * workflow overrides stay in `themes/studio-ui.css` and `studio-pages.css`.
+ */
+
+:root[data-theme='studio'] .ui-panel,
+:root[data-theme='studio'] .ui-card {
+  border-color: var(--line-soft);
+  background: var(--surface);
+}
+
+:root[data-theme='studio'] .ui-panel,
+:root[data-theme='studio'] .ui-card,
+:root[data-theme='studio'] .ui-modal {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .ui-panel-head {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .ui-button {
+  border-radius: var(--radius-control);
+}
+
+:root[data-theme='studio'] .ui-button[data-size='icon'],
+:root[data-theme='studio'] .ui-button[data-size='xs'] {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .ui-segmented > button {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .ui-button[data-variant='primary'] {
+  border-color: var(--st-primary);
+  background: var(--st-primary);
+  color: var(--on-primary);
+}
+
+:root[data-theme='studio'] .ui-button[data-variant='primary']:hover:not(:disabled) {
+  border-color: var(--st-primary-hover);
+  background: var(--st-primary-hover);
+  color: var(--on-primary);
+}
+
+:root[data-theme='studio'] .ui-button[data-variant='danger'] {
+  border-color: color-mix(in srgb, var(--st-accent) 42%, var(--line));
+  color: var(--st-accent);
+}
+
+:root[data-theme='studio'] .ui-button[data-variant='danger']:hover:not(:disabled) {
+  border-color: var(--st-accent);
+  background: var(--st-accent-soft);
+  color: var(--st-accent);
+}
+
+:root[data-theme='studio'] .ui-nav-row.is-active {
+  background: var(--st-primary-soft);
+  box-shadow: none;
+  color: var(--st-primary);
+}
+
+:root[data-theme='studio'] .ui-nav-row.is-drop-target {
+  background: var(--st-primary-soft);
+  color: var(--st-primary);
+}
+
+:root[data-theme='studio'] .ui-card.is-selected {
+  border-color: var(--st-primary);
+  background: var(--st-primary-soft);
+}
+
+:root[data-theme='studio'] .ui-card.is-drop-target {
+  border-color: var(--st-primary);
+  background: var(--st-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--st-primary);
+}
+
+:root[data-theme='studio'] .ui-modal {
+  border-color: var(--line);
+  background: var(--surface-raised);
+}
+
+:root[data-theme='studio'] .ui-modal__close {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .ui-modal__head {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .ui-modal__actions {
+  border-top-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .ui-input:focus,
+:root[data-theme='studio'] .ui-textarea:focus {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px var(--st-primary-soft);
+}

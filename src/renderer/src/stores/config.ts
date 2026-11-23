@@ -9,6 +9,7 @@ import {
   type ConfigModuleId,
   type ConfigModuleSnapshot,
   type ConfigScope,
+  type ConfigStudioPalette,
   type ConfigWorkerSnapshot
 } from '@shared/config'
 import { sanitizeAiConfig, isAiProviderId, type AiConfig } from '@shared/ai'
@@ -21,6 +22,7 @@ import { sanitizeSettings } from '@shared/settings'
 import { AVAILABLE_THEME_IDS, isColorMode, isThemeId } from '@shared/theme'
 import { flushNotesStore } from '@renderer/features/notes/store'
 import { flushTodoStore } from '@renderer/features/todo/store'
+import { hydrateStudioColors, STUDIO_COLORS_KEY } from './studio-colors'
 
 export const TECHWEAR_BACKDROP_KEY = 'ditto:techwear:backdrop'
 export const CONFIG_IMPORT_NOTICE_KEY = 'ditto:config:import-notice'
@@ -103,6 +105,41 @@ function readTechwearBackdrop(): { dataUrl: string; name: string } | null {
   }
 }
 
+const STUDIO_HEX_PATTERN = /^#[0-9a-f]{6}$/i
+
+function sanitizeStudioPalette(value: unknown): ConfigStudioPalette | null {
+  const raw = asRecord(value)
+  const palette: ConfigStudioPalette = {}
+  for (const mode of ['dark', 'light'] as const) {
+    const colors = asRecord(raw[mode])
+    const primary = typeof colors.primary === 'string' ? colors.primary : ''
+    const accent = typeof colors.accent === 'string' ? colors.accent : ''
+    const secondary = typeof colors.secondary === 'string' ? colors.secondary : ''
+    if (
+      STUDIO_HEX_PATTERN.test(primary) &&
+      STUDIO_HEX_PATTERN.test(accent) &&
+      STUDIO_HEX_PATTERN.test(secondary)
+    ) {
+      palette[mode] = {
+        primary: primary.toLowerCase(),
+        accent: accent.toLowerCase(),
+        secondary: secondary.toLowerCase()
+      }
+    }
+  }
+  return Object.keys(palette).length > 0 ? palette : null
+}
+
+function readStudioColors(): ConfigStudioPalette | null {
+  try {
+    const raw = localStorage.getItem(STUDIO_COLORS_KEY)
+    if (!raw) return null
+    return sanitizeStudioPalette(JSON.parse(raw))
+  } catch {
+    return null
+  }
+}
+
 async function collectAppSnapshot(): Promise<ConfigAppSnapshot> {
   const bridge = window.ditto
   if (!bridge) invalid('The app bridge is unavailable.')
@@ -111,7 +148,8 @@ async function collectAppSnapshot(): Promise<ConfigAppSnapshot> {
   return {
     settings,
     wallpaper,
-    techwearBackdrop: readTechwearBackdrop()
+    techwearBackdrop: readTechwearBackdrop(),
+    studioColors: readStudioColors()
   }
 }
 
@@ -217,10 +255,21 @@ function readAppSnapshot(value: unknown): ConfigAppSnapshot {
     }
   }
 
+  const studioRaw = raw.studioColors
+  let studioColors: ConfigStudioPalette | null = null
+  if (studioRaw !== null && studioRaw !== undefined) {
+    const studioRecord = asRecord(studioRaw)
+    if ('dark' in studioRecord || 'light' in studioRecord) {
+      studioColors = sanitizeStudioPalette(studioRaw)
+      if (!studioColors) invalid('app.studioColors')
+    }
+  }
+
   return {
     settings,
     wallpaper: { dataUrl: wallpaperDataUrl ?? null, name: wallpaperName },
-    techwearBackdrop
+    techwearBackdrop,
+    studioColors
   }
 }
 
@@ -331,6 +380,12 @@ async function applyBundle(bundle: ConfigBundle): Promise<void> {
     } else {
       localStorage.removeItem(TECHWEAR_BACKDROP_KEY)
     }
+    if (bundle.app.studioColors) {
+      localStorage.setItem(STUDIO_COLORS_KEY, JSON.stringify(bundle.app.studioColors))
+    } else {
+      localStorage.removeItem(STUDIO_COLORS_KEY)
+    }
+    hydrateStudioColors()
   }
 
   if (bundle.workers) {

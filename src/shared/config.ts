@@ -1,5 +1,6 @@
 import type { AiConfig } from './ai'
 import type { AppSettings } from './settings'
+import type { ColorMode } from './theme'
 import type { WallpaperState } from './ipc'
 import type { WorkerConfigDocument } from './workers'
 
@@ -19,11 +20,21 @@ export type ConfigScope = (typeof CONFIG_SCOPES)[number]
 export const CONFIG_MODULE_IDS = ['notes', 'tasks', 'files'] as const
 export type ConfigModuleId = (typeof CONFIG_MODULE_IDS)[number]
 
+export interface ConfigStudioColors {
+  primary: string
+  accent: string
+  secondary: string
+}
+
+export type ConfigStudioPalette = Partial<Record<ColorMode, ConfigStudioColors>>
+
 export interface ConfigAppSnapshot {
   settings: AppSettings
   wallpaper: WallpaperState
   /** Techwear's machine-local custom backdrop, kept in localStorage. */
   techwearBackdrop: { dataUrl: string; name: string } | null
+  /** Studio's per-mode palette override, kept in localStorage. */
+  studioColors: ConfigStudioPalette | null
 }
 
 export interface ConfigWorkerSnapshot {

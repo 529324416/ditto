@@ -19,8 +19,8 @@ const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
 const canToggle = computed(() => supportsLight.value && supportsDark.value)
 const themeGroups = computed(() => {
-  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'ARCHIVE', 'LATEST']
-  return [1, 2, 3, 4, 5]
+  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'ARCHIVE', 'LATEST', 'NEXT']
+  return [1, 2, 3, 4, 5, 6]
     .map((generation) => ({
       id: `gen-${generation}`,
       label: `GEN.0${generation} / ${labels[generation - 1]}`,
@@ -666,6 +666,37 @@ onBeforeUnmount(() => {
   border-color: rgb(216 255 63 / 30%);
   background: rgb(255 255 255 / 5%);
   backdrop-filter: blur(6px);
+}
+
+.theme-preview--studio {
+  border-color: rgb(255 255 255 / 16%);
+  border-radius: 6px;
+  background: #08090c;
+}
+
+.theme-preview--studio .theme-preview__rail {
+  border-color: #5b8dff;
+  border-radius: 2px 0 0 2px;
+  background: #5b8dff;
+}
+
+.theme-preview--studio .theme-preview__block--a {
+  border-radius: 2px;
+  background: #5b8dff;
+}
+
+.theme-preview--studio .theme-preview__block--b {
+  height: 8px;
+  border-radius: 2px;
+  background: #35d0b0;
+}
+
+.theme-preview--studio .theme-preview__line {
+  border-color: rgb(255 255 255 / 14%);
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, #ff6b6b 0 24%, transparent 24% 100%),
+    #11141a;
 }
 
 .theme-row__copy {

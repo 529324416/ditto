@@ -23,7 +23,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 - `scripts/qa/capture.mjs` registers capture groups in `MODULE_GROUPS` (`dashboard`, `tasks`,
   `settings`, `files`) and accepts `--module=<group>[,<group>]`; `scripts/qa/theme-matrix.mjs`
-  forwards it, so `npm run qa:module -- tasks` renders only that module across the five themes.
+  forwards it, so `npm run qa:module -- tasks` renders only that module across the six themes.
   An unknown group exits with code 2 instead of silently capturing nothing.
 - `--module=files` only walks the Files block, and the full `qa:themes` walk includes Files by
   default. Notes is the exception: it has a dedicated `notes` fixture and gate (below), because
@@ -46,11 +46,21 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 ## Themes and viewport
 
-- capture accepts `business`, `scifi`, `hangar`, `retro-futurism` and `techwear`. Hangar and
-  Retro-Futurism default to `light`, Techwear to `dark`, and they use `.hg-dashboard` /
-  `.rtf-dashboard` / `.tw-dashboard` plus `.todo-biz` as surface selectors. See the
-  [theme system](theme-system.md) and [theme design](../THEME-DESIGN.md).
+- capture accepts `business`, `scifi`, `hangar`, `retro-futurism`, `techwear` and `studio`.
+  Hangar and Retro-Futurism default to `light`; Techwear and Studio default to `dark`; they use
+  `.hg-dashboard` / `.rtf-dashboard` / `.tw-dashboard` / `.studio-dashboard` plus `.todo-biz`
+  as surface selectors. See the [theme system](theme-system.md) and
+  [theme design](../THEME-DESIGN.md).
 - `--width` / `--height` override the default 1440×920 viewport for minimum-window captures.
+- `scripts/qa/studio.mjs` (`npm run qa:studio`) is the scoped Studio gate: full surfaces at
+  1440 in dark and light, Dashboard + Tasks at 1120, then the Notes fixture at 1440 in both
+  modes. It does not launch the other themes.
+- `scripts/qa/studio-palette.mjs` (`npm run qa:studio:palette`) drives the Appearance palette:
+  sets a custom primary, checks the derived `--st-primary` / readable ink, verifies
+  `ditto:studio:colors`, then clicks reset and checks the built-in colour returns.
+- `scripts/qa/studio-notes-dashboard.mjs` (`npm run qa:studio:notes-dashboard`) launches the
+  Notes fixture, asserts the Dashboard recent-document list is populated, captures it, and
+  clicks the first recent note to verify the Notes route opens.
 
 ## Captured surfaces
 
@@ -129,7 +139,7 @@ Notes has its own gate, summarised here and detailed in [the notes gate](../modu
   links; assert image load, card render, video metadata / seek, that the empty fence produces no
   second video, then return to `Welcome`.
 - context-menu pass: right-click the image, video and file card and assert each `DELETE`.
-- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the five themes × 27 surfaces and
+- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the six themes × 27 surfaces and
   forwards `--width` / `--height`; `npm run qa:notes:shots -- --theme=...` runs one case (for
   example Sci-Fi Light). Any renderer error fails the run. Notes screenshots and reports live
   under `devlog/screenshots/` with the `notes-` prefix so they never collide with the

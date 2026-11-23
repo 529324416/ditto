@@ -1,0 +1,132 @@
+/*
+ * Studio material layer for the shared Module Library and Settings pages.
+ * The DOM and state stay shared; only radius, surfaces and selection change.
+ */
+
+:root[data-theme='studio'] .library-view .page-head,
+:root[data-theme='studio'] .settings-view .page-head {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .library-view .module-card {
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+:root[data-theme='studio'] .library-view .module-card::before {
+  display: none;
+}
+
+:root[data-theme='studio'] .library-view .module-card:hover {
+  border-color: color-mix(in srgb, var(--st-primary) 36%, var(--line));
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+:root[data-theme='studio'] .library-view .module-card__icon {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .library-view .search {
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+:root[data-theme='studio'] .library-view .reserved-slot {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .library-view .module-card__tags span,
+:root[data-theme='studio'] .library-view .toolbar__badge {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .settings-nav,
+:root[data-theme='studio'] .settings-panel {
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+:root[data-theme='studio'] .settings-nav__link {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .settings-nav__link.is-active {
+  border-color: transparent;
+  background: var(--st-primary-soft);
+  box-shadow: none;
+  color: var(--st-primary);
+}
+
+:root[data-theme='studio'] .settings-nav__link.is-active svg {
+  color: var(--st-primary);
+}
+
+:root[data-theme='studio'] .settings-panel__head {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .settings-section + .settings-section {
+  border-top-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .settings-card {
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+
+:root[data-theme='studio'] .settings-card.is-active {
+  border-color: var(--st-primary);
+  background: var(--st-primary-soft);
+}
+
+:root[data-theme='studio'] .settings-button {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .settings-badge,
+:root[data-theme='studio'] .settings-command__key,
+:root[data-theme='studio'] .settings-command__icon {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .appearance-theme__swatch {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .appearance-mode {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .appearance-backdrop {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .appearance-backdrop__preview {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] :is(
+  .worker-card,
+  .provider-card,
+  .ai-panel,
+  .mount-panel,
+  .worker-modal,
+  .icon-pool-page__preview
+) {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] :is(
+  .worker-card__icon,
+  .icon-pool-page__stat
+) {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .worker-card__open {
+  border-radius: 2px;
+}

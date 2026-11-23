@@ -1,0 +1,274 @@
+/*
+ * Studio material layer for Tasks, Notes and Files. Layout and state stay in
+ * the module views; the shared primitive material lives in themes/ui/studio.css.
+ *
+ * Radius scale: cards 12px, controls 6px, small internal buttons / chips 2px.
+ */
+
+/* Tasks — cards ----------------------------------------------------------- */
+
+:root[data-theme='studio'] :is(
+  .todo-editor,
+  .todo-progress,
+  .todo-filter-state,
+  .todo-list,
+  .project-rail,
+  .project-health,
+  .kanban-column,
+  .kanban-card,
+  .kanban-add,
+  .stats-board,
+  .gantt-card,
+  .loop-card,
+  .calendar-panel,
+  .calendar-card,
+  .calendar-add,
+  .batch-panel,
+  .todo-gsearch,
+  .todo-gsearch__detail,
+  .todo-repo,
+  .todo-repo__tree,
+  .todo-repo__properties,
+  .flow-inspector,
+  .date-focus,
+  .todo-undo-toast,
+  .completed-task,
+  .dep-picker__list
+) {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .project-card {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .project-card.is-active {
+  border-color: color-mix(in srgb, var(--st-primary) 36%, var(--line));
+  background: var(--st-primary-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='studio'] .project-entry.is-drop-target .project-card {
+  box-shadow: none;
+}
+
+:root[data-theme='studio'] .todo-row.is-selected {
+  border-radius: 6px;
+  background: var(--st-primary-soft);
+  box-shadow: none;
+}
+
+/* Tasks — controls -------------------------------------------------------- */
+
+:root[data-theme='studio'] :is(
+  .todo-search,
+  .todo-filter,
+  .todo-trash-open,
+  .todo-new,
+  .todo-filter-reset,
+  .mode-switch,
+  .filter-select,
+  .tag-filter,
+  .todo-select__button,
+  .todo-date-picker__button,
+  .project-rail__new,
+  .todo-repo__primary,
+  .todo-repo__secondary,
+  .todo-repo__input,
+  .todo-repo__row,
+  .batch-panel__field input,
+  .batch-panel__field select,
+  .todo-gsearch__query,
+  .todo-gsearch__field,
+  .todo-gsearch__focus,
+  .flow-inspector__field input,
+  .flow-inspector__field select,
+  .flow-inspector__complete,
+  .flow-inspector__fixed,
+  .dep-summary__trigger,
+  .dep-picker__search,
+  .dep-picker__foot button
+) {
+  border-radius: 6px;
+}
+
+/* Tasks — small internal buttons / chips ---------------------------------- */
+
+:root[data-theme='studio'] :is(
+  .todo-check,
+  .todo-priority,
+  .todo-filters button,
+  .todo-panel-head__details,
+  .todo-filter-state__refresh,
+  .project-card__edit,
+  .project-rail__toggle,
+  .mode-switch button,
+  .filter-select__button,
+  .filter-select__menu button,
+  .tag-filter__button,
+  .tag-filter__tag,
+  .tag-strip__item,
+  .tag-strip__more,
+  .todo-select__menu button,
+  .todo-date-picker__day,
+  .todo-date-picker__head button,
+  .todo-date-picker__footer button,
+  .kanban-card__priority,
+  .calendar-day,
+  .gantt-bar,
+  .todo-repo__action,
+  .todo-repo__twist,
+  .todo-repo__state-switch button,
+  .todo-repo__status,
+  .batch-panel__clear,
+  .batch-panel__delete,
+  .batch-panel__dep,
+  .batch-panel__dep-clear,
+  .todo-gsearch__result,
+  .todo-gsearch__priority,
+  .todo-gsearch__detail-level,
+  .todo-gsearch__reset,
+  .flow-inspector__details,
+  .flow-inspector__close,
+  .flow-inspector__priority,
+  .date-focus__clear,
+  .todo-undo-toast__undo,
+  .todo-undo-toast__close,
+  .completed-task__reopen,
+  .completed-task__badge,
+  .dep-picker__row,
+  .dep-picker__check,
+  .dep-picker__blocker,
+  .dep-picker__done,
+  .project-health__trend,
+  .project-health__bar,
+  .project-health__dim-track,
+  .stats-board__meter,
+  .stats-board__meter i,
+  .calendar-card__tags span,
+  .loop-card__open,
+  .loop-card__done,
+  .kanban-card__score,
+  .todo-milestone,
+  .todo-link-chip,
+  .todo-soft-badge,
+  .todo-gsearch__status,
+  .todo-gsearch__detail-status
+) {
+  border-radius: 2px;
+}
+
+/* Tasks — popovers are cards, their internal rows are small controls ------ */
+
+:root[data-theme='studio'] :is(
+  .filter-select__menu,
+  .tag-filter__menu,
+  .todo-select__menu,
+  .todo-date-picker__popover,
+  .todo-repo__menu
+) {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .todo-field input,
+:root[data-theme='studio'] .todo-field select,
+:root[data-theme='studio'] .todo-field textarea,
+:root[data-theme='studio'] .todo-link-field {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] section.todo-modal .todo-modal__field .ui-input,
+:root[data-theme='studio'] section.todo-modal .todo-modal__field .ui-select,
+:root[data-theme='studio'] section.todo-modal .todo-modal__field .ui-textarea {
+  border-radius: 6px;
+}
+
+/* Notes ------------------------------------------------------------------ */
+
+:root[data-theme='studio'] .notes-tree-row {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .notes-tree-row.is-selected:not(.is-active) {
+  background: var(--st-primary-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='studio'] .notes-tree-row.is-drop-target {
+  box-shadow: inset 0 0 0 1px var(--st-primary);
+}
+
+:root[data-theme='studio'] .notes-action,
+:root[data-theme='studio'] .notes-mode-switch,
+:root[data-theme='studio'] .notes-font-picker__trigger,
+:root[data-theme='studio'] .notes-font-picker__search {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] :is(
+  .notes-outline,
+  .notes-menu,
+  .notes-slash,
+  .notes-font-picker__panel,
+  .notes-canvas__node,
+  .notes-canvas__toolbar
+) {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] :is(
+  .notes-icon-button,
+  .notes-tree-row__action,
+  .notes-tool,
+  .notes-mode-switch button,
+  .notes-font-picker__option,
+  .notes-font-picker__check,
+  .notes-slash__item,
+  .notes-slash__close,
+  .notes-menu__item,
+  .notes-media__expand,
+  .notes-canvas__tool,
+  .notes-canvas__toolbar button,
+  .notes-outline__item
+) {
+  border-radius: 2px;
+}
+
+/* Files ------------------------------------------------------------------ */
+
+:root[data-theme='studio'] .files-rail-row {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .files-grid .file-card,
+:root[data-theme='studio'] .files-grid.is-list .file-card {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .files-details__preview {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .file-card__icon,
+:root[data-theme='studio'] .file-card__glyph {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .files-button,
+:root[data-theme='studio'] .files-action,
+:root[data-theme='studio'] .files-picker__row,
+:root[data-theme='studio'] .files-picker__thumb,
+:root[data-theme='studio'] .files-picker__image-frame,
+:root[data-theme='studio'] .media-viewer__tool,
+:root[data-theme='studio'] .media-viewer__zoom {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .files-picker__image {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .media-viewer__zoom-button,
+:root[data-theme='studio'] .media-viewer__zoom-value {
+  border-radius: 2px;
+}

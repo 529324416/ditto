@@ -35,7 +35,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       // own token contracts instead of maintaining a third task workflow.
       hangar: TodoBusinessView,
       'retro-futurism': TodoBusinessView,
-      techwear: TodoBusinessView
+      techwear: TodoBusinessView,
+      studio: TodoBusinessView
     }
   },
   notes: {
@@ -44,7 +45,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       scifi: NotesView,
       hangar: NotesView,
       'retro-futurism': NotesView,
-      techwear: NotesView
+      techwear: NotesView,
+      studio: NotesView
     }
   },
   files: {
@@ -53,7 +55,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       scifi: FilesView,
       hangar: FilesView,
       'retro-futurism': FilesView,
-      techwear: FilesView
+      techwear: FilesView,
+      studio: FilesView
     }
   }
 }

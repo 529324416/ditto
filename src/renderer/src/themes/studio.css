@@ -1,0 +1,200 @@
+/*
+ * Studio — rounded flat business.
+ *
+ * Three theme colours are exposed as a local layer:
+ *   --st-primary   interactive blue / primary actions
+ *   --st-accent    coral signal / overdue + destructive emphasis
+ *   --st-secondary mint positive / completion + secondary data
+ *
+ * The shared semantic tokens map onto them, so modules keep consuming
+ * --accent / --success / --danger instead of theme-specific names.
+ */
+
+:root[data-theme='studio'] {
+  --radius-card: 12px;
+  --radius-control: 6px;
+  --radius-chip: 2px;
+  --card-shadow: none;
+  --ui-label-tracking: 0.02em;
+
+  --font-display: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --st-primary: #5b8dff;
+  --st-primary-hover: #75a0ff;
+  --st-primary-soft: #172443;
+  --st-primary-focus: #9fbcff;
+
+  --st-accent: #ff6b6b;
+  --st-accent-hover: #ff8585;
+  --st-accent-soft: #321a1e;
+  --st-accent-focus: #ffb0b0;
+
+  --st-secondary: #35d0b0;
+  --st-secondary-hover: #5adfc4;
+  --st-secondary-soft: #102b29;
+  --st-secondary-focus: #8df0df;
+
+  --on-primary: #ffffff;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='studio'][data-mode='dark'] {
+  --bg: #08090c;
+  --bg-glow: #08090c;
+  --grid-line: transparent;
+  --grid-opacity: 0;
+
+  --surface: #11141a;
+  --surface-hover: #171b22;
+  --surface-raised: #1a1f27;
+  --surface-sunken: #0c0f14;
+  --surface-inverse: #f6f8fb;
+
+  --line: #252c38;
+  --line-soft: #1b212b;
+  --line-strong: #3a4557;
+
+  --text: #f5f7fb;
+  --text-soft: #c8d1e0;
+  --text-muted: #8a96aa;
+  --text-faint: #5d697d;
+
+  --accent: var(--st-primary);
+  --accent-fill: var(--st-primary);
+  --accent-fill-hover: var(--st-primary-hover);
+  --accent-soft: var(--st-primary-soft);
+  --accent-focus: var(--st-primary-focus);
+  --on-accent: var(--on-primary);
+
+  --warm: var(--st-secondary);
+  --warm-hover: var(--st-secondary-hover);
+  --warm-ink: #06110f;
+  --warm-muted: #3b7b70;
+
+  --success: var(--st-secondary);
+  --danger: var(--st-accent);
+  --health-low: var(--st-accent);
+  --health-high: var(--st-secondary);
+
+  --overlay: rgb(3 5 8 / 76%);
+  --shadow-popover: 0 24px 70px rgb(0 0 0 / 58%);
+}
+
+:root[data-theme='studio'][data-mode='light'] {
+  --bg: #ffffff;
+  --bg-glow: #ffffff;
+  --grid-line: transparent;
+  --grid-opacity: 0;
+
+  --surface: #f6f8fb;
+  --surface-hover: #eef2f8;
+  --surface-raised: #ffffff;
+  --surface-sunken: #edf1f7;
+  --surface-inverse: #10141b;
+
+  --line: #e1e7f0;
+  --line-soft: #ecf0f6;
+  --line-strong: #c3cddb;
+
+  --text: #0c1119;
+  --text-soft: #344054;
+  --text-muted: #667085;
+  --text-faint: #98a2b3;
+
+  --st-primary: #2f6bff;
+  --st-primary-hover: #1f5aeb;
+  --st-primary-soft: #eaf0ff;
+  --st-primary-focus: #1748c9;
+
+  --st-accent: #e05252;
+  --st-accent-hover: #cc3f3f;
+  --st-accent-soft: #fdeeee;
+  --st-accent-focus: #b92f2f;
+
+  --st-secondary: #0f9f86;
+  --st-secondary-hover: #0b856f;
+  --st-secondary-soft: #e3f7f3;
+  --st-secondary-focus: #08705f;
+
+  --accent: var(--st-primary);
+  --accent-fill: var(--st-primary);
+  --accent-fill-hover: var(--st-primary-hover);
+  --accent-soft: var(--st-primary-soft);
+  --accent-focus: var(--st-primary-focus);
+  --on-accent: var(--on-primary);
+
+  --warm: var(--st-secondary);
+  --warm-hover: var(--st-secondary-hover);
+  --warm-ink: #ffffff;
+  --warm-muted: color-mix(in srgb, var(--st-secondary) 72%, var(--text));
+
+  --success: var(--st-secondary);
+  --danger: var(--st-accent);
+  --health-low: var(--st-accent);
+  --health-high: var(--st-secondary);
+
+  --overlay: rgb(15 23 42 / 32%);
+  --shadow-popover: 0 20px 50px rgb(15 23 42 / 16%);
+}
+
+:root[data-theme='studio'] body {
+  background: var(--bg);
+}
+
+:root[data-theme='studio'] body::before {
+  display: none;
+}
+
+:root[data-theme='studio'] .titlebar,
+:root[data-theme='studio'] .statusbar {
+  background: var(--bg);
+}
+
+:root[data-theme='studio'] .titlebar {
+  border-bottom-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] .statusbar {
+  border-top-color: var(--line-soft);
+}
+
+:root[data-theme='studio'] button {
+  border-radius: var(--radius-chip);
+}
+
+:root[data-theme='studio'] :is(input, select, textarea) {
+  border-radius: var(--radius-control);
+}
+
+:root[data-theme='studio'] .brand-mark i {
+  border-radius: 2px;
+}
+
+:root[data-theme='studio'] .brand-mark i.is-lit {
+  background: var(--st-primary);
+}
+
+:root[data-theme='studio'] .theme-panel,
+:root[data-theme='studio'] .workspace-panel {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .theme-row,
+:root[data-theme='studio'] .workspace-row {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .mode-segmented {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .mode-segmented button,
+:root[data-theme='studio'] .command-trigger kbd,
+:root[data-theme='studio'] .notice-box__close,
+:root[data-theme='studio'] .palette__item,
+:root[data-theme='studio'] .palette__search kbd,
+:root[data-theme='studio'] .palette__foot kbd {
+  border-radius: 2px;
+}

@@ -20,7 +20,8 @@ theme-specific composition at the route level; shared data and state stay common
 | 03 | `scifi` | available / reference | dark / light | Dashboard + Library + Settings + Module Shell |
 | 03 | `hangar` | available / experimental | light | Dashboard + themed HeaderBar + full Tasks workflow + Hangar Library / Settings surfaces; Module Shell uses the shared page |
 | 04 | `retro-futurism` | available | light | Dashboard + themed HeaderBar + full Tasks workflow + shared Library / Settings / WorkerHub / AI Console via `retro-futurism-pages.css` |
-| 05 | `techwear` | available / new | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
+| 05 | `techwear` | available | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
+| 06 | `studio` | available / new | dark / light | Rounded flat business: near-black / pure-white ground, 12px cards / 6px controls / 2px small buttons, primary / accent / secondary palette; dedicated Dashboard; shared Library / Settings pages; Tasks / Notes / Files through `studio-ui.css` |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -63,6 +64,9 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   explicit primary buttons, focus and active indicator lines. The custom
   backdrop is promoted to the root by `ThemeAtmosphere` and applies to every
   Techwear page.
+- `studio.css` has true dark / light blocks; it sets a neutral near-black or
+  pure-white ground, 12px cards / 6px controls / 2px small buttons, and maps `--accent` / `--success`
+  / `--danger` to `--st-primary` / `--st-secondary` / `--st-accent`.
 - `hangar.css` is intentionally light-only: it has no dark block, and requesting
   dark resolves to the first supported mode (`light`). `hangar-ui.css` extends
   the surface language to HeaderBar controls/popovers, the complete Tasks
@@ -163,12 +167,38 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - `scripts/qa/capture.mjs` supports `--theme=retro-futurism` (default light) and
   `--width` / `--height` for minimum-window captures.
 
+## Studio
+
+- Dual-mode generation-6 theme. Grounds: `#08090c` dark / `#ffffff` light; no
+  warm tint, no background grid. Cards use 12px, controls 6px, internal small
+  buttons / chips 2px.
+- Three theme colours live in a local layer: `--st-primary` (interactive blue),
+  `--st-accent` (coral overdue / destructive) and `--st-secondary` (mint
+  positive / secondary data). Semantic `--accent` / `--success` / `--danger`
+  map onto them, so modules keep using the shared tokens.
+- Files: `themes/studio.css` (tokens / chrome / body), `themes/ui/studio.css`
+  (shared primitives), `themes/studio-ui.css` (Tasks / Notes / Files) and
+  `themes/studio-pages.css` (Module Library / Settings).
+- `views/dashboards/StudioDashboard.vue` is the bespoke Dashboard: a compact
+  view bar, one Tasks tile, two independent Notes panels (left workspace entry,
+  right five recently edited files from `listNotes()`), a 3×2 Module Matrix, Settings /
+  Files / AI / Workers cards and a Library bar. Clicking a recent file opens it
+  in Notes. At 1120×720 the matrix stays 3×2; secondary copy compresses but the
+  module structure stays.
+- `stores/studio-colors.ts` provides the per-mode `STUDIO PALETTE` in Settings →
+  Appearance. It stores overrides in `ditto:studio:colors`, writes inline
+  `--st-*` values, derives soft / hover / focus / readable ink, and clears the
+  current mode on reset. It never writes a Workspace document.
+- Verify only this theme with `npm run qa:studio`; unit-test it with
+  `npm run test:studio`. Do not run the full theme matrix for a Studio-only
+  change.
+
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generations 1–5 are used; add a new
+   state to `src/shared/theme.ts`. Generations 1–6 are used; add a new
    generation to `ThemeGeneration`, the switcher labels and this table before
-   registering a sixth slot.
+   registering a seventh slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file.
@@ -199,6 +229,10 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   `--grid-opacity`
 - Shape/type hooks: `--radius-card`, `--radius-control`, `--font-display`,
   `--font-body`, `--font-mono`
+
+Studio additionally exposes `--st-primary` / `--st-accent` / `--st-secondary`
+as a local three-colour layer; the shared semantic tokens map onto it. These
+names are Studio-only and must not leak into module CSS.
 
 Inline one-off colors are only allowed in theme previews or decorative SVG
 layers owned by a theme.

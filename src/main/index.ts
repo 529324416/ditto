@@ -192,7 +192,9 @@ const THEME_BACKGROUNDS: Record<string, string> = {
   'scifi.light': '#f4f3ef',
   'hangar.light': '#f6f6f6',
   'retro-futurism.light': '#e7dfcc',
-  'techwear.dark': '#070a09'
+  'techwear.dark': '#070a09',
+  'studio.dark': '#08090c',
+  'studio.light': '#ffffff'
 }
 
 function windowBackground(settings: AppSettings): string {

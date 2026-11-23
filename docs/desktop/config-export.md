@@ -20,9 +20,9 @@ Workspace content.
 Every file carries a bundle subset, so the same reader handles one section and
 the full profile:
 
-- `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop }` — command keybindings
-  live in `<userData>/commands.json` and are deliberately **not** part of the App section yet
-  (follow-up; importing a profile must never silently rebind global shortcuts)
+- `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop, studioColors }` —
+  command keybindings live in `<userData>/commands.json` and are deliberately **not** part of
+  the App section yet (follow-up; importing a profile must never silently rebind global shortcuts)
 - `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig }` — Worker bindings
   and every provider's base URL / model / **plaintext API key**
 - `modules.notes` / `modules.tasks` / `modules.files`: `{ preferences }`, a map
@@ -31,13 +31,15 @@ the full profile:
 The App section also carries the wallpaper bytes as a data URL (`png`, `jpeg`
 or `webp`), because the exported profile may be imported on a machine where the
 original file path does not exist. Techwear's custom backdrop is already a
-localStorage data URL.
+localStorage data URL. `studioColors` is the optional Studio palette override:
+`{ dark?: { primary, accent, secondary }, light?: { … } }`, stored under
+`ditto:studio:colors`, with every value validated as `#rrggbb`.
 
 ## Scopes and files
 
 | Scope | File | Includes |
 | --- | --- | --- |
-| `app` | `ditto-config-app-<timestamp>.json` | theme / mode / wallpaper / Techwear backdrop |
+| `app` | `ditto-config-app-<timestamp>.json` | theme / mode / wallpaper / Techwear backdrop / Studio palette |
 | `workers` | `ditto-config-workers-<timestamp>.json` | WorkerHub config + AI provider config |
 | `notes` | `ditto-config-notes-<timestamp>.json` | typography, outline, Canvas, tree layout prefs |
 | `tasks` | `ditto-config-tasks-<timestamp>.json` | browse mode + FLOW prefs / viewports |
@@ -65,6 +67,9 @@ button (the reader applies only the section the button owns).
   - theme id / mode are checked against the available theme definitions
   - wallpaper / backdrop data URLs must be `png` / `jpeg` / `webp` base64 and
     stay inside the size caps
+  - Studio palette entries must be known modes (`dark` / `light`) with three
+    `#rrggbb` values; an absent or empty palette is allowed and clears the
+    machine-local override
   - Worker and AI documents are structurally checked and passed through
     `sanitizeWorkerConfigDocument` / `sanitizeAiConfig`
   - module preference keys must belong to that module's allow-list, values must

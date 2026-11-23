@@ -9,8 +9,29 @@ import {
   setBackdrop,
   state as backdropState
 } from '@renderer/stores/techwear-backdrop'
+import {
+  useStudioColors,
+  type StudioColorKey
+} from '@renderer/stores/studio-colors'
 
 const backdropInput = ref<HTMLInputElement | null>(null)
+const {
+  colors: studioColors,
+  hasCustom: hasCustomStudioColors,
+  setColor: setStudioColor,
+  reset: resetStudioPalette,
+  readableInk
+} = useStudioColors()
+
+const STUDIO_COLOR_FIELDS: ReadonlyArray<{
+  key: StudioColorKey
+  label: string
+  hint: string
+}> = [
+  { key: 'primary', label: 'PRIMARY', hint: 'Interaction / primary actions' },
+  { key: 'accent', label: 'ACCENT', hint: 'Overdue / destructive emphasis' },
+  { key: 'secondary', label: 'SECONDARY', hint: 'Completion / positive data' }
+]
 
 const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
@@ -45,6 +66,15 @@ async function onBackdropChange(event: Event): Promise<void> {
   input.value = ''
 }
 
+function onStudioColorInput(key: StudioColorKey, event: Event): void {
+  setStudioColor(key, (event.target as HTMLInputElement).value)
+}
+
+function onStudioHexChange(key: StudioColorKey, event: Event): void {
+  const input = event.target as HTMLInputElement
+  if (!setStudioColor(key, input.value)) input.value = studioColors.value[key]
+}
+
 function modeState(mode: 'light' | 'dark'): string {
   if (mode === 'light') {
     if (!supportsLight.value) return 'DARK ONLY'
@@ -65,7 +95,7 @@ function modeState(mode: 'light' | 'dark'): string {
         </span>
         <h2>主题与外观<span>APPEARANCE</span></h2>
         <p>
-          选择五套主题体验之一，调整明暗模式，并在 Techwear 下替换整个主题的背景图。
+          选择六套主题体验之一，调整明暗模式，并在 Techwear 下替换整个主题的背景图。
           主题 token 与字体样张在 System &amp; About → Developer 查看。
         </p>
       </div>
@@ -130,7 +160,7 @@ function modeState(mode: 'light' | 'dark'): string {
         <header class="settings-section__head">
           <div>
             <h3>Theme</h3>
-            <small>当前开放五套体验；切换主题会保留当前 Workspace 与数据。</small>
+            <small>当前开放六套体验；切换主题会保留当前 Workspace 与数据。</small>
           </div>
           <span class="settings-badge is-accent">{{ AVAILABLE_THEMES.length }} THEMES</span>
         </header>
@@ -209,6 +239,97 @@ function modeState(mode: 'light' | 'dark'): string {
             />
           </div>
         </div>
+      </section>
+
+      <section v-if="state.themeId === 'studio'" class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Studio palette</h3>
+            <small>
+              调整当前 {{ isLight ? 'LIGHT' : 'DARK' }} 模式的三主题色；柔色、hover、focus
+              与文字色会自动派生。
+            </small>
+          </div>
+          <span class="settings-badge" :class="{ 'is-accent': hasCustomStudioColors }">
+            {{ hasCustomStudioColors ? 'CUSTOM' : 'BUILT-IN' }}
+          </span>
+        </header>
+
+        <div class="studio-palette">
+          <label
+            v-for="field in STUDIO_COLOR_FIELDS"
+            :key="field.key"
+            class="studio-palette__field"
+          >
+            <span class="studio-palette__label">{{ field.label }}</span>
+            <span class="studio-palette__control">
+              <input
+                type="color"
+                class="studio-palette__swatch"
+                :value="studioColors[field.key]"
+                :aria-label="`${field.label} colour`"
+                @input="onStudioColorInput(field.key, $event)"
+              />
+              <input
+                class="studio-palette__hex"
+                type="text"
+                :value="studioColors[field.key]"
+                maxlength="7"
+                spellcheck="false"
+                :aria-label="`${field.label} hex value`"
+                @change="onStudioHexChange(field.key, $event)"
+              />
+            </span>
+            <small>{{ field.hint }}</small>
+          </label>
+
+          <div class="studio-palette__actions">
+            <button
+              type="button"
+              class="settings-button"
+              :disabled="!hasCustomStudioColors"
+              @click="resetStudioPalette"
+            >
+              <RotateCcw :size="12" :stroke-width="1.6" />
+              RESET CURRENT MODE
+            </button>
+          </div>
+        </div>
+
+        <div class="studio-palette__preview" aria-label="Studio palette preview">
+          <span
+            class="studio-palette__sample"
+            :style="{
+              background: studioColors.primary,
+              color: readableInk(studioColors.primary)
+            }"
+          >
+            PRIMARY
+          </span>
+          <span
+            class="studio-palette__sample"
+            :style="{
+              background: studioColors.accent,
+              color: readableInk(studioColors.accent)
+            }"
+          >
+            ACCENT
+          </span>
+          <span
+            class="studio-palette__sample"
+            :style="{
+              background: studioColors.secondary,
+              color: readableInk(studioColors.secondary)
+            }"
+          >
+            SECONDARY
+          </span>
+        </div>
+
+        <p class="settings-note">
+          每个明暗模式各自保存一套；仅保存在本机 localStorage，不写入 Workspace、备份或
+          .ditto。未自定义时使用主题内置色。
+        </p>
       </section>
     </div>
   </section>
@@ -383,6 +504,28 @@ function modeState(mode: 'light' | 'dark'): string {
   background: rgb(216 255 63 / 34%);
 }
 
+.appearance-theme__swatch--studio {
+  border-color: #252c38;
+  border-radius: 6px;
+  background: #08090c;
+}
+
+.appearance-theme__swatch--studio i {
+  background: #11141a;
+}
+
+.appearance-theme__swatch--studio i:nth-child(2) {
+  background: #5b8dff;
+}
+
+.appearance-theme__swatch--studio i:nth-child(3) {
+  background: #ff6b6b;
+}
+
+.appearance-theme__swatch--studio i:nth-child(4) {
+  background: #35d0b0;
+}
+
 .appearance-theme__copy {
   display: flex;
   flex-direction: column;
@@ -490,10 +633,125 @@ function modeState(mode: 'light' | 'dark'): string {
   display: none;
 }
 
+.studio-palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.studio-palette__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.studio-palette__label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.studio-palette__control {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-width: 0;
+}
+
+.studio-palette__swatch {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 38px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.studio-palette__swatch::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.studio-palette__swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.studio-palette__hex {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.studio-palette__hex:focus {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 3px var(--st-primary-soft);
+}
+
+.studio-palette__field small {
+  color: var(--text-faint);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.studio-palette__actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.studio-palette__actions .settings-button {
+  height: 38px;
+  white-space: nowrap;
+}
+
+.studio-palette__preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.studio-palette__sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 112px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
 @media (max-width: 1180px) {
   .appearance-mode-grid,
   .appearance-theme-grid {
     grid-template-columns: 1fr;
+  }
+
+  .studio-palette {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .studio-palette__actions {
+    grid-column: 1 / -1;
   }
 
   .appearance-backdrop {

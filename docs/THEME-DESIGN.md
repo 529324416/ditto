@@ -21,8 +21,10 @@ themes/<theme>-pages.css        Library / Settings 表面迁移（Hangar / Retro
 ```
 
 **只有 Business 与 Sci-Fi 的默认表面由组件 scoped 样式 + 语义 token 直接承担。**
-Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
+Hangar、Retro-Futurism、Techwear 与 Studio 不是“换色”，而是另一套材质系统：新视图即使颜色能靠 token 看，
 圆角、边框、阴影、标题条、控件高度与选中态通常仍然不对，必须显式检查。
+Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语，以 `studio-ui.css` /
+`studio-pages.css` 承担工作流与共享页面；它不改变数据或页面结构。
 
 ## UI 原语层（Files 试点）
 
@@ -36,11 +38,11 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
   Select / 行 / 卡片”写模块专用规则；需要结构性差异时，走主题专属大组件
   （Dashboard、FLOW、Notes Canvas、Gantt / Calendar 等），而不是把原语改造成统一外观。
 - Files 页面与 prompt / confirm / trash Modal 已迁移；FilePicker 与 Media Viewer
-  仍使用旧的 Files 覆盖，下一轮再迁移。迁移验收以五主题截图像素对照为准（顶部时钟除外）。
+  仍使用旧的 Files 覆盖，下一轮再迁移。迁移验收以多主题截图像素对照为准（顶部时钟除外）。
 - 回退是纯源码操作：没有 Workspace / schema 变更；还原 `files.css`、三个
   `*-ui.css` 的 Files 段和 `main.ts` 的导入即可。
 
-## 五个主题的设计逻辑
+## 六个主题的设计逻辑
 
 ### Business（默认）
 
@@ -134,6 +136,26 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
   替代 SVG 轮廓；把 `backdrop-filter` 与实心阴影 / `filter` 放在同一层；在浅色玻璃上沿用
   白色文字而不做对比调整。
 
+### Studio（圆角扁平商务）
+
+- 双模式，ground 只有近黑 `#08090c` 与纯白 `#ffffff`；浅色不是米白 / 暖纸，深色不是蓝黑渐变。
+- 恰好三种主题色，挂在局部变量层：
+  - `--st-primary`：交互蓝，映射 `--accent` / `--accent-fill` / `--accent-focus`；
+  - `--st-accent`：珊瑚红，映射 `--danger` / `--health-low`，用于超期、删除与需要被注意的信号；
+  - `--st-secondary`：薄荷绿，映射 `--success` / `--health-high`，用于完成、健康与第二数据序列。
+- 材质：三级圆角 —— 卡片 12px、控件 6px、内部小按钮 / 标签 2px；平面底色、1px 柔和分隔线、没有背景网格、没有大面积渐变和重投影。`--warm` 映射到 secondary，但页面底色不允许任何暖色偏移。
+- 选中态：柔和的 primary 底色 / primary 边框，不使用 Business 的 inset 左边线，也不使用 Hangar 的蓝黑反白；危险语义只使用 accent。
+- Dashboard：`StudioDashboard.vue` 使用 Business 式紧凑 view bar + 12 列网格。Tasks 只保留一个 4×2 tile（open / overdue / completion + 到期排序的 6 条任务）；右侧 8×2 区域上半是左右两个独立 Notes panel：左侧是 Markdown workspace 主入口，右侧是最近编辑的 5 个 `.md` / `.canvas` 文档；下半是 3×2 的 Module Matrix（Tasks / Files / AI Console / Icon Pool / Worker Hub / Module Library）。下一行是 Settings / Files / AI / Workers 四个模块说明卡；底部为 Library 条。1120×720 下两个 Notes panel 与 Module Matrix 都保留双栏 / 3×2 结构，只压缩次要文案。
+- 覆盖位置：`themes/studio.css`（token / chrome / body）、`themes/ui/studio.css`（UI 原语）、`themes/studio-ui.css`（Tasks / Notes / Files）、`themes/studio-pages.css`（Module Library / Settings）。
+- 自定义色：Settings → Appearance → `STUDIO PALETTE` 按当前 Dark / Light 模式分别保存 primary / accent / secondary；`stores/studio-colors.ts` 负责 localStorage、运行时变量覆盖与柔色 / hover / focus / 文字色派生，Reset 只清除当前模式。未自定义时仍使用 `studio.css` 内置明暗色。改色 / 持久化 / reset smoke 用 `npm run qa:studio:palette`。
+- 单主题门禁：`npm run qa:studio`（明暗 × 1440 全表面；Dashboard / Tasks × 1120；Notes 明暗）；单测：`npm run test:studio`。不要为了 Studio 跑 `qa:themes` 的全量矩阵。
+- 常见错误：
+  - 所有表面都套 12px，或所有按钮都套 6px；Studio 的识别度来自 12px 卡片 / 6px 控件 / 2px 小按钮的层级，而不是单一圆角。
+  - 把 accent 当主按钮底色铺开；主操作必须是 primary，accent 只承担异常 / 危险 / 强调数据。
+  - 浅色主题用米白、暖灰或带黄的环境光；Studio Light 必须从纯白开始。
+  - 给卡片加大面积渐变 / 彩色阴影；Studio 是扁平材质，靠留白、圆角和 1px 分隔线分层。
+  - 在 Notes / Canvas 里给代码块或媒体舞台套主题色；它们仍使用既定 VS 经典配色和黑底媒体舞台。
+
 ## 新页面 / 新视图检查表（强制）
 
 1. **先定 surface**：它是内容面板、控件、行、卡片、弹层还是装饰？分别对应不同的材质规则。
@@ -142,23 +164,24 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 4. **Hangar**：在 `hangar-ui.css` 中为新 class 补白板 / 黑头条 / 6px / hairline / 软阴影 / 蓝色选中态。不要假设 token 会自动完成材质。
 5. **Retro-Futurism**：在 `retro-futurism-ui.css` / `retro-futurism-pages.css` 中补方角 / 1px 墨线 / 黑结构条 / mono 标签 / 红色信号。不要继承 Business 的圆角、细边框或软阴影。
 6. **Techwear**：Dashboard 大卡复用 `TechwearPanel.vue` 的硬切角 SVG Path；共享页面的结构面板用 `corner-shape: bevel` + 非对称切角（TL/BR 大、TR/BL 2px），卡片 / 统计 / 主题槽 12px 级切角。`--accent` 必须保持中性灰，绿色只能通过显式 `--tw-neon` 出现在主按钮 / 焦点 / 激活线；禁止普通数据、进度、勾选、链接、背景和面板填充上绿。默认背景交给 `--tw-wallpaper`，自定义背景通过 Settings 的背景行写入 localStorage；自定义图在面板外保持原图。
-7. **状态全覆盖**：默认、hover、active / selected、focus-visible、disabled、empty、error、loading、长文本、窄容器。
-8. **两种窗口**：1440×920 与 1120×720。新增视图还要看内部滚动 / footer 是否被裁切。
-9. **五主题截图**：`npm run qa:themes`（Notes 用 `npm run qa:notes`），并人工看 `devlog/screenshots/`；再看一次 1120 的最小窗口。
-10. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
+7. **Studio**：先确认底色是中性的近黑 / 纯白，再检查 12px 卡片 / 6px 控件 / 2px 小按钮圆角、扁平表面和无背景网格；三色只允许 primary / accent / secondary。原语在 `themes/ui/studio.css`，工作流在 `studio-ui.css`，Library / Settings 在 `studio-pages.css`。单主题验证用 `npm run qa:studio`。
+8. **状态全覆盖**：默认、hover、active / selected、focus-visible、disabled、empty、error、loading、长文本、窄容器。
+9. **两种窗口**：1440×920 与 1120×720。新增视图还要看内部滚动 / footer 是否被裁切。
+10. **六主题截图**：`npm run qa:themes`（Notes 用 `npm run qa:notes`），并人工看 `devlog/screenshots/`；Studio 用单主题 `npm run qa:studio`，再看一次 1120 的最小窗口。
+11. **文档**：如果新增了 surface，更新本文的覆盖矩阵；如果修复了主题缺口，也在开发日志记录。
 
-`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear 的 Dashboard、Tasks 七种浏览模式 + Project Repository Modal + FLOW 属性面板 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash / Dependency Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Commands / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 37 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑五主题 × 27 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / 全局搜索 / Canvas 六态）。
+`qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear / Studio 的 Dashboard、Tasks 七种浏览模式 + Project Repository Modal + FLOW 属性面板 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash / Dependency Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Commands / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 37 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑六主题 × 27 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / 全局搜索 / Canvas 六态）。Studio 的单独验收用 `npm run qa:studio`，它只跑 Studio，不触发其他主题。
 
-外部面板窗口不在 `qa:themes` / `qa:notes` 的页面列表里：它是独立的 BrowserWindow。面板专用检查 `npm run qa:panel:themes` 已在五主题下各截一张 DRAFT 面板（business / scifi / hangar / retro-futurism / techwear），并检查面板 renderer error；`qa:panel` 另外覆盖打开、置顶、自动保存、隐藏/恢复、`OPEN IN NOTES` 与 Notes 设置中的 DRAFT PANEL 段。这两条都不等同于全项目主题门禁。
+外部面板窗口不在 `qa:themes` / `qa:notes` 的页面列表里：它是独立的 BrowserWindow。面板专用检查 `npm run qa:panel:themes` 已在六主题下各截一张 DRAFT 面板（business / scifi / hangar / retro-futurism / techwear / studio），并检查面板 renderer error；`qa:panel` 另外覆盖打开、置顶、自动保存、隐藏/恢复、`OPEN IN NOTES` 与 Notes 设置中的 DRAFT PANEL 段。这两条都不等同于全项目主题门禁。
 
 ## Notes 模块表面
 
 - 以下 Notes 表面刻意保留模块专属，不强行原语化：文件树行（缩进、chevron、拖拽、行内 actions、选中线、多选选中行）、字体选择器（自定义 combobox + Teleport 面板）、工具栏图标按钮、树 footer，以及 Canvas 节点 / 边 / 小地图。它们的状态和跨主题材质差异大，且目前只有 Notes 一个消费者；出现第二个消费者时再抽原语。
-- 文件树多选：普通点击文件打开并重置选择，点击文件夹只展开 / 收起；`Ctrl/Cmd` 追加或取消单个条目，`Shift` 从锚点选到目标的所有可见行（含文件夹，折叠子项不参与）。选中行用 `--accent` 8% tint + 2px inset 左线；Hangar 用蓝色、Retro 用红色、Techwear 用中性 6% 白 + `--text-soft` 线。打开中的笔记仍走 `is-active`，与多选 `is-selected` 是两个独立状态。
+- 文件树多选：普通点击文件打开并重置选择，点击文件夹只展开 / 收起；`Ctrl/Cmd` 追加或取消单个条目，`Shift` 从锚点选到目标的所有可见行（含文件夹，折叠子项不参与）。选中行用 `--accent` 8% tint + 2px inset 左线；Hangar 用蓝色、Retro 用红色、Techwear 用中性 6% 白 + `--text-soft` 线；Studio 用 primary 8% tint + 6px 圆角，无左线。打开中的笔记仍走 `is-active`，与多选 `is-selected` 是两个独立状态。
 - 全局搜索：`NotesModal` 的 780px 宽变体 `notes-modal--search`，上半部是搜索输入 + 状态行，下半部是文件分组 / 匹配行 / 空状态。全部使用语义 token（`surface-raised` / `line-soft` / `text*` / `accent`），高亮为 `--accent` 28% 混合；不写主题专用布局，不引入第四色。验证：`qa:notes` 的 `search` surface。
 - Notes 的两个并排表面：左侧文件树、右侧文档；它们是独立面板，不是一张卡片的两个区域。两侧都必须有自己的材质收口。
 - Notes 的六个 Modal（prompt / confirm / conflict / settings / icon / canvas settings）共用 `views/notes/NotesModal.vue`（`UiModal` 的薄包装）：遮罩用 `var(--overlay)` + blur 3，宽度 520 / 560 / 540，`notes-modal__head/body/actions` 的紧凑间距与 32px 无边框关闭按钮由包装层保持。Modal 外壳材质走 `ui-modal` 与 `themes/ui/*.css`，Prompt 名称输入用 `UiInput`（`size="lg"` / `tone="sunken"` / 无 focus ring），通用按钮用 `NotesButton`（`UiButton` + 14px Notes padding / `--accent-fill` 主色）；Notes 只保留 title / kicker / message 的排版与字段 / 内容样式。
-- 文件树：行、chevron、文件 / 文件夹图标、选中态、拖拽目标、根投放条与底部新建按钮。选中态使用“浅强调底 + 左侧 3px 强调线”，不要整行反色（Techwear 使用中性白线 / 灰底，不使用绿色底）。
+- 文件树：行、chevron、文件 / 文件夹图标、选中态、拖拽目标、根投放条与底部新建按钮。选中态使用“浅强调底 + 左侧 3px 强调线”，不要整行反色（Techwear 使用中性白线 / 灰底，不使用绿色底；Studio 使用 primary 浅底 + 圆角，不画左线）。
 - 文档：文档头（面包屑、保存状态、WYSIWYG / SOURCE 切换）、工具栏、正文、底部字数条。正文标题使用 `--notes-editor-display-font`，正文使用 `--notes-editor-font` / `--notes-editor-size`；代码、表格、引用、任务列表都要有主题材质。
 - SOURCE 模式是 CodeMirror 6：语法高亮只能使用语义 token。Retro-Futurism 不允许出现蓝 / 紫等第四色；Techwear 不允许把普通代码高亮成绿色。自定义 `HighlightStyle` 已按 `--text` / `--text-soft` / `--text-faint` / `--accent` / `--danger` 定义。
 - 文件 / 文件夹图标集中在 `NotesTreeIcon`；有自定义 `iconId` 时渲染图标池 `AppIcon`，否则使用默认 Lucide 图标。设置入口是树右键 `SET ICON` + `NotesIconModal` + 共享 `IconPicker`；`body.notes-icon-picker-open` 把共享图标面板提到 Notes Modal 之上。
@@ -167,7 +190,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - 大纲是文档内的浮动覆盖层：固定 300px 宽、正文 13.5px、内容自适应高度并限制到 `min(60vh, 520px)`，使用 `surface-raised` / `line-strong` / `shadow-popover` / `radius-card`；垂直居中，源侧边缘有细虚线 handle，hover 显示、移出隐藏。文档头的 outline 按钮按笔记启停这套 hover 交互（默认开启），关闭时 handle 和面板都移除；可在 Settings 切到左侧或右侧。H1–H6 用缩进与字重区分，不使用额外色相。
 - 代码块使用 Visual Studio 经典 Light / Dark 配色（`views/notes/notes-code.css`），这是**唯一**刻意独立于 Ditto 主题 token 的正文表面；代码块背景、边框和 token 颜色固定，圆角 / 外部形状仍由主题决定。不要为了“统一主题”把代码块重新染成主题色。代码块语言 / 块样式选择器复用 `UiSelect` 的 `size="sm"` / `tone="sunken"` 变体与主题材质；Tab / Enter 缩进是行为层，不引入新材质。
 - 链接弹层输入与数学就地编辑输入复用 `UiInput`（`size="sm"` / `tone="sunken"` / `mono` / 无 focus ring）。数学编辑器由 Tiptap Extension 直接创建 DOM，必须同步加 `ui-input` 类和 `data-size` / `data-tone` / `data-focus-ring` / `data-mono`；行内与块级的尺寸覆盖仍留在 Notes CSS。
-- KaTeX 公式使用主题文本色；块级公式无边框、无背景、无 hover 底色，直接融入正文。行内公式保持正文节奏并保留 hover 高亮；块级公式容器与公式本身居中，超宽时容器横向滚动。行内公式点击后在原位置换成小型输入框；块级公式点击后在块内展开 textarea + 实时预览；提交 / 取消 / REMOVE 复用 popover 输入与按钮材质，不再弹右侧面板。图标 Modal、图标池面板、公式编辑控件与排版设置控件都要检查五主题。
+- KaTeX 公式使用主题文本色；块级公式无边框、无背景、无 hover 底色，直接融入正文。行内公式保持正文节奏并保留 hover 高亮；块级公式容器与公式本身居中，超宽时容器横向滚动。行内公式点击后在原位置换成小型输入框；块级公式点击后在块内展开 textarea + 实时预览；提交 / 取消 / REMOVE 复用 popover 输入与按钮材质，不再弹右侧面板。图标 Modal、图标池面板、公式编辑控件与排版设置控件都要检查六主题。
 - 可读性基线：文件树行名 13.5px，模式切换 / 工具栏 / 菜单 / Modal 标签约 9–9.5px，底栏 9px；编辑器正文由用户字号控制（默认 15px，范围 12–24px），不要用 UI chrome 的字号去反向限制正文。
 - Techwear 例外：全局 `:focus-visible` 使用 `--tw-neon`，但 Notes 正文 contenteditable 是文字表面，不应出现绿色 focus 边框；`techwear-ui.css` 必须显式把 `.notes-prose:focus` / `:focus-visible` 的 outline 置空。
 - 新表面检查：默认、hover、active / selected、focus-visible、disabled、空文件树、冲突 / 缺失文件提示、长文件名、长正文、折叠树、1440×920 与 1120×720 都必须看。
@@ -195,7 +218,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - 打开：网格双击与详情 `OPEN` 对图片 / 视频 / 音频打开工具层 Media Viewer，非媒体类型仍交给系统应用；媒体按钮使用 `Maximize2`，其他类型使用 `ExternalLink`，查看器内保留 `OPEN EXTERNALLY`。
 - 回收站、新建文件夹 / 重命名 Prompt、删除确认都是共享 Modal：Hangar 白纸 + 黑头条 + 6px + 软阴影；Retro-Futurism 纸面 + 1px 墨线 + 硬阴影 + 方角；Techwear 切角玻璃 + 中性控制；主操作才使用 `--tw-neon`。
 - 状态检查：默认、hover、selected、focus-visible、disabled、空库、搜索无结果、加载、错误、长文件名、长引用、回收站空 / 非空、1440×920 与 1120×720。
-- 验证：`npm run qa:module -- files` 五主题 × 5 surfaces（含 `files-media-viewer`）；全量 `qa:themes` 默认包含 Files 五屏（25 surfaces / 主题）。拖拽上传 / 移动的落点状态（rail 行、文件夹卡、主区域）使用强调色虚线 + 浅底，五主题都继承 accent。
+- 验证：`npm run qa:module -- files` 六主题 × 5 surfaces（含 `files-media-viewer`）；全量 `qa:themes` 默认包含 Files 五屏（30 surfaces / 主题）。拖拽上传 / 移动的落点状态（rail 行、文件夹卡、主区域）使用强调色虚线 + 浅底，六主题都继承 accent。
 
 ## FilePicker 表面
 
@@ -205,7 +228,7 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 - 排序不在视觉层：标题 exact > prefix > contains，标题权重高于类型；同分按 `uploadedAt` 倒序，再按名称。
 - 材质：Modal 外壳 / 标题 / 关闭按钮由 `UiModal` 承担，搜索框 / 类型下拉 / footer 按钮分别由 `UiSearchField`（`tone="strong"`）/ `UiSelect` / `UiButton` 承担；行、图片网格、缩略图与 filter bar 的材质仍由 `*-ui.css` 的 `files-picker__*` 覆盖。Hangar 黑头条 / 白纸 / 6px / 软阴影；Retro-Futurism 黑头条 / 纸面 / 1px 墨线 / 方角 / 红主操作；Techwear 近黑头条 / 玻璃 / bevel / 中性选中，仅 SELECT 使用 `--tw-neon`。
 - 状态检查：默认、hover、selected、focus-visible、disabled、loading、error、空列表、长文件名、无缩略图回退、文件模式 / 图片模式、1440×920 与 1120×720。
-- 验证：Notes QA 的 `file-picker` surface 覆盖文件模式的五主题；迁移后 5 张中 4 张逐像素一致，Hangar 仅剩搜索图标的亚像素抗锯齿（415 px、最大 5/255）。ImagePicker 模式复用同一套材质，Notes 图片入口已接入；视频入口使用锁定的 VIDEOS 类型。
+- 验证：Notes QA 的 `file-picker` surface 覆盖文件模式的六主题；迁移后 5 张中 4 张逐像素一致，Hangar 仅剩搜索图标的亚像素抗锯齿（415 px、最大 5/255）。ImagePicker 模式复用同一套材质，Notes 图片入口已接入；视频入口使用锁定的 VIDEOS 类型。
 
 ## Notes 多媒体表面
 
@@ -232,6 +255,8 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 
 ## 当前覆盖矩阵（新增 surface 时更新）
 
+> 下表保留前五个主题的逐 surface 记录（历史基线）；Studio 是第六主题，覆盖单独列在表末。
+
 | Surface | Business | Sci-Fi | Hangar | Retro-Futurism | Techwear |
 | --- | --- | --- | --- | --- | --- |
 | Dashboard | 共享 | 专属 | 专属 | 专属 | 专属：`TechwearPanel` SVG 轮廓 + 可替换背景 + Operator Log |
@@ -257,28 +282,40 @@ Hangar、Retro-Futurism 与 Techwear 不是“换色”，而是另一套材质�
 | Task dependencies（属性栏入口 / 管理 Modal / 选择器） | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色选中） | `techwear-ui.css`（玻璃 / 中性选中态） |
 | Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） | `techwear-ui.css`（切角玻璃 / 中性信号） |
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） | `techwear-pages.css`（玻璃卡片 / 中性图标块） |
-| Settings center：常驻左侧导航 / Appearance / Commands / Configure / Data & Storage / System & About / Git modal | 共享 `styles/settings.css` + 语义 token；字号与控件高度不随主题缩小；Configure 复用 settings-card / settings-button，仅新增两列网格；Commands 行复用 `settings-command*` + `settings-badge`，只走 token（已验证五主题与 1120，未加主题专用规则） | 共享面板 + SciFi shell；token 方角 / 红色 active / 黑色 panel head | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；nav active 淡蓝） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作 / hard shadow Modal） | `techwear-pages.css`（玻璃 / 2px 控制 / 中性 active 线 / 仅主操作 `--tw-neon`；Modal 切角） |
+| Settings center：常驻左侧导航 / Appearance / Commands / Configure / Data & Storage / System & About / Git modal | 共享 `styles/settings.css` + 语义 token；字号与控件高度不随主题缩小；Configure 复用 settings-card / settings-button，仅新增两列网格；Commands 行复用 `settings-command*` + `settings-badge`，只走 token（Business / Sci-Fi 与 1120 已验证；Hangar / Retro / Techwear / Studio 另有页面材质） | 共享面板 + SciFi shell；token 方角 / 红色 active / 黑色 panel head | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；nav active 淡蓝） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作 / hard shadow Modal） | `techwear-pages.css`（玻璃 / 2px 控制 / 中性 active 线 / 仅主操作 `--tw-neon`；Modal 切角） |
 | External panel window（Notes draft）：38px Header / Body / 30px Footer | 共享 `styles/panel.css` + 语义 token；不加载 ThemeAtmosphere / 壁纸；不透明方形窗口，原生阴影、无外边框 | 共享 token（方角 / 单一强调色） | `hangar-ui.css`：黑标题条 + paper 文字 / 图标，无 header 边框；body / footer 仍为白纸 | 共享 token；纸面 / 墨线材质 | 共享 token；玻璃材质在 `--bg` 不透明底上合成，不显示壁纸 |
 | Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
 | Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
 | WorkerHub / Worker config / AI Console / Notice | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
 
+### Studio 覆盖（第六主题）
+
+| Surface | Studio |
+| --- | --- |
+| Dashboard | 专属 `StudioDashboard.vue`：紧凑 Tasks tile / Notes 左入口 + 右最近文档 / 6 模块 Matrix / Settings / Files / AI / Workers 说明卡 / Library 条 |
+| Header / Status / Command Palette / Theme popover | `studio.css` + token；近黑 / 纯白 chrome，扁平、无背景网格 |
+| Tasks EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW + 全部 Modal | 共享 Business 页面 + `studio-ui.css`；12px 卡片 / 6px 控件 / 2px 小按钮、soft primary 选中、accent 危险态、secondary 完成态 |
+| Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色 |
+| Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
+| Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |
+| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；舞台保持黑底 |
+
 Files 页面、三个 Modal、Media Viewer 外壳与 FilePicker 的材质已由 `src/renderer/src/styles/ui.css` + `themes/ui/*.css` 承担；上表 Files 行中的旧选择器只保留 FilePicker 的 filters / rows / grid、Media Viewer 的舞台 / 工具 / 缩放 / footer。迁移验收使用逐像素对照（排除顶部时钟）：25 张截图中 18 张完全一致，其余为文字抗锯齿 / 背景模糊噪声（Media Viewer footer 为亚像素文本差异，布局与 bbox 一致；FilePicker 4/5 张 0 diff，Hangar 最大 5/255）。
 
-已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观。
+已知边界：Hangar 的 Module Shell 仍复用共享页面；Retro-Futurism 的 Module Shell 只做了表面覆盖，没有复制布局；Techwear 与 Studio 的 Module Shell 也是表面覆盖。Hangar、Retro-Futurism 与 Techwear 的 WorkerHub / AI Console 都已做材质覆盖，不再依赖共享 token 的基础外观；Studio 通过 token + `studio-pages.css` 覆盖共享页面。
 
 Techwear 现在已覆盖 Dashboard、Header / Footer、全部 TODO 模式 / Modal、Library / Settings center / Workspace Data / Cloud Sync / Git cloud（HTTPS / SSH auth cards、public key、host key、NETWORK / PROXY）/ Module Shell / WorkerHub / AI Console / Icon Pool。矩阵描述的是最终的中性切角玻璃材质，不再保留旧的绿色面板标准。
-Notes 的五个主题由 `qa:notes` 单独验证，不进入 `qa:themes` 的 TODO fixture；它的材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` 的 Notes 段，基础结构在 `views/notes/notes.css`。图片 / 视频 / 文件卡片、右键菜单与 `EXPAND` 按钮使用 `multimedia` / `multimedia-menu` surface，Media Viewer 自身使用 `media-viewer` / `media-viewer-video` surface，空笔记的光标列、表格编辑与 `/` 插入菜单使用 `empty-note-caret` / `table-editing` / `slash-menu` surface。Techwear 的全局 `:focus-visible` 绿色轮廓不能落到 Notes 正文 contenteditable 上，`techwear-ui.css` 需要显式把 `.notes-prose` 的 outline 置空。
-Files 的五个主题由全量 `qa:themes` 覆盖（library / details / media viewer / search / trash）；基础结构在 `views/files/files.css`，材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` 的 Files 段。
-FilePicker 的五个主题由 `qa:notes` 的 `file-picker` surface 覆盖；基础结构在 `styles/file-picker.css`，材质覆盖写在三个 `*-ui.css` 的 FilePicker 段。ImagePicker 模式复用同一套材质，Notes 图片入口已接入。
-Media Viewer 的基础结构在 `styles/media-viewer.css`，Hangar / Retro-Futurism / Techwear 的材质覆盖分别写在三个 `*-ui.css` 的 Media viewer 段；Sci-Fi 的显示字体修正在 `scifi.css`。它是工具层 Modal，不属于任何模块的页面表面。
-Tasks KANBAN 是刻意保留的 bespoke 视图：列 / 卡 / 虚线 `+` tile 的结构与悬停 / 拖拽 / 空列状态都在 `TodoKanbanView.vue`，Hangar / Retro-Futurism / Techwear 的材质分别写在三个 `*-ui.css` 的 KANBAN 段；没有强行套共享原语。1440×920 与 1120×720 都有基线，1120 下六列保持 `minmax(200px, 1fr)` 并横向滚动，这是有意的响应式行为。
+Notes 的六个主题由 `qa:notes` 单独验证，不进入 `qa:themes` 的 TODO fixture；它的材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` 的 Notes 段，基础结构在 `views/notes/notes.css`。图片 / 视频 / 文件卡片、右键菜单与 `EXPAND` 按钮使用 `multimedia` / `multimedia-menu` surface，Media Viewer 自身使用 `media-viewer` / `media-viewer-video` surface，空笔记的光标列、表格编辑与 `/` 插入菜单使用 `empty-note-caret` / `table-editing` / `slash-menu` surface。Techwear 的全局 `:focus-visible` 绿色轮廓不能落到 Notes 正文 contenteditable 上，`techwear-ui.css` 需要显式把 `.notes-prose` 的 outline 置空。
+Files 的六个主题由全量 `qa:themes` 覆盖（library / details / media viewer / search / trash）；基础结构在 `views/files/files.css`，材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` 的 Files 段。
+FilePicker 的六个主题由 `qa:notes` 的 `file-picker` surface 覆盖；基础结构在 `styles/file-picker.css`，材质覆盖写在对应 `*-ui.css` 的 FilePicker 段；Studio 的原语材质在 `themes/ui/studio.css`。ImagePicker 模式复用同一套材质，Notes 图片入口已接入。
+Media Viewer 的基础结构在 `styles/media-viewer.css`，Hangar / Retro-Futurism / Techwear / Studio 的材质覆盖写在对应 `*-ui.css` 的 Media viewer 段；Sci-Fi 的显示字体修正在 `scifi.css`。它是工具层 Modal，不属于任何模块的页面表面。
+Tasks KANBAN 是刻意保留的 bespoke 视图：列 / 卡 / 虚线 `+` tile 的结构与悬停 / 拖拽 / 空列状态都在 `TodoKanbanView.vue`，Hangar / Retro-Futurism / Techwear / Studio 的材质分别写在对应 `*-ui.css` 的 KANBAN 段；没有强行套共享原语。1440×920 与 1120×720 都有基线，1120 下六列保持 `minmax(200px, 1fr)` 并横向滚动，这是有意的响应式行为。
 
 CALENDAR 同样是 bespoke 视图：月份网格、日期格、右侧选中日详情都在 `TodoCalendarView.vue`。Retro-Futurism 的 `.calendar-toolbar` 是 ink 黑底，因此月份导航按钮、月份标题和 hint 必须用 paper 系列颜色（hover 用红色），不能沿用 ink 字；1440×920 与 1120×720 都有基线。
 
 Tasks FLOW 的画布 / 节点 / 连线 / 时间线保持 bespoke；选中节点后的 TASK DETAIL 属性面板是表单，TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，其余只读信息 / tags / dependencies / COMPLETE / FIXED 保持原有结构。属性面板有独立 QA surface `tasks-flow-inspector`（1440×920 + 1120×720 基线），不要把它和整张 FLOW 画布混在一起判断。
 
-Tasks GANTT 没有原生表单字段：SCOPE 是 `TodoSelect`，FROM / TO 是 `TodoDatePicker`，LENGTH / presets 是看板自己的分段按钮；左表 / 时间轴 / bars / 依赖线全部保持 bespoke。1440×920 与 1120×720 的基线覆盖五主题；不要为了共享原语覆盖率硬换这些控件。
+Tasks GANTT 没有原生表单字段：SCOPE 是 `TodoSelect`，FROM / TO 是 `TodoDatePicker`，LENGTH / presets 是看板自己的分段按钮；左表 / 时间轴 / bars / 依赖线全部保持 bespoke。1440×920 与 1120×720 的基线覆盖六主题；不要为了共享原语覆盖率硬换这些控件。
 
 Tasks STATS 是纯只读图表页：热力图、三张指标板、项目活动 / 排名都由数据驱动，没有表单控件可迁。Retro-Futurism 的 `.stats-board__head` 是 ink 黑底，首列标题必须显式使用 paper，因为 base scoped 的 `span:first-child` 比主题 head 规则更具体；1440×920 与 1120×720 都有基线。
 
@@ -292,6 +329,6 @@ Tasks STATS 是纯只读图表页：热力图、三张指标板、项目活动 /
 
 根目录 `AGENTS.md` 已把本文件列为 UI 改动的必读项。每次让 AI 做 UI 任务时，建议在需求开头加一句：
 
-> 先读 `AGENTS.md`、`docs/THEME-DESIGN.md` 和对应主题 CSS，再改代码；完成后跑 `npm run qa:themes` 并说明五个主题的处理。
+> 先读 `AGENTS.md`、`docs/THEME-DESIGN.md` 和对应主题 CSS，再改代码；完成后跑 `npm run qa:themes` 并说明六个主题的处理（Studio 可单独跑 `npm run qa:studio`）。
 
 如果新的 AI 工具不自动读取 `AGENTS.md`，就把这句作为固定前置指令；本文件是项目内的单一事实来源，不依赖某一次会话的记忆。

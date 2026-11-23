@@ -26,14 +26,18 @@ node node_modules/electron/install.js
 | `npm run typecheck` | 主进程 + 渲染进程类型检查 |
 | `npm test` | 全量纯逻辑单元测试（tsc + node:test） |
 | `npm run test:module -- tasks` | 只跑一个模块的单元测试（`tasks` / `notes` / `files`） |
-| `npm run qa:module -- tasks` | 五主题 × 单模块截图（`dashboard` / `tasks` / `settings` / `files`） |
+| `npm run test:studio` | 只跑 Studio 主题单测（registry + token CSS） |
+| `npm run qa:module -- tasks` | 六主题 × 单模块截图（`dashboard` / `tasks` / `settings` / `files`） |
+| `npm run qa:studio` | Studio 单主题门禁：明暗 × 全表面 1440，Dashboard / Tasks 1120，Notes 明暗 |
+| `npm run qa:studio:palette` | Studio 三主题色配置 smoke（改色 / 派生文字色 / 持久化 / reset） |
+| `npm run qa:studio:notes-dashboard` | Studio Dashboard 最近 Notes 列表 + 点击打开 Notes smoke（Notes fixture） |
 | `npm run qa:repository` | Project Repository 功能 smoke（建文件夹 / 改状态 / 删文件夹） |
-| `npm run qa:notes` | Notes 专用五主题截图门禁（独立 fixture） |
+| `npm run qa:notes` | Notes 专用六主题截图门禁（独立 fixture） |
 | `npm run qa:notes:mode` | Notes WYSIWYG / SOURCE `Ctrl+/` 切换 smoke |
-| `npm run qa:themes` | 全量五主题门禁；共享层改动或发布前使用 |
+| `npm run qa:themes` | 全量六主题门禁；共享层改动或发布前使用 |
 | `npm run qa:flows` | 真实界面行为回归 |
 | `npm run qa:panel` | 外部面板单功能检查（打开、置顶、自动保存、OPEN IN NOTES） |
-| `npm run qa:panel:themes` | 外部面板专用五主题截图（不是全项目门禁） |
+| `npm run qa:panel:themes` | 外部面板专用六主题截图（不是全项目门禁） |
 | `npm run build` / `npm run start` | 生成 / 预览生产产物 |
 
 - 开发模式的 Chromium profile 写到项目根目录 `.ditto-data/`，方便隔离和清理。
@@ -69,7 +73,7 @@ node node_modules/electron/install.js
 
 ## 主题
 
-当前开放五套主题；其余五套作为代码检查点保留，不出现在切换器、设置页或命令面板中。
+当前开放六套主题；其余五套作为代码检查点保留，不出现在切换器、设置页或命令面板中。
 
 | 主题 | 模式 | 设计概要 |
 | --- | --- | --- |
@@ -78,10 +82,13 @@ node node_modules/electron/install.js
 | **Hangar** | Light only | 白色装甲板 + 近黑结构条 + 85% 灰面 + 软灰阴影，单一 `#0066ec` 强调色。 |
 | **Retro-Futurism** | Light only | 做旧纸底 + 纯黑结构 + 信号红；Anton 标题、mono 参数、1px 制图线。 |
 | **Techwear** | Dark only | 暗色装甲板 + 磨砂玻璃 + 可替换背景；中性 `--accent`，`--tw-neon` 只用于主操作与少量激活指示。 |
+| **Studio** | Dark / Light | 圆角扁平商务风；近黑 / 纯白底、无网格、12px 卡片 / 6px 控件 / 2px 小按钮三级圆角；primary 蓝、accent 珊瑚、secondary 薄荷三色。 |
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
-- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。
-- TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal、Trash Modal、Task Settings Modal、Dependency Modal 与 Global Search Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；EDIT 视图右栏 TITLE / GROUP NOTES / PRIORITY 与 LOOP 编辑器的 TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH 也已使用这些原语；行、卡、筛选条、模式切换与只读视图仍保留 bespoke 布局，按批次推进。KANBAN / CALENDAR 已按 bespoke 视图处理并补 1440×920 / 1120×720 基线（CALENDAR 修复了 Retro-Futurism 黑色 toolbar 的月份导航对比度）；FLOW 的属性面板 TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，画布 / 节点 / 连线仍保持 bespoke，并新增 `tasks-flow-inspector` surface；GANTT 已按 bespoke 视图审计并补 1440×920 / 1120×720 基线（SCOPE / FROM / TO 本就用 `TodoSelect` / `TodoDatePicker`）；STATS 是纯只读图表页，已补基线并修复 Retro-Futurism stats board 黑标题条首列文字对比度。阶段 E 已清理可证明 dead 的 TODO 主题选择器，`test:module -- tasks` 186/186、`qa:themes` 五主题 × 33 surfaces 全部通过；剩余 1c（类型切换 / footer 按钮）与字段材质归一化属于可选后续。
+- Studio 的三主题色可在 Settings → Appearance → `STUDIO PALETTE` 按当前明暗模式调整；柔色 / hover / focus / 文字色自动派生。颜色只保存在本机 `localStorage`，不写入 Workspace、备份或 `.ditto`，但会随 App `ditto-config` 导出 / 导入。
+- Studio Dashboard 是紧凑 12 列网格：Tasks tile + 左右两个独立 Notes panel（workspace 入口 / 最近 5 个文档）+ Module Matrix + Settings / Files / AI / Workers + Library；点击最近文档直接打开对应 Notes 文件。
+- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。Studio 的原语材质在 `themes/ui/studio.css`，工作流与页面材质分别在 `themes/studio-ui.css` / `studio-pages.css`。
+- TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal、Trash Modal、Task Settings Modal、Dependency Modal 与 Global Search Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；EDIT 视图右栏 TITLE / GROUP NOTES / PRIORITY 与 LOOP 编辑器的 TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH 也已使用这些原语；行、卡、筛选条、模式切换与只读视图仍保留 bespoke 布局，按批次推进。KANBAN / CALENDAR 已按 bespoke 视图处理并补 1440×920 / 1120×720 基线（CALENDAR 修复了 Retro-Futurism 黑色 toolbar 的月份导航对比度）；FLOW 的属性面板 TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，画布 / 节点 / 连线仍保持 bespoke，并新增 `tasks-flow-inspector` surface；GANTT 已按 bespoke 视图审计并补 1440×920 / 1120×720 基线（SCOPE / FROM / TO 本就用 `TodoSelect` / `TodoDatePicker`）；STATS 是纯只读图表页，已补基线并修复 Retro-Futurism stats board 黑标题条首列文字对比度。阶段 E 已清理可证明 dead 的 TODO 主题选择器，`test:module -- tasks` 186/186、当时 `qa:themes` 五主题 × 33 surfaces 全部通过；剩余 1c（类型切换 / footer 按钮）与字段材质归一化属于可选后续。
 - 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
 
@@ -106,16 +113,16 @@ node node_modules/electron/install.js
 - Tasks / Notes / Files 相对独立：Tasks 与健康度是 JSON 文档，Notes 是原生 Markdown 文件，Files 是内容寻址资产库；三者都随 Workspace 导出与云同步移动。
 - `.ditto` 导出为 ZIP v2（`workspace.json` + `modules/` + `notes/` + `files/`）；模块导入支持 Merge / Replace，写入前会备份。
 - Folder cloud 使用增量目录快照；Git cloud 采用云端覆盖 + 本地备份，`files/lfs` 中 >5 MB 的对象走 Git LFS。
-- AI provider 配置、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
-- Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 壁纸 / Techwear 背景）、WorkerHub（Worker + AI Provider / API Key）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
+- AI provider 配置、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景与 Studio 三主题色是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
+- Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 壁纸 / Techwear 背景 / Studio 三主题色）、WorkerHub（Worker + AI Provider / API Key）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
 
 ## 测试与验证
 
 三层验证都不引入运行时依赖：
 
-- **单测**：`npm run test` 运行全量；`test:module -- notes` 80 条（10 个文件，含 Notes 搜索 10 条与共享 Media Viewer 6 条）、`test:module -- files` 28 条。
-- **主题 QA**：`npm run qa:module -- <module>` 只跑一个模块的五主题；Notes 使用自己的 `qa:notes` 与 notes-only fixture，不读取 TODO 数据。全量 `qa:themes` 只在共享层改动、发布前或明确要求时运行。
-- **行为回归**：`npm run qa:flows` 驱动真实界面，覆盖 Modal、完成态、筛选、拖拽、Project、图标池、tag 等流程。外部面板使用 `npm run qa:panel` 单功能检查与 `npm run qa:panel:themes` 面板专用五主题截图；两者都不等同于全项目主题门禁。
+- **单测**：`npm run test` 运行全量；`test:module -- notes` 80 条（10 个文件，含 Notes 搜索 10 条与共享 Media Viewer 6 条）、`test:module -- files` 28 条、`test:studio` 3 条（主题 registry / settings / token CSS）。
+- **主题 QA**：`npm run qa:module -- <module>` 只跑一个模块的六主题；Notes 使用自己的 `qa:notes` 与 notes-only fixture，不读取 TODO 数据。全量 `qa:themes` 只在共享层改动、发布前或明确要求时运行；Studio 可用 `npm run qa:studio` 单独验收。
+- **行为回归**：`npm run qa:flows` 驱动真实界面，覆盖 Modal、完成态、筛选、拖拽、Project、图标池、tag 等流程。外部面板使用 `npm run qa:panel` 单功能检查与 `npm run qa:panel:themes` 面板专用六主题截图；两者都不等同于全项目主题门禁。
 - QA 失败会以非 0 退出并记录 renderer error；完整 harness、fixture 与截图清单见 [QA harness](docs/desktop/qa-harness.md)，单测层见 [testing](docs/desktop/testing.md)。
 
 ## 应用行为与快捷键
@@ -142,7 +149,7 @@ Undo 是工具层的 `tools/undo.ts`：Notes 的 `.canvas` 画布使用 200 步�
 - `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`；渲染层只通过 preload 暴露的 `window.ditto` 访问主进程能力。
 - 外部链接只允许 http(s)，统一走 `shell.openExternal`。
 - 文档 / Notes / Files 的路径与文件名逐段校验，写入走临时文件 + rename，删除走系统回收站；渲染层不接触宿主绝对路径。
-- AI Key、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景在 localStorage。它们都不进入 Workspace 或 `.ditto`。
+- AI Key、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景与 Studio 三主题色在 localStorage。它们都不进入 Workspace 或 `.ditto`。
 - Git cloud 的 HTTPS token 与生成的 SSH private key 用 `safeStorage` 加密；imported key 只存路径；Host key 首次连接需确认。
 - 生产构建通过自定义 `ditto://` 协议加载资源，避免 `file://` 下的 ES Module / CORS 限制。
 
@@ -160,7 +167,7 @@ Undo 是工具层的 `tools/undo.ts`：Notes 的 `.canvas` 画布使用 200 步�
 - `docs/tools/`：工具层——AI Console、Icon Pool、Media Viewer、外部链接、Undo、命令系统、外部面板。
 - `docs/modules/`：模块层——Tasks / Notes / Files 三个模块各自的文档。
 - `docs/workers/`：Worker 层——WorkerHub 与 TODO AI Helper。
-- [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)：五主题材质规则与 Surface 覆盖矩阵。
+- [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)：六主题材质规则与 Surface 覆盖矩阵。
 - [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md)：主题世代与回滚记录。
 - [TODO.md](TODO.md)：尚未完成的未来事项（确认后再动手）。
 - `devlog/`：每个开发会话一个 `YYYYMMDDHHmm.md`，记录最终的重要改动。

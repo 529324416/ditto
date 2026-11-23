@@ -8,7 +8,8 @@ export const THEME_IDS = [
   'scifi',
   'hangar',
   'retro-futurism',
-  'techwear'
+  'techwear',
+  'studio'
 ] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
@@ -22,7 +23,7 @@ export type ThemeId = (typeof THEME_IDS)[number]
 export const HANGAR_THEME_ENABLED = true
 
 export type ColorMode = 'light' | 'dark'
-export type ThemeGeneration = 1 | 2 | 3 | 4 | 5
+export type ThemeGeneration = 1 | 2 | 3 | 4 | 5 | 6
 
 export interface ThemeDefinition {
   id: ThemeId
@@ -113,6 +114,14 @@ export const THEMES: readonly ThemeDefinition[] = [
     status: 'available',
     modes: ['dark'],
     generation: 5
+  },
+  {
+    id: 'studio',
+    label: 'Studio',
+    caption: 'Rounded / Flat',
+    status: 'available',
+    modes: ['dark', 'light'],
+    generation: 6
   }
 ]
 

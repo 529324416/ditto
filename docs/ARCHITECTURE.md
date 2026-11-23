@@ -151,8 +151,8 @@ then open **only** the documents the task needs.
 Hosted cloud providers, background sync for the folder adapter, automatic
 conflict merge, self-hosted Git hosts, AI sessions and tool calls, the
 notification / reminder scheduler, arbitrary filesystem browsing, the Reminders /
-Focus / System modules, Mermaid, remote-URL images, Notes search and background
-file watching, and deletion of the checkpoint themes.
+Focus / System modules, Mermaid, remote-URL images, background file watching,
+and deletion of the checkpoint themes.
 
 Planned command extensions are documented in
 [tools/commands.md](tools/commands.md): a **Python runtime** tool (bundled env or

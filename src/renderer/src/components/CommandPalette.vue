@@ -11,6 +11,7 @@ import {
   FolderPlus,
   Image as ImageIcon,
   Layers,
+  LayoutDashboard,
   LayoutGrid,
   LibraryBig,
   Moon,
@@ -72,7 +73,8 @@ const ICONS: Record<string, Component> = {
   scifi: Scan,
   hangar: Shield,
   'retro-futurism': Palette,
-  techwear: Shield
+  techwear: Shield,
+  studio: LayoutDashboard
 }
 
 function iconFor(name: string | undefined): Component {

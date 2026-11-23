@@ -32,11 +32,16 @@ import '@renderer/themes/techwear.css'
 import '@renderer/themes/ui/techwear.css'
 import '@renderer/themes/techwear-ui.css'
 import '@renderer/themes/techwear-pages.css'
+import '@renderer/themes/studio.css'
+import '@renderer/themes/ui/studio.css'
+import '@renderer/themes/studio-ui.css'
+import '@renderer/themes/studio-pages.css'
 import '@renderer/views/notes/notes-code.css'
 import '@renderer/styles/settings.css'
 import App from './App.vue'
 import router from './router'
 import { appMeta, hydrateAppearance } from './stores/appearance'
+import { hydrateStudioColors } from './stores/studio-colors'
 import { registerBuiltinCommands } from './features/commands/register-builtin'
 import { installNotesOpenHandler } from './features/notes/open-in-main'
 import {
@@ -68,6 +73,7 @@ import {
 
 async function bootstrap(): Promise<void> {
   await hydrateAppearance()
+  hydrateStudioColors()
   registerBuiltinCommands()
   setCommandPlatform(
     appMeta.platform === 'darwin' ? 'darwin' : appMeta.platform === 'linux' ? 'linux' : 'win32'

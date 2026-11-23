@@ -27,6 +27,7 @@ const fontLabel = computed(() => {
   if (state.themeId === 'hangar') return 'DISPLAY / CHAKRA PETCH'
   if (state.themeId === 'retro-futurism') return 'DISPLAY / ANTON + IBM PLEX MONO'
   if (state.themeId === 'techwear') return 'DISPLAY / CHAKRA PETCH + IBM PLEX MONO'
+  if (state.themeId === 'studio') return 'DISPLAY / SPACE GROTESK + IBM PLEX MONO'
   return 'DISPLAY / SPACE GROTESK'
 })
 
@@ -64,14 +65,25 @@ const architecture = [
   }
 ]
 
-const tokens = [
-  { label: 'BG', value: 'var(--bg)' },
-  { label: 'SURFACE', value: 'var(--surface)' },
-  { label: 'LINE', value: 'var(--line-strong)' },
-  { label: 'TEXT', value: 'var(--text)' },
-  { label: 'ACCENT', value: 'var(--accent)' },
-  { label: 'WARM', value: 'var(--warm)' }
-]
+const tokens = computed(() =>
+  state.themeId === 'studio'
+    ? [
+        { label: 'PRIMARY', value: 'var(--st-primary)' },
+        { label: 'ACCENT', value: 'var(--st-accent)' },
+        { label: 'SECONDARY', value: 'var(--st-secondary)' },
+        { label: 'BG', value: 'var(--bg)' },
+        { label: 'SURFACE', value: 'var(--surface)' },
+        { label: 'TEXT', value: 'var(--text)' }
+      ]
+    : [
+        { label: 'BG', value: 'var(--bg)' },
+        { label: 'SURFACE', value: 'var(--surface)' },
+        { label: 'LINE', value: 'var(--line-strong)' },
+        { label: 'TEXT', value: 'var(--text)' },
+        { label: 'ACCENT', value: 'var(--accent)' },
+        { label: 'WARM', value: 'var(--warm)' }
+      ]
+)
 </script>
 
 <template>
@@ -180,7 +192,7 @@ const tokens = [
         <header class="settings-section__head">
           <div>
             <h3>Developer</h3>
-            <small>主题 token 与字体样张；用于检查五个主题的表面一致性。</small>
+            <small>主题 token 与字体样张；用于检查六个主题的表面一致性。</small>
           </div>
           <Palette :size="14" :stroke-width="1.5" />
         </header>
