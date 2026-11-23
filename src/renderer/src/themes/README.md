@@ -201,7 +201,9 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
    registering a seventh slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
-   surface add a second `<id>-ui.css` imported after the token file.
+   surface add a second `<id>-ui.css` imported after the token file. The
+   external panel is a separate entry, so import the same theme files from
+   `src/renderer/src/panel/main.ts` as well.
 4. Add optional atmosphere styling through `ThemeAtmosphere.vue`.
 5. Add the Dashboard layout to `experiences.ts` and bind it to the theme id.
 6. For additional theme-specific pages, add host-level mounts in the relevant view.

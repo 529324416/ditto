@@ -298,7 +298,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色 |
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |
-| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；舞台保持黑底 |
+| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，DRAFT 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 
 Files 页面、三个 Modal、Media Viewer 外壳与 FilePicker 的材质已由 `src/renderer/src/styles/ui.css` + `themes/ui/*.css` 承担；上表 Files 行中的旧选择器只保留 FilePicker 的 filters / rows / grid、Media Viewer 的舞台 / 工具 / 缩放 / footer。迁移验收使用逐像素对照（排除顶部时钟）：25 张截图中 18 张完全一致，其余为文字抗锯齿 / 背景模糊噪声（Media Viewer footer 为亚像素文本差异，布局与 bbox 一致；FilePicker 4/5 张 0 diff，Hangar 最大 5/255）。
 

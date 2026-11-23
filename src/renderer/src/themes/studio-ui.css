@@ -272,3 +272,13 @@
 :root[data-theme='studio'] .media-viewer__zoom-value {
   border-radius: 2px;
 }
+
+/* External draft panel --------------------------------------------------- */
+
+/*
+ * Studio has no warm tone: --warm maps to the positive secondary, so the shared
+ * "unsaved" colour would read as success. Keep the draft footer neutral.
+ */
+:root[data-theme='studio'] .draft-status.is-dirty {
+  color: var(--text-soft);
+}

@@ -81,11 +81,11 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   that the editor regains focus, runs the `notes.draft.new` main command and the
   `OPEN IN NOTES` handoff, then captures the Notes Settings DRAFT PANEL section.
 - `scripts/qa/panel-matrix.mjs` (`npm run qa:panel:themes`) is the panel-only
-  five-theme check: one app per active theme, opens only the draft panel and
+  six-theme check: one app per active theme, opens only the draft panel and
   captures `panel-<theme>-<mode>.png`. It does not capture main-window surfaces
   and is not a replacement for `qa:themes`.
 - Outputs live in `devlog/screenshots/`: `panel-smoke-business.png`,
-  `notes-settings-draft-panel.png` and the five `panel-<theme>-<mode>.png`
+  `notes-settings-draft-panel.png` and the six `panel-<theme>-<mode>.png`
   images.
 
 ## Focused repository smoke
@@ -106,7 +106,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   notes-only fixture, opens the Welcome note and exercises `Ctrl+/` twice:
   WYSIWYG → SOURCE → WYSIWYG, asserting the active element lands inside the new
   editor both times and that no renderer error occurs.
-- It is separate from `npm run qa:notes`; the latter remains the five-theme
+- It is separate from `npm run qa:notes`; the latter remains the six-theme
   screenshot gate.
 
 ## Output and gate

@@ -93,7 +93,8 @@ why losing DRAFT Panel focus does not break `Ctrl+Alt+N`.
 - Cross-window external-change broadcast and quit-time flush are not implemented
   yet; both windows use the existing mtime conflict contract.
 - History rows use the generated file name; a first-line title is a follow-up.
-- The panel-only five-theme check (`npm run qa:panel:themes`) passes; the panel is
-  still not part of the full project theme matrix.
+- The panel-only six-theme check (`npm run qa:panel:themes`) covers every active
+  theme, including Studio dark; the panel is still not part of the full project
+  theme matrix.
 - FilePicker / Media Viewer / `/` menu inside the panel window still need a full
   interaction pass (Media Viewer is mounted in the panel entry).

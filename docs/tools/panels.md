@@ -66,12 +66,20 @@ main adapter     src/main/tools/panels.ts (PanelManager)
 
 ## Theme sync
 
-- The panel entry calls `hydrateAppearance()` once and subscribes to
-  `settings.onChange`.
+- The panel entry (`src/renderer/src/panel/main.ts`) is a separate renderer, so
+  it imports the active theme stylesheets itself: `<id>.css`,
+  `themes/ui/<id>.css` when the theme has primitive material, and
+  `<id>-ui.css`. Adding an active theme means adding its imports to both
+  `renderer/src/main.ts` and `renderer/src/panel/main.ts`.
+- The panel entry calls `hydrateAppearance()` once, hydrates the Studio palette
+  from localStorage, and subscribes to `settings.onChange`.
 - `settingsUpdate` in main broadcasts `settings:changed` to every window, so a
   theme / mode change in the main window repaints open panels immediately.
+- Studio palette overrides are machine-local and only touch localStorage; the
+  panel repaints them from the cross-window `storage` event rather than the
+  settings channel.
 - Panels do not load `ThemeAtmosphere` or the wallpaper; the shell uses an
-  opaque `--bg` base and `--surface` body, so the five theme experiences keep
+  opaque `--bg` base and `--surface` body, so the six theme experiences keep
   their fonts / materials / accents without leaking the page backdrop.
 - `npm run qa:panel:themes` is a panel-only matrix: it launches one app per
   active theme, opens only the draft panel and captures that window. It is not
