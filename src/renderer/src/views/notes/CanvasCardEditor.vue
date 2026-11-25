@@ -22,6 +22,7 @@ import { filesExtension, filesRefPath, parseFilesRefPath, type FilesEntry } from
 import type { FilesPickerType } from '@renderer/features/files/picker'
 import FilePicker from '@renderer/components/FilePicker.vue'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
+import { pauseInlineVideos } from '@renderer/tools/video-playback'
 import {
   filterNotesSlashItems,
   moveNotesSlashSelection,
@@ -286,6 +287,7 @@ function onEditorClick(event: MouseEvent): void {
   const ref = host?.getAttribute('data-file-ref') ?? ''
   const fileId = parseFilesRefPath(ref)
   if (!fileId) return
+  pauseInlineVideos(host)
   openMediaViewer({ fileId, ext: filesExtension(ref) })
 }
 

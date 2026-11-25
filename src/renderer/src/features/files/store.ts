@@ -317,16 +317,27 @@ export async function renameEntry(entry: FilesEntry, name: string): Promise<bool
   }
 }
 
-export async function moveEntry(entry: FilesEntry, folderId: string | null): Promise<boolean> {
+export async function moveEntries(
+  entries: FilesEntry[],
+  folderId: string | null
+): Promise<boolean> {
   if (state.busy) return false
-  if (entry.kind === 'folder' && (entry.id === folderId || entry.parentId === folderId)) return false
+  const ids = entries
+    .filter((entry) => !(entry.kind === 'folder' && entry.id === folderId))
+    .filter((entry) => entry.parentId !== folderId)
+    .map((entry) => entry.id)
+  if (ids.length === 0) return false
   state.busy = true
   state.error = null
   try {
-    await moveFilesEntries([entry.id], folderId)
+    await moveFilesEntries(ids, folderId)
     await reloadFilesStore()
-    state.selectedId = entry.id
-    notify({ level: 'success', title: 'MOVED', source: 'FILES' })
+    state.selectedId = ids[0]
+    notify({
+      level: 'success',
+      title: ids.length === 1 ? 'MOVED' : `${ids.length} ITEMS MOVED`,
+      source: 'FILES'
+    })
     return true
   } catch (error) {
     fail(error, 'FILES / MOVE')
@@ -336,15 +347,25 @@ export async function moveEntry(entry: FilesEntry, folderId: string | null): Pro
   }
 }
 
-export async function removeEntry(entry: FilesEntry): Promise<boolean> {
-  if (state.busy) return false
+export async function moveEntry(entry: FilesEntry, folderId: string | null): Promise<boolean> {
+  if (entry.kind === 'folder' && entry.parentId === folderId) return false
+  return moveEntries([entry], folderId)
+}
+
+export async function removeEntries(entries: FilesEntry[]): Promise<boolean> {
+  if (state.busy || entries.length === 0) return false
+  const ids = entries.map((entry) => entry.id)
   state.busy = true
   state.error = null
   try {
-    await removeFilesEntries([entry.id])
+    await removeFilesEntries(ids)
     await reloadFilesStore()
     state.selectedId = null
-    notify({ level: 'info', title: 'MOVED TO TRASH', source: 'FILES' })
+    notify({
+      level: 'info',
+      title: ids.length === 1 ? 'MOVED TO TRASH' : `${ids.length} ITEMS MOVED TO TRASH`,
+      source: 'FILES'
+    })
     return true
   } catch (error) {
     fail(error, 'FILES / DELETE')
@@ -352,6 +373,10 @@ export async function removeEntry(entry: FilesEntry): Promise<boolean> {
   } finally {
     state.busy = false
   }
+}
+
+export async function removeEntry(entry: FilesEntry): Promise<boolean> {
+  return removeEntries([entry])
 }
 
 export async function restoreTrash(trashId: string): Promise<boolean> {

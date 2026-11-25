@@ -35,8 +35,10 @@ import PanelApp from './PanelApp.vue'
 import { registerPanels } from './register-panels'
 import { hydrateAppearance } from '@renderer/stores/appearance'
 import { hydrateStudioColors, STUDIO_COLORS_KEY } from '@renderer/stores/studio-colors'
+import { installSingleVideoPlayback } from '@renderer/tools/video-playback'
 
 async function boot(): Promise<void> {
+  installSingleVideoPlayback()
   await hydrateAppearance()
   // Studio palette overrides are machine-local (localStorage); the panel entry
   // loads the main entry's theme stylesheets, so it must mirror the palette too.

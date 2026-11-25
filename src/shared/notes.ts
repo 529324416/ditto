@@ -61,6 +61,12 @@ export interface NotesWriteResult {
   file?: NotesFile
 }
 
+export interface NotesExportPdfResult {
+  canceled: boolean
+  path?: string
+  error?: string
+}
+
 export interface NotesBridge {
   list(): Promise<NotesTree>
   read(path: string): Promise<NotesFile>
@@ -81,6 +87,8 @@ export interface NotesBridge {
   onOpenInMain(callback: (path: string) => void): () => void
   reveal(path: string): Promise<void>
   remove(path: string): Promise<void>
+  /** Export the currently rendered page as an A4 PDF (Markdown notes only). */
+  exportPdf(suggestedName: string): Promise<NotesExportPdfResult>
 }
 
 export function isValidNotesIconId(value: unknown): value is string {

@@ -140,17 +140,20 @@ Markdown-only assumptions that remain are documented under
   `application/x-ditto-canvas` token (plus an HTML marker) to the OS clipboard;
   `Ctrl`/`Cmd`+`V` inserts the cards only when the token matches the in-memory
   snapshot. Paste regenerates node ids, list row ids and remaps `fromRow`
-  anchors, then selects the pasted cards. A same-canvas paste cascades by 24 px
-  per paste; a paste into another canvas is centred in the current viewport.
-  Pasting is one document mutation / undo step and respects the 500-node /
-  1000-edge caps. The node right-click menu has `COPY`, and the canvas menu has
-  `PASTE CARDS` once something is copied; a real text selection inside a card
-  preview keeps the native copy behaviour. Card data stays in memory — only the
-  token and the HTML marker touch the OS clipboard.
+  anchors, then selects the pasted cards. **When the pointer is over the
+  canvas, the copied bounds are centred on the pointer**, so the copy appears
+  where the user is looking; repeated pastes at one pointer cascade by 24 px.
+  Without a pointer the same-canvas paste cascades from the source position and
+  a paste into another canvas is centred in the current viewport. Pasting is
+  one document mutation / undo step and respects the 500-node / 1000-edge caps.
+  The node right-click menu has `COPY`, and the canvas menu has `PASTE CARDS`
+  once something is copied; a real text selection inside a card preview keeps
+  the native copy behaviour. Card data stays in memory — only the token and the
+  HTML marker touch the OS clipboard.
 - **Duplicate**: `Ctrl`/`Cmd`+`D` copies the current selection through the same
-  snapshot path and pastes it immediately one grid step (24 px) away, selecting
-  the new cards. Repeating it duplicates the new selection, so each copy steps
-  further out instead of stacking.
+  snapshot path and pastes it **at the current pointer**. Repeating it while the
+  pointer stays in one grid cell steps each copy 24 px further out instead of
+  stacking; moving the pointer starts the next copy at the new position.
 - Card content is rendered as **rich Markdown**: one headless Tiptap editor
   (`views/notes/canvas-markdown.ts`) serializes the card's Markdown with the same
   schema as the Markdown editor, then KaTeX fills in the formula placeholders.

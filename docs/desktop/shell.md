@@ -33,6 +33,20 @@ persisted across sessions.
   `DITTO_QA_DISPLAY_INDEX` placement still controls where the automated window
   opens.
 
+## Immersive (Zen) layout
+
+- `src/renderer/src/stores/ui.ts` exposes a renderer-only `zenMode` flag. It is
+  not persisted and never enters the Workspace, `.ditto` or `commands.json`.
+- `App.vue` hides `AppTitleBar` and `AppStatusBar` and changes `.app-shell` to a
+  single `minmax(0, 1fr)` row while Zen is active; `ThemeAtmosphere` is hidden
+  with `v-show`, so its wallpaper side effects stay mounted.
+- Notes is the only current producer: `NotesView` enters Zen for an open
+  Markdown note and exits on `Esc`, route change / unmount, canvas selection or
+  a missing active note. The state lives in the module, not in the main process.
+- Because the main window is frameless, the Notes Zen strip is the drag region
+  while the title bar is hidden (`-webkit-app-region: drag`); its exit control
+  opts out with `no-drag`. Window size / maximize / tray behavior is unchanged.
+
 ## Panel windows
 
 - `src/main/tools/panels.ts` owns optional frameless panel BrowserWindows. They

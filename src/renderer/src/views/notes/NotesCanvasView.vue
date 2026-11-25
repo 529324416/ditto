@@ -19,6 +19,7 @@ import { mediaViewerKind } from '@shared/media'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
 import { UndoStack } from '@renderer/tools/undo'
+import { pauseInlineVideos } from '@renderer/tools/video-playback'
 import {
   CANVAS_GRID_SIZE,
   CANVAS_LIST_HEADER_HEIGHT,
@@ -125,6 +126,11 @@ let pasteGeneration = 0
 let pasteToken = ''
 let pasteBaseX = 0
 let pasteBaseY = 0
+/** Repeated `Ctrl+D` inside the same grid cell steps instead of stacking. */
+let duplicatePointerKey = ''
+let duplicateStep = 0
+/** Normal pastes cascade only while the pointer stays in one grid cell. */
+let pastePointerKey = ''
 const panning = ref(false)
 const spaceHeld = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
@@ -132,6 +138,8 @@ const minimapRef = ref<HTMLElement | null>(null)
 const minimapSvgRef = ref<SVGSVGElement | null>(null)
 const containerSize = reactive({ width: 0, height: 0 })
 const marquee = ref<CanvasRect | null>(null)
+/** Last pointer position over the canvas viewport, used as the paste anchor. */
+const pointer = reactive({ x: 0, y: 0, inside: false })
 
 interface CanvasMenuState {
   open: boolean
@@ -371,6 +379,26 @@ function toWorld(clientX: number, clientY: number): CanvasPoint {
 function toContainer(clientX: number, clientY: number): CanvasPoint {
   const rect = containerRef.value?.getBoundingClientRect()
   return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) }
+}
+
+function onCanvasPointerMove(event: PointerEvent): void {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.notes-canvas__minimap')) {
+    pointer.inside = false
+    return
+  }
+  pointer.x = event.clientX
+  pointer.y = event.clientY
+  pointer.inside = true
+}
+
+function onCanvasPointerLeave(): void {
+  pointer.inside = false
+}
+
+/** Current pointer position in world coordinates, or null when it is outside. */
+function pointerWorldPoint(): CanvasPoint | null {
+  return pointer.inside ? toWorld(pointer.x, pointer.y) : null
 }
 
 /* ----- persistence ------------------------------------------------------- */
@@ -1227,20 +1255,36 @@ function pasteFromMenu(): void {
   pasteNodes()
 }
 
-/** `Ctrl`/`Cmd`+`D`: duplicate the selection one grid step from the original. */
+/**
+ * `Ctrl`/`Cmd`+`D`: duplicate the selection at the current pointer. When the
+ * pointer stays in the same grid cell, each further duplicate steps one cell so
+ * the copies do not stack.
+ */
 function duplicateSelectedNodes(): void {
   if (selectedIds.value.length === 0) return
+  const anchor = pointerWorldPoint()
+  if (anchor) {
+    const key = `${Math.round(anchor.x / CANVAS_GRID_SIZE)}:${Math.round(anchor.y / CANVAS_GRID_SIZE)}`
+    if (key === duplicatePointerKey) duplicateStep += 1
+    else {
+      duplicatePointerKey = key
+      duplicateStep = 0
+    }
+  }
   if (!copySelectedNodes('duplicate')) return
-  pasteNodes()
+  pasteNodes({ anchor, step: anchor ? duplicateStep : undefined })
 }
 
 /**
- * Pastes the clipboard snapshot with fresh node / edge / row ids. A same-canvas
- * paste cascades by one grid cell per paste; a paste into another canvas is
- * centred in the viewport instead, because the original coordinates may be far
- * outside it. Pasting is one document mutation and therefore one undo step.
+ * Pastes the clipboard snapshot with fresh node / edge / row ids. When the
+ * pointer is over the canvas the copied bounds are centred on it, so a copy
+ * lands where the user is looking instead of at the source position. Repeated
+ * pastes at one pointer cascade by a grid cell. Without a pointer the previous
+ * rules apply: a same-canvas paste cascades from the original position, and a
+ * paste into another canvas is centred in the viewport. Pasting is one document
+ * mutation and therefore one undo step.
  */
-function pasteNodes(): boolean {
+function pasteNodes(options: { anchor?: CanvasPoint | null; step?: number } = {}): boolean {
   const clipboard = readCanvasClipboard()
   if (!clipboard || clipboard.nodes.length === 0) return false
   if (editingId.value) commitEditing()
@@ -1248,23 +1292,36 @@ function pasteNodes(): boolean {
   const capacity = CANVAS_MAX_NODES - board.value.nodes.length
   if (capacity <= 0) return false
   const sourceNodes = clipboard.nodes.slice(0, capacity)
+  const bounds = canvasContentBounds(sourceNodes.map((node) => canvasNodeRect(node)))
+  const anchor = options.anchor !== undefined ? options.anchor : pointerWorldPoint()
+
   if (pasteToken !== clipboard.token) {
     pasteToken = clipboard.token
     pasteGeneration = 0
     pasteBaseX = 0
     pasteBaseY = 0
-    if (clipboard.path !== activePath.value) {
-      const bounds = canvasContentBounds(clipboard.nodes.map((node) => canvasNodeRect(node)))
-      if (bounds) {
-        const centerX = (containerSize.width / 2 - viewport.x) / viewport.scale
-        const centerY = (containerSize.height / 2 - viewport.y) / viewport.scale
-        pasteBaseX = centerX - (bounds.x + bounds.width / 2)
-        pasteBaseY = centerY - (bounds.y + bounds.height / 2)
-      }
+    if (!anchor && clipboard.path !== activePath.value && bounds) {
+      const centerX = (containerSize.width / 2 - viewport.x) / viewport.scale
+      const centerY = (containerSize.height / 2 - viewport.y) / viewport.scale
+      pasteBaseX = centerX - (bounds.x + bounds.width / 2)
+      pasteBaseY = centerY - (bounds.y + bounds.height / 2)
     }
   }
-  const offsetX = pasteBaseX + CANVAS_GRID_SIZE * (pasteGeneration + 1)
-  const offsetY = pasteBaseY + CANVAS_GRID_SIZE * (pasteGeneration + 1)
+  if (anchor) {
+    const key = `${Math.round(anchor.x / CANVAS_GRID_SIZE)}:${Math.round(anchor.y / CANVAS_GRID_SIZE)}`
+    if (key !== pastePointerKey) {
+      pastePointerKey = key
+      pasteGeneration = 0
+    }
+  }
+
+  const step = options.step ?? pasteGeneration
+  const offsetX = anchor
+    ? anchor.x - (bounds ? bounds.x + bounds.width / 2 : 0) + CANVAS_GRID_SIZE * step
+    : pasteBaseX + CANVAS_GRID_SIZE * (step + 1)
+  const offsetY = anchor
+    ? anchor.y - (bounds ? bounds.y + bounds.height / 2 : 0) + CANVAS_GRID_SIZE * step
+    : pasteBaseY + CANVAS_GRID_SIZE * (step + 1)
 
   const usedNodeIds = new Set(board.value.nodes.map((node) => node.id))
   const nodeIdMap = new Map<string, string>()
@@ -1318,7 +1375,7 @@ function pasteNodes(): boolean {
   board.value.nodes.push(...nodes)
   board.value.edges.push(...edges)
   selectedIds.value = nodes.map((node) => node.id)
-  pasteGeneration += 1
+  if (options.step === undefined) pasteGeneration += 1
   closeMenu()
   commit()
   return true
@@ -2049,11 +2106,12 @@ function mediaRefOf(target: HTMLElement | null): string | null {
 }
 
 /** Opens a `files/ref` target: media in the viewer, anything else externally. */
-function openFileRef(ref: string): void {
+function openFileRef(ref: string, host: Element | null = null): void {
   const fileId = parseFilesRefPath(ref)
   if (!fileId) return
   const ext = filesExtension(ref)
   if (mediaViewerKind(guessFilesMime(ext), ext)) {
+    pauseInlineVideos(host)
     openMediaViewer({ fileId, ext })
     return
   }
@@ -2080,7 +2138,7 @@ function onNodeBodyClick(event: MouseEvent): void {
   const ref = mediaRefOf(target)
   if (!ref) return
   event.stopPropagation()
-  openFileRef(ref)
+  openFileRef(ref, target.closest('.notes-media') ?? target)
 }
 
 function onNodeDoubleClick(event: MouseEvent, node: CanvasNode): void {
@@ -2137,6 +2195,8 @@ function nodeBody(node: CanvasNode): string {
       ref="containerRef"
       class="notes-canvas__viewport"
       @pointerdown="onBackgroundPointerDown"
+      @pointermove="onCanvasPointerMove"
+      @pointerleave="onCanvasPointerLeave"
       @contextmenu="onBackgroundContextMenu"
       @dblclick="addCard(toWorld($event.clientX, $event.clientY))"
       @dragover="onCanvasDragOver"

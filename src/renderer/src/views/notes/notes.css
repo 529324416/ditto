@@ -2788,3 +2788,492 @@ section.notes-modal--icon {
     animation: none;
   }
 }
+
+/* Zen mode ---------------------------------------------------------------- */
+
+.notes-zen-bar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.notes-zen-bar__label {
+  flex: 0 0 auto;
+  color: var(--accent);
+  letter-spacing: 0.14em;
+}
+
+.notes-zen-bar__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-zen-bar__state.is-saved {
+  color: var(--success);
+}
+
+.notes-zen-bar__state.is-dirty,
+.notes-zen-bar__state.is-busy {
+  color: var(--warm);
+}
+
+.notes-zen-bar__state.is-danger {
+  color: var(--danger);
+}
+
+.notes-zen-bar__exit {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 6px;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  -webkit-app-region: no-drag;
+  transition:
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    background-color 120ms var(--ease-out);
+}
+
+.notes-zen-bar__exit:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+
+.notes-zen-bar__exit kbd {
+  padding: 1px 3px;
+  border: 1px solid var(--line);
+  border-radius: 1px;
+  color: var(--text-faint);
+  font-family: inherit;
+  font-size: 7px;
+  line-height: 1;
+}
+
+:root .notes-view.is-zen {
+  gap: 0;
+  padding: 0;
+  background: var(--bg);
+}
+
+:root .notes-view.is-zen .notes-doc {
+  border: 0;
+  border-radius: 0;
+  background: var(--bg);
+  box-shadow: none;
+}
+
+:root .notes-view.is-zen .notes-toolbar {
+  display: none;
+}
+
+:root .notes-view.is-zen .notes-editor__scroll {
+  padding: 0 40px;
+}
+
+:root .notes-view.is-zen .notes-prose {
+  max-width: 960px;
+  padding: 52px 0 120px;
+}
+
+:root .notes-view.is-zen .notes-prose > * {
+  max-width: 960px;
+}
+
+:root .notes-view.is-zen .notes-source .cm-scroller {
+  padding: 32px 0 60px;
+}
+
+:root .notes-view.is-zen .notes-source .cm-content {
+  max-width: 1000px;
+  padding: 0 40px;
+}
+
+@media (max-width: 1120px) {
+  :root .notes-view.is-zen .notes-editor__scroll {
+    padding: 0 28px;
+  }
+
+  :root .notes-view.is-zen .notes-source .cm-content {
+    padding: 0 28px;
+  }
+}
+
+/* PDF export / print ------------------------------------------------------- */
+
+.notes-print-title {
+  display: none;
+}
+
+/**
+ * printToPDF renders the live DOM through Chromium's print media. Flatten the
+ * app shell and editor height chain into a paginated document, then force a
+ * neutral A4 light theme regardless of the active Ditto theme.
+ */
+@media print {
+  html,
+  body,
+  #app,
+  .app-shell,
+  .app-main {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  html {
+    color-scheme: light !important;
+  }
+
+  body {
+    margin: 0 !important;
+    background: #fff !important;
+  }
+
+  body::before,
+  .theme-atmosphere,
+  .titlebar,
+  .statusbar,
+  .notes-topbar,
+  .notes-zen-bar,
+  .notes-tree-pane,
+  .notes-doc-head,
+  .notes-doc-foot,
+  .notes-toolbar,
+  .notes-outline-hover,
+  .notes-link-popover,
+  .notes-inline-warning,
+  .notes-inline-error,
+  .notes-menu,
+  .notes-menu__scrim,
+  .notes-slash,
+  .palette-backdrop,
+  .notice-host,
+  .ui-modal__overlay {
+    display: none !important;
+  }
+
+  .app-shell {
+    grid-template-rows: none !important;
+  }
+
+  .notes-view,
+  .notes-surface,
+  .notes-doc,
+  .notes-doc-body,
+  .notes-editor,
+  .notes-editor__scroll,
+  .notes-editor__content {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .notes-view {
+    gap: 0 !important;
+  }
+
+  .notes-doc-body {
+    position: static !important;
+  }
+
+  .notes-print-title {
+    display: block !important;
+    margin: 0 0 18pt;
+    padding: 0 0 10pt;
+    border-bottom: 1px solid #d5d5d5;
+    break-after: avoid-page;
+  }
+
+  .notes-print-title span {
+    display: block;
+    margin-bottom: 5pt;
+    color: #666;
+    font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    font-size: 8pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .notes-print-title h1 {
+    margin: 0;
+    color: #111;
+    font-family: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+    font-size: 21pt;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .notes-prose {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #1a1a1a !important;
+    font-family:
+      'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif !important;
+    font-size: 10.5pt !important;
+    line-height: 1.68 !important;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .notes-prose > * {
+    max-width: none !important;
+    margin-right: 0 !important;
+    margin-left: 0 !important;
+  }
+
+  .notes-prose h1,
+  .notes-prose h2,
+  .notes-prose h3,
+  .notes-prose h4,
+  .notes-prose h5,
+  .notes-prose h6 {
+    margin: 14pt 0 6pt;
+    color: #111 !important;
+    font-family: inherit !important;
+    font-weight: 600 !important;
+    line-height: 1.25 !important;
+    break-after: avoid-page;
+  }
+
+  .notes-prose h1 {
+    font-size: 19pt;
+  }
+
+  .notes-prose h2 {
+    font-size: 15pt;
+  }
+
+  .notes-prose h3 {
+    font-size: 12.5pt;
+  }
+
+  .notes-prose h4,
+  .notes-prose h5,
+  .notes-prose h6 {
+    font-size: 11pt;
+  }
+
+  .notes-prose p {
+    margin: 0 0 8pt;
+  }
+
+  .notes-prose ul,
+  .notes-prose ol {
+    margin: 0 0 8pt;
+    padding-left: 1.5em;
+  }
+
+  .notes-prose li {
+    margin: 2pt 0;
+  }
+
+  .notes-prose a {
+    color: #0b57d0 !important;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+  }
+
+  .notes-prose strong {
+    color: #111 !important;
+  }
+
+  .notes-prose hr {
+    height: 0;
+    margin: 12pt 0;
+    border: 0;
+    border-top: 1px solid #ccc;
+  }
+
+  .notes-prose blockquote {
+    margin: 8pt 0;
+    padding: 2pt 0 2pt 10pt;
+    border: 0 !important;
+    border-left: 3px solid #ccc !important;
+    color: #555 !important;
+    break-inside: avoid;
+  }
+
+  .notes-prose code {
+    padding: 0 2pt;
+    border-radius: 2pt;
+    background: #f3f3f3 !important;
+    color: #1a1a1a !important;
+    font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace !important;
+    font-size: 0.9em;
+  }
+
+  .notes-prose pre {
+    margin: 8pt 0;
+    padding: 8pt 10pt;
+    border: 1px solid #ddd;
+    border-radius: 2pt;
+    background: #f5f5f5 !important;
+    color: #1a1a1a !important;
+    font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace !important;
+    font-size: 8.5pt;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    break-inside: auto;
+  }
+
+  .notes-prose pre code {
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+    color: inherit !important;
+    font-size: inherit;
+  }
+
+  .notes-prose pre * {
+    color: #1a1a1a !important;
+  }
+
+  .notes-prose table {
+    width: 100%;
+    margin: 8pt 0;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    break-inside: auto;
+  }
+
+  .notes-prose th,
+  .notes-prose td {
+    padding: 4pt 6pt;
+    border: 1px solid #ccc;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .notes-prose th {
+    background: #f2f2f2 !important;
+    color: #111 !important;
+    font-weight: 600;
+  }
+
+  .notes-prose tr:nth-child(even) td {
+    background: #fafafa !important;
+  }
+
+  .notes-prose tr {
+    break-inside: avoid;
+  }
+
+  .notes-media {
+    margin: 8pt 0;
+    break-inside: avoid;
+  }
+
+  .notes-media--video {
+    display: none !important;
+  }
+
+  .notes-media__expand,
+  .notes-media__fullscreen-hotspot {
+    display: none !important;
+  }
+
+  .notes-prose img {
+    display: block;
+    max-width: 100% !important;
+    max-height: none !important;
+    height: auto !important;
+    margin: 8pt auto;
+    border: 1px solid #ddd !important;
+    border-radius: 2pt;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .notes-prose .notes-file-link {
+    border: 1px solid #ddd !important;
+    border-radius: 2pt;
+    background: #fafafa !important;
+    color: #111 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .notes-prose .notes-file-link::before {
+    border: 1px solid #ddd !important;
+  }
+
+  .notes-prose ul[data-type='taskList'] li {
+    break-inside: avoid;
+  }
+
+  .notes-prose input[type='checkbox'] {
+    accent-color: #666;
+  }
+
+  .notes-prose .notes-math-block__actions,
+  .notes-prose .notes-math-block__hint,
+  .notes-prose .notes-math-block__input,
+  .notes-prose .notes-inline-math__input {
+    display: none !important;
+  }
+
+  .notes-prose .katex {
+    color: #111 !important;
+  }
+
+  .notes-prose .katex-display {
+    margin: 8pt 0;
+    overflow: visible;
+    break-inside: avoid;
+  }
+
+  .notes-prose .ProseMirror-selectednode {
+    outline: none !important;
+  }
+
+  .notes-loading,
+  .notes-empty {
+    display: none !important;
+  }
+}

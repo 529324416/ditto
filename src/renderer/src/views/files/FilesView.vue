@@ -50,12 +50,13 @@ import {
   hydrateFilesStore,
   importDropped,
   importHere,
+  moveEntries,
   moveEntry,
   openEntry,
   referencesFor,
   refreshFiles,
   reloadFilesStore,
-  removeEntry,
+  removeEntries,
   renameEntry,
   restoreTrash,
   revealEntry,
@@ -98,12 +99,12 @@ const prompt = reactive<{
 const confirm = reactive<{
   open: boolean
   action: 'delete' | 'trash-delete' | 'trash-empty'
-  entry: FilesEntry | null
+  entries: FilesEntry[]
   trashId: string | null
 }>({
   open: false,
   action: 'delete',
-  entry: null,
+  entries: [],
   trashId: null
 })
 const refs = reactive<{
@@ -118,6 +119,9 @@ const refs = reactive<{
 const failedPreviews = reactive(new Set<string>())
 const draggingId = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
+/** Shift / Ctrl selection, kept apart from the single store `selectedId`. */
+const selectedIds = ref<string[]>([])
+const selectionAnchorId = ref<string | null>(null)
 
 const selectedPreview = computed(() => {
   const entry = selectedEntry.value
@@ -128,6 +132,20 @@ const selectedIsMedia = computed(() => {
   const entry = selectedEntry.value
   return Boolean(entry && entry.kind === 'file' && mediaViewerKind(entry.mime, entry.ext))
 })
+
+const selectedEntries = computed(() =>
+  selectedIds.value
+    .map((id) => findFilesEntry(filesState.entries, id))
+    .filter((entry): entry is FilesEntry => entry !== null)
+)
+const selectionCount = computed(() => selectedEntries.value.length)
+const selectionBytes = computed(() =>
+  selectedEntries.value.reduce((sum, entry) => sum + (entry.kind === 'file' ? entry.size : 0), 0)
+)
+const selectionFiles = computed(() =>
+  selectedEntries.value.filter((entry) => entry.kind === 'file').length
+)
+const selectionFolders = computed(() => selectionCount.value - selectionFiles.value)
 
 const ICONS: Record<FilesIconKind, Component> = {
   folder: Folder,
@@ -188,8 +206,12 @@ const confirmMessage = computed(() => {
   if (confirm.action === 'trash-delete') {
     return 'The selected trash entry will be removed permanently. This cannot be undone.'
   }
-  if (!confirm.entry) return ''
-  return `"${confirm.entry.name}" will move to the Files trash. You can restore it for 30 days.`
+  const entries = confirm.entries
+  if (entries.length === 0) return ''
+  if (entries.length === 1) {
+    return `"${entries[0].name}" will move to the Files trash. You can restore it for 30 days.`
+  }
+  return `${entries.length} selected items will move to the Files trash. You can restore them for 30 days.`
 })
 const confirmLabel = computed(() => {
   if (confirm.action === 'trash-empty') return 'EMPTY TRASH'
@@ -252,10 +274,15 @@ function onDragStart(event: DragEvent, entry: FilesEntry): void {
   dropTarget.value = null
 }
 
-/** Ctrl+C on a selected file copies a reference Notes / Canvas can paste. */
+/** Ctrl+C on selected files copies references Notes / Canvas can paste. */
 function onCopy(event: ClipboardEvent): void {
-  const entry = selectedEntry.value
-  if (!entry || entry.kind !== 'file' || modalOpen()) return
+  const entries =
+    selectedEntries.value.length > 1
+      ? selectedEntries.value.filter((entry) => entry.kind === 'file')
+      : selectedEntry.value && selectedEntry.value.kind === 'file'
+        ? [selectedEntry.value]
+        : []
+  if (entries.length === 0 || modalOpen()) return
   const target = event.target as HTMLElement | null
   if (
     target &&
@@ -266,10 +293,14 @@ function onCopy(event: ClipboardEvent): void {
     return
   }
   if (window.getSelection()?.toString().trim()) return
-  const ref = filesRefLabel(entry)
-  if (!ref) return
+  const refs = entries.map((entry) => filesRefLabel(entry)).filter(Boolean)
+  if (refs.length === 0) return
   event.preventDefault()
-  event.clipboardData?.setData('text/plain', ref)
+  event.clipboardData?.setData('text/plain', refs.join('\n'))
+  // The media-transfer contract is single-file: keep it for one selected file
+  // and fall back to plain references for a batch.
+  if (entries.length !== 1) return
+  const entry = entries[0]
   event.clipboardData?.setData('application/x-ditto-files', entry.id)
   event.clipboardData?.setData(
     'application/x-ditto-files-meta',
@@ -356,18 +387,99 @@ function folderChildCount(folderId: string): number {
 }
 
 function goRoot(): void {
+  clearSelection()
   setFolder(null)
   resetRefs()
 }
 
 function goFolder(id: string | null): void {
+  clearSelection()
   setFolder(id)
   resetRefs()
 }
 
-function select(entry: FilesEntry): void {
+function clearSelection(): void {
+  selectedIds.value = []
+  selectionAnchorId.value = null
+  selectEntry(null)
+  resetRefs()
+}
+
+function select(entry: FilesEntry, event?: MouseEvent): void {
+  const list = visibleEntries.value
+  if (event?.shiftKey && selectionAnchorId.value) {
+    const anchorIndex = list.findIndex((candidate) => candidate.id === selectionAnchorId.value)
+    const targetIndex = list.findIndex((candidate) => candidate.id === entry.id)
+    if (anchorIndex >= 0 && targetIndex >= 0) {
+      const from = Math.min(anchorIndex, targetIndex)
+      const to = Math.max(anchorIndex, targetIndex)
+      selectedIds.value = list.slice(from, to + 1).map((candidate) => candidate.id)
+      selectEntry(entry.id)
+      resetRefs()
+      return
+    }
+  }
+  if (event && (event.ctrlKey || event.metaKey)) {
+    const next = new Set(selectedIds.value)
+    if (next.has(entry.id)) next.delete(entry.id)
+    else next.add(entry.id)
+    selectedIds.value = [...next]
+    selectionAnchorId.value = entry.id
+    const primary = next.has(entry.id)
+      ? entry.id
+      : (selectedIds.value[selectedIds.value.length - 1] ?? null)
+    selectEntry(primary)
+    resetRefs()
+    return
+  }
+  selectedIds.value = [entry.id]
+  selectionAnchorId.value = entry.id
   selectEntry(entry.id)
   resetRefs()
+}
+
+function selectAllVisible(): void {
+  if (modalOpen() || visibleEntries.value.length === 0) return
+  selectedIds.value = visibleEntries.value.map((entry) => entry.id)
+  selectionAnchorId.value = selectedIds.value[0] ?? null
+  selectEntry(selectedIds.value[selectedIds.value.length - 1] ?? null)
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  if (!element) return false
+  return (
+    element.tagName === 'INPUT' ||
+    element.tagName === 'TEXTAREA' ||
+    element.isContentEditable
+  )
+}
+
+function folderPathOf(id: string): string {
+  return folderOptions.value.find((folder) => folder.id === id)?.path ?? ''
+}
+
+/** A selected folder and everything below it cannot be a move target. */
+function batchMoveTargetDisabled(folder: { id: string; path: string }): boolean {
+  for (const entry of selectedEntries.value) {
+    if (entry.kind !== 'folder') continue
+    if (entry.id === folder.id) return true
+    const path = folderPathOf(entry.id)
+    if (path && (folder.path === path || folder.path.startsWith(`${path}/`))) return true
+  }
+  return false
+}
+
+async function batchMove(event: Event): Promise<void> {
+  const selectElement = event.target as HTMLSelectElement
+  const value = selectElement.value
+  selectElement.value = ''
+  if (!value) return
+  const target = value === '__root__' ? null : value
+  const entries = selectedEntries.value.filter((entry) => entry.parentId !== target)
+  if (entries.length === 0) return
+  const moved = await moveEntries(entries, target)
+  if (moved) clearSelection()
 }
 
 function onDoubleClick(entry: FilesEntry): void {
@@ -417,30 +529,40 @@ async function submitPrompt(value: string): Promise<void> {
   prompt.open = false
 }
 
-function askDelete(entry: FilesEntry): void {
+function askDeleteEntries(entries: FilesEntry[]): void {
+  if (entries.length === 0) return
   confirm.open = true
   confirm.action = 'delete'
-  confirm.entry = entry
+  confirm.entries = [...entries]
   confirm.trashId = null
+}
+
+function askDelete(entry: FilesEntry): void {
+  askDeleteEntries([entry])
+}
+
+function askDeleteSelection(): void {
+  askDeleteEntries(selectedEntries.value)
 }
 
 function askTrashDelete(id: string): void {
   confirm.open = true
   confirm.action = 'trash-delete'
-  confirm.entry = null
+  confirm.entries = []
   confirm.trashId = id
 }
 
 function askEmptyTrash(): void {
   confirm.open = true
   confirm.action = 'trash-empty'
-  confirm.entry = null
+  confirm.entries = []
   confirm.trashId = null
 }
 
 async function confirmAction(): Promise<void> {
-  if (confirm.action === 'delete' && confirm.entry) {
-    await removeEntry(confirm.entry)
+  if (confirm.action === 'delete' && confirm.entries.length > 0) {
+    const removed = await removeEntries(confirm.entries)
+    if (removed) clearSelection()
   } else if (confirm.action === 'trash-delete' && confirm.trashId) {
     await deleteTrash(confirm.trashId)
   } else if (confirm.action === 'trash-empty') {
@@ -484,6 +606,19 @@ function modalOpen(): boolean {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  const modifier = event.ctrlKey || event.metaKey
+  if (
+    modifier &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.key.toLowerCase() === 'a' &&
+    !modalOpen() &&
+    !isTypingTarget(event.target)
+  ) {
+    event.preventDefault()
+    selectAllVisible()
+    return
+  }
   if (event.key === 'Escape') {
     if (confirm.open) {
       event.preventDefault()
@@ -503,6 +638,11 @@ function onKeydown(event: KeyboardEvent): void {
     if (refs.open) {
       event.preventDefault()
       resetRefs()
+      return
+    }
+    if (selectedIds.value.length > 0) {
+      event.preventDefault()
+      clearSelection()
     }
   }
 }
@@ -512,9 +652,40 @@ watch(
   () => resetRefs()
 )
 
+// The store owns the single "primary" entry; keep the batch selection in sync
+// when uploads, folder changes, search and reloads replace it.
+watch(
+  () => filesState.selectedId,
+  (id) => {
+    if (!id) {
+      if (selectedIds.value.length > 0) {
+        selectedIds.value = []
+        selectionAnchorId.value = null
+      }
+      return
+    }
+    if (!selectedIds.value.includes(id)) {
+      selectedIds.value = [id]
+      selectionAnchorId.value = id
+    }
+  }
+)
+
 watch(
   () => filesState.entries,
-  () => failedPreviews.clear()
+  () => {
+    failedPreviews.clear()
+    if (selectedIds.value.length === 0) return
+    const valid = selectedIds.value.filter((id) => Boolean(findFilesEntry(filesState.entries, id)))
+    if (valid.length === selectedIds.value.length) return
+    selectedIds.value = valid
+    if (valid.length === 0) {
+      selectionAnchorId.value = null
+      if (filesState.selectedId) selectEntry(null)
+    } else if (!filesState.selectedId || !valid.includes(filesState.selectedId)) {
+      selectEntry(valid[valid.length - 1])
+    }
+  }
 )
 
 onMounted(() => {
@@ -525,14 +696,11 @@ onMounted(() => {
     'files.new-folder': { run: openNewFolder, when: () => !modalOpen() },
     'files.rename': {
       run: openRename,
-      when: () => !modalOpen() && Boolean(selectedEntry.value)
+      when: () => !modalOpen() && selectionCount.value === 1
     },
     'files.delete': {
-      run: () => {
-        const entry = selectedEntry.value
-        if (entry) askDelete(entry)
-      },
-      when: () => !modalOpen() && Boolean(selectedEntry.value)
+      run: askDeleteSelection,
+      when: () => !modalOpen() && selectionCount.value > 0
     }
   })
 })
@@ -684,7 +852,12 @@ onBeforeUnmount(() => {
             <h2>{{ currentTitle }}</h2>
           </div>
           <span class="files-main__meta">
-            {{ visibleEntries.length }} ITEMS / {{ filesSizeLabel(visibleSize) }}
+            <template v-if="selectionCount > 1">
+              {{ selectionCount }} SELECTED / {{ filesSizeLabel(selectionBytes) }}
+            </template>
+            <template v-else>
+              {{ visibleEntries.length }} ITEMS / {{ filesSizeLabel(visibleSize) }}
+            </template>
           </span>
           <div class="files-main__actions">
             <UiButton class="files-button" size="sm" variant="primary" accent strong :disabled="filesState.busy" @click="importHere">
@@ -698,12 +871,54 @@ onBeforeUnmount(() => {
           </div>
         </UiPanelHead>
 
+        <div v-if="selectionCount > 1" class="files-batch" role="region" aria-label="Batch actions">
+          <span class="files-batch__count">
+            <strong>{{ selectionCount }}</strong> SELECTED
+          </span>
+          <span class="files-batch__meta">
+            {{ selectionFolders }} FOLDERS / {{ selectionFiles }} FILES ·
+            {{ filesSizeLabel(selectionBytes) }}
+          </span>
+          <label class="files-batch__move">
+            <span>MOVE TO</span>
+            <UiSelect size="sm" @change="batchMove">
+              <option value="" disabled selected>Choose folder…</option>
+              <option value="__root__">Library root</option>
+              <option
+                v-for="folder in folderOptions"
+                :key="folder.id"
+                :value="folder.id"
+                :disabled="batchMoveTargetDisabled(folder)"
+              >
+                {{ '— '.repeat(folder.depth) }}{{ folder.name }}
+              </option>
+            </UiSelect>
+          </label>
+          <div class="files-batch__actions">
+            <UiButton
+              class="files-button"
+              size="sm"
+              variant="danger"
+              :disabled="filesState.busy"
+              @click="askDeleteSelection"
+            >
+              <Trash2 :size="13" :stroke-width="1.7" />
+              DELETE
+            </UiButton>
+            <UiButton class="files-button" size="sm" @click="clearSelection">
+              <X :size="13" :stroke-width="1.8" />
+              CLEAR
+            </UiButton>
+          </div>
+        </div>
+
         <div
           class="files-main__body"
           :class="{
             'is-list': viewMode === 'list',
             'is-drop-target': dropTarget === 'main'
           }"
+          @click.self="clearSelection"
           @dragover="onDragOver($event, 'main')"
           @dragleave="clearDrop"
           @drop.prevent.stop="onDrop($event, 'main')"
@@ -733,13 +948,18 @@ onBeforeUnmount(() => {
               ADD FILES
             </UiButton>
           </div>
-          <div v-else class="files-grid" :class="{ 'is-list': viewMode === 'list' }">
+          <div
+            v-else
+            class="files-grid"
+            :class="{ 'is-list': viewMode === 'list' }"
+            @click.self="clearSelection"
+          >
             <UiCard
               v-for="entry in visibleEntries"
               :key="entry.id"
               as="button"
               class="file-card"
-              :selected="selectedEntry?.id === entry.id"
+              :selected="selectedIds.includes(entry.id)"
               :class="{
                 'is-folder': entry.kind === 'folder',
                 'is-dragging': draggingId === entry.id,
@@ -747,7 +967,7 @@ onBeforeUnmount(() => {
               }"
               :title="entry.name"
               draggable="true"
-              @click="select(entry)"
+              @click="select(entry, $event)"
               @dblclick="onDoubleClick(entry)"
               @dragstart="onDragStart($event, entry)"
               @dragend="onDragEnd"
@@ -935,7 +1155,8 @@ onBeforeUnmount(() => {
           <strong>{{ filesSizeLabel(stats.bytes) }}</strong>
           <span>TOTAL SIZE</span>
           <p>
-            Select a file or folder to inspect details and actions. Other modules reference
+            Select a file or folder to inspect details and actions; use Shift or Ctrl/Cmd
+            click to select several for a batch move or delete. Other modules reference
             assets as <code>files/ref/&lt;id&gt;.&lt;ext&gt;</code>.
           </p>
           <div class="files-details__trash">

@@ -55,6 +55,7 @@ import { NoticeBus } from './notices'
 import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
 import { NotesStore } from './tools/notes-store'
+import type { NotesExportPdfResult } from '../shared/notes'
 import { FilesStore } from './tools/files-store'
 import { FilesThumbnailer } from './tools/files-thumbnailer'
 import { CommandService } from './tools/commands'
@@ -607,6 +608,54 @@ function registerIpc(
     shell.showItemInFolder(absolute)
   })
   ipcMain.handle(IPC_CHANNELS.notesRemove, (_event, path: unknown) => notes.remove(path))
+  ipcMain.handle(
+    IPC_CHANNELS.notesExportPdf,
+    async (event, suggestedName: unknown): Promise<NotesExportPdfResult> => {
+      try {
+        const owner = BrowserWindow.fromWebContents(event.sender)
+        if (!owner || owner.isDestroyed() || event.sender.isDestroyed()) {
+          return { canceled: false, error: 'The main window is unavailable' }
+        }
+        const raw = typeof suggestedName === 'string' ? suggestedName : ''
+        const cleaned = basename(raw)
+          .replace(/\.pdf$/i, '')
+          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/[. ]+$/g, '')
+          .slice(0, 120)
+        const stem = cleaned || 'note'
+        const result = await dialog.showSaveDialog(owner, {
+          title: 'Export Note as PDF',
+          defaultPath: join(app.getPath('documents'), `${stem}.pdf`),
+          filters: [{ name: 'PDF', extensions: ['pdf'] }]
+        })
+        if (result.canceled || !result.filePath) return { canceled: true }
+        const target = result.filePath.toLowerCase().endsWith('.pdf')
+          ? result.filePath
+          : `${result.filePath}.pdf`
+        // The renderer has already switched to WYSIWYG and waited for fonts /
+        // images. printToPDF applies the `@media print` document stylesheet.
+        const pdf = await event.sender.printToPDF({
+          pageSize: 'A4',
+          landscape: false,
+          printBackground: true,
+          displayHeaderFooter: true,
+          headerTemplate: '<div></div>',
+          footerTemplate:
+            '<div style="width:100%; padding:0 14mm; color:#777; font-family:Arial,sans-serif; font-size:8px; text-align:center;"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+          margins: { top: 0.6, bottom: 0.7, left: 0.65, right: 0.65 }
+        })
+        await writeFile(target, pdf)
+        return { canceled: false, path: target }
+      } catch (error) {
+        return {
+          canceled: false,
+          error: error instanceof Error ? error.message : 'Could not export the note as PDF'
+        }
+      }
+    }
+  )
 
   ipcMain.handle(IPC_CHANNELS.filesList, () => files.list())
   ipcMain.handle(IPC_CHANNELS.filesTrash, () => files.listTrash())

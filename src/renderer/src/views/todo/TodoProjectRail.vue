@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { FolderTree, Pencil, Plus } from '@lucide/vue'
-import type { NewProjectInput, TodoProject } from '@renderer/features/todo/model'
+import {
+  isTodoSoftDone,
+  isTodoTask,
+  type NewProjectInput,
+  type TodoProject
+} from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
 import TodoProjectModal from './TodoProjectModal.vue'
 import TodoRepositoryView from './TodoRepositoryView.vue'
@@ -55,6 +60,19 @@ const visibleProjects = computed(() =>
     ? scopedProjects.value.filter((project) => project.collectionId === collectionFilter.value)
     : scopedProjects.value
 )
+/** Projects with at least one open Task in the IN PROGRESS (softDone) state. */
+const inProgressCounts = computed(() => {
+  const counts = new Map<string, number>()
+  for (const node of state.items) {
+    if (!isTodoTask(node) || !isTodoSoftDone(node)) continue
+    counts.set(node.projectId, (counts.get(node.projectId) ?? 0) + 1)
+  }
+  return counts
+})
+
+function inProgressCount(project: TodoProject): number {
+  return inProgressCounts.value.get(project.id) ?? 0
+}
 const collectionFilterOptions = computed(() => [
   { value: '', label: `ALL COLLECTIONS (${scopedProjects.value.length})` },
   ...collections.value.map((collection) => ({
@@ -288,13 +306,17 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
           type="button"
           class="project-card"
           :class="{
-            'is-active': project.id === activeProject?.id
+            'is-active': project.id === activeProject?.id,
+            'is-progressing': inProgressCount(project) > 0
           }"
           @click="selectProject(project)"
         >
           <span class="project-card__title">{{ project.title }}</span>
           <span class="project-card__meta">
             <span>{{ projectSummary(project).open }} OPEN / {{ projectSummary(project).total }}</span>
+            <span v-if="inProgressCount(project) > 0" class="project-card__tag is-progressing">
+              IN PROGRESS {{ inProgressCount(project) }}
+            </span>
           </span>
           <span class="project-card__bar">
             <i :style="{ width: `${projectSummary(project).completion}%` }" />
@@ -485,6 +507,20 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* "Pushing forward": a project with at least one IN PROGRESS Task. */
+.project-card.is-progressing {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+}
+
+.project-entry:hover .project-card.is-progressing {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-hover));
+}
+
+.project-card.is-active.is-progressing {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-hover));
+}
+
 .project-entry.is-drop-target .project-card {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface-hover));
@@ -537,6 +573,12 @@ function onEntryDrop(event: DragEvent, project: TodoProject): void {
 
 .project-card__tag.is-archived {
   border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+}
+
+.project-card__tag.is-progressing {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--accent);
 }
 

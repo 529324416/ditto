@@ -44,6 +44,7 @@ export const IPC_CHANNELS = {
   notesOpenInMainEvent: 'ditto:notes:open-in-main-event',
   notesReveal: 'ditto:notes:reveal',
   notesRemove: 'ditto:notes:remove',
+  notesExportPdf: 'ditto:notes:export-pdf',
   filesList: 'ditto:files:list',
   filesTrash: 'ditto:files:trash',
   filesScanThumbnails: 'ditto:files:scan-thumbnails',

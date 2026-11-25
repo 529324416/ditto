@@ -40,7 +40,14 @@ import type {
   FilesTrashEntry,
   FilesTree
 } from '../shared/files'
-import type { NotesEntry, NotesFile, NotesPanelConfig, NotesTree, NotesWriteResult } from '../shared/notes'
+import type {
+  NotesEntry,
+  NotesExportPdfResult,
+  NotesFile,
+  NotesPanelConfig,
+  NotesTree,
+  NotesWriteResult
+} from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import type {
@@ -144,7 +151,12 @@ const bridge: DittoBridge = {
     reveal: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesReveal, path) as Promise<void>,
     remove: (path: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.notesRemove, path) as Promise<void>
+      ipcRenderer.invoke(IPC_CHANNELS.notesRemove, path) as Promise<void>,
+    exportPdf: (suggestedName: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesExportPdf,
+        suggestedName
+      ) as Promise<NotesExportPdfResult>
   },
   files: {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.filesList) as Promise<FilesTree>,

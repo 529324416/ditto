@@ -10,6 +10,7 @@ import {
   type CSSProperties
 } from 'vue'
 import {
+  Download,
   FilePlus2,
   FileText,
   FolderOpen,
@@ -87,6 +88,13 @@ import NotesConflictModal from './NotesConflictModal.vue'
 import NotesSearchModal from './NotesSearchModal.vue'
 import NotesButton from './NotesButton.vue'
 import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
+import { notify } from '@renderer/stores/notices'
+import {
+  commandPaletteOpen,
+  exitZenMode,
+  toggleZenMode,
+  zenMode
+} from '@renderer/stores/ui'
 
 type PromptKind = 'note' | 'folder' | 'canvas' | 'rename'
 
@@ -128,11 +136,13 @@ const menu = reactive<{ open: boolean; x: number; y: number; entry: NotesEntry |
 const conflictOpen = ref(false)
 const searchOpen = ref(false)
 const resolveBusy = ref(false)
+const exportingPdf = ref(false)
 let stopResize: (() => void) | null = null
 
 const wordStats = computed(() => notesWordStats(notesState.draft))
 const outlineItems = computed(() => notesOutline(notesState.draft))
 const editorRef = ref<InstanceType<typeof NotesEditor> | null>(null)
+const zenTrigger = ref<HTMLButtonElement | null>(null)
 const sourceEditor = ref<{
   scrollToLine: (line: number) => void
   focusEditor: (position?: 'end' | 'keep') => void
@@ -548,9 +558,108 @@ function openSearch(): void {
   searchOpen.value = true
 }
 
-function focusActiveEditor(): void {
-  if (notesState.mode === 'wysiwyg') editorRef.value?.focusEditor('end')
-  else sourceEditor.value?.focusEditor('end')
+function focusActiveEditor(position: 'end' | 'keep' = 'end'): void {
+  if (notesState.mode === 'wysiwyg') editorRef.value?.focusEditor(position)
+  else sourceEditor.value?.focusEditor(position)
+}
+
+function enterZen(): void {
+  if (zenMode.value || isCanvas.value || !notesState.activeFile || modalOpen()) return
+  outlineVisible.value = false
+  toggleZenMode()
+  // Keep the caret / selection; the layout change must not move the cursor.
+  void nextTick(() => focusActiveEditor('keep'))
+}
+
+function exitZen(): void {
+  if (!zenMode.value) return
+  exitZenMode()
+  void nextTick(() => zenTrigger.value?.focus())
+}
+
+function toggleZen(): void {
+  if (zenMode.value) exitZen()
+  else enterZen()
+}
+
+// Zen is only for the Markdown editor. Opening a canvas / losing the file
+// returns the normal shell instead of leaving an empty full-window surface.
+watch(
+  [isCanvas, () => notesState.activeFile?.path],
+  ([canvas, activeId]) => {
+    if (!zenMode.value) return
+    if (canvas || !activeId) {
+      exitZenMode()
+      return
+    }
+    void nextTick(() => focusActiveEditor())
+  }
+)
+
+/**
+ * printToPDF reads the live DOM, so the note must be in WYSIWYG mode and every
+ * image / web font must have settled before the main process prints it. The
+ * timeout keeps one broken attachment from blocking the export forever.
+ */
+async function waitForPrintAssets(): Promise<void> {
+  await document.fonts?.ready
+  const images = Array.from(document.querySelectorAll<HTMLImageElement>('.notes-prose img'))
+  const loaded = Promise.all(
+    images.map((image) => {
+      if (image.complete) return Promise.resolve()
+      return new Promise<void>((resolve) => {
+        image.addEventListener('load', () => resolve(), { once: true })
+        image.addEventListener('error', () => resolve(), { once: true })
+      })
+    })
+  )
+  await Promise.race([
+    loaded,
+    new Promise<void>((resolve) => window.setTimeout(resolve, 3000))
+  ])
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+  })
+}
+
+async function exportPdf(): Promise<void> {
+  if (exportingPdf.value || isCanvas.value || !notesState.activeFile) return
+  if (notesState.conflict || notesState.missing) return
+  exportingPdf.value = true
+  const previousMode = notesState.mode
+  try {
+    // SOURCE has no printable prose; switch temporarily and restore afterwards.
+    if (previousMode === 'source') {
+      setMode('wysiwyg')
+      await nextTick()
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+    }
+    await waitForPrintAssets()
+    const result = await window.ditto?.notes?.exportPdf(noteName(notesState.activePath))
+    if (!result) throw new Error('Notes export bridge is unavailable')
+    if (result.error) throw new Error(result.error)
+    if (!result.canceled) {
+      notify({
+        level: 'success',
+        title: 'PDF EXPORTED',
+        message: result.path ?? '',
+        source: 'NOTES'
+      })
+    }
+  } catch (error) {
+    notify({
+      level: 'error',
+      title: 'PDF EXPORT FAILED',
+      message: error instanceof Error ? error.message : 'Could not export the note as PDF',
+      source: 'NOTES'
+    })
+  } finally {
+    if (previousMode === 'source') {
+      setMode(previousMode)
+      void nextTick(() => focusActiveEditor('keep'))
+    }
+    exportingPdf.value = false
+  }
 }
 
 /**
@@ -648,6 +757,19 @@ function onKeydown(event: KeyboardEvent): void {
     if (conflictOpen.value) {
       event.preventDefault()
       conflictOpen.value = false
+      return
+    }
+    // Esc leaves Zen only when no other Notes surface owns the key. Tiptap /
+    // CodeMirror and the slash / math editors call preventDefault when they
+    // consume it; modals and the command palette are still above this page.
+    if (
+      zenMode.value &&
+      !event.defaultPrevented &&
+      !commandPaletteOpen.value &&
+      !document.querySelector('.ui-modal__overlay')
+    ) {
+      event.preventDefault()
+      exitZen()
     }
   }
 }
@@ -662,6 +784,20 @@ onMounted(() => {
     'notes.rename': {
       run: renameActiveEntry,
       when: () => !modalOpen() && Boolean(notesState.activeFile)
+    },
+    'notes.zen': {
+      run: toggleZen,
+      when: () => !modalOpen() && Boolean(notesState.activeFile) && !isCanvas.value
+    },
+    'notes.export-pdf': {
+      run: () => void exportPdf(),
+      when: () =>
+        !modalOpen() &&
+        Boolean(notesState.activeFile) &&
+        !isCanvas.value &&
+        !notesState.conflict &&
+        !notesState.missing &&
+        !exportingPdf.value
     }
   })
 })
@@ -672,6 +808,7 @@ onBeforeUnmount(() => {
   outlineHideTimer = null
   window.removeEventListener('keydown', onKeydown)
   unbindSurfaceCommands('notes')
+  exitZenMode()
   closeNotesSettings()
   deleteState.open = false
   iconState.open = false
@@ -684,10 +821,10 @@ onBeforeUnmount(() => {
 <template>
   <section
     class="notes-view"
-    :class="{ 'is-wide': notesState.wideMode }"
+    :class="{ 'is-wide': notesState.wideMode, 'is-zen': zenMode }"
     :style="editorStyle"
   >
-    <header class="notes-topbar">
+    <header v-if="!zenMode" class="notes-topbar">
       <div class="notes-brand">
         <span class="notes-brand__mark">
           <FileText :size="20" :stroke-width="1.4" />
@@ -705,6 +842,31 @@ onBeforeUnmount(() => {
         <button type="button" class="notes-action" @click="openNewFolder()">
           <FolderPlus :size="15" :stroke-width="1.7" />
           NEW FOLDER
+        </button>
+        <button
+          ref="zenTrigger"
+          type="button"
+          class="notes-action"
+          :disabled="!notesState.activeFile || isCanvas"
+          title="Zen mode (F11)"
+          @click="enterZen"
+        >
+          ZEN
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
+          title="Export note as PDF (A4)"
+          :disabled="
+            !notesState.activeFile ||
+            isCanvas ||
+            exportingPdf ||
+            notesState.conflict ||
+            notesState.missing
+          "
+          @click="exportPdf"
+        >
+          <Download :size="16" :stroke-width="1.7" />
         </button>
         <button
           type="button"
@@ -734,9 +896,24 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
+    <div v-if="zenMode" class="notes-zen-bar">
+      <span class="notes-zen-bar__label">ZEN</span>
+      <span class="notes-zen-bar__title">{{ activeTitle }}</span>
+      <span class="notes-zen-bar__state" :class="saveStateClass">{{ saveLabel }}</span>
+      <button
+        type="button"
+        class="notes-zen-bar__exit"
+        title="Exit Zen mode (Esc)"
+        @click="exitZen"
+      >
+        EXIT ZEN
+        <kbd>ESC</kbd>
+      </button>
+    </div>
+
     <div class="notes-surface" :class="{ 'is-tree-collapsed': notesState.treeCollapsed }">
       <aside
-        v-if="!notesState.treeCollapsed"
+        v-if="!zenMode && !notesState.treeCollapsed"
         class="notes-tree-pane"
         :style="{ width: `${notesState.treeWidth}px` }"
       >
@@ -755,7 +932,11 @@ onBeforeUnmount(() => {
       </aside>
 
       <section class="notes-doc">
-        <header class="notes-doc-head">
+        <div v-if="notesState.activeFile" class="notes-print-title" aria-hidden="true">
+          <span>{{ activeParent ? `NOTES / ${activeParent}` : 'NOTES' }}</span>
+          <h1>{{ activeTitle }}</h1>
+        </div>
+        <header v-if="!zenMode" class="notes-doc-head">
           <button
             v-if="notesState.treeCollapsed"
             type="button"
@@ -870,7 +1051,7 @@ onBeforeUnmount(() => {
             </NotesButton>
           </div>
           <div
-            v-if="notesState.activeFile && notesState.outlineEnabled && !isCanvas"
+            v-if="!zenMode && notesState.activeFile && notesState.outlineEnabled && !isCanvas"
             class="notes-outline-hover"
             :class="[
               `is-${notesState.outlineSide}`,
@@ -898,7 +1079,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <footer v-if="notesState.activeFile" class="notes-doc-foot">
+        <footer v-if="!zenMode && notesState.activeFile" class="notes-doc-foot">
           <template v-if="!isCanvas">
             <span>{{ wordStats.words }} WORDS</span>
             <span>{{ wordStats.characters }} CHARS</span>

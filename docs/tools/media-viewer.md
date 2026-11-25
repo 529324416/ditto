@@ -30,6 +30,12 @@ PDF / Office / archives / unknown types are not claimed by the viewer and keep t
 - Notes media `EXPAND`
 - Notes image / video double-click
 - the native video fullscreen button. Chromium's media controls live in a closed shadow root, so `.notes-media__fullscreen-hotspot` is a transparent sibling button positioned over that icon; it shares `data-media-viewer` with the visible `EXPAND` button. Double-clicking media opens the viewer in `NotesEditor`'s `dblclick` handler; the second mousedown is prevented so ProseMirror's leaf-selection path cannot throw
+- opening a video pauses the inline `<video>` it came from, so the same clip does not keep playing behind the viewer
+
+## Playback coordination
+
+- `src/renderer/src/tools/video-playback.ts` installs one document-level `play` listener per renderer window (main window and external panels). When a `<video>` starts, every other video in that window is paused, so Notes / Canvas / Media Viewer never play two videos at once
+- `pauseInlineVideos(root)` pauses the videos inside the clicked media wrapper before the viewer opens; audio playback is not coordinated
 
 ## Presentation
 

@@ -64,6 +64,7 @@ import { flushNotesStore, hasNotesUnresolvedConflict, isNotesStoreHydrated, relo
 import { isFilesStoreHydrated, reloadFilesStore } from './features/files/store'
 import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
+import { installSingleVideoPlayback } from './tools/video-playback'
 import {
   onGitSyncWorkspaceChanged,
   setGitSyncLifecycle,
@@ -72,6 +73,7 @@ import {
 } from './stores/gitSync'
 
 async function bootstrap(): Promise<void> {
+  installSingleVideoPlayback()
   await hydrateAppearance()
   hydrateStudioColors()
   registerBuiltinCommands()

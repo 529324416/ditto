@@ -74,6 +74,39 @@ Wide mode:
 - Wide mode toggles `.notes-view.is-wide`: WYSIWYG content max width 780 → 1180px and horizontal padding 54 → 34px; SOURCE max width 920 → 1400px and padding 40 → 28px
 - the flag is persisted in `localStorage`
 
+Zen mode:
+
+- `F11` or `notes.zen` toggles Zen for the active **Markdown** note; the `.canvas` editor is intentionally excluded
+- the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the Notes topbar, file tree, document header, outline handle, formatting toolbar and word-count footer are not rendered
+- the only chrome is a 30px top strip: `ZEN`, the note title, save state, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag and receives focus on exit
+- WYSIWYG uses a centered 960px reading column with 40px side padding; SOURCE uses 1000px / 40px. These widths are independent of the persisted Wide mode flag
+- entering Zen focuses the editor at the end; `Esc` exits only when no modal, search, slash / math editor, media viewer, command palette or other Notes surface consumed the key. The state is session-only and is cleared on unmount / route change
+- switching to a canvas, closing the active note or leaving Notes exits Zen automatically; tree width / collapsed state and Wide mode survive the round-trip
+
+PDF export:
+
+- entry points: the Notes topbar download button and the `notes.export-pdf`
+  command. The `.canvas` view is excluded.
+- the renderer switches SOURCE → WYSIWYG when needed, waits for web fonts and all
+  `.notes-prose img` elements to settle (3 s cap), then calls
+  `window.ditto.notes.exportPdf(name)`; the previous editor mode is restored
+  afterwards.
+- the main process shows a save dialog and calls
+  `event.sender.printToPDF` on the current window with A4 portrait,
+  `printBackground`, 0.6–0.7 in margins and a page-number footer. No hidden
+  window, third-party PDF library or Chromium download is involved.
+- the `@media print` block in `notes.css` flattens the app shell / editor height
+  chain, hides all app chrome and Notes UI, and renders a neutral light document:
+  the theme atmosphere and colors are not printed, a print-only title/path block
+  is emitted, headings stay with the following paragraph, and images, tables,
+  code blocks, blockquotes and KaTeX blocks avoid being split across pages.
+- images, file cards, tables, code blocks and formulas print; `fileVideo` nodes
+  are omitted. The exported content is the current draft, including unsaved
+  edits. One note is exported at a time; batch export is not implemented.
+- print CSS always wins over the six screen themes, so the output is white A4
+  even when the app is in a dark theme. The temporary SOURCE → WYSIWYG switch
+  may cause a brief view change; no document data is rewritten.
+
 File tree:
 
 - tree actions: create note / folder / canvas, rename, reveal in the OS file manager (`SHOW IN FOLDER`), delete, drag into a folder or the root drop bar, context menu, and `SET ICON`

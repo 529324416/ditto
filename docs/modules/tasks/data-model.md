@@ -62,6 +62,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 - deleting a Collection clears `collectionId` on its Projects (they become unfiled) and the rail filter falls back to `ALL`; the Projects themselves are never deleted
 - Project cards are draggable: dropping one before / after another reorders the rail and persists the order in `todos.json`
 - Project name and description are edited through `TodoProjectModal`; deletion asks for confirmation
+- a Project with at least one open `softDone` Task gets the rail's **pushing forward** treatment: an accent-tinted card background plus an `IN PROGRESS n` tag; the marker is derived from the Tasks and is not stored on the Project
 - archive moves a Project out of the active list into the archived view; its tasks become read-only
 - restore clears `archivedAt`, selects the Project again and re-enables task mutations
 - deleting a Project cascades to its nodes; every Project can be deleted, including the last one

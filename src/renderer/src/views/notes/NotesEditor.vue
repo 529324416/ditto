@@ -50,6 +50,7 @@ import { mediaViewerKind } from '@shared/media'
 import type { FilesPickerType } from '@renderer/features/files/picker'
 import FilePicker from '@renderer/components/FilePicker.vue'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
+import { pauseInlineVideos } from '@renderer/tools/video-playback'
 import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
@@ -761,6 +762,7 @@ function onEditorClick(event: MouseEvent): void {
   const ref = host?.getAttribute('data-file-ref') ?? ''
   const fileId = parseFilesRefPath(ref)
   if (!fileId) return
+  pauseInlineVideos(host)
   openMediaViewer({ fileId, ext: filesExtension(ref) })
 }
 
@@ -773,6 +775,7 @@ function onEditorDoubleClick(event: MouseEvent): void {
   const fileId = parseFilesRefPath(ref)
   if (!fileId) return
   event.preventDefault()
+  pauseInlineVideos(host)
   openMediaViewer({ fileId, ext: filesExtension(ref) })
 }
 

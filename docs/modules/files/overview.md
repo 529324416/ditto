@@ -44,6 +44,12 @@ selection modal in [file picker](file-picker.md).
   copy-link / reference-scan
 - keyboard: `F2` / `Delete` / `Esc`; `Ctrl+C` on a selected file copies its
   `files/ref` plus media metadata so Notes / Canvas can paste it as media
+- multi-select: `Shift` extends the range from the last clicked entry,
+  `Ctrl`/`Cmd` toggles one entry, `Ctrl`/`Cmd+A` selects every visible entry and
+  `Esc` clears the selection. A batch bar appears above the grid with the count,
+  total file size, `MOVE TO` (folders inside a selected folder are disabled),
+  `DELETE` and `CLEAR`; the confirmation modal covers the whole batch. Batch
+  copies put one `files/ref` per line on the clipboard
 - OS drops upload to the target folder; internal drag uses
   `application/x-ditto-files` (plus `application/x-ditto-files-meta` for a file)
   and moves the node to a rail folder, a folder card, or back to root

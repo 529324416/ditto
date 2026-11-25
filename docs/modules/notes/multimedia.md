@@ -44,6 +44,7 @@ files/ref/<id>.<ext>
 ## Media viewer entry
 
 - `.notes-editor` also handles `click`. A click on `.notes-media__expand` reads `data-file-ref` from the wrapper, parses the stable id and calls `openMediaViewer({ fileId, ext })`; the tool-layer viewer then resolves the real name / MIME / size from the Files manifest
+- opening a video pauses the inline `<video>` before the viewer mounts; the viewer autoplays its own copy, and the renderer's single-video rule pauses any other inline video that was playing
 - ProseMirror would otherwise move the caret or start a node drag on the button, so `editorProps.handleDOMEvents.mousedown` prevents the default for that button
 - the image / video `EXPAND` label appears on hover and on keyboard focus
 

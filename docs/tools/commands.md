@@ -32,6 +32,12 @@ the catalog; it only stores bindings and the resolved global table.
   palette `group` / `meta` / `icon`, `keywords`, `defaultBinding`,
   `defaultScope`, allowed `scopes`, `runtime`, optional `reveal`,
   `allowInEditable`, `when()` and a handler (`run` or a surface binding).
+- Notes surface commands include `notes.zen` (default `F11`), which toggles the
+  immersive editor described in
+  [Notes overview](../modules/notes/overview.md#zen-mode), and
+  `notes.export-pdf`, which exports the current Markdown note through the
+  carrier's built-in `webContents.printToPDF` path. Both are renderer-only
+  surface commands and disappear from the palette when Notes is not mounted.
 - Ids are stable and namespaced (`notes.save`, `app.window.show`, future
   `script.<uuid>`). Never reuse an id for a different command.
 

@@ -68,7 +68,7 @@ then open **only** the documents the task needs.
 
 | Document | Covers |
 | --- | --- |
-| [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, QA display placement |
+| [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, Zen / immersive layout, QA display placement |
 | [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
 | [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
@@ -92,7 +92,7 @@ then open **only** the documents the task needs.
 | --- | --- |
 | [ai-console.md](tools/ai-console.md) | Stateless AI provider layer: providers, streaming, queue, health, quota hook |
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
-| [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer and its entry points |
+| [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer, per-window one-video playback and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
 | [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
 | [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, planned Scripts provider |
@@ -122,7 +122,7 @@ then open **only** the documents the task needs.
 
 | Document | Covers |
 | --- | --- |
-| [overview.md](modules/notes/overview.md) | Module position, page surface, tree, outline, settings |
+| [overview.md](modules/notes/overview.md) | Module position, page surface, Zen, PDF export, tree, outline, settings |
 | [storage.md](modules/notes/storage.md) | Path rules, `NotesStore`, metadata sidecar, IPC, renderer state |
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, code blocks, math, slash menu, typography |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |

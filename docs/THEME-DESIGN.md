@@ -217,7 +217,8 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 详情面板：顶部预览区（1440 为 140px、1120 为 120px），下面是类型、大小、SHA-256 摘要、创建 / 更新时间、`files/ref/<id>` 引用、打开 / 另存为 / 在文件夹中显示 / 复制链接 / 重命名 / 移动 / 删除。没有缩略图时预览区不渲染。操作按钮在 1440 为两列，1120 退为单列，面板自身滚动，不撑高页面。
 - 打开：网格双击与详情 `OPEN` 对图片 / 视频 / 音频打开工具层 Media Viewer，非媒体类型仍交给系统应用；媒体按钮使用 `Maximize2`，其他类型使用 `ExternalLink`，查看器内保留 `OPEN EXTERNALLY`。
 - 回收站、新建文件夹 / 重命名 Prompt、删除确认都是共享 Modal：Hangar 白纸 + 黑头条 + 6px + 软阴影；Retro-Futurism 纸面 + 1px 墨线 + 硬阴影 + 方角；Techwear 切角玻璃 + 中性控制；主操作才使用 `--tw-neon`。
-- 状态检查：默认、hover、selected、focus-visible、disabled、空库、搜索无结果、加载、错误、长文件名、长引用、回收站空 / 非空、1440×920 与 1120×720。
+- 多选：卡片沿用 `UiCard.is-selected` 的强调色边框 + 浅强调底；顶部批量条使用 `--accent-soft` 底、`--line` 分隔、`--accent` 计数与 mono 文案，`MOVE TO` 复用 `UiSelect`，`DELETE` / `CLEAR` 复用 `UiButton`。无效的移动目标（选中文件夹自身及其子树）在下拉里禁用。批量条在 1280 以下隐藏统计文案并允许换行，不挤压网格。
+- 状态检查：默认、hover、selected、多选、批量条、focus-visible、disabled、空库、搜索无结果、加载、错误、长文件名、长引用、回收站空 / 非空、1440×920 与 1120×720。
 - 验证：`npm run qa:module -- files` 六主题 × 5 surfaces（含 `files-media-viewer`）；全量 `qa:themes` 默认包含 Files 五屏（30 surfaces / 主题）。拖拽上传 / 移动的落点状态（rail 行、文件夹卡、主区域）使用强调色虚线 + 浅底，六主题都继承 accent。
 
 ## FilePicker 表面
@@ -241,11 +242,20 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 状态检查：图片加载 / 缺失、视频 metadata / seek、卡片缩略图 / 回退图标、右键菜单打开 / DELETE、长文件名、1440×920 与 1120×720。
 - 验证：`qa:notes` 的 `multimedia` 与 `multimedia-menu` surfaces；Business / Sci-Fi Light / Hangar / Retro-Futurism / Techwear 均已人工检查。
 
+## Notes Zen 表面
+
+- Zen 不是新主题，也不是新页面：它只保留 30px 顶部条（`ZEN` / 标题 / 保存态 / `EXIT ZEN`）和正文；AppTitleBar、AppStatusBar、ThemeAtmosphere、Notes topbar、文件树、文档头、大纲把手、格式工具栏和页脚全部不渲染。
+- 顶部条本身是无边框窗口的拖拽区（`-webkit-app-region: drag`），`EXIT ZEN` 按钮是唯一 `no-drag` 控件；按钮复用 `--surface` / `--line` / `--radius-control`，因此六主题继承各自控件材质，没有为 Zen 复制一套页面。
+- 正文背景使用 `--bg`，`notes-doc` 的边框 / 圆角 / 主题面板阴影在 Zen 下清零；WYSIWYG 固定 960px 居中阅读栏（40px 页边），SOURCE 1000px，不与持久化的 Wide mode 联动。
+- Hangar / Retro-Futurism / Techwear / Studio 的差异只来自现有 token 与 `-ui.css` 里的 Notes 基础材质；Zen 没有新增模块级主题分支。正文仍使用 VS 经典代码块配色。
+- 状态检查：进入 / 退出、Esc 退出、长标题、保存中 / 未保存 / 冲突、1120×720、1440×920、六主题；不运行 `qa:notes` 时必须在开发日志中注明未做主题截图验证。
+- PDF 导出不是主题表面：`notes.css` 的 `@media print` 强制 A4 浅色、白底黑字、固定打印字体栈，不读取当前主题的底色 / 强调色 / 装饰层；因此不需要为六主题分别维护 PDF 材质。
+
 ## Media Viewer 表面
 
 - Media Viewer 是工具层 Modal（`components/MediaViewer.vue` + `styles/media-viewer.css`），不属于 Files / Notes。外壳组合共享 `UiModal`，标题 / 关闭按钮 / 面板材质来自 `styles/ui.css` + `themes/ui/*.css`；媒体舞台固定黑底，媒体内容本身不参与主题换色。
 - head：kicker、文件名、`类型 · 大小 · 扩展名`、缩放控件、`OPEN EXTERNALLY` 与关闭按钮。文件名默认使用 display face；**Sci-Fi 例外**用 `--font-body`（Michroma 在 20px 下过宽），meta 与控件始终用 mono。
-- stage：图片 FIT 占满可用区域并保持比例，`−` / `FIT` / `+` 在 1–4× 缩放，缩放后舞台内部滚动而非整页滚动；视频使用原生 `<video controls autoplay>`；音频是居中 glyph 卡 + 原生 `<audio controls autoplay>`。
+- stage：图片 FIT 占满可用区域并保持比例，`−` / `FIT` / `+` 在 1–4× 缩放，缩放后舞台内部滚动而非整页滚动；视频使用原生 `<video controls autoplay>`；音频是居中 glyph 卡 + 原生 `<audio controls autoplay>`。打开视频查看器会先暂停来源内联视频；同一窗口内只允许一个 video 播放（音频不参与）。
 - 入口：Notes 的 `EXPAND`、图片 / 视频双击、视频原生全屏按钮（透明 hotspot 覆盖在 Chromium 控件上），以及 Files 的双击 / `OPEN`；`EXPAND` 始终保留，原生全屏按钮不再进入浏览器全屏。
 - footer：`files/ref` 与 Esc / 点击遮罩提示，mono 8px；1440 与 1120 均不换行、不撑破。
 - 材质：Business / Sci-Fi 走共享 `UiModal` 材质；Hangar / Retro-Futurism / Techwear 的 Modal 外壳、标题条与关闭按钮来自 `themes/ui/*.css`，舞台 / 工具 / 缩放 / 音频 / footer 仍由 `*-ui.css` 的 `media-viewer__*` 规则控制（Hangar 白纸 + 6px + 软阴影；Retro 纸面 + 方角 + 硬偏移阴影；Techwear 玻璃 + 不对称 bevel，不使用 `--tw-neon`）。
@@ -271,6 +281,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `retro-futurism-ui.css`（纸面 / 黑头条 / 红选中） | `techwear-ui.css`（玻璃 / 中性选中） |
 | Project Repository Modal（标题 / 文件夹树 / Project 属性 / 状态切换 / 右键菜单） | 共享 token；base 在 `TodoRepositoryView.vue` | 专属 | `hangar-ui.css`：黑标题条 + 纸色说明 / 统计；无外边框、14px 圆角、软阴影；树 / 属性为圆角软阴影白板，按钮与状态 chip 去边框 | `retro-futurism-ui.css`：ink 结构头 + 纸色文字、ink 选中行 / 红左线 | `techwear-ui.css`：玻璃结构头、clipped 按钮、中性选中行 |
 | Notes（文件树 / WYSIWYG / 代码块 / 代码语言选择器 / KaTeX / SOURCE / 图标池 / 设置 Modal / 系统字体输入 / Tab 长度 / 插入开关 / Wide mode / 浮动大纲 / 菜单 / 冲突提示） | 共享 token + `views/notes/notes.css`；代码块 `notes-code.css` VS 经典配色 | 共享 token（方角 / 红信号 / Light 反色 / SOURCE 高亮走 token）；代码块 VS 经典配色 | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中；SOURCE 语法色走 token；字体输入 / select 白纸阴影；大纲面板无边框 + 软阴影 + 黑标题栏）；代码块 VS 经典配色 | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中；SOURCE 不引入第四色；字体输入 / select 方角墨线）；代码块 VS 经典配色 | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`；SOURCE 中性高亮；字体输入 / select 玻璃）；代码块 VS 经典配色 |
+| Notes Zen（隐藏 App 外壳 / 文件树 / 页头 / 页脚 / 格式栏；30px 拖拽条 + EXIT ZEN + 960px 阅读栏） | 共享 token + `views/notes/notes.css` 的 `.notes-view.is-zen` | 共享 token（方角 / 红信号 / Light 反色；App 外壳隐藏） | 共享 token + `.notes-zen-bar` 白纸底 / 1px hairline / 6px 退出控件；`.notes-doc` 去掉 Hangar 面板阴影与黑头条 | 共享 token + 纸面底 / 1px 墨线 / 方角退出控件；不使用黑结构条 | 共享 token + hairline / 中性退出控件；无 neon 填充，正文保留中性排版 |
 | Notes `/` 插入菜单（搜索 / 分组 / 键盘 active / 空结果 / 关闭项） | 共享 token + `views/notes/notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 + 黑搜索条 + 6px + 软阴影 / 蓝选中） | `retro-futurism-ui.css`（纸面 + 1px 墨线 + 方角 + 硬偏移阴影 / ink 选中） | `techwear-ui.css`（玻璃 + hairline + 不对称 bevel / 中性 9% 选中；无 neon 填充） |
 | Notes 全局搜索（搜索输入 / 状态行 / 文件分组 / 匹配行 / 高亮 / 空状态） | 共享 token + `views/notes/notes.css`（`notes-search*`） | 共享 token（方角 / 红信号 / Light 反色） | 共享 `ui-modal` 白板 + 黑标题条；结果行使用 token，高亮为蓝色 accent 混合 | 共享 `ui-modal` 纸面 + 墨线；高亮为红色 accent 混合 | 共享 `ui-modal` 玻璃 + hairline；高亮为中性 accent 混合，不使用 neon |
 | Files（文件夹 rail / 网格 / 列表 / 缩略图 / 详情 / 搜索 / 回收站 / 上传 / 移动 / 引用） | 共享 UI 原语 + `views/files/files.css`（页面 / Modal）；FilePicker / Media Viewer 仍走旧 token 样式 | 共享 UI 原语 token（方角 / 红信号 / Light 反色） | `themes/ui/hangar.css`（原语）+ `hangar-ui.css`（FilePicker / Media Viewer） | `themes/ui/retro-futurism.css`（原语）+ `retro-futurism-ui.css`（FilePicker / Media Viewer） | `themes/ui/techwear.css`（原语）+ `techwear-ui.css`（FilePicker / Media Viewer） |
@@ -295,7 +306,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Dashboard | 专属 `StudioDashboard.vue`：紧凑 Tasks tile / Notes 左入口 + 右最近文档 / 6 模块 Matrix / Settings / Files / AI / Workers 说明卡 / Library 条 |
 | Header / Status / Command Palette / Theme popover | `studio.css` + token；近黑 / 纯白 chrome，扁平、无背景网格 |
 | Tasks EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW + 全部 Modal | 共享 Business 页面 + `studio-ui.css`；12px 卡片 / 6px 控件 / 2px 小按钮、soft primary 选中、accent 危险态、secondary 完成态 |
-| Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色 |
+| Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Zen / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色；Zen 只保留 token 化拖拽条与阅读栏 |
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，DRAFT 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
