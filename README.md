@@ -51,7 +51,7 @@ node node_modules/electron/install.js
 | **Tasks / TODO** | 已实现 | Project / Collection、Project Repository Modal（仓库文件树 / 拖拽 / Project active-idle-archived 状态，左侧 Project 栏只显示 active；含 IN PROGRESS 任务的项目使用强调底色与 IN PROGRESS 标记）、tag 模板与筛选、Project 任务模板（默认组 / 优先级 / tags / 相对到期日）、任务依赖、里程碑、软完成 `IN PROGRESS` 状态（不进入 AI Helper 总结）、回收站、批量操作；`EDIT` / `KANBAN` / `STATS` / `GANTT` / `CALENDAR` / `LOOP` / `FLOW` 七种模式；EDIT 双击任务行打开 TASK SETTINGS 细节；FLOW 右键拖拽平移；LOOP 每日 06:00 刷新且完成实例不计入当天完成总量；健康度纳入任务日期改动次数；AI 今日建议独立写入 `todo-brief.json`。 |
 | **Notes** | 已实现 | `<workspace>/notes/` 原生 Markdown 文件树；FileTree 多选（`Shift` 选择可见行范围、`Ctrl/Cmd` 追加 / 取消单个条目）；Tiptap WYSIWYG + CodeMirror SOURCE（`Ctrl+/` 切换）；Zen 沉浸模式（`F11` 进入 / `Esc` 退出，只保留编辑器、极窄拖拽条与退出按钮）；PDF 导出（A4 浅色打印样式，图片 / KaTeX / 表格 / 代码块保留，视频不导出）；Visual Studio 经典代码配色、KaTeX、文件图标、主题化字体选择器与按角色 fallback / 字号 / Tab、Wide mode、浮动大纲；格式工具栏与 `/` 插入菜单可分别关闭；块级 / 行内公式原地编辑；自动保存与 mtime 冲突；图片 / 视频 / 文件附件，双击媒体、`EXPAND` 或视频原生全屏按钮打开 Media Viewer；图片 / 视频可 `COPY` 到系统剪贴板（图片按原始尺寸转 PNG，视频写成系统文件列表）；支持从 Files / 系统拖拽或粘贴多媒体到 WYSIWYG 与 Canvas；外部草稿浮窗（`Ctrl+Alt+N`）复用 Tiptap 编辑器，支持历史草稿、自动保存、置顶、草稿目录配置与 `OPEN IN NOTES`；全局搜索（顶部搜索按钮 / `Ctrl+Shift+F`，异步流式返回文件分组与匹配词）。另支持 Obsidian 兼容的 `.canvas` JSON 画布：富文本卡片（所见即所得编辑 + `/` 插入菜单，标题 / 列表 / 表格 / 代码 / 链接 / KaTeX / 图片 / 视频）、列表卡片（可增删的行 + 行级端口，可整块折叠或按行收纳子树）、四向端口连线、三次贝塞尔曲线、缩放（固定档位 25–250%，100% 精确回滚）与 minimap、SNAP 网格吸附、框选多选、卡片改尺寸、节点复制粘贴（`Ctrl/Cmd+C` / `V`，支持多选与内部连线；节点右键 COPY、画布右键 PASTE CARDS；复制内容落在当前鼠标位置）、`Ctrl/Cmd+D` 复制选中节点、撤销 / 重做（200 步）、右键删除连线 / 收缩下游子树、独立的 Canvas 设置。 |
 | **Files** | 已实现 | 独立资产库：内容寻址 blob + 清单虚拟树；缩略图（PNG / JPEG / WebP / GIF / AVIF / 视频首帧 / PDF）、拖拽、FilePicker、回收站、引用扫描、`files/ref` 稳定引用、多选（Shift 连选 / Ctrl 切换）与批量移动 / 删除；双击 / `OPEN` 媒体进入 Media Viewer；FilePicker 图片网格支持方向键 / Enter，页脚可直接上传新文件；单文件 2 GB、工作区 50 GB、回收站 30 天。 |
-| **Tools** | 已实现 | AI Console（`#/tools/ai`）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal；打开视频时暂停内联播放，同一窗口只播放一个视频）、外部面板子系统（无边框独立窗口）；WorkerHub（`#/workers`）管理后台 Worker。 |
+| **Tools** | 已实现 | AI Console（`#/tools/ai`，wireclaw Provider：Ollama / DeepSeek / MiniMax / Qwen；附件存储目录可配置并迁移）、AI 会话浮窗（`Ctrl/Cmd+Alt+A`，Session 文件树 / 收藏过滤 / 右键重命名与删除 / Markdown 消息 / 工具审批 / 图片附件与 `notes_view_image` / Provider 与 Model 切换 / Token 统计）、Icon Pool（`#/tools/icons`）、Media Viewer（工具层 Modal；打开视频时暂停内联播放，同一窗口只播放一个视频）、外部面板子系统（无边框独立窗口）；WorkerHub（`#/workers`）管理后台 Worker。 |
 | **Commands** | 已实现 | 工具层命令注册表：内置命令由模块声明、不可删除；`Ctrl+K` 面板、导航 / 主题 / 模块命令统一列表；Settings → Commands 录制 / 清除 / 恢复默认键位、`APP` / `SYSTEM` 范围切换；系统级快捷键经 `globalShortcut` 在隐藏到托盘时仍生效。脚本命令（Scripts / Python 运行时）为规划项。 |
 | **Workspace** | 已实现 | `LOCAL` / `GIT CLOUD` 两种模式；Folder cloud、模块导入导出、备份恢复、`.ditto` ZIP v2；Git cloud 云端覆盖 + 本地备份。 |
 
@@ -102,18 +102,27 @@ node node_modules/electron/install.js
     todo-health.json
     todo-brief.json
   notes/                  # 原生 Markdown 树 + .ditto/notes.json
+  ai/
+    sessions/             # wireclaw Session 树 + .ditto/sessions.json
+      <group>/<sessionId>.json
   files/
     .ditto/files.json     # schema 2
     blobs/<2 hex>/<sha256>
     lfs/<2 hex>/<sha256>
+  .wireclaw/              # AI 附件（wireclaw）；默认根，第一版不参与同步/导出
+    <sessionId>/
+      <sha256>
+      <sha256>.json
   backups/
 ```
 
 - Workspace 就是一个用户选择的文件夹，文件夹名即 Workspace 名；registry 在 `<userData>/workspaces/registry.json`。
-- Tasks / Notes / Files 相对独立：Tasks 与健康度是 JSON 文档，Notes 是原生 Markdown 文件，Files 是内容寻址资产库；三者都随 Workspace 导出与云同步移动。
-- `.ditto` 导出为 ZIP v2（`workspace.json` + `modules/` + `notes/` + `files/`）；模块导入支持 Merge / Replace，写入前会备份。
+- Tasks / Notes / Files 相对独立：Tasks 与健康度是 JSON 文档，Notes 是原生 Markdown 文件，Files 是内容寻址资产库；AI Session 是 `ai/sessions/` 下的原生 JSON 树。它们都随 Workspace 导出与云同步移动（`.wireclaw` 附件除外）。
+- `.ditto` 导出为 ZIP v2（`workspace.json` + `modules/` + `notes/` + `ai/sessions/` + `files/`）；模块导入支持 Merge / Replace，写入前会备份。
 - Folder cloud 使用增量目录快照；Git cloud 采用云端覆盖 + 本地备份，`files/lfs` 中 >5 MB 的对象走 Git LFS。
 - AI provider 配置、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景与 Studio 三主题色是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
+- AI 附件默认位于 `<workspace>/.wireclaw/<sessionId>/<sha256>`；AI Console → `ATTACHMENT STORAGE` 可改到本机文件夹，换目录会复制并校验旧文件后删除旧目录。第一版 `.wireclaw` 不进入 Git cloud、Folder cloud 或 `.ditto` 导出。
+- AI Session 存在 `<workspace>/ai/sessions/<group>/<sessionId>.json`，随 `.ditto`、Folder cloud 与 Git cloud 同步；文件内含 Ditto envelope 与 wireclaw `SessionData`，不含 API Key。
 - Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 壁纸 / Techwear 背景 / Studio 三主题色）、WorkerHub（Worker + AI Provider / API Key）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
 
 ## 测试与验证

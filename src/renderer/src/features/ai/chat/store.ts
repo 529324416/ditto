@@ -1,0 +1,560 @@
+import { computed, reactive } from 'vue'
+import { AI_PROVIDERS, type AiConfig, type AiModelInfo, type AiProviderId } from '@shared/ai'
+import type { AiChatEvent, AiChatSessionInfo } from '@shared/ai-chat'
+import type { AiSessionEnvelope, AiSessionSummary, AiSessionTree } from '@shared/ai-session'
+
+export interface ChatToolView {
+  callId: string
+  name: string
+  params: Record<string, unknown>
+  isSuccess?: boolean
+  duration?: number
+  error?: string
+}
+
+export interface ChatAttachmentView {
+  contentHash: string
+  name?: string
+  mimeType?: string
+}
+
+export interface ChatMessageView {
+  id: string
+  role: 'user' | 'assistant' | 'tool'
+  content: string
+  thinking?: string
+  tool?: ChatToolView
+  attachments?: ChatAttachmentView[]
+}
+
+export interface PendingApprovalView {
+  callId: string
+  name: string
+  params: Record<string, unknown>
+  description?: string
+}
+
+interface ChatState {
+  ready: boolean
+  loading: boolean
+  sending: boolean
+  autoScroll: boolean
+  error: string
+  search: string
+  favoritesOnly: boolean
+  sessions: AiSessionTree
+  active: AiChatSessionInfo | null
+  sessionPath: string
+  title: string
+  messages: ChatMessageView[]
+  streamingContent: string
+  streamingThinking: string
+  streamingAttachments: ChatAttachmentView[]
+  attachmentRevision: number
+  pendingApproval: PendingApprovalView | null
+  config: AiConfig | null
+  models: Partial<Record<AiProviderId, AiModelInfo[]>>
+  lastUserText: string
+}
+
+const state = reactive<ChatState>({
+  ready: false,
+  loading: false,
+  sending: false,
+  autoScroll: true,
+  error: '',
+  search: '',
+  favoritesOnly: false,
+  sessions: { folders: [], sessions: [], lastSessionId: null },
+  active: null,
+  sessionPath: '',
+  title: '',
+  messages: [],
+  streamingContent: '',
+  streamingThinking: '',
+  streamingAttachments: [],
+  attachmentRevision: 0,
+  pendingApproval: null,
+  config: null,
+  models: {},
+  lastUserText: ''
+})
+
+let eventUnsubscribe: (() => void) | null = null
+let initialized = false
+
+function contentText(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  let text = ''
+  for (const part of content) {
+    if (!part || typeof part !== 'object') continue
+    if (part.type === 'text' && typeof part.text === 'string') text += part.text
+  }
+  return text
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
+}
+
+function attachmentsFromContent(content: unknown): ChatAttachmentView[] {
+  if (!Array.isArray(content)) return []
+  const attachments: ChatAttachmentView[] = []
+  for (const part of content) {
+    if (!part || typeof part !== 'object') continue
+    if (part.type !== 'attachment') continue
+    const attachment = asRecord(part.attachment)
+    if (typeof attachment.contentHash === 'string') {
+      attachments.push({
+        contentHash: attachment.contentHash,
+        ...(typeof attachment.name === 'string' ? { name: attachment.name } : {}),
+        ...(typeof attachment.mimeType === 'string' ? { mimeType: attachment.mimeType } : {})
+      })
+    }
+  }
+  return attachments
+}
+
+export function messagesFromEnvelope(envelope: AiSessionEnvelope): ChatMessageView[] {
+  const data = asRecord(envelope.session)
+  const rawMessages = Array.isArray(data.messages) ? data.messages : []
+  const messages: ChatMessageView[] = []
+  rawMessages.forEach((raw, index) => {
+    const message = asRecord(raw)
+    const role = message.role
+    if (role === 'user') {
+      const content = contentText(message.content)
+      const attachments = attachmentsFromContent(message.content)
+      if (content || attachments.length) {
+        messages.push({
+          id: `history-user-${index}`,
+          role: 'user',
+          content,
+          ...(attachments.length ? { attachments } : {})
+        })
+      }
+      return
+    }
+    if (role === 'assistant') {
+      const content = contentText(message.content)
+      const thinking = typeof message.thinking === 'string' ? message.thinking : ''
+      const attachments = attachmentsFromContent(message.content)
+      if (content || thinking || attachments.length) {
+        messages.push({
+          id: `history-assistant-${index}`,
+          role: 'assistant',
+          content,
+          ...(thinking ? { thinking } : {}),
+          ...(attachments.length ? { attachments } : {})
+        })
+      }
+      return
+    }
+    if (role === 'tool') {
+      const details = asRecord(message.details)
+      const attachments = attachmentsFromContent(message.content)
+      messages.push({
+        id: `history-tool-${index}`,
+        role: 'tool',
+        content: contentText(message.content),
+        ...(attachments.length ? { attachments } : {}),
+        tool: {
+          callId: typeof message.callId === 'string' ? message.callId : `tool-${index}`,
+          name: typeof message.toolName === 'string' ? message.toolName : 'tool',
+          params: {},
+          ...(typeof details.isSuccess === 'boolean' ? { isSuccess: details.isSuccess } : {}),
+          ...(typeof details.duration === 'number' ? { duration: details.duration } : {}),
+          ...(asRecord(details.error).message
+            ? { error: String(asRecord(details.error).message) }
+            : {})
+        }
+      })
+    }
+  })
+  return messages
+}
+
+function findSession(path: string): AiSessionSummary | null {
+  return state.sessions.sessions.find((session) => session.path === path) ?? null
+}
+
+function upsertToolMessage(event: {
+  callId: string
+  name: string
+  params?: Record<string, unknown>
+  isSuccess?: boolean
+  duration?: number
+  error?: string
+}): void {
+  const existing = state.messages.find(
+    (message) => message.role === 'tool' && message.tool?.callId === event.callId
+  )
+  if (existing) {
+    existing.tool = {
+      callId: event.callId,
+      name: event.name,
+      params: event.params ?? existing.tool?.params ?? {},
+      ...(event.isSuccess !== undefined ? { isSuccess: event.isSuccess } : {}),
+      ...(event.duration !== undefined ? { duration: event.duration } : {}),
+      ...(event.error ? { error: event.error } : {})
+    }
+    existing.content = event.error ?? existing.content
+    return
+  }
+  state.messages.push({
+    id: `tool-${event.callId}`,
+    role: 'tool',
+    content: event.error ?? '',
+    tool: {
+      callId: event.callId,
+      name: event.name,
+      params: event.params ?? {},
+      ...(event.isSuccess !== undefined ? { isSuccess: event.isSuccess } : {}),
+      ...(event.duration !== undefined ? { duration: event.duration } : {})
+    }
+  })
+}
+
+function appendToolAttachment(
+  callId: string,
+  attachment: ChatAttachmentView,
+  toolName?: string
+): void {
+  let message = state.messages.find(
+    (item) => item.role === 'tool' && item.tool?.callId === callId
+  )
+  if (!message) {
+    message = {
+      id: `tool-${callId}`,
+      role: 'tool',
+      content: '',
+      tool: { callId, name: toolName ?? 'tool', params: {} }
+    }
+    state.messages.push(message)
+  }
+  const current = message.attachments ?? []
+  if (current.some((item) => item.contentHash === attachment.contentHash)) return
+  message.attachments = [...current, attachment]
+  state.attachmentRevision += 1
+}
+
+function handleEvent(event: AiChatEvent & { sessionId: string }): void {
+  if (!state.active || event.sessionId !== state.active.sessionId) return
+  switch (event.type) {
+    case 'state':
+      state.active.state = event.state
+      state.sending = event.state === 'running' || event.state === 'paused'
+      return
+    case 'token':
+      if (event.thinking) state.streamingThinking += event.token
+      else state.streamingContent += event.token
+      return
+    case 'thinking-over':
+      state.streamingThinking = event.thinking
+      return
+    case 'tool-start':
+      upsertToolMessage(event)
+      return
+    case 'tool-end':
+      upsertToolMessage(event)
+      return
+    case 'approval-required':
+      state.pendingApproval = event
+      state.sending = true
+      return
+    case 'user-input-required':
+      state.error = 'The model requested user input, which the chat UI does not support yet.'
+      return
+    case 'attachment': {
+      const attachment: ChatAttachmentView = {
+        contentHash: event.contentHash,
+        ...(event.name ? { name: event.name } : {}),
+        ...(event.mimeType ? { mimeType: event.mimeType } : {})
+      }
+      if (event.callId) {
+        // Tool media belongs to the tool card that is already in the message
+        // list. Keeping it there avoids a temporary image at the tail that jumps
+        // back when the streaming assistant message is replaced by history.
+        appendToolAttachment(event.callId, attachment, event.toolName)
+        return
+      }
+      if (
+        !state.streamingAttachments.some(
+          (item) => item.contentHash === event.contentHash
+        )
+      ) {
+        state.streamingAttachments.push(attachment)
+        state.attachmentRevision += 1
+      }
+      return
+    }
+    case 'usage':
+      state.active.usage = event.usage
+      return
+    case 'error':
+      state.error = event.message
+      return
+    case 'complete':
+      state.sending = false
+      state.pendingApproval = null
+      state.active.usage = event.usage
+      state.active.state = 'idle'
+      void refreshHistory()
+      return
+    default:
+      return
+  }
+}
+
+export async function refreshSessions(): Promise<void> {
+  state.sessions = await window.ditto!.aiSessions.list()
+  if (state.sessionPath) {
+    const summary = findSession(state.sessionPath)
+    if (summary) state.title = summary.title
+  }
+}
+
+async function loadConfig(): Promise<void> {
+  state.config = await window.ditto!.ai.getConfig()
+}
+
+async function loadModels(providerId: AiProviderId): Promise<void> {
+  if (state.models[providerId]?.length) return
+  try {
+    const result = await window.ditto!.ai.listModels(providerId)
+    if (result.ok) state.models[providerId] = result.models
+  } catch {
+    // The chat footer still shows the configured model if listing fails.
+  }
+}
+
+export async function initChat(): Promise<void> {
+  if (!initialized) {
+    initialized = true
+    eventUnsubscribe = window.ditto!.aiChat.onEvent(handleEvent)
+  }
+  if (state.ready) return
+  state.loading = true
+  state.error = ''
+  try {
+    await Promise.all([refreshSessions(), loadConfig()])
+    const last = state.sessions.lastSessionId
+      ? state.sessions.sessions.find((session) => session.id === state.sessions.lastSessionId)
+      : null
+    const target = last ?? state.sessions.sessions[0] ?? null
+    if (target) await openSession(target.path)
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not load AI sessions.'
+  } finally {
+    state.loading = false
+    state.ready = true
+  }
+}
+
+export async function openSession(path: string): Promise<void> {
+  if (!path) return
+  state.loading = true
+  state.error = ''
+  try {
+    if (state.active && state.active.path !== path) {
+      await window.ditto!.aiChat.close(state.active.sessionId)
+    }
+    const file = await window.ditto!.aiSessions.read(path)
+    const info = await window.ditto!.aiChat.open(path)
+    state.active = info
+    state.sessionPath = path
+    state.title = file.envelope.title
+    state.messages = messagesFromEnvelope(file.envelope)
+    state.streamingContent = ''
+    state.streamingThinking = ''
+    state.streamingAttachments = []
+    state.pendingApproval = null
+    state.sending = false
+    state.autoScroll = true
+    state.lastUserText =
+      [...state.messages].reverse().find((message) => message.role === 'user')?.content ?? ''
+    await window.ditto!.aiSessions.setLastSession(info.sessionId)
+    await loadModels(info.providerId)
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not open the AI session.'
+  } finally {
+    state.loading = false
+  }
+}
+
+export async function createSession(): Promise<void> {
+  state.loading = true
+  state.error = ''
+  try {
+    const created = await window.ditto!.aiSessions.create('', { title: 'New session' })
+    await refreshSessions()
+    await openSession(created.path)
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not create an AI session.'
+  } finally {
+    state.loading = false
+  }
+}
+
+export async function refreshHistory(): Promise<void> {
+  if (!state.sessionPath) return
+  try {
+    const file = await window.ditto!.aiSessions.read(state.sessionPath)
+    state.messages = messagesFromEnvelope(file.envelope)
+    state.title = file.envelope.title
+    state.streamingContent = ''
+    state.streamingThinking = ''
+    state.streamingAttachments = []
+    state.lastUserText =
+      [...state.messages].reverse().find((message) => message.role === 'user')?.content ??
+      state.lastUserText
+    if (state.active) {
+      state.active.usage = file.envelope.usage
+      if (!state.sending) state.active.state = 'idle'
+    }
+    await refreshSessions()
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not refresh the session.'
+  }
+}
+
+export async function sendMessage(text: string): Promise<void> {
+  const content = text.trim()
+  if (!content || !state.active || state.sending) return
+  state.error = ''
+  state.lastUserText = content
+  state.messages.push({ id: `user-${Date.now()}`, role: 'user', content })
+  state.streamingContent = ''
+  state.streamingThinking = ''
+  state.streamingAttachments = []
+  state.pendingApproval = null
+  state.sending = true
+  state.autoScroll = true
+  try {
+    await window.ditto!.aiChat.send(state.active.sessionId, content)
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'The AI request failed.'
+  } finally {
+    await refreshHistory()
+    state.sending = false
+    state.pendingApproval = null
+  }
+}
+
+export async function abortRun(): Promise<void> {
+  if (!state.active) return
+  await window.ditto!.aiChat.abort(state.active.sessionId)
+}
+
+export async function approveTool(decision: 'approve' | 'deny'): Promise<void> {
+  if (!state.active || !state.pendingApproval) return
+  const ok = await window.ditto!.aiChat.approve(state.active.sessionId, decision)
+  if (ok) state.pendingApproval = null
+}
+
+export async function ensureModels(providerId: AiProviderId): Promise<AiModelInfo[]> {
+  await loadModels(providerId)
+  return state.models[providerId] ?? []
+}
+
+export async function switchModel(
+  providerId: AiProviderId,
+  model: string
+): Promise<void> {
+  if (!state.active) return
+  try {
+    await loadModels(providerId)
+    const info = await window.ditto!.aiChat.setModel(state.active.sessionId, providerId, model)
+    state.active = info
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not switch the model.'
+  }
+}
+
+export async function resendLast(): Promise<void> {
+  if (state.lastUserText) await sendMessage(state.lastUserText)
+}
+
+export function setSearch(value: string): void {
+  state.search = value
+}
+
+export function toggleFavoritesOnly(): void {
+  state.favoritesOnly = !state.favoritesOnly
+}
+
+export async function renameSession(path: string, title: string): Promise<boolean> {
+  const next = title.trim()
+  if (!next) return false
+  try {
+    const file = await window.ditto!.aiSessions.rename(path, next)
+    await refreshSessions()
+    if (state.active?.path === path) state.title = file.envelope.title
+    return true
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not rename the session.'
+    return false
+  }
+}
+
+export async function toggleFavorite(path: string): Promise<void> {
+  const summary = findSession(path)
+  if (!summary) return
+  try {
+    await window.ditto!.aiSessions.setFavorite(path, !summary.favorite)
+    await refreshSessions()
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not update the favorite.'
+  }
+}
+
+export async function deleteSession(path: string): Promise<void> {
+  try {
+    if (state.active?.path === path) {
+      await window.ditto!.aiChat.close(state.active.sessionId)
+      state.active = null
+      state.sessionPath = ''
+      state.title = ''
+      state.messages = []
+      state.streamingContent = ''
+      state.streamingThinking = ''
+      state.streamingAttachments = []
+      state.pendingApproval = null
+      state.sending = false
+    }
+    await window.ditto!.aiSessions.remove(path)
+    await refreshSessions()
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not delete the session.'
+  }
+}
+
+export const chatState = state
+export const chatReady = computed(() => state.ready)
+export const providerOptions = AI_PROVIDERS
+export const currentModels = computed(() =>
+  state.active ? (state.models[state.active.providerId] ?? []) : []
+)
+export const filteredSessions = computed(() => {
+  const query = state.search.trim().toLowerCase()
+  return state.sessions.sessions.filter((session) => {
+    if (state.favoritesOnly && !session.favorite) return false
+    if (!query) return true
+    return session.title.toLowerCase().includes(query)
+  })
+})
+export const sessionFolders = computed(() => state.sessions.folders)
+export const activeProviderLabel = computed(() => {
+  if (!state.active) return ''
+  return AI_PROVIDERS.find((provider) => provider.id === state.active?.providerId)?.label ?? ''
+})
+export const tokenLabel = computed(() =>
+  state.active ? String(state.active.usage.totalTokens) : '—'
+)
+
+export function disposeChatEvents(): void {
+  eventUnsubscribe?.()
+  eventUnsubscribe = null
+  initialized = false
+}

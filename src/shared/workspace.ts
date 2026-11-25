@@ -85,6 +85,10 @@ export interface WorkspaceArchiveManifest {
     files: number
     bytes: number
   } | null
+  /** Wireclaw AI sessions; absent in archives written before Step 2. */
+  ai?: {
+    sessions: number
+  }
 }
 
 export interface WorkspaceExportResult {
@@ -310,6 +314,17 @@ export function isWorkspaceArchiveManifest(
       typeof files.bytes !== 'number' ||
       !Number.isFinite(files.bytes) ||
       files.bytes < 0
+    ) {
+      return false
+    }
+  }
+  if (raw.ai !== undefined) {
+    if (!raw.ai || typeof raw.ai !== 'object') return false
+    const ai = raw.ai as Record<string, unknown>
+    if (
+      typeof ai.sessions !== 'number' ||
+      !Number.isInteger(ai.sessions) ||
+      ai.sessions < 0
     ) {
       return false
     }

@@ -1,6 +1,7 @@
 import { registerCommandProvider } from '@renderer/tools/commands'
 import { notesCommands } from '@renderer/features/notes/commands'
 import { filesCommands } from '@renderer/features/files/commands'
+import { aiCommands } from '@renderer/features/ai/commands'
 import { shellCommands } from './shell-commands'
 
 /**
@@ -12,4 +13,5 @@ export function registerBuiltinCommands(): void {
   registerCommandProvider({ id: 'shell', list: () => [...shellCommands] })
   registerCommandProvider({ id: 'notes', list: () => [...notesCommands] })
   registerCommandProvider({ id: 'files', list: () => [...filesCommands] })
+  registerCommandProvider({ id: 'ai', list: () => [...aiCommands] })
 }

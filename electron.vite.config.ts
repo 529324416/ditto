@@ -4,7 +4,9 @@ import vue from '@vitejs/plugin-vue'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // wireclaw is ESM-only; bundle it into the CJS main output instead of
+    // leaving a runtime require() of an external ESM package.
+    plugins: [externalizeDepsPlugin({ exclude: ['wireclaw'] })],
     resolve: {
       alias: {
         '@shared': resolve('src/shared')

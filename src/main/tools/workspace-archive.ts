@@ -17,6 +17,7 @@ import { dirname, join, resolve, sep } from 'node:path'
 import { finished, pipeline } from 'node:stream/promises'
 import { ZipFile } from 'yazl'
 import yauzl from 'yauzl'
+import { SessionSerializer } from 'wireclaw'
 import {
   FILES_MAX_FILE_BYTES,
   FILES_MAX_WORKSPACE_BYTES,
@@ -34,6 +35,17 @@ import {
   normalizeNotesPath
 } from '../../shared/notes'
 import {
+  AI_SESSION_MAX_BYTES,
+  AI_SESSION_MAX_COUNT,
+  AI_SESSION_MAX_DEPTH,
+  AI_SESSIONS_INDEX_FILE,
+  AI_SESSIONS_META_DIR,
+  aiSessionIdFromPath,
+  isAiSessionFilePath,
+  sanitizeAiSessionEnvelope,
+  sanitizeAiSessionIndex
+} from '../../shared/ai-session'
+import {
   WORKSPACE_ARCHIVE_ENTRY,
   WORKSPACE_ARCHIVE_MAX_BYTES,
   WORKSPACE_ARCHIVE_MAX_ENTRIES,
@@ -41,7 +53,7 @@ import {
   type WorkspaceArchiveManifest
 } from '../../shared/workspace'
 
-const ALLOWED_ROOTS = new Set([WORKSPACE_ARCHIVE_ENTRY, 'workspace.json', 'modules', 'notes', 'files'])
+const ALLOWED_ROOTS = new Set([WORKSPACE_ARCHIVE_ENTRY, 'workspace.json', 'modules', 'notes', 'files', 'ai'])
 const MAX_MODULE_BYTES = 5 * 1024 * 1024
 const MODULE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/
 
@@ -163,8 +175,29 @@ export async function buildWorkspaceArchiveManifest(
     },
     modules: modules.sort((a, b) => a.id.localeCompare(b.id)),
     notes: { files: await countFiles(join(sourceRoot, 'notes')) },
-    files
+    files,
+    ai: { sessions: await countAiSessionFiles(join(sourceRoot, 'ai', 'sessions')) }
   }
+}
+
+async function countAiSessionFiles(directory: string, relative = ''): Promise<number> {
+  let count = 0
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  for (const entry of entries) {
+    const childRelative = relative ? `${relative}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      if (childRelative === AI_SESSIONS_META_DIR) continue
+      count += await countAiSessionFiles(join(directory, entry.name), childRelative)
+      continue
+    }
+    if (entry.isFile() && isAiSessionFilePath(childRelative)) count += 1
+  }
+  return count
 }
 
 function totalBytes(document: FilesDocument): number {
@@ -204,6 +237,15 @@ export async function writeWorkspaceArchive(
       else zip.addFile(sourcePath, name)
     },
     (name) => name === 'files/tmp' || name.startsWith('files/tmp/')
+  )
+  await walk(
+    join(sourceRoot, 'ai'),
+    'ai',
+    (sourcePath, name, directory) => {
+      if (directory) zip.addEmptyDirectory(`${name}/`)
+      else zip.addFile(sourcePath, name)
+    },
+    (name) => name.includes('.tmp-') || name.endsWith('.tmp')
   )
   zip.end()
   await finishedOutput
@@ -360,6 +402,22 @@ export async function validateWorkspaceArchive(
 
   const notesDir = join(extractedRoot, 'notes')
   await validateNotesDirectory(notesDir)
+  const aiRoot = join(extractedRoot, 'ai')
+  if (await stat(aiRoot).then((info) => info.isDirectory(), () => false)) {
+    const aiEntries = await readdir(aiRoot, { withFileTypes: true })
+    for (const entry of aiEntries) {
+      if (entry.isSymbolicLink()) throw new Error('Workspace archive contains a symbolic link')
+      if (!entry.isDirectory() || entry.name !== 'sessions') {
+        throw new Error(`Unsupported AI entry: ${entry.name}`)
+      }
+    }
+    const sessionCount = await validateAiSessionsDirectory(join(aiRoot, 'sessions'))
+    if (manifest.ai && manifest.ai.sessions !== sessionCount) {
+      throw new Error('Workspace archive AI session count does not match its manifest')
+    }
+  } else if (manifest.ai && manifest.ai.sessions > 0) {
+    throw new Error('Workspace archive is missing its AI sessions')
+  }
   const filesRoot = join(extractedRoot, 'files')
   if (manifest.files) {
     await validateFilesDirectory(filesRoot, manifest.files.files)
@@ -411,6 +469,69 @@ async function validateNotesDirectory(
       throw new Error(`Notes file is too large: ${relativePath}`)
     }
   }
+}
+
+async function validateAiSessionsDirectory(
+  directory: string,
+  relative = ''
+): Promise<number> {
+  let count = 0
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+
+  for (const entry of entries) {
+    const childRelative = relative ? `${relative}/${entry.name}` : entry.name
+    const child = join(directory, entry.name)
+    if (entry.isSymbolicLink()) throw new Error('Workspace archive contains a symbolic link')
+    if (entry.isDirectory()) {
+      if (entry.name === AI_SESSIONS_META_DIR) {
+        if (relative !== '') throw new Error('Unsupported AI metadata folder')
+        const metaEntries = await readdir(child, { withFileTypes: true })
+        for (const metaEntry of metaEntries) {
+          if (!metaEntry.isFile() || metaEntry.name !== AI_SESSIONS_INDEX_FILE) {
+            throw new Error('Unsupported AI session metadata')
+          }
+        }
+        const raw = JSON.parse(await readFile(join(child, AI_SESSIONS_INDEX_FILE), 'utf8')) as unknown
+        sanitizeAiSessionIndex(raw)
+        continue
+      }
+      if (childRelative.split('/').length > AI_SESSION_MAX_DEPTH) {
+        throw new Error('AI session folder is too deep')
+      }
+      count += await validateAiSessionsDirectory(child, childRelative)
+      continue
+    }
+    if (!entry.isFile()) throw new Error('Workspace archive contains an unsupported AI entry')
+    if (!isAiSessionFilePath(childRelative)) {
+      throw new Error(`Unsupported AI session file: ${childRelative}`)
+    }
+    if ((await stat(child)).size > AI_SESSION_MAX_BYTES) {
+      throw new Error(`AI session is too large: ${childRelative}`)
+    }
+    let raw: unknown
+    try {
+      raw = JSON.parse(await readFile(child, 'utf8'))
+    } catch {
+      throw new Error(`AI session is not valid JSON: ${childRelative}`)
+    }
+    const envelope = sanitizeAiSessionEnvelope(raw)
+    if (!envelope || envelope.id !== aiSessionIdFromPath(childRelative)) {
+      throw new Error(`Invalid AI session envelope: ${childRelative}`)
+    }
+    try {
+      SessionSerializer.deserialize(envelope.session)
+    } catch {
+      throw new Error(`Invalid wireclaw session data: ${childRelative}`)
+    }
+    count += 1
+    if (count > AI_SESSION_MAX_COUNT) throw new Error('Workspace archive has too many AI sessions')
+  }
+  return count
 }
 
 async function validateFilesDirectory(directory: string, expectedFiles: number): Promise<void> {

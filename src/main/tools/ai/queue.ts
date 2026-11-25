@@ -1,5 +1,4 @@
-import type { AiAdapterKind } from '../../../shared/ai'
-import { AiError } from './adapters'
+import type { AiProviderId } from '../../../shared/ai'
 
 interface Waiter {
   resolve: (release: () => void) => void
@@ -8,22 +7,30 @@ interface Waiter {
   onAbort?: () => void
 }
 
-const LIMITS: Record<AiAdapterKind, number> = {
+/**
+ * Wireclaw owns provider protocols, not scheduling. Ditto keeps a small
+ * per-provider FIFO so a local Ollama instance is never overloaded and cloud
+ * calls stay bounded; Worker and AI Console requests share the same capacity.
+ */
+const LIMITS: Record<AiProviderId, number> = {
   ollama: 1,
-  openai: 2
+  deepseek: 2,
+  minimax: 2,
+  qwen: 2
 }
 
-/**
- * Small per-adapter FIFO. Local Ollama runs one request at a time; cloud
- * providers get a little more concurrency. This is the central place where
- * Worker and console requests share capacity.
- */
-export class AiRequestQueue {
-  private readonly active = new Map<AiAdapterKind, number>()
-  private readonly waiters = new Map<AiAdapterKind, Waiter[]>()
+function abortedError(): Error {
+  const error = new Error('Request aborted.')
+  error.name = 'AbortError'
+  return error
+}
 
-  async acquire(kind: AiAdapterKind, signal?: AbortSignal): Promise<() => void> {
-    if (signal?.aborted) throw new AiError('aborted', 'Request aborted.')
+export class AiRequestQueue {
+  private readonly active = new Map<AiProviderId, number>()
+  private readonly waiters = new Map<AiProviderId, Waiter[]>()
+
+  async acquire(kind: AiProviderId, signal?: AbortSignal): Promise<() => void> {
+    if (signal?.aborted) throw abortedError()
     const limit = LIMITS[kind] ?? 1
     const active = this.active.get(kind) ?? 0
     if (active < limit) {
@@ -36,7 +43,7 @@ export class AiRequestQueue {
       if (signal) {
         waiter.onAbort = () => {
           this.removeWaiter(kind, waiter)
-          reject(new AiError('aborted', 'Request aborted.'))
+          reject(abortedError())
         }
         signal.addEventListener('abort', waiter.onAbort, { once: true })
       }
@@ -46,7 +53,7 @@ export class AiRequestQueue {
     })
   }
 
-  private releaseFn(kind: AiAdapterKind): () => void {
+  private releaseFn(kind: AiProviderId): () => void {
     let released = false
     return () => {
       if (released) return
@@ -57,7 +64,7 @@ export class AiRequestQueue {
     }
   }
 
-  private drain(kind: AiAdapterKind): void {
+  private drain(kind: AiProviderId): void {
     const limit = LIMITS[kind] ?? 1
     const queue = this.waiters.get(kind)
     if (!queue) return
@@ -65,7 +72,7 @@ export class AiRequestQueue {
       const waiter = queue.shift()
       if (!waiter) break
       if (waiter.signal?.aborted) {
-        waiter.reject(new AiError('aborted', 'Request aborted.'))
+        waiter.reject(abortedError())
         continue
       }
       if (waiter.signal && waiter.onAbort) {
@@ -77,7 +84,7 @@ export class AiRequestQueue {
     if (queue.length === 0) this.waiters.delete(kind)
   }
 
-  private removeWaiter(kind: AiAdapterKind, waiter: Waiter): void {
+  private removeWaiter(kind: AiProviderId, waiter: Waiter): void {
     const queue = this.waiters.get(kind)
     if (!queue) return
     const index = queue.indexOf(waiter)

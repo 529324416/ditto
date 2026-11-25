@@ -5,8 +5,8 @@ surface. It is intentionally not a modal of the main window: it can be opened
 while Ditto is hidden in the tray, it keeps its own bounds, and it receives theme
 updates without the full application shell.
 
-The Notes draft window is the first consumer. The generic panel tool knows
-nothing about Notes.
+The Notes draft window and the AI chat window are the current consumers. The
+generic panel tool knows nothing about Notes or AI.
 
 ## Layers
 

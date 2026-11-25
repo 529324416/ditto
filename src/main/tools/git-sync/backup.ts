@@ -94,6 +94,11 @@ export async function backupWorkspace(
     await cp(notesDir, join(directory, 'notes'), { recursive: true, force: true })
   }
 
+  const aiDir = join(root, 'ai')
+  if (await isDirectory(aiDir)) {
+    await cp(aiDir, join(directory, 'ai'), { recursive: true, force: true })
+  }
+
   const filesManifest = join(root, 'files', '.ditto', 'files.json')
   if (await isFile(filesManifest)) {
     await mkdir(join(directory, 'files', '.ditto'), { recursive: true })
@@ -127,6 +132,11 @@ export async function restoreWorkspaceBackup(root: string, directory: string): P
   if (await isDirectory(backupNotes)) {
     await rm(join(root, 'notes'), { recursive: true, force: true })
     await cp(backupNotes, join(root, 'notes'), { recursive: true, force: true })
+  }
+  const backupAi = join(target, 'ai')
+  if (await isDirectory(backupAi)) {
+    await rm(join(root, 'ai'), { recursive: true, force: true })
+    await cp(backupAi, join(root, 'ai'), { recursive: true, force: true })
   }
   const backupFilesManifest = join(target, 'files', '.ditto', 'files.json')
   if (await isFile(backupFilesManifest)) {

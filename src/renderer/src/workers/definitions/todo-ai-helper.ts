@@ -184,9 +184,6 @@ export const todoAiHelperRunner: WorkerRunner = {
       messages: prompt.messages,
       options: {
         model,
-        temperature: 0.3,
-        maxTokens: 4096,
-        json: true,
         think: false
       }
     })

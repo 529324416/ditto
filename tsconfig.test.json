@@ -60,7 +60,10 @@
     "src/shared/theme.ts",
     "src/shared/settings.ts",
     "src/shared/ai.ts",
-    "src/shared/ai-stream.ts",
-    "src/shared/workers.ts"
+    "src/shared/workers.ts",
+    "src/main/tools/ai/attachments/root-store.ts",
+    "src/main/tools/ai/attachments/migration.ts",
+    "src/shared/ai-session.ts",
+    "src/main/tools/ai/sessions/store.ts"
   ]
 }

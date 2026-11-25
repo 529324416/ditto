@@ -1,0 +1,403 @@
+import {
+  Session,
+  SessionEventType,
+  SessionHistory,
+  SessionSerializer,
+  system,
+  type AttachmentFileManager,
+  type ChatProvider,
+  type MessageContent,
+  type SessionEvent,
+  type SessionPermission,
+  type ToolApprovalDecision,
+  type UserInputResult
+} from 'wireclaw'
+import type {
+  AiChatEvent,
+  AiChatSessionInfo,
+  AiChatState,
+  AiChatUsage,
+  AiUserInputResult
+} from '../../../../shared/ai-chat'
+import type { AiSessionEnvelope } from '../../../../shared/ai-session'
+import type { AiSessionStore } from '../sessions/store'
+import type { AiService } from '../service'
+import type { DittoAiToolService } from '../tools/service'
+import { DEFAULT_AI_SESSION_PROMPT } from './prompt'
+
+export interface AiSessionAttachmentHost {
+  getManager(sessionId: string): Promise<AttachmentFileManager>
+  release(sessionId: string): Promise<void>
+}
+
+export interface AiSessionRuntimeOptions {
+  sessionPath: string
+  store: AiSessionStore
+  ai: AiService
+  tools: DittoAiToolService
+  attachments?: AiSessionAttachmentHost
+  onEvent: (event: AiChatEvent) => void
+  permission?: SessionPermission
+}
+
+function messageText(content: MessageContent): string {
+  if (typeof content === 'string') return content
+  let text = ''
+  for (const part of content) {
+    if (part.type === 'text') text += part.text
+  }
+  return text
+}
+
+function mapState(session: Session): AiChatState {
+  switch (session.state) {
+    case 'run':
+      return 'running'
+    case 'pause':
+      return 'paused'
+    case 'cancel':
+    case 'interrupt':
+      return 'canceling'
+    default:
+      return 'idle'
+  }
+}
+
+function usageOf(usage: {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+}): AiChatUsage {
+  return {
+    promptTokens: Math.max(0, usage.promptTokens),
+    completionTokens: Math.max(0, usage.completionTokens),
+    totalTokens: Math.max(0, usage.totalTokens)
+  }
+}
+
+/**
+ * One live wireclaw Session.
+ *
+ * The runtime owns the provider instance, SessionHistory, attachment manager,
+ * tool registry snapshot and persistence. Events are forwarded to the host
+ * window; approvals and user-input requests stay pending until the renderer
+ * responds.
+ */
+export class AiSessionRuntime {
+  private readonly options: AiSessionRuntimeOptions
+  private envelope: AiSessionEnvelope | null = null
+  private session: Session | null = null
+  private provider: ChatProvider | null = null
+  private providerId = ''
+  private model = ''
+  private mtimeMs = 0
+  private unsubscribe: (() => void) | null = null
+  private sending = false
+
+  constructor(options: AiSessionRuntimeOptions) {
+    this.options = options
+  }
+
+  get id(): string {
+    return this.envelope?.id ?? ''
+  }
+
+  get path(): string {
+    return this.options.sessionPath
+  }
+
+  async open(): Promise<AiChatSessionInfo> {
+    if (this.session) throw new Error('The session is already open.')
+
+    const file = await this.options.store.read(this.options.sessionPath)
+    this.envelope = file.envelope
+    this.mtimeMs = file.mtimeMs
+
+    let history = SessionSerializer.deserialize(file.envelope.session)
+    let historyChanged = false
+    if (history.messages.length === 0) {
+      history = new SessionHistory(history.id, [system(DEFAULT_AI_SESSION_PROMPT)])
+      historyChanged = true
+    }
+
+    const providerInfo = this.options.ai.createChatProvider(
+      file.envelope.providerId ?? undefined
+    )
+    const model = (file.envelope.model || providerInfo.model).trim()
+    if (!model) throw new Error('Select a model for this AI session first.')
+    this.provider = providerInfo.provider
+    this.providerId = providerInfo.providerId
+    this.model = model
+
+    const attachmentManager = this.options.attachments
+      ? await this.options.attachments.getManager(file.envelope.id)
+      : undefined
+
+    this.session = new Session(
+      providerInfo.provider,
+      history,
+      { model },
+      attachmentManager,
+      { hostTools: { askUser: false, viewMedia: false } }
+    )
+    this.unsubscribe = this.session.subscribe((event) => this.handleEvent(event))
+
+    if (historyChanged) {
+      await this.persist().catch((error) => this.emitError(error))
+    } else {
+      this.emitState()
+    }
+    return this.info()
+  }
+
+  info(): AiChatSessionInfo {
+    return {
+      sessionId: this.id,
+      path: this.path,
+      providerId: this.providerId as AiChatSessionInfo['providerId'],
+      model: this.model,
+      state: this.session ? mapState(this.session) : 'idle',
+      usage: this.usage()
+    }
+  }
+
+  usage(): AiChatUsage {
+    const usage = this.session?.history?.usage
+    return usage
+      ? usageOf(usage)
+      : this.envelope?.usage
+        ? usageOf(this.envelope.usage)
+        : { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
+  }
+
+  isBusy(): boolean {
+    return Boolean(
+      this.sending ||
+        this.session?.isBusy ||
+        this.session?.pendingApproval ||
+        this.session?.pendingUserInput
+    )
+  }
+
+  async send(text: string): Promise<void> {
+    const session = this.requireSession()
+    if (!text.trim()) throw new Error('The message is empty.')
+    if (this.isBusy()) throw new Error('The AI session is busy.')
+
+    this.sending = true
+    this.emitState()
+    let status: 'success' | 'error' | 'aborted' = 'success'
+    try {
+      const run = await session.run(text, {
+        tools: this.options.tools.scopedSource(),
+        permission: this.options.permission ?? 'approval',
+        maxSteps: 16,
+        toolConcurrency: 1,
+        enableUserInput: false
+      })
+      if (run.status === 'failed') status = 'error'
+      else if (run.status === 'canceled') status = 'aborted'
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      status = /abort|cancel/i.test(message) ? 'aborted' : 'error'
+      this.emit({ type: 'error', message })
+    } finally {
+      this.sending = false
+      // Persist before `complete`: the chat store reloads the session history on
+      // completion and must see the committed messages.
+      await this.persist().catch((error) => this.emitError(error))
+      this.emit({ type: 'complete', status, usage: this.usage() })
+      this.emitState()
+    }
+  }
+
+  abort(): boolean {
+    if (!this.session || !this.session.isBusy) return false
+    this.session.cancel()
+    return true
+  }
+
+  approve(decision: ToolApprovalDecision): boolean {
+    return this.session?.resume(decision) ?? false
+  }
+
+  respondUserInput(input: AiUserInputResult): boolean {
+    if (!this.session?.pendingUserInput) return false
+    return this.session.respondUserInput(input as UserInputResult)
+  }
+
+  async setModel(providerId: string, model: string): Promise<AiChatSessionInfo> {
+    const session = this.requireSession()
+    if (this.isBusy()) throw new Error('The AI session is busy.')
+    const info = this.options.ai.createChatProvider(providerId)
+    const nextModel = (model || info.model).trim()
+    if (!nextModel) throw new Error('Select a model first.')
+    session.setProvider(info.provider)
+    session.switchModel(nextModel)
+    this.provider = info.provider
+    this.providerId = info.providerId
+    this.model = nextModel
+    await this.persist()
+    return this.info()
+  }
+
+  async close(): Promise<void> {
+    try {
+      this.session?.cancel()
+      await this.persist()
+    } catch (error) {
+      console.warn('[ditto] AI session close could not persist', error)
+    } finally {
+      this.unsubscribe?.()
+      this.unsubscribe = null
+      this.session = null
+      this.provider = null
+      if (this.envelope && this.options.attachments) {
+        await this.options.attachments.release(this.envelope.id).catch(() => undefined)
+      }
+      await this.options.tools.close().catch(() => undefined)
+    }
+  }
+
+  private requireSession(): Session {
+    if (!this.session) throw new Error('The AI session is not open.')
+    return this.session
+  }
+
+  private emit(event: AiChatEvent): void {
+    try {
+      this.options.onEvent(event)
+    } catch (error) {
+      console.error('[ditto] AI session event listener failed', error)
+    }
+  }
+
+  private emitState(): void {
+    if (!this.session) return
+    this.emit({ type: 'state', state: mapState(this.session) })
+  }
+
+  private emitError(error: unknown): void {
+    this.emit({
+      type: 'error',
+      message: error instanceof Error ? error.message : String(error)
+    })
+  }
+
+  private handleEvent(event: SessionEvent): void {
+    switch (event.type) {
+      case SessionEventType.ASSISTANT_TOKEN:
+        this.emit({ type: 'token', token: event.token, thinking: event.isThinking })
+        return
+      case SessionEventType.ASSISTANT_THINKING_OVER:
+        this.emit({ type: 'thinking-over', thinking: event.thinking })
+        return
+      case SessionEventType.TOOL_CALL_START:
+        this.emit({
+          type: 'tool-start',
+          callId: event.call.id,
+          name: event.call.name,
+          params: event.call.params
+        })
+        return
+      case SessionEventType.TOOL_CALL_END:
+        this.emit({
+          type: 'tool-end',
+          callId: event.call.id,
+          name: event.call.name,
+          isSuccess: event.result.status.isSuccess,
+          duration: event.result.status.duration,
+          ...(event.result.status.error
+            ? { error: event.result.status.error.message }
+            : {})
+        })
+        return
+      case SessionEventType.TOOL_APPROVAL_REQUIRED:
+        this.emit({
+          type: 'approval-required',
+          callId: event.call.id,
+          name: event.call.name,
+          params: event.call.params,
+          ...(event.tool?.description ? { description: event.tool.description } : {})
+        })
+        return
+      case SessionEventType.TOOL_INPUT_REQUIRED:
+        this.emit({
+          type: 'user-input-required',
+          requestId: event.request.id,
+          ...(event.request.title ? { title: event.request.title } : {})
+        })
+        return
+      case SessionEventType.ASSISTANT_ATTACHMENT:
+        this.emit({
+          type: 'attachment',
+          contentHash: event.attachment.contentHash,
+          ...(event.name ? { name: event.name } : {}),
+          ...(event.mimeType ? { mimeType: event.mimeType } : {})
+        })
+        return
+      case SessionEventType.TOOL_ATTACHMENT:
+        this.emit({
+          type: 'attachment',
+          contentHash: event.attachment.contentHash,
+          ...(event.name ? { name: event.name } : {}),
+          ...(event.mimeType ? { mimeType: event.mimeType } : {}),
+          callId: event.call.id,
+          toolName: event.call.name
+        })
+        return
+      case SessionEventType.ASSISTANT_COMPLETE_TURN:
+      case SessionEventType.ASSISTANT_COMPLETE:
+        this.emit({ type: 'usage', usage: usageOf(event.usage) })
+        return
+      case SessionEventType.STATE_CHANGE:
+        this.emitState()
+        return
+      case SessionEventType.ERROR:
+        this.emit({ type: 'error', message: messageText(event.msg) })
+        return
+      case SessionEventType.USER_ABORT:
+        this.emitState()
+        return
+      default:
+        return
+    }
+  }
+
+  private async persist(): Promise<void> {
+    const session = this.session
+    if (!session || !this.envelope) return
+    const history = session.history
+    if (!history) return
+
+    const usage = usageOf(history.usage)
+    // Title/favorite are edited outside the runtime (session drawer). Re-read
+    // those metadata fields so a completed run does not overwrite them.
+    const latest = await this.options.store.read(this.path).catch(() => null)
+    const envelope: AiSessionEnvelope = {
+      ...this.envelope,
+      title: latest?.envelope.title ?? this.envelope.title,
+      favorite: latest?.envelope.favorite ?? this.envelope.favorite,
+      updatedAt: new Date().toISOString(),
+      providerId: this.providerId as AiSessionEnvelope['providerId'],
+      model: this.model || null,
+      usage,
+      session: SessionSerializer.serialize(history)
+    }
+    this.envelope = envelope
+
+    const result = await this.options.store.save(
+      this.path,
+      envelope,
+      latest?.mtimeMs ?? this.mtimeMs
+    )
+    if (result === 'saved') {
+      const file = await this.options.store.read(this.path)
+      this.mtimeMs = file.mtimeMs
+    } else if (result === 'conflict') {
+      throw new Error('The session file changed on disk; the latest run was not saved.')
+    } else {
+      throw new Error('The session file disappeared; the latest run was not saved.')
+    }
+  }
+}

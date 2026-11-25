@@ -40,7 +40,9 @@ the main process. The v1 Notes archive helper lives in
   and Files stats. It does not duplicate module data.
 - `workspace.json`; `modules/<id>.json`; `notes/...` including empty directory
   entries and `notes/.ditto/notes.json`; `files/.ditto/files.json`,
-  `files/blobs/<2>/<sha256>`, `files/lfs/<2>/<sha256>`.
+  `files/blobs/<2>/<sha256>`, `files/lfs/<2>/<sha256>`; `ai/sessions/**`
+  including `.ditto/sessions.json`.
+- `.wireclaw` attachments are deliberately not exported in the first version.
 - `yazl`/`yauzl` provide ZIP (and ZIP64) streaming; no file is buffered whole.
 
 ## Import rules
@@ -50,14 +52,17 @@ the main process. The v1 Notes archive helper lives in
 - ZIP v2 is extracted to a temporary directory, then validated before the
   destination is initialized:
   - safe paths only (`bundle.json`, `workspace.json`, `modules/`, `notes/`,
-    `files/`), no traversal / symlink / duplicate path / oversized entry / too
-    many entries
+    `ai/sessions/`, `files/`), no traversal / symlink / duplicate path /
+    oversized entry / too many entries
   - `workspace.json`, module envelopes and manifest schema; module files must
     match `bundle.json`
   - Notes paths / Markdown extensions / `.ditto/notes.json` icon metadata and
     empty folders
   - Files manifest sanitizer; every blob / LFS object must exist with the
     manifest size and matching SHA-256; tier must match the 5 MB threshold
+  - AI sessions: paths match `ai/sessions/...`, each envelope passes the Ditto
+    sanitizer, ids match file names and wireclaw `SessionSerializer` accepts the
+    embedded `SessionData`; the sidecar `sessions.json` is schema 1
 - only after validation are modules written through `JsonDocumentStore`, Notes /
   Files copied, and the destination registered
 - known older module schemas migrate before the main process writes anything

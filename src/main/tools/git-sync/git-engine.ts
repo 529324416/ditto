@@ -571,7 +571,19 @@ export class GitEngine implements GitSyncEngine {
     mkdirSync(infoDir, { recursive: true })
     writeFileSync(
       join(infoDir, 'exclude'),
-      ['backups/', 'files/tmp/', 'modules/todo-brief.json', 'modules/*.bak', 'modules/*.tmp', 'notes/*.tmp', 'notes/**/*.tmp', ''].join('\n'),
+      [
+        'backups/',
+        '.wireclaw/',
+        'files/tmp/',
+        'modules/todo-brief.json',
+        'modules/*.bak',
+        'modules/*.tmp',
+        'notes/*.tmp',
+        'notes/**/*.tmp',
+        'ai/**/*.tmp',
+        'ai/**/*.tmp-*',
+        ''
+      ].join('\n'),
       'utf8'
     )
   }
@@ -603,7 +615,17 @@ export class GitEngine implements GitSyncEngine {
     const result = await this.repoRun(
       gitDir,
       worktree,
-      ['status', '--porcelain=v1', '--untracked-files=all', '--', 'workspace.json', 'modules', 'notes', 'files'],
+      [
+        'status',
+        '--porcelain=v1',
+        '--untracked-files=all',
+        '--',
+        'workspace.json',
+        'modules',
+        'notes',
+        'files',
+        'ai'
+      ],
       { timeoutMs: this.localTimeoutMs }
     )
     return result.stdout.trim().length > 0
@@ -613,6 +635,7 @@ export class GitEngine implements GitSyncEngine {
     const paths = ['workspace.json', 'modules']
     if (existsSync(join(worktree, 'notes'))) paths.push('notes')
     if (existsSync(join(worktree, 'files'))) paths.push('files')
+    if (existsSync(join(worktree, 'ai'))) paths.push('ai')
     await this.repoRun(gitDir, worktree, ['add', '-A', '--', ...paths])
   }
 
@@ -628,7 +651,8 @@ export class GitEngine implements GitSyncEngine {
         'workspace.json',
         'modules',
         'notes',
-        'files'
+        'files',
+        'ai'
       ],
       { cwd: worktree }
     )
@@ -717,7 +741,9 @@ export class GitEngine implements GitSyncEngine {
   }
 
   async cleanModules(gitDir: string, worktree: string): Promise<void> {
-    await this.repoRun(gitDir, worktree, ['clean', '-fd', '--', 'modules', 'notes'])
+    const paths = ['modules', 'notes']
+    if (existsSync(join(worktree, 'ai'))) paths.push('ai')
+    await this.repoRun(gitDir, worktree, ['clean', '-fd', '--', ...paths])
   }
 
   deleteBrief(worktree: string): void {

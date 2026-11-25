@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Check, Cpu, Loader2, Play, RefreshCw, Square, Zap } from '@lucide/vue'
+import {
+  Check,
+  Cpu,
+  FolderOpen,
+  HardDrive,
+  Loader2,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Square,
+  Zap
+} from '@lucide/vue'
 import {
   AI_PROVIDERS,
   aiProviderDefinition,
   isAiBaseUrlValid,
   sanitizeAiConfig,
+  type AiAttachmentStorageInfo,
   type AiChatResult,
   type AiConfig,
   type AiErrorInfo,
@@ -16,6 +28,7 @@ import {
   type AiStreamEvent
 } from '@shared/ai'
 import { aiBridge } from '@renderer/tools/ai'
+import { useWorkspaceStore } from '@renderer/stores/workspace'
 
 interface Status {
   ok: boolean
@@ -26,7 +39,8 @@ const draft = reactive<AiConfig>(sanitizeAiConfig(null))
 const models = reactive<Record<AiProviderId, AiModelInfo[]>>({
   ollama: [],
   deepseek: [],
-  custom: []
+  minimax: [],
+  qwen: []
 })
 
 const hydrated = ref(false)
@@ -40,6 +54,11 @@ const modelError = ref('')
 const testStatus = ref<Status | null>(null)
 const testing = ref(false)
 const aiStatuses = ref<AiProviderStatus[]>([])
+
+const attachmentInfo = ref<AiAttachmentStorageInfo | null>(null)
+const attachmentBusy = ref(false)
+const attachmentError = ref('')
+const attachmentNotice = ref('')
 
 const prompt = ref('用一句中文确认 Ditto 的 AI 工具层已经连接成功。')
 const running = ref(false)
@@ -258,7 +277,88 @@ async function abortRun(): Promise<void> {
   await aiBridge().abort(requestId.value)
 }
 
+function formatAttachmentBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+async function refreshAttachments(): Promise<void> {
+  try {
+    attachmentInfo.value = await aiBridge().getAttachmentsInfo()
+    attachmentError.value = ''
+  } catch (error) {
+    attachmentError.value =
+      error instanceof Error ? error.message : 'Could not read attachment storage'
+  }
+}
+
+async function chooseAttachmentRoot(): Promise<void> {
+  if (attachmentBusy.value) return
+  attachmentBusy.value = true
+  attachmentError.value = ''
+  attachmentNotice.value = ''
+  try {
+    const result = await aiBridge().chooseAttachmentsRoot()
+    if (result.canceled) return
+    if (result.error) {
+      attachmentError.value = result.error
+      return
+    }
+    if (result.info) attachmentInfo.value = result.info
+    attachmentNotice.value = result.warning ?? 'Attachment folder updated.'
+  } catch (error) {
+    attachmentError.value =
+      error instanceof Error ? error.message : 'Could not change the attachment folder'
+  } finally {
+    attachmentBusy.value = false
+  }
+}
+
+async function resetAttachmentRoot(): Promise<void> {
+  if (attachmentBusy.value || !attachmentInfo.value?.overridden) return
+  attachmentBusy.value = true
+  attachmentError.value = ''
+  attachmentNotice.value = ''
+  try {
+    const result = await aiBridge().resetAttachmentsRoot()
+    if (result.canceled) return
+    if (result.error) {
+      attachmentError.value = result.error
+      return
+    }
+    if (result.info) attachmentInfo.value = result.info
+    attachmentNotice.value = result.warning ?? 'Attachments moved back to the workspace default.'
+  } catch (error) {
+    attachmentError.value =
+      error instanceof Error ? error.message : 'Could not reset the attachment folder'
+  } finally {
+    attachmentBusy.value = false
+  }
+}
+
+async function revealAttachmentRoot(): Promise<void> {
+  try {
+    const opened = await aiBridge().revealAttachmentsRoot()
+    if (!opened) attachmentError.value = 'Could not open the attachment folder.'
+  } catch (error) {
+    attachmentError.value =
+      error instanceof Error ? error.message : 'Could not open the attachment folder'
+  }
+}
+
+const workspaceStore = useWorkspaceStore()
+
 watch(draft, scheduleSave, { deep: true })
+
+watch(
+  () => workspaceStore.current.value?.id,
+  () => {
+    attachmentNotice.value = ''
+    void refreshAttachments()
+  }
+)
 
 watch(
   () => draft.activeProvider,
@@ -275,6 +375,7 @@ onMounted(async () => {
     applyConfig(await aiBridge().getConfig())
     hydrated.value = true
     void refreshAiStatus()
+    void refreshAttachments()
     const active = aiProviderDefinition(draft.activeProvider)
     const activeConfig = draft.providers[draft.activeProvider]
     const missingKey = active.requiresApiKey && !activeConfig.apiKey.trim()
@@ -310,9 +411,10 @@ onBeforeUnmount(() => {
           <div class="ai-page__copy">
             <h1>AI 工具层<span>AI PROVIDERS</span></h1>
             <p>
-              A stateless provider layer: message array in, one completion out, tokens streamed
-              back through typed IPC. Keys and network calls stay in the main process; features
-              such as Hot or TODO reminders talk to this layer without knowing its providers.
+              Wireclaw owns every provider protocol: message array in, one completion out, tokens
+              streamed back through typed IPC. Keys and network calls stay in the main process;
+              features such as Hot or TODO reminders talk to this layer without knowing its
+              providers.
             </p>
           </div>
           <div class="ai-page__stats">
@@ -371,7 +473,7 @@ onBeforeUnmount(() => {
           <section class="ai-panel">
             <header class="ai-panel__head">
               <span>{{ provider.label }}</span>
-              <span class="ai-panel__head-meta">{{ provider.caption }} / {{ provider.adapter.toUpperCase() }}</span>
+              <span class="ai-panel__head-meta">{{ provider.caption }} / {{ provider.engine }}</span>
             </header>
 
             <div class="ai-form">
@@ -550,6 +652,84 @@ onBeforeUnmount(() => {
                   {{ chatResult.usage?.completionTokens ?? '—' }}
                 </span>
                 <span>FINISH {{ (chatResult.finishReason ?? 'stop').toUpperCase() }}</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="ai-panel ai-storage">
+            <header class="ai-panel__head">
+              <span>ATTACHMENT STORAGE</span>
+              <span class="ai-panel__head-meta">WIRECLAW FILES</span>
+            </header>
+            <div class="ai-storage__body">
+              <div class="ai-storage__row">
+                <div class="ai-storage__identity">
+                  <span class="ai-field__label">LOCATION</span>
+                  <strong>{{ attachmentInfo?.label ?? '—' }}</strong>
+                  <span class="ai-storage__mode">
+                    {{ attachmentInfo?.overridden ? 'CUSTOM FOLDER' : 'WORKSPACE DEFAULT' }}
+                  </span>
+                </div>
+                <div class="ai-storage__stats">
+                  <div class="ai-storage__stat">
+                    <span>SESSIONS</span>
+                    <strong>{{ attachmentInfo?.sessionCount ?? '—' }}</strong>
+                  </div>
+                  <div class="ai-storage__stat">
+                    <span>FILES</span>
+                    <strong>{{ attachmentInfo?.fileCount ?? '—' }}</strong>
+                  </div>
+                  <div class="ai-storage__stat">
+                    <span>SIZE</span>
+                    <strong>
+                      {{ attachmentInfo ? formatAttachmentBytes(attachmentInfo.totalBytes) : '—' }}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <p class="ai-field__hint">
+                Default layout is
+                <code>.wireclaw/&lt;sessionId&gt;/&lt;sha256&gt;</code>; changing the folder copies
+                and verifies existing attachments before removing the old one.
+              </p>
+              <p
+                v-if="attachmentInfo && !attachmentInfo.inWorkspace"
+                class="ai-field__hint is-error"
+              >
+                This folder is outside the workspace: .ditto export and workspace cloud sync will
+                not include attachments.
+              </p>
+
+              <p v-if="attachmentNotice" class="ai-status is-ok">{{ attachmentNotice }}</p>
+              <p v-if="attachmentError" class="ai-status is-error">{{ attachmentError }}</p>
+
+              <div class="ai-actions">
+                <button
+                  type="button"
+                  class="ai-button"
+                  :disabled="attachmentBusy"
+                  @click="chooseAttachmentRoot"
+                >
+                  <Loader2 v-if="attachmentBusy" :size="13" class="is-spinning" />
+                  <HardDrive v-else :size="13" />
+                  CHANGE FOLDER
+                </button>
+                <button type="button" class="ai-button" @click="revealAttachmentRoot">
+                  <FolderOpen :size="13" />
+                  OPEN
+                </button>
+                <button
+                  v-if="attachmentInfo?.overridden"
+                  type="button"
+                  class="ai-button"
+                  :disabled="attachmentBusy"
+                  @click="resetAttachmentRoot"
+                >
+                  <RotateCcw :size="13" />
+                  RESET
+                </button>
+                <span v-if="attachmentBusy" class="ai-save">MIGRATING…</span>
               </div>
             </div>
           </section>
@@ -822,6 +1002,78 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+
+.ai-storage__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ai-storage__body .ai-actions {
+  padding: 0;
+}
+
+.ai-storage__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.ai-storage__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ai-storage__identity strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-storage__mode {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.ai-storage__stats {
+  display: flex;
+  gap: 18px;
+}
+
+.ai-storage__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ai-storage__stat span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.ai-storage__stat strong {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ai-storage code {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
 }
 
 .ai-form {

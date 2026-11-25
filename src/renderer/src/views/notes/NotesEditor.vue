@@ -884,7 +884,50 @@ function focusEditor(position: 'end' | 'keep' = 'end'): void {
   else editor.value.commands.focus()
 }
 
-defineExpose({ focusEditor })
+/**
+ * Applies one exact Markdown replacement through the editor's own transaction,
+ * so the change is part of the Tiptap undo stack (Ctrl/Cmd+Z restores it).
+ */
+function applyMarkdownReplacement(
+  oldText: string,
+  newText: string
+): { ok: boolean; content?: string; error?: string } {
+  const instance = editor.value
+  if (!instance) return { ok: false, error: 'The editor is not ready.' }
+  if (!oldText) return { ok: false, error: 'The old text is empty.' }
+
+  const current = instance.getMarkdown()
+  const index = current.indexOf(oldText)
+  if (index < 0) return { ok: false, error: 'The old text is no longer in the note.' }
+
+  const updated = current.slice(0, index) + newText + current.slice(index + oldText.length)
+  lastEmitted.value = updated
+  if (updated.trim()) {
+    instance.commands.setContent(updated, { contentType: 'markdown', emitUpdate: false })
+  } else {
+    instance.commands.setContent(EMPTY_EDITOR_DOC, { emitUpdate: false })
+  }
+  const normalized = instance.getMarkdown()
+  lastEmitted.value = normalized
+  emit('update:modelValue', normalized)
+  return { ok: true, content: normalized }
+}
+
+/** Insert Markdown at the current selection; the transaction stays undoable. */
+function applyMarkdownInsert(text: string): { ok: boolean; content?: string; error?: string } {
+  const instance = editor.value
+  if (!instance) return { ok: false, error: 'The editor is not ready.' }
+  if (!text) return { ok: false, error: 'The inserted text is empty.' }
+  instance.commands.insertContentAt(instance.state.selection.from, text, {
+    contentType: 'markdown'
+  })
+  const normalized = instance.getMarkdown()
+  lastEmitted.value = normalized
+  emit('update:modelValue', normalized)
+  return { ok: true, content: normalized }
+}
+
+defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
 </script>
 
 <template>

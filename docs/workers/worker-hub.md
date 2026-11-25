@@ -13,7 +13,7 @@ main WorkerScheduler ticks (eco/realtime, visibility, resume)
         ↓ workers:tick
 renderer WorkerRuntime reads TODO store + health → bounded snapshot
         ↓ fingerprint / interval / manual
-window.ditto.ai.chat (consumerId, JSON mode, Ollama think=false)
+window.ditto.ai.chat (consumerId, wireclaw provider, think=false)
         ↓
 renderer writes todo-brief.json → main logs mechanical report
         ↓
@@ -73,9 +73,10 @@ reported as `quota-exceeded` and schedules the next attempt after local midnight
 
 ## Provider queue
 
-The AI service keeps per-adapter FIFO queues (Ollama 1, OpenAI-compatible 2).
-Worker and AI Console requests share them, so a local model cannot be overloaded.
-See [AI Console](../tools/ai-console.md).
+The AI service keeps per-provider FIFO queues (Ollama 1, DeepSeek / MiniMax /
+Qwen 2). Worker and AI Console requests share them, so a local model cannot be
+overloaded. Every request is executed by a wireclaw provider; see
+[AI Console](../tools/ai-console.md).
 
 ## Failures
 

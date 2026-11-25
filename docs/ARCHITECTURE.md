@@ -90,7 +90,12 @@ then open **only** the documents the task needs.
 
 | Document | Covers |
 | --- | --- |
-| [ai-console.md](tools/ai-console.md) | Stateless AI provider layer: providers, streaming, queue, health, quota hook |
+| [ai-console.md](tools/ai-console.md) | Wireclaw-backed AI provider layer: four providers, streaming, queue, health, quota hook |
+| [ai-attachments.md](tools/ai-attachments.md) | Wireclaw `IFileHost` storage, `.wireclaw` root override and migration |
+| [ai-sessions.md](tools/ai-sessions.md) | Workspace `ai/sessions/` tree, envelope, store and sync |
+| [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
+| [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
+| [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, events, approval, persistence, attachments and chat IPC |
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer, per-window one-video playback and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |

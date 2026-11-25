@@ -1816,3 +1816,109 @@
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
 }
+
+/* AI chat panel ----------------------------------------------------------- */
+:root[data-theme='techwear'] .ai-chat__drawer {
+  border-right: 1px solid var(--tw-hair-strong);
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+:root[data-theme='techwear'] .ai-chat__drawer-head {
+  border-bottom: 1px solid var(--tw-hair);
+}
+:root[data-theme='techwear'] .ai-chat__drawer-head button {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+}
+:root[data-theme='techwear'] .ai-chat__search {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+:root[data-theme='techwear'] .ai-chat__search:focus-within {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+:root[data-theme='techwear'] .ai-chat__session-row.is-active {
+  background: rgb(255 255 255 / 8%);
+  color: var(--text);
+  box-shadow: inset 1px 0 0 var(--accent);
+}
+:root[data-theme='techwear'] .ai-chat__menu {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+:root[data-theme='techwear'] .ai-chat__input {
+  border-top: 1px solid var(--tw-hair);
+  background: transparent;
+}
+:root[data-theme='techwear'] .ai-chat__input textarea {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+:root[data-theme='techwear'] .ai-chat__input textarea:focus {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+:root[data-theme='techwear'] .ai-chat__selectors select {
+  border: 0;
+  background: transparent;
+}
+:root[data-theme='techwear'] .ai-chat__send {
+  border: 0;
+  border-radius: 2px;
+  background: var(--tw-neon);
+  color: #050505;
+}
+:root[data-theme='techwear'] .ai-chat__send:disabled {
+  background: rgb(255 255 255 / 8%);
+  color: var(--text-faint);
+}
+:root[data-theme='techwear'] .ai-chat__send.is-stop {
+  background: var(--danger);
+  color: var(--text);
+}
+:root[data-theme='techwear'] .ai-message__bubble {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+:root[data-theme='techwear'] .ai-approval,
+:root[data-theme='techwear'] .ai-chat__float {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+:root[data-theme='techwear'] .ai-chat__float button {
+  border-radius: 2px;
+}
+:root[data-theme='techwear'] .ai-approval__actions button {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: transparent;
+}
+:root[data-theme='techwear'] .ai-approval__actions button.is-primary {
+  border: 0;
+  background: var(--tw-neon);
+  color: #050505;
+}
+:root[data-theme='techwear'] .ai-chat__context {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+:root[data-theme='techwear'] .ai-chat__context > button,
+:root[data-theme='techwear'] .ai-chat__rename-input {
+  border-radius: 2px;
+}
+:root[data-theme='techwear'] .ai-chat__rename-input {
+  border: 1px solid var(--tw-hair);
+  background: rgb(255 255 255 / 4%);
+}

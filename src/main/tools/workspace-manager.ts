@@ -533,6 +533,10 @@ export class WorkspaceManager implements WorkspaceRepository, CloudSyncAdapter {
       if (await stat(files).then((info) => info.isDirectory(), () => false)) {
         await cp(files, join(root, 'files'), { recursive: true, force: true })
       }
+      const ai = join(temp, 'ai')
+      if (await stat(ai).then((info) => info.isDirectory(), () => false)) {
+        await cp(ai, join(root, 'ai'), { recursive: true, force: true })
+      }
       manifest.updatedAt = nowISO()
       await this.writeManifest(root, manifest)
       const entry: RegistryEntry = {

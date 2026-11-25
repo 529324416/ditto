@@ -132,6 +132,12 @@ body,
   background: var(--surface);
 }
 
+.panel-shell__foot.is-grow {
+  display: block;
+  height: auto;
+  padding: 0;
+}
+
 .panel-shell__foot {
   display: flex;
   flex: 0 0 auto;

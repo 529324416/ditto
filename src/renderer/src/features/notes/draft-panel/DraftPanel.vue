@@ -1,6 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type CSSProperties
+} from 'vue'
 import { ArrowUpRight, FilePlus2, History } from '@lucide/vue'
+import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
+import { notesBaseName } from '@shared/notes'
 import NotesEditor from '@renderer/views/notes/NotesEditor.vue'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import {
@@ -208,12 +218,88 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 let disposeAction: (() => void) | null = null
+let stopAiEditRequest: (() => void) | null = null
+let aiContextTimer: ReturnType<typeof setTimeout> | null = null
+
+function draftOpenNotes(): AiOpenNote[] {
+  if (!draftState.path) return []
+  return [{ path: draftState.path, name: notesBaseName(draftState.path) }]
+}
+
+function publishDraftAiContext(): void {
+  const workspaceId = draftState.workspaceId
+  if (!workspaceId || !window.ditto?.ai) return
+  const active = draftState.path
+    ? {
+        path: draftState.path,
+        name: notesBaseName(draftState.path),
+        mode: 'wysiwyg' as const,
+        dirty: draftState.status === 'dirty',
+        draft: draftState.content
+      }
+    : null
+  void window.ditto.ai
+    .updateContext({ workspaceId, active, openNotes: draftOpenNotes() })
+    .catch(() => undefined)
+}
+
+function scheduleDraftAiContext(): void {
+  if (aiContextTimer) clearTimeout(aiContextTimer)
+  aiContextTimer = setTimeout(() => {
+    aiContextTimer = null
+    publishDraftAiContext()
+  }, 250)
+}
+
+function clearDraftAiContext(): void {
+  const workspaceId = draftState.workspaceId
+  if (!workspaceId || !window.ditto?.ai) return
+  void window.ditto.ai
+    .updateContext({ workspaceId, active: null, openNotes: [] })
+    .catch(() => undefined)
+}
+
+async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
+  const bridge = window.ditto?.ai
+  if (!bridge) return
+  const fail = (error: string): void => {
+    void bridge.respondNotesEdit({ requestId: request.requestId, ok: false, error })
+  }
+
+  if (!draftState.path || request.path !== draftState.path) {
+    fail('The draft is no longer open.')
+    return
+  }
+  const result =
+    request.kind === 'insert'
+      ? editorRef.value?.applyMarkdownInsert(request.new)
+      : editorRef.value?.applyMarkdownReplacement(request.old, request.new)
+  if (!result) {
+    fail('The draft editor is not ready.')
+    return
+  }
+  void bridge.respondNotesEdit({
+    requestId: request.requestId,
+    ok: result.ok,
+    ...(result.error ? { error: result.error } : {}),
+    ...(result.content !== undefined ? { content: result.content } : {})
+  })
+}
+
+watch(
+  () => [draftState.path, draftState.content, draftState.status, draftState.workspaceId],
+  scheduleDraftAiContext
+)
 
 onMounted(() => {
   disposeAction =
     window.ditto?.panels?.onAction((message) => {
       if (message.panelId !== props.panelId) return
       void handlePanelAction(message.action)
+    }) ?? null
+  stopAiEditRequest =
+    window.ditto?.ai?.onNotesEditRequest((request) => {
+      void handleAiEditRequest(request)
     }) ?? null
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('storage', onStorage)
@@ -226,12 +312,18 @@ onMounted(() => {
     for (const action of pending) await handlePanelAction(action)
     await refreshDrafts()
     await focusEditor(true)
+    publishDraftAiContext()
   })()
 })
 
 onBeforeUnmount(() => {
   disposeAction?.()
   disposeAction = null
+  stopAiEditRequest?.()
+  stopAiEditRequest = null
+  if (aiContextTimer) clearTimeout(aiContextTimer)
+  aiContextTimer = null
+  clearDraftAiContext()
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('storage', onStorage)
   window.removeEventListener('focus', onWindowFocus)

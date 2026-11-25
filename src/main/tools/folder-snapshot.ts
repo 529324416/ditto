@@ -43,6 +43,10 @@ export interface FolderSnapshotManifest {
     files: number
     bytes: number
   } | null
+  /** Wireclaw AI sessions; absent in snapshots written before Step 2. */
+  ai?: {
+    sessions: number
+  }
 }
 
 export interface FolderSnapshotWriteOptions {
@@ -104,6 +108,13 @@ export function isFolderSnapshotManifest(value: unknown): value is FolderSnapsho
       typeof files.files !== 'number' ||
       typeof files.bytes !== 'number'
     ) {
+      return false
+    }
+  }
+  if (raw.ai !== undefined) {
+    if (!raw.ai || typeof raw.ai !== 'object') return false
+    const ai = raw.ai as Record<string, unknown>
+    if (typeof ai.sessions !== 'number' || !Number.isInteger(ai.sessions) || ai.sessions < 0) {
       return false
     }
   }
@@ -210,6 +221,22 @@ async function countFiles(directory: string): Promise<number> {
   return count
 }
 
+async function countAiSessions(directory: string): Promise<number> {
+  let count = 0
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  for (const entry of entries) {
+    if (entry.name === '.ditto') continue
+    if (entry.isDirectory()) count += await countAiSessions(join(directory, entry.name))
+    else if (entry.isFile() && entry.name.endsWith('.json')) count += 1
+  }
+  return count
+}
+
 async function writeManifest(path: string, manifest: FolderSnapshotManifest): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temp = `${path}.tmp-${randomUUID()}`
@@ -294,6 +321,10 @@ export async function writeFolderSnapshot(
       skip: (path) => path === 'tmp' || path.startsWith('tmp/')
     })
   }
+  await syncTree(join(sourceRoot, 'ai'), join(snapshotDir, 'ai'), {
+    removeMissing: true,
+    skip: (path) => path.includes('.tmp-') || path.endsWith('.tmp')
+  })
 
   const manifest: FolderSnapshotManifest = {
     format: FOLDER_SNAPSHOT_FORMAT,
@@ -309,7 +340,8 @@ export async function writeFolderSnapshot(
     },
     modules: modules.sort((a, b) => a.id.localeCompare(b.id)),
     notes: { files: await countFiles(join(sourceRoot, 'notes')) },
-    files
+    files,
+    ai: { sessions: await countAiSessions(join(sourceRoot, 'ai', 'sessions')) }
   }
   await writeManifest(join(snapshotDir, FOLDER_SNAPSHOT_FILE), manifest)
   return manifest
@@ -333,6 +365,9 @@ export async function applyFolderSnapshot(
     removeMissing: true
   })
   await syncTree(join(snapshotDir, 'notes'), join(workspaceRoot, 'notes'), {
+    removeMissing: true
+  })
+  await syncTree(join(snapshotDir, 'ai'), join(workspaceRoot, 'ai'), {
     removeMissing: true
   })
   if (await isDirectory(join(snapshotDir, 'files'))) {

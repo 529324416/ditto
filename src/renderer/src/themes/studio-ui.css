@@ -282,3 +282,81 @@
 :root[data-theme='studio'] .draft-status.is-dirty {
   color: var(--text-soft);
 }
+
+/* AI chat panel ----------------------------------------------------------- */
+:root[data-theme='studio'] .ai-chat__drawer {
+  border-right: 1px solid var(--line);
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+:root[data-theme='studio'] .ai-chat__search {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-sunken);
+}
+:root[data-theme='studio'] .ai-chat__session-row.is-active {
+  border-radius: 6px;
+  background: var(--st-primary-soft);
+  box-shadow: none;
+}
+:root[data-theme='studio'] .ai-chat__menu {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+:root[data-theme='studio'] .ai-chat__input textarea {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+:root[data-theme='studio'] .ai-chat__input textarea:focus {
+  border-color: var(--st-primary);
+  box-shadow: 0 0 0 2px var(--st-primary-soft);
+}
+:root[data-theme='studio'] .ai-chat__send {
+  border: 0;
+  border-radius: 6px;
+  background: var(--st-primary);
+  color: #fff;
+}
+:root[data-theme='studio'] .ai-chat__send:disabled {
+  background: var(--surface-sunken);
+  color: var(--text-faint);
+}
+:root[data-theme='studio'] .ai-chat__send.is-stop {
+  background: var(--st-accent);
+  color: #fff;
+}
+:root[data-theme='studio'] .ai-message__bubble {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+:root[data-theme='studio'] .ai-approval {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+:root[data-theme='studio'] .ai-chat__float {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--shadow-popover);
+}
+:root[data-theme='studio'] .ai-approval__actions button {
+  border-radius: 6px;
+}
+:root[data-theme='studio'] .ai-approval__actions button.is-primary {
+  border-color: var(--st-primary);
+  background: var(--st-primary);
+  color: #fff;
+}
+:root[data-theme='studio'] .ai-chat__context {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+:root[data-theme='studio'] .ai-chat__context > button,
+:root[data-theme='studio'] .ai-chat__rename-input {
+  border-radius: 6px;
+}

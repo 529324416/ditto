@@ -17,8 +17,9 @@ Git cloud is a separate mode with its own repository, bindings and history; see
 
 - sync config lives in `<userData>/workspaces/sync.json`
 - the current cloud snapshot is a directory `ditto-workspace-<workspace-id>/` in
-  the linked folder, with `snapshot.json`, `workspace.json`, `modules/`, `notes/`
-  and `files/` (`files/.ditto/files.json` + immutable `blobs/` / `lfs/` content)
+  the linked folder, with `snapshot.json`, `workspace.json`, `modules/`, `notes/`,
+  `ai/` and `files/` (`files/.ditto/files.json` + immutable `blobs/` / `lfs/`
+  content)
 
 ```text
 <linked folder>/
@@ -27,6 +28,8 @@ Git cloud is a separate mode with its own repository, bindings and history; see
     workspace.json
     modules/
     notes/
+    ai/
+      sessions/
     files/
       .ditto/files.json
       blobs/
@@ -46,18 +49,20 @@ Status is derived from local manifest timestamp, remote `snapshot.json`
 
 ## Push
 
-Push updates the directory incrementally: modules / notes are copied only when
-content changes, Files blobs are skipped when the existing path already has the
-same size, and `snapshot.json` is written last as the commit marker. Stale
-modules / notes are removed from the snapshot; Files blobs are retained because
-they are immutable and may still be referenced by trash / backups.
+Push updates the directory incrementally: modules / notes / AI sessions are
+copied only when content changes, Files blobs are skipped when the existing path
+already has the same size, and `snapshot.json` is written last as the commit
+marker. Stale modules / notes / sessions are removed from the snapshot; Files
+blobs are retained because they are immutable and may still be referenced by
+trash / backups. `.wireclaw` attachments are not part of the snapshot.
 
 ## Pull
 
-Pull applies the snapshot directory after native confirmation: modules / notes
-are replaced, Files content is copied additively, and `workspace.json.modules` /
-`updatedAt` are rewritten locally. The previous modules / notes and Files
-manifest are copied to `backups/sync-<timestamp>/`; a failure restores them.
+Pull applies the snapshot directory after native confirmation: modules / notes /
+AI sessions are replaced, Files content is copied additively, and
+`workspace.json.modules` / `updatedAt` are rewritten locally. The previous
+modules / notes / sessions and Files manifest are copied to
+`backups/sync-<timestamp>/`; a failure restores them.
 
 Pull returns module ids and reloads registered modules, Notes and the Files page.
 `beforeSnapshot` flushes TODO / Notes / Files and refuses an unresolved Notes

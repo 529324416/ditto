@@ -7,9 +7,9 @@ regenerable document.
 ## Output document
 
 `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data but
-Worker-produced: it is not part of `todos.json` and does not change TODO schema
-25. Old schema-1 settings and documents are intentionally discarded and
-regenerated.
+Worker-produced: it is not part of `todos.json` and does not change the TODO
+document schema. Old schema-1 settings and documents are intentionally discarded
+and regenerated.
 
 Shape: `schemaVersion`, `content`, `lastGeneratedAt`, `lastFingerprint`.
 
@@ -60,8 +60,10 @@ previous document.
 `workers/definitions/todo-ai-helper.ts` is the executable definition: it reads the
 TODO store and health snapshots, builds the snapshot, calls
 `window.ditto.ai.chat` with `consumerId: 'todo-ai-helper'`, validates the result
-and writes the output document. Manual runs force a refresh; interval,
-data-change and startup runs respect the fingerprint rule.
+and writes the output document. The call only passes `model` and `think: false`;
+wireclaw has no JSON-mode flag, so the prompt asks for JSON and the parser
+tolerates code fences. Manual runs force a refresh; interval, data-change and
+startup runs respect the fingerprint rule.
 
 Generation is app-level and independent of whether the Dashboard is open. The
 main-process `WorkerScheduler` sends `workers:tick`; the renderer `WorkerRuntime`

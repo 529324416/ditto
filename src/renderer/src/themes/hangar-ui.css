@@ -4091,3 +4091,116 @@
 :root[data-theme='hangar'] .todo-repo__row.is-selected .todo-repo__status {
   background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
 }
+
+/* AI chat panel ----------------------------------------------------------- */
+:root[data-theme='hangar'] .ai-chat__session-trigger {
+  color: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__session-trigger:hover,
+:root[data-theme='hangar'] .ai-chat__session-trigger.is-open {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
+}
+:root[data-theme='hangar'] .ai-chat__drawer {
+  border-right: 0;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+:root[data-theme='hangar'] .ai-chat__drawer-head {
+  border-bottom: 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__drawer-head button {
+  border: 0;
+  background: transparent;
+  color: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__search {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-chat__search:focus-within {
+  box-shadow: var(--hg-shadow-control), 0 0 0 3px var(--hg-accent-soft-strong);
+}
+:root[data-theme='hangar'] .ai-chat__session-row.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-ink);
+  box-shadow: inset 3px 0 0 var(--hg-accent);
+}
+:root[data-theme='hangar'] .ai-chat__menu {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+:root[data-theme='hangar'] .ai-chat__input {
+  border-top-color: var(--hg-hair);
+  background: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__input textarea {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-chat__input textarea:focus {
+  box-shadow: var(--hg-shadow-control), 0 0 0 3px var(--hg-accent-soft-strong);
+}
+:root[data-theme='hangar'] .ai-chat__selectors select {
+  border: 0;
+  background: transparent;
+}
+:root[data-theme='hangar'] .ai-chat__send {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__send:disabled {
+  background: var(--hg-soft);
+  color: var(--text-faint);
+}
+:root[data-theme='hangar'] .ai-message__bubble {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-approval,
+:root[data-theme='hangar'] .ai-chat__float {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-approval {
+  background: var(--hg-accent-soft);
+}
+:root[data-theme='hangar'] .ai-approval__actions button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-approval__actions button.is-primary {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+:root[data-theme='hangar'] .ai-chat__context {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+:root[data-theme='hangar'] .ai-chat__context > button {
+  border-radius: 6px;
+}
+:root[data-theme='hangar'] .ai-chat__rename-input {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-soft);
+  box-shadow: var(--hg-shadow-control);
+}

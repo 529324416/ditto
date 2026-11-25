@@ -66,6 +66,11 @@ paths under `<userData>/workspaces/` are owned by the
       Capture.md
     .ditto/
       notes.json           # Notes metadata (schema 1: per-path icon-pool ids)
+  ai/
+    sessions/              # wireclaw Session tree (not a module document)
+      .ditto/
+        sessions.json      # folders / lastSessionId
+      <group>/<sessionId>.json
   files/                   # Files module asset store (page + data layer; not yet exported)
     .ditto/
       files.json           # logical tree (schema 2; includes uploadedAt)
@@ -73,6 +78,10 @@ paths under `<userData>/workspaces/` are owned by the
       <2 hex>/<sha256>     # immutable blobs <= 5 MB
     lfs/
       <2 hex>/<sha256>     # immutable blobs > 5 MB (Git LFS target)
+  .wireclaw/               # wireclaw attachment bytes (default root; Git cloud excluded in v1)
+    <sessionId>/
+      <sha256>
+      <sha256>.json        # name / mime / size; no absolute source paths
   backups/
     todos-18-<timestamp>.json
     sync-<timestamp>/      # pre-pull / pre-reconnect snapshot
@@ -87,6 +96,30 @@ the file name is the title. The hidden metadata sidecar
 folders (so empty folders survive), file mtimes and the icon metadata; folder
 cloud sync and Git cloud also include the native tree. Notes still has no
 `workspace.json` manifest entry and no JSON module document.
+
+## AI sessions outside `modules/`
+
+`ai/sessions/` is a workspace-scoped tool-layer tree owned by the AI store:
+real folders, one `<sessionId>.json` per session and a hidden
+`.ditto/sessions.json` sidecar for empty folders / the last opened session.
+Session files carry the Ditto envelope plus wireclaw `SessionData`; any mutation
+touches `workspace.json.updatedAt`. The tree is included in `.ditto` ZIP v2,
+Folder cloud and Git cloud as text (see [AI sessions](../tools/ai-sessions.md)).
+It is intentionally outside `modules/` because it is not a user-facing module
+document and has no schema entry in `workspace.json`.
+
+## AI attachments outside `modules/`
+
+Wireclaw attachments use `IFileHost` per AI Session. The default root is
+`<workspace>/.wireclaw`, with one directory per session and content-hash file
+names. A machine-local override lives in `<userData>/ai/attachments.json` keyed by
+workspace id, so absolute host paths never enter the workspace; changing the root
+copies and verifies existing files before removing the old folder. The renderer
+only receives a label and counts.
+
+Git cloud excludes `.wireclaw` in the first version (binary payloads need a
+separate LFS plan). `.ditto` ZIP v2 and Folder cloud inclusion lands with the
+Session data integration. See [AI attachments](../tools/ai-attachments.md).
 
 ## Lifecycle
 

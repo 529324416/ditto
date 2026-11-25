@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sanitizeAiConfig, type AiConfig } from '../../../shared/ai'
+import { AI_CONFIG_SCHEMA_VERSION, sanitizeAiConfig, type AiConfig } from '../../../shared/ai'
 
 /**
  * Application-global AI provider configuration.
@@ -34,7 +34,17 @@ export class AiConfigStore {
   private load(): AiConfig {
     try {
       const raw = readFileSync(this.filePath, 'utf8')
-      return sanitizeAiConfig(JSON.parse(raw) as unknown)
+      const parsed = JSON.parse(raw) as unknown
+      const config = sanitizeAiConfig(parsed)
+      // Schema 2 drops the retired `custom` relay and adds MiniMax / Qwen.
+      // Persisting the sanitized document removes the retired provider entry
+      // (and its stored key) instead of leaving it on disk forever.
+      const version =
+        typeof parsed === 'object' && parsed !== null
+          ? (parsed as { schemaVersion?: unknown }).schemaVersion
+          : undefined
+      if (version !== AI_CONFIG_SCHEMA_VERSION) this.persist(config)
+      return config
     } catch (error) {
       const missing = (error as NodeJS.ErrnoException).code === 'ENOENT'
       if (!missing) {

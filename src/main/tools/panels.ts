@@ -3,13 +3,12 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC_CHANNELS } from '../../shared/ipc'
 import {
-  PANEL_DEFAULT_HEIGHT,
-  PANEL_DEFAULT_WIDTH,
   PANEL_MIN_HEIGHT,
   PANEL_MIN_WIDTH,
   emptyPanelConfig,
   isPanelAction,
   isPanelId,
+  preferredPanelSize,
   sanitizePanelBounds,
   sanitizePanelConfigDocument,
   type PanelActionMessage,
@@ -63,8 +62,8 @@ export class PanelManager {
     const window = this.windows.get(id)
     const bounds =
       window && !window.isDestroyed()
-        ? (sanitizePanelBounds(window.getBounds()) ?? this.defaultBounds())
-        : (this.config.panels[id]?.bounds ?? this.defaultBounds())
+        ? (sanitizePanelBounds(window.getBounds()) ?? this.defaultBounds(id))
+        : (this.config.panels[id]?.bounds ?? this.defaultBounds(id))
     return {
       id,
       visible: Boolean(window && !window.isDestroyed() && window.isVisible()),
@@ -180,7 +179,7 @@ export class PanelManager {
     if (existing && !existing.isDestroyed()) return existing
 
     const preferences = this.config.panels[id]
-    const bounds = this.clampBounds(preferences?.bounds ?? this.defaultBounds())
+    const bounds = this.clampBounds(preferences?.bounds ?? this.defaultBounds(id))
     const window = new BrowserWindow({
       ...bounds,
       minWidth: PANEL_MIN_WIDTH,
@@ -258,14 +257,15 @@ export class PanelManager {
     this.schedulePersist()
   }
 
-  private defaultBounds(): PanelBounds {
+  private defaultBounds(id: string): PanelBounds {
     const anchor = this.options.getAnchorBounds?.()
     const display = anchor
       ? screen.getDisplayMatching(anchor)
       : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     const area = display.workArea
-    const width = Math.min(PANEL_DEFAULT_WIDTH, area.width)
-    const height = Math.min(PANEL_DEFAULT_HEIGHT, area.height)
+    const preferred = preferredPanelSize(id)
+    const width = Math.min(preferred.width, area.width)
+    const height = Math.min(preferred.height, area.height)
     return {
       x: area.x + Math.round((area.width - width) / 2),
       y: area.y + Math.round((area.height - height) / 2),

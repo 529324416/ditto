@@ -9,14 +9,28 @@
 export const PANEL_CONFIG_SCHEMA_VERSION = 1
 
 export const PANEL_IDS = {
-  notesDraft: 'notes-draft'
+  notesDraft: 'notes-draft',
+  aiChat: 'ai-chat'
 } as const
 
 /** Command ids that the main process must handle without a renderer round-trip. */
 export const PANEL_COMMAND_IDS = {
   notesDraftToggle: 'notes.draft.toggle',
-  notesDraftNew: 'notes.draft.new'
+  notesDraftNew: 'notes.draft.new',
+  aiChatToggle: 'ai.chat.toggle'
 } as const
+
+/** Preferred size for a new panel; saved bounds still win after first open. */
+export const PANEL_PREFERRED_SIZES: Readonly<
+  Record<string, { width: number; height: number }>
+> = {
+  [PANEL_IDS.notesDraft]: { width: 480, height: 460 },
+  [PANEL_IDS.aiChat]: { width: 620, height: 820 }
+}
+
+export function preferredPanelSize(id: string): { width: number; height: number } {
+  return PANEL_PREFERRED_SIZES[id] ?? { width: PANEL_DEFAULT_WIDTH, height: PANEL_DEFAULT_HEIGHT }
+}
 
 export const PANEL_DEFAULT_WIDTH = 480
 export const PANEL_DEFAULT_HEIGHT = 460

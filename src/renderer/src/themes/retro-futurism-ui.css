@@ -1675,3 +1675,115 @@
 :root[data-theme='retro-futurism'] .todo-repo__row.is-selected .todo-repo__icon {
   color: color-mix(in srgb, var(--rtf-paper-hi) 72%, transparent);
 }
+
+/* AI chat panel ----------------------------------------------------------- */
+:root[data-theme='retro-futurism'] .ai-chat__session-trigger {
+  color: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__session-trigger:hover,
+:root[data-theme='retro-futurism'] .ai-chat__session-trigger.is-open {
+  border-color: var(--rtf-paper);
+  background: transparent;
+}
+:root[data-theme='retro-futurism'] .ai-chat__drawer {
+  border-right: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+  box-shadow: 6px 0 0 var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-chat__drawer-head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+  color: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__drawer-head button {
+  border: 1px solid var(--rtf-paper);
+  border-radius: 0;
+  color: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__search {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__search:focus-within {
+  box-shadow: 0 0 0 2px var(--rtf-red);
+}
+:root[data-theme='retro-futurism'] .ai-chat__session-row.is-active {
+  background: var(--rtf-ink);
+  color: var(--rtf-paper);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+:root[data-theme='retro-futurism'] .ai-chat__menu {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+  box-shadow: 6px 6px 0 var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-chat__input {
+  border-top: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__input textarea {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__input textarea:focus {
+  box-shadow: 0 0 0 2px var(--rtf-red);
+}
+:root[data-theme='retro-futurism'] .ai-chat__selectors select {
+  border: 0;
+  background: transparent;
+}
+:root[data-theme='retro-futurism'] .ai-chat__send {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-red);
+  color: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__send:disabled {
+  border-color: var(--rtf-ink);
+  background: transparent;
+  color: var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-message__bubble {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-approval,
+:root[data-theme='retro-futurism'] .ai-chat__float {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__float {
+  box-shadow: 4px 4px 0 var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-chat__float button {
+  border-radius: 0;
+}
+:root[data-theme='retro-futurism'] .ai-approval__actions button {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-approval__actions button.is-primary {
+  background: var(--rtf-red);
+  color: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__context {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+  box-shadow: 6px 6px 0 var(--rtf-ink);
+}
+:root[data-theme='retro-futurism'] .ai-chat__context > button,
+:root[data-theme='retro-futurism'] .ai-chat__rename-input {
+  border-radius: 0;
+}
+:root[data-theme='retro-futurism'] .ai-chat__rename-input {
+  border: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}

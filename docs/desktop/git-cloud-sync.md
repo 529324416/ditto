@@ -23,11 +23,12 @@ A cloud workspace keeps the local folder aligned with its Git remote through a v
 
 - Refs / tree: only regular `100644` blobs at `workspace.json`,
   `modules/<valid-key>.json`, `notes/**/*.md` / `.markdown` or
-  `notes/.ditto/notes.json`, `files/.ditto/files.json`,
+  `notes/.ditto/notes.json`, `ai/sessions/**/<session-id>.json` or
+  `ai/sessions/.ditto/sessions.json`, `files/.ditto/files.json`,
   `files/blobs/<2>/<sha256>` or `files/lfs/<2>/<sha256>`. Symlinks, submodules,
   executables, unknown root files, hidden non-metadata Notes paths,
-  `todo-brief`, duplicate case-insensitive paths and oversized files are
-  rejected.
+  `todo-brief`, `.wireclaw/**`, duplicate case-insensitive paths and oversized
+  files are rejected.
 - Manifest: schema ≤ `WORKSPACE_MANIFEST_SCHEMA_VERSION`, valid id and
   timestamps, module table present; the id must match the bound workspace.
 - Modules: valid document envelopes; the renderer supplies its current schema
@@ -54,9 +55,9 @@ A cloud workspace keeps the local folder aligned with its Git remote through a v
   clean untracked module / Notes files, reload; notes are backed up first and
   LFS objects are fetched before the reset.
 - `L` is an ancestor of `R` but dirty, or histories diverge → **cloud wins**:
-  preflight, snapshot to `backups/sync-<stamp>/` (modules + notes + Files
-  manifest, plus restore entries in `backups/`), journal, hard reset, clean,
-  reload. Local changes are not pushed in this case.
+  preflight, snapshot to `backups/sync-<stamp>/` (modules + notes + AI sessions
+  + Files manifest, plus restore entries in `backups/`), journal, hard reset,
+  clean, reload. Local changes are not pushed in this case.
 - Push rejected because the remote moved → fetch again and handle the new remote
   as a cloud-wins pull.
 - An empty or missing remote branch is an error; the app never silently

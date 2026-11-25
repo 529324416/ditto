@@ -1,7 +1,7 @@
 import { getFonts } from 'font-list'
 import { execFile } from 'node:child_process'
 import { createReadStream, readFileSync } from 'node:fs'
-import { readFile, open, stat, writeFile } from 'node:fs/promises'
+import { readFile, open, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, extname, join, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import {
@@ -51,6 +51,13 @@ import {
 } from './window-state'
 import { IconLibrary } from './tools/icon-library'
 import { AiService } from './tools/ai/service'
+import { AiAttachmentService } from './tools/ai/attachments/service'
+import { AiSessionStore } from './tools/ai/sessions/store'
+import { AiContextBroker } from './tools/ai/context/broker'
+import { AiNotesEditBroker } from './tools/ai/context/edit-broker'
+import { AiSessionRuntimeService } from './tools/ai/runtime/service'
+import { isAiProviderId } from '../shared/ai'
+import { aiSessionIdFromPath, type AiSessionEnvelope } from '../shared/ai-session'
 import { NoticeBus } from './notices'
 import { WorkerService } from './workers/service'
 import { WorkspaceManager, type CloudSyncAdapter, type WorkspaceRepository } from './tools/workspace-manager'
@@ -524,6 +531,11 @@ function registerIpc(
   files: FilesStore,
   icons: IconLibrary,
   ai: AiService,
+  aiAttachments: AiAttachmentService,
+  aiSessions: AiSessionStore,
+  aiContext: AiContextBroker,
+  aiNotesEdit: AiNotesEditBroker,
+  aiChat: AiSessionRuntimeService,
   workers: WorkerService,
   gitSync: GitSyncService,
   gitProxy: GitProxyStore,
@@ -801,6 +813,10 @@ function registerIpc(
     }
   })
   ipcMain.handle(IPC_CHANNELS.workspaceSwitch, async (_event, id: string) => {
+    await aiChat.closeAll()
+    aiContext.clearAll()
+    aiNotesEdit.cancelAll('The workspace changed.')
+    await aiAttachments.closeAll()
     const state = await workspace.switch(id)
     gitSync.onWorkspaceChanged()
     panels.hideAll()
@@ -1372,6 +1388,161 @@ function registerIpc(
   })
   ipcMain.handle(IPC_CHANNELS.aiAbort, (_event, requestId: unknown) => ai.abort(requestId))
   ipcMain.handle(IPC_CHANNELS.aiStatus, () => ai.getStatus())
+  ipcMain.handle(IPC_CHANNELS.aiAttachmentsInfo, () => aiAttachments.getInfo())
+  ipcMain.handle(
+    IPC_CHANNELS.aiAttachmentsRead,
+    (_event, sessionId: unknown, contentHash: unknown) =>
+      aiAttachments.readAttachment(
+        typeof sessionId === 'string' ? sessionId : '',
+        typeof contentHash === 'string' ? contentHash : ''
+      )
+  )
+  ipcMain.handle(IPC_CHANNELS.aiAttachmentsChoose, (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    return aiAttachments.chooseRoot(owner)
+  })
+  ipcMain.handle(IPC_CHANNELS.aiAttachmentsReset, (event) => {
+    const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+    return aiAttachments.resetRoot(owner)
+  })
+  ipcMain.handle(IPC_CHANNELS.aiAttachmentsReveal, () => aiAttachments.reveal())
+
+  ipcMain.handle(IPC_CHANNELS.aiSessionsList, () => aiSessions.list())
+  ipcMain.handle(IPC_CHANNELS.aiSessionsRead, (_event, path: unknown) =>
+    aiSessions.read(typeof path === 'string' ? path : '')
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiSessionsCreate,
+    (_event, folder: unknown, options: unknown) => {
+      const raw =
+        typeof options === 'object' && options !== null
+          ? (options as Record<string, unknown>)
+          : {}
+      return aiSessions.create(typeof folder === 'string' ? folder : '', {
+        title: typeof raw.title === 'string' ? raw.title : undefined,
+        providerId: isAiProviderId(raw.providerId) ? raw.providerId : null,
+        model: typeof raw.model === 'string' ? raw.model : null
+      })
+    }
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiSessionsSave,
+    (_event, path: unknown, envelope: unknown, expectedMtimeMs: unknown) =>
+      aiSessions.save(
+        typeof path === 'string' ? path : '',
+        envelope as AiSessionEnvelope,
+        typeof expectedMtimeMs === 'number' && Number.isFinite(expectedMtimeMs)
+          ? expectedMtimeMs
+          : undefined
+      )
+  )
+  ipcMain.handle(IPC_CHANNELS.aiSessionsRename, (_event, path: unknown, title: unknown) =>
+    aiSessions.rename(
+      typeof path === 'string' ? path : '',
+      typeof title === 'string' ? title : ''
+    )
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiSessionsSetFavorite,
+    (_event, path: unknown, favorite: unknown) =>
+      aiSessions.setFavorite(
+        typeof path === 'string' ? path : '',
+        favorite === true
+      )
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiSessionsMove,
+    (_event, path: unknown, targetFolder: unknown) =>
+      aiSessions.move(
+        typeof path === 'string' ? path : '',
+        typeof targetFolder === 'string' ? targetFolder : ''
+      )
+  )
+  ipcMain.handle(IPC_CHANNELS.aiSessionsRemove, async (_event, path: unknown) => {
+    const value = typeof path === 'string' ? path : ''
+    const sessionId = (() => {
+      try {
+        return aiSessionIdFromPath(value)
+      } catch {
+        return null
+      }
+    })()
+    await aiSessions.remove(value)
+    const workspaceId = workspace.getState().current?.id
+    if (sessionId && workspaceId) {
+      await rm(
+        join(app.getPath('userData'), 'ai', 'cache', 'diffs', workspaceId, `${sessionId}.json`),
+        { force: true }
+      ).catch(() => undefined)
+    }
+  })
+  ipcMain.handle(IPC_CHANNELS.aiSessionsCreateFolder, (_event, folder: unknown) =>
+    aiSessions.createFolder(typeof folder === 'string' ? folder : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.aiSessionsMoveFolder, (_event, from: unknown, to: unknown) =>
+    aiSessions.moveFolder(
+      typeof from === 'string' ? from : '',
+      typeof to === 'string' ? to : ''
+    )
+  )
+  ipcMain.handle(IPC_CHANNELS.aiSessionsRemoveFolder, (_event, folder: unknown) =>
+    aiSessions.removeFolder(typeof folder === 'string' ? folder : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.aiSessionsSetLast, (_event, id: unknown) =>
+    aiSessions.setLastSession(typeof id === 'string' ? id : null)
+  )
+
+  ipcMain.handle(IPC_CHANNELS.aiContextUpdate, (event, update: unknown) => {
+    aiContext.update(event.sender, update)
+  })
+  ipcMain.handle(IPC_CHANNELS.aiNotesEditResult, (event, result: unknown) => {
+    aiNotesEdit.handleResult(event.sender, result)
+  })
+  ipcMain.handle(IPC_CHANNELS.aiNotesInsert, async (_event, text: unknown) => {
+    const result = await aiNotesEdit.insert(typeof text === 'string' ? text : '')
+    return result.ok
+  })
+
+  ipcMain.handle(IPC_CHANNELS.aiChatOpen, (event, path: unknown) =>
+    aiChat.open(typeof path === 'string' ? path : '', event.sender)
+  )
+  ipcMain.handle(IPC_CHANNELS.aiChatSend, (event, sessionId: unknown, text: unknown) =>
+    aiChat.send(typeof sessionId === 'string' ? sessionId : '', text, event.sender)
+  )
+  ipcMain.handle(IPC_CHANNELS.aiChatAbort, (event, sessionId: unknown) =>
+    aiChat.abort(typeof sessionId === 'string' ? sessionId : '', event.sender)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatApprove,
+    (event, sessionId: unknown, decision: unknown) =>
+      aiChat.approve(
+        typeof sessionId === 'string' ? sessionId : '',
+        decision,
+        event.sender
+      )
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatRespondUserInput,
+    (event, sessionId: unknown, input: unknown) =>
+      aiChat.respondUserInput(
+        typeof sessionId === 'string' ? sessionId : '',
+        input,
+        event.sender
+      )
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatSetModel,
+    (event, sessionId: unknown, providerId: unknown, model: unknown) =>
+      aiChat.setModel(
+        typeof sessionId === 'string' ? sessionId : '',
+        providerId,
+        model,
+        event.sender
+      )
+  )
+  ipcMain.handle(IPC_CHANNELS.aiChatClose, (event, sessionId: unknown) =>
+    aiChat.close(typeof sessionId === 'string' ? sessionId : '')
+  )
 
   ipcMain.handle(IPC_CHANNELS.workersGetSnapshot, () => workers.getSnapshot())
   ipcMain.handle(
@@ -1608,6 +1779,9 @@ if (!singleInstance) {
     commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.notesDraftToggle, () => {
       panelRuntime.toggle(PANEL_IDS.notesDraft)
     })
+    commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.aiChatToggle, () => {
+      panelRuntime.toggle(PANEL_IDS.aiChat)
+    })
     commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.notesDraftNew, () => {
       panelRuntime.show(PANEL_IDS.notesDraft)
       panelRuntime.sendAction(PANEL_IDS.notesDraft, 'new-draft')
@@ -1683,6 +1857,30 @@ if (!singleInstance) {
         createFilesThumbnail(sourcePath, targetPath, kind, file, filesThumbnailer)
     })
     const ai = new AiService(userDataPath)
+    const aiAttachments = new AiAttachmentService(userDataPath, () => {
+      const current = workspace.getState().current
+      return { id: current.id, rootPath: current.rootPath }
+    })
+    const aiSessions = new AiSessionStore({
+      getWorkspaceRoot: () => workspace.getCurrentRootPath(),
+      trashItem: (absolutePath) => shell.trashItem(absolutePath),
+      onSessionsChanged: () => workspace.touchCurrent()
+    })
+    const aiContext = new AiContextBroker(
+      () => workspace.getState().current?.id ?? null
+    )
+    const aiNotesEdit = new AiNotesEditBroker(aiContext)
+    const aiChat = new AiSessionRuntimeService({
+      userDataPath,
+      getWorkspaceId: () => workspace.getState().current?.id ?? null,
+      ai,
+      sessions: aiSessions,
+      attachments: aiAttachments,
+      notes,
+      files,
+      context: aiContext,
+      edit: aiNotesEdit
+    })
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     const workers = new WorkerService({
       userDataPath,
@@ -1698,6 +1896,11 @@ if (!singleInstance) {
       files,
       iconLibrary,
       ai,
+      aiAttachments,
+      aiSessions,
+      aiContext,
+      aiNotesEdit,
+      aiChat,
       workers,
       gitSync,
       gitProxyStore,

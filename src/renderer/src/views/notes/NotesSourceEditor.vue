@@ -150,7 +150,42 @@ function focusEditor(position: 'end' | 'keep' = 'end'): void {
   view.focus()
 }
 
-defineExpose({ scrollToLine, focusEditor })
+/**
+ * Applies one exact Markdown replacement as a CodeMirror transaction, keeping
+ * the change in the editor's own undo history.
+ */
+function applyMarkdownReplacement(
+  oldText: string,
+  newText: string
+): { ok: boolean; content?: string; error?: string } {
+  if (!view) return { ok: false, error: 'The editor is not ready.' }
+  if (!oldText) return { ok: false, error: 'The old text is empty.' }
+
+  const current = view.state.doc.toString()
+  const index = current.indexOf(oldText)
+  if (index < 0) return { ok: false, error: 'The old text is no longer in the note.' }
+
+  view.dispatch({
+    changes: { from: index, to: index + oldText.length, insert: newText },
+    selection: { anchor: index + newText.length },
+    scrollIntoView: true
+  })
+  return { ok: true, content: view.state.doc.toString() }
+}
+
+function applyMarkdownInsert(text: string): { ok: boolean; content?: string; error?: string } {
+  if (!view) return { ok: false, error: 'The editor is not ready.' }
+  if (!text) return { ok: false, error: 'The inserted text is empty.' }
+  const { from, to } = view.state.selection.main
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    scrollIntoView: true
+  })
+  return { ok: true, content: view.state.doc.toString() }
+}
+
+defineExpose({ scrollToLine, focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
 
 watch(
   () => props.modelValue,

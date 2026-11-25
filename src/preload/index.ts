@@ -1,6 +1,19 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC_CHANNELS, type DittoBridge, type WallpaperState } from '../shared/ipc'
 import type {
+  AiContextUpdate,
+  AiNotesEditRequest,
+  AiNotesEditResult
+} from '../shared/ai-context'
+import type {
+  AiChatEvent,
+  AiChatSessionInfo,
+  AiUserInputResult
+} from '../shared/ai-chat'
+import type {
+  AiAttachmentData,
+  AiAttachmentStorageInfo,
+  AiAttachmentStorageResult,
   AiChatRequest,
   AiChatResponse,
   AiConfig,
@@ -10,6 +23,12 @@ import type {
   AiStreamEvent,
   AiTestResponse
 } from '../shared/ai'
+import type {
+  AiSessionEnvelope,
+  AiSessionFile,
+  AiSessionTree,
+  AiSessionWriteResult
+} from '../shared/ai-session'
 import type { NoticeMessage } from '../shared/notices'
 import type {
   GitSshKeyInfo,
@@ -367,7 +386,107 @@ const bridge: DittoBridge = {
     },
     abort: (requestId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiAbort, requestId) as Promise<boolean>,
-    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.aiStatus) as Promise<AiStatusResponse>
+    getStatus: () => ipcRenderer.invoke(IPC_CHANNELS.aiStatus) as Promise<AiStatusResponse>,
+    getAttachmentsInfo: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiAttachmentsInfo) as Promise<AiAttachmentStorageInfo>,
+    readAttachment: (sessionId: string, contentHash: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiAttachmentsRead,
+        sessionId,
+        contentHash
+      ) as Promise<AiAttachmentData | null>,
+    chooseAttachmentsRoot: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiAttachmentsChoose) as Promise<AiAttachmentStorageResult>,
+    resetAttachmentsRoot: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiAttachmentsReset) as Promise<AiAttachmentStorageResult>,
+    revealAttachmentsRoot: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiAttachmentsReveal) as Promise<boolean>,
+    updateContext: (update: AiContextUpdate) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiContextUpdate, update) as Promise<void>,
+    onNotesEditRequest: (callback: (request: AiNotesEditRequest) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        request: AiNotesEditRequest
+      ): void => {
+        callback(request)
+      }
+      ipcRenderer.on(IPC_CHANNELS.aiNotesEditRequest, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.aiNotesEditRequest, listener)
+    },
+    respondNotesEdit: (result: AiNotesEditResult) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiNotesEditResult, result) as Promise<void>,
+    insertIntoActiveNote: (text: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiNotesInsert, text) as Promise<boolean>
+  },
+  aiChat: {
+    open: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatOpen, path) as Promise<AiChatSessionInfo>,
+    send: (sessionId: string, text: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatSend, sessionId, text) as Promise<void>,
+    abort: (sessionId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatAbort, sessionId) as Promise<boolean>,
+    approve: (sessionId: string, decision: 'approve' | 'deny') =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatApprove, sessionId, decision) as Promise<boolean>,
+    respondUserInput: (sessionId: string, result: AiUserInputResult) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatRespondUserInput,
+        sessionId,
+        result
+      ) as Promise<boolean>,
+    setModel: (sessionId: string, providerId: AiProviderId, model: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatSetModel,
+        sessionId,
+        providerId,
+        model
+      ) as Promise<AiChatSessionInfo>,
+    close: (sessionId: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatClose, sessionId) as Promise<void>,
+    onEvent: (callback: (event: AiChatEvent & { sessionId: string }) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: { sessionId: string; event: AiChatEvent }
+      ): void => {
+        if (!payload?.sessionId || !payload.event) return
+        callback({ ...payload.event, sessionId: payload.sessionId })
+      }
+      ipcRenderer.on(IPC_CHANNELS.aiChatEvent, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.aiChatEvent, listener)
+    }
+  },
+  aiSessions: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.aiSessionsList) as Promise<AiSessionTree>,
+    read: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsRead, path) as Promise<AiSessionFile>,
+    create: (folder: string, options?: unknown) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsCreate, folder, options) as Promise<AiSessionFile>,
+    save: (path: string, envelope: AiSessionEnvelope, expectedMtimeMs?: number) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiSessionsSave,
+        path,
+        envelope,
+        expectedMtimeMs
+      ) as Promise<AiSessionWriteResult>,
+    rename: (path: string, title: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsRename, path, title) as Promise<AiSessionFile>,
+    setFavorite: (path: string, favorite: boolean) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiSessionsSetFavorite,
+        path,
+        favorite
+      ) as Promise<AiSessionFile>,
+    move: (path: string, targetFolder: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsMove, path, targetFolder) as Promise<AiSessionFile>,
+    remove: (path: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsRemove, path) as Promise<void>,
+    createFolder: (folder: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsCreateFolder, folder) as Promise<string>,
+    moveFolder: (from: string, to: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsMoveFolder, from, to) as Promise<string>,
+    removeFolder: (folder: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsRemoveFolder, folder) as Promise<void>,
+    setLastSession: (id: string | null) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiSessionsSetLast, id) as Promise<void>
   },
   workers: {
     getSnapshot: () =>

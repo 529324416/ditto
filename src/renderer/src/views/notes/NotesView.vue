@@ -36,6 +36,8 @@ import {
   isNotesCanvasPath,
   type NotesEntry
 } from '@shared/notes'
+import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
+import { useWorkspaceStore } from '@renderer/stores/workspace'
 import {
   notesBreadcrumbs,
   notesEntryLabel,
@@ -146,7 +148,13 @@ const zenTrigger = ref<HTMLButtonElement | null>(null)
 const sourceEditor = ref<{
   scrollToLine: (line: number) => void
   focusEditor: (position?: 'end' | 'keep') => void
+  applyMarkdownReplacement: (
+    oldText: string,
+    newText: string
+  ) => { ok: boolean; content?: string; error?: string }
+  applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
 } | null>(null)
+const workspaceStore = useWorkspaceStore()
 const outlineVisible = ref(false)
 let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -774,8 +782,110 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+let aiContextTimer: ReturnType<typeof setTimeout> | null = null
+let stopAiEditRequest: (() => void) | null = null
+
+function activeAiOpenNotes(): AiOpenNote[] {
+  if (!notesState.activePath || !notesState.activeFile) return []
+  return [{ path: notesState.activePath, name: noteName(notesState.activePath) }]
+}
+
+function publishAiContext(): void {
+  const workspaceId = workspaceStore.current.value?.id
+  if (!workspaceId || !window.ditto?.ai) return
+  const active =
+    notesState.activePath && notesState.activeFile
+      ? {
+          path: notesState.activePath,
+          name: noteName(notesState.activePath),
+          mode: isCanvas.value ? ('canvas' as const) : notesState.mode,
+          dirty: notesState.draft !== notesState.savedContent,
+          draft: notesState.draft
+        }
+      : null
+  void window.ditto.ai
+    .updateContext({ workspaceId, active, openNotes: activeAiOpenNotes() })
+    .catch(() => undefined)
+}
+
+function scheduleAiContext(): void {
+  if (aiContextTimer) clearTimeout(aiContextTimer)
+  aiContextTimer = setTimeout(() => {
+    aiContextTimer = null
+    publishAiContext()
+  }, 250)
+}
+
+function clearAiContext(): void {
+  const workspaceId = workspaceStore.current.value?.id
+  if (!workspaceId || !window.ditto?.ai) return
+  void window.ditto.ai
+    .updateContext({ workspaceId, active: null, openNotes: [] })
+    .catch(() => undefined)
+}
+
+async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
+  const bridge = window.ditto?.ai
+  if (!bridge) return
+
+  const fail = (error: string): void => {
+    void bridge.respondNotesEdit({ requestId: request.requestId, ok: false, error })
+  }
+
+  if (!notesState.activeFile || request.path !== notesState.activePath) {
+    fail('The note is no longer active.')
+    return
+  }
+  if (isCanvas.value) {
+    fail('Canvas files do not support AI text replacement.')
+    return
+  }
+
+  const editor =
+    notesState.mode === 'wysiwyg' ? editorRef.value : sourceEditor.value
+  if (!editor?.applyMarkdownReplacement) {
+    fail('The note editor is not ready.')
+    return
+  }
+
+  const result =
+    request.kind === 'insert'
+      ? editor.applyMarkdownInsert(request.new)
+      : editor.applyMarkdownReplacement(request.old, request.new)
+  void bridge.respondNotesEdit({
+    requestId: request.requestId,
+    ok: result.ok,
+    ...(result.error ? { error: result.error } : {}),
+    ...(result.content !== undefined ? { content: result.content } : {})
+  })
+}
+
+watch(
+  () => [
+    notesState.activePath,
+    notesState.mode,
+    notesState.draft,
+    notesState.savedContent,
+    workspaceStore.current.value?.id
+  ],
+  scheduleAiContext
+)
+
+watch(
+  () => workspaceStore.current.value?.id,
+  (workspaceId) => {
+    if (!workspaceId || !window.ditto?.ai) return
+    publishAiContext()
+  }
+)
+
 onMounted(() => {
   void hydrateNotesStore()
+  stopAiEditRequest =
+    window.ditto?.ai?.onNotesEditRequest((request) => {
+      void handleAiEditRequest(request)
+    }) ?? null
+  publishAiContext()
   window.addEventListener('keydown', onKeydown)
   bindSurfaceCommands('notes', {
     'notes.save': { run: () => void saveNow() },
@@ -804,6 +914,11 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopResize?.()
+  stopAiEditRequest?.()
+  stopAiEditRequest = null
+  if (aiContextTimer) clearTimeout(aiContextTimer)
+  aiContextTimer = null
+  clearAiContext()
   if (outlineHideTimer) clearTimeout(outlineHideTimer)
   outlineHideTimer = null
   window.removeEventListener('keydown', onKeydown)

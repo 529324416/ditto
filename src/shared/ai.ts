@@ -1,30 +1,35 @@
+import type {
+  AiContextUpdate,
+  AiNotesEditRequest,
+  AiNotesEditResult
+} from './ai-context'
+
 /**
  * AI tool-layer contracts.
  *
- * This is deliberately a stateless provider layer, not a chat session. Callers
- * pass a message array and get one completion back; conversation state,
- * persistence and context compression stay outside the tool layer until a real
- * chat surface needs them.
+ * Ditto does not implement model protocols itself. The main process binds
+ * wireclaw providers (Ollama / DeepSeek / MiniMax / Qwen) to this small,
+ * stateless request contract; the renderer only sees typed IPC. Conversation
+ * state, tools, attachments and provider internals stay in wireclaw.
  */
 
-export const AI_CONFIG_SCHEMA_VERSION = 1
+export const AI_CONFIG_SCHEMA_VERSION = 2
 export const AI_BASE_URL_MAX_LENGTH = 2048
 export const AI_API_KEY_MAX_LENGTH = 4096
 export const AI_MODEL_MAX_LENGTH = 200
 export const AI_MESSAGE_MAX_COUNT = 64
 export const AI_MESSAGE_MAX_LENGTH = 100_000
+export const AI_THINKING_LEVEL_MAX_LENGTH = 40
 
-export const AI_PROVIDER_IDS = ['ollama', 'deepseek', 'custom'] as const
+export const AI_PROVIDER_IDS = ['ollama', 'deepseek', 'minimax', 'qwen'] as const
 export type AiProviderId = (typeof AI_PROVIDER_IDS)[number]
-
-/** OpenAI-compatible `/v1` or Ollama's native `/api`. */
-export type AiAdapterKind = 'ollama' | 'openai'
 
 export interface AiProviderDefinition {
   id: AiProviderId
   label: string
   caption: string
-  adapter: AiAdapterKind
+  /** Runtime label shown by AI Console; every provider is a wireclaw provider. */
+  engine: string
   defaultBaseUrl: string
   defaultModel: string
   requiresApiKey: boolean
@@ -37,34 +42,45 @@ export const AI_PROVIDERS: readonly AiProviderDefinition[] = [
     id: 'ollama',
     label: 'Ollama',
     caption: 'LOCAL RUNTIME',
-    adapter: 'ollama',
+    engine: 'WIRECLAW',
     defaultBaseUrl: 'http://127.0.0.1:11434',
     defaultModel: '',
     requiresApiKey: false,
     apiKeyLabel: 'API KEY',
-    hint: 'Uses the native /api/tags and /api/chat endpoints. No key required.'
+    hint: 'wireclaw OllamaProvider: native /api/chat with /api/tags model listing. No key required.'
   },
   {
     id: 'deepseek',
     label: 'DeepSeek',
     caption: 'OFFICIAL API',
-    adapter: 'openai',
+    engine: 'WIRECLAW',
     defaultBaseUrl: 'https://api.deepseek.com',
     defaultModel: 'deepseek-chat',
     requiresApiKey: true,
     apiKeyLabel: 'API KEY',
-    hint: 'OpenAI-compatible /v1 endpoints. Models: deepseek-chat, deepseek-reasoner.'
+    hint: 'wireclaw DeepSeekProvider: Chat Completions + Files API. Models: deepseek-chat, deepseek-reasoner.'
   },
   {
-    id: 'custom',
-    label: 'Custom Relay',
+    id: 'minimax',
+    label: 'MiniMax',
     caption: 'OPENAI-COMPATIBLE',
-    adapter: 'openai',
-    defaultBaseUrl: '',
-    defaultModel: '',
-    requiresApiKey: false,
-    apiKeyLabel: 'API KEY (OPTIONAL)',
-    hint: 'Any OpenAI-compatible relay. A base URL with a path (for example /v1) is used as-is; a bare host gets /v1.'
+    engine: 'WIRECLAW',
+    defaultBaseUrl: 'https://api.minimax.cn',
+    defaultModel: 'MiniMax-M3.1-Flash',
+    requiresApiKey: true,
+    apiKeyLabel: 'API KEY',
+    hint: 'wireclaw MiniMaxChatProvider. Use https://api.minimax.io when you are on the international site.'
+  },
+  {
+    id: 'qwen',
+    label: 'Qwen',
+    caption: 'DASHSCOPE',
+    engine: 'WIRECLAW',
+    defaultBaseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    defaultModel: 'qwen-plus',
+    requiresApiKey: true,
+    apiKeyLabel: 'API KEY',
+    hint: 'wireclaw QwenChatProvider on the DashScope OpenAI-compatible endpoint.'
   }
 ]
 
@@ -148,26 +164,6 @@ export function isAiBaseUrlValid(value: string): boolean {
   return normalizeAiBaseUrl(value) !== ''
 }
 
-/** Ollama native endpoint. The configured base URL is expected to be the root. */
-export function ollamaEndpoint(baseUrl: string, path: '/api/tags' | '/api/chat'): string {
-  return `${baseUrl.replace(/\/+$/, '')}${path}`
-}
-
-/**
- * OpenAI-compatible endpoint. A bare host gets `/v1`; a base URL that already
- * has a path (for example `/v1` or `/api/openai`) is used as-is.
- */
-export function openAiEndpoint(baseUrl: string, path: '/models' | '/chat/completions'): string {
-  const base = baseUrl.replace(/\/+$/, '')
-  let hasPath = false
-  try {
-    hasPath = new URL(base).pathname.replace(/\/+$/, '') !== ''
-  } catch {
-    hasPath = false
-  }
-  return hasPath ? `${base}${path}` : `${base}/v1${path}`
-}
-
 function asRecord(input: unknown): Record<string, unknown> {
   return typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}
 }
@@ -181,10 +177,9 @@ export function sanitizeAiProviderConfig(id: AiProviderId, input: unknown): AiPr
     const normalized = normalizeAiBaseUrl(raw.baseUrl)
     const typed = raw.baseUrl.trim().slice(0, AI_BASE_URL_MAX_LENGTH)
     baseUrl = normalized || typed
-    // A built-in provider should not be left without an endpoint; an invalid
-    // in-progress value is kept so the UI can surface the problem instead of
-    // silently snapping back to the default.
-    if (!baseUrl && id !== 'custom') baseUrl = definition.defaultBaseUrl
+    // Keep an in-progress invalid value visible so AI Console can flag it
+    // instead of silently snapping back to the default.
+    if (!baseUrl) baseUrl = definition.defaultBaseUrl
   } else {
     baseUrl = definition.defaultBaseUrl
   }
@@ -194,7 +189,7 @@ export function sanitizeAiProviderConfig(id: AiProviderId, input: unknown): AiPr
   if (id === 'ollama') baseUrl = baseUrl.replace(/\/v1$/i, '')
 
   let apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim().slice(0, AI_API_KEY_MAX_LENGTH) : ''
-  if (!definition.requiresApiKey && id === 'ollama') apiKey = ''
+  if (!definition.requiresApiKey) apiKey = ''
 
   let model: string
   if (typeof raw.model === 'string') model = raw.model.trim().slice(0, AI_MODEL_MAX_LENGTH)
@@ -249,15 +244,10 @@ export function sanitizeAiMessages(input: unknown): AiMessage[] {
 export interface AiChatOptions {
   /** Overrides the provider's configured default model for this request. */
   model?: string
-  temperature?: number
-  maxTokens?: number
-  /** Ask the provider for a JSON object response where supported. */
-  json?: boolean
-  /**
-   * Ollama thinking toggle. Omitted means the provider default; other
-   * providers ignore this field.
-   */
+  /** Wireclaw thinking toggle; omitted keeps the provider default. */
   think?: boolean
+  /** Wireclaw thinking level; providers map it to their own parameter. */
+  thinkingLv?: string | number
 }
 
 export function sanitizeAiChatOptions(input: unknown): AiChatOptions {
@@ -267,14 +257,12 @@ export function sanitizeAiChatOptions(input: unknown): AiChatOptions {
   if (typeof raw.model === 'string' && raw.model.trim()) {
     options.model = raw.model.trim().slice(0, AI_MODEL_MAX_LENGTH)
   }
-  if (typeof raw.temperature === 'number' && Number.isFinite(raw.temperature)) {
-    options.temperature = Math.min(2, Math.max(0, raw.temperature))
-  }
-  if (typeof raw.maxTokens === 'number' && Number.isFinite(raw.maxTokens)) {
-    options.maxTokens = Math.min(32768, Math.max(1, Math.round(raw.maxTokens)))
-  }
-  if (raw.json === true) options.json = true
   if (typeof raw.think === 'boolean') options.think = raw.think
+  if (typeof raw.thinkingLv === 'number' && Number.isFinite(raw.thinkingLv)) {
+    options.thinkingLv = raw.thinkingLv
+  } else if (typeof raw.thinkingLv === 'string' && raw.thinkingLv.trim()) {
+    options.thinkingLv = raw.thinkingLv.trim().slice(0, AI_THINKING_LEVEL_MAX_LENGTH)
+  }
 
   return options
 }
@@ -316,6 +304,7 @@ export type AiChatResponse =
 
 export interface AiModelInfo {
   id: string
+  name?: string
   size?: number
   family?: string
   parameterSize?: string
@@ -343,6 +332,30 @@ export interface AiStatusResponse {
   statuses: AiProviderStatus[]
 }
 
+export type AiAttachmentStorageMode = 'workspace' | 'custom'
+
+/** UI-safe attachment storage summary. Absolute host paths never leave main. */
+export interface AiAttachmentStorageInfo {
+  mode: AiAttachmentStorageMode
+  /** `.wireclaw` for the workspace default, otherwise the folder's basename. */
+  label: string
+  /** False when the configured root lives outside the current workspace. */
+  inWorkspace: boolean
+  /** False when the workspace convention is used (no machine-local override). */
+  overridden: boolean
+  sessionCount: number
+  fileCount: number
+  totalBytes: number
+}
+
+export interface AiAttachmentStorageResult {
+  canceled: boolean
+  info?: AiAttachmentStorageInfo
+  error?: string
+  /** Non-fatal issue, for example the old folder could not be removed. */
+  warning?: string
+}
+
 export interface AiChatRequest {
   requestId: string
   messages: AiMessage[]
@@ -360,6 +373,14 @@ export type AiStreamEvent =
 
 export const AI_REQUEST_ID_MAX_LENGTH = 100
 
+export interface AiAttachmentData {
+  contentHash: string
+  name: string
+  mimeType: string | null
+  contentBase64: string
+  size: number
+}
+
 export interface AiTool {
   getConfig(): Promise<AiConfig>
   updateConfig(config: AiConfig): Promise<AiConfig>
@@ -372,51 +393,22 @@ export interface AiTool {
   chat(request: AiChatRequest, onEvent?: (event: AiStreamEvent) => void): Promise<AiChatResponse>
   abort(requestId: string): Promise<boolean>
   getStatus(): Promise<AiStatusResponse>
-}
-
-export function parseOllamaModels(payload: unknown): AiModelInfo[] {
-  const raw = asRecord(payload)
-  if (!Array.isArray(raw.models)) return []
-  const models: AiModelInfo[] = []
-  for (const entry of raw.models) {
-    const model = asRecord(entry)
-    const id =
-      typeof model.name === 'string'
-        ? model.name
-        : typeof model.model === 'string'
-          ? model.model
-          : ''
-    if (!id) continue
-    const details = asRecord(model.details)
-    const capabilities = Array.isArray(model.capabilities)
-      ? model.capabilities.filter((item): item is string => typeof item === 'string')
-      : undefined
-    models.push({
-      id,
-      size: typeof model.size === 'number' ? model.size : undefined,
-      family: typeof details.family === 'string' ? details.family : undefined,
-      parameterSize:
-        typeof details.parameter_size === 'string' ? details.parameter_size : undefined,
-      modifiedAt: typeof model.modified_at === 'string' ? model.modified_at : undefined,
-      capabilities
-    })
-  }
-  return models
-}
-
-export function parseOpenAiModels(payload: unknown): AiModelInfo[] {
-  const raw = asRecord(payload)
-  const list = Array.isArray(raw.data) ? raw.data : Array.isArray(raw.models) ? raw.models : []
-  const models: AiModelInfo[] = []
-  for (const entry of list) {
-    const model = asRecord(entry)
-    const id = typeof model.id === 'string' ? model.id : ''
-    if (!id) continue
-    models.push({ id })
-  }
-  return models
-}
-
-export function parseAiModelList(adapter: AiAdapterKind, payload: unknown): AiModelInfo[] {
-  return adapter === 'ollama' ? parseOllamaModels(payload) : parseOpenAiModels(payload)
+  /** Wireclaw attachment storage summary for the current workspace. */
+  getAttachmentsInfo(): Promise<AiAttachmentStorageInfo>
+  /** Read an attachment owned by one live/stored session as base64. */
+  readAttachment(sessionId: string, contentHash: string): Promise<AiAttachmentData | null>
+  /** Pick a new root and migrate existing session attachments into it. */
+  chooseAttachmentsRoot(): Promise<AiAttachmentStorageResult>
+  /** Move attachments back to `<workspace>/.wireclaw`. */
+  resetAttachmentsRoot(): Promise<AiAttachmentStorageResult>
+  /** Reveal the current attachment root in the OS file manager. */
+  revealAttachmentsRoot(): Promise<boolean>
+  /** Publish the active Notes editor context for AI tools. */
+  updateContext(update: AiContextUpdate): Promise<void>
+  /** Subscribe to main-process editor replacement requests. */
+  onNotesEditRequest(callback: (request: AiNotesEditRequest) => void): () => void
+  /** Complete a main-process editor replacement request. */
+  respondNotesEdit(result: AiNotesEditResult): Promise<void>
+  /** Insert Markdown at the current cursor in the active note. */
+  insertIntoActiveNote(text: string): Promise<boolean>
 }

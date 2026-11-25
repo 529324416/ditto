@@ -6,6 +6,8 @@ const props = defineProps<{
   panelId: string
   title: string
   subtitle?: string
+  /** Let the footer own its height (chat input) instead of the 30px strap. */
+  footerGrow?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -27,11 +29,13 @@ onMounted(async () => {
   <section class="panel-shell">
     <header class="panel-shell__head">
       <div class="panel-shell__identity">
-        <span class="panel-shell__mark" />
-        <div class="panel-shell__copy">
-          <strong>{{ title }}</strong>
-          <small v-if="subtitle">{{ subtitle }}</small>
-        </div>
+        <slot name="identity">
+          <span class="panel-shell__mark" />
+          <div class="panel-shell__copy">
+            <strong>{{ title }}</strong>
+            <small v-if="subtitle">{{ subtitle }}</small>
+          </div>
+        </slot>
       </div>
 
       <div class="panel-shell__actions">
@@ -63,7 +67,7 @@ onMounted(async () => {
       <slot />
     </div>
 
-    <footer class="panel-shell__foot">
+    <footer class="panel-shell__foot" :class="{ 'is-grow': footerGrow }">
       <slot name="footer" />
     </footer>
   </section>

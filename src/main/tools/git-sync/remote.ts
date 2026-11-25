@@ -1,9 +1,11 @@
 import {
+  GIT_SYNC_MAX_AI_SESSIONS,
   GIT_SYNC_MAX_FILES_ENTRIES,
   GIT_SYNC_MAX_MODULE_COUNT,
   GIT_SYNC_MAX_NOTES_FILES,
   GIT_SYNC_MAX_REMOTE_FILE_BYTES,
   GIT_SYNC_MAX_REMOTE_TOTAL_BYTES,
+  GIT_SYNC_SYNC_PATH_AI,
   GIT_SYNC_SYNC_PATH_FILES,
   GIT_SYNC_SYNC_PATH_MODULES,
   GIT_SYNC_SYNC_PATH_NOTES,
@@ -11,6 +13,14 @@ import {
   isExcludedModuleKey,
   isValidModuleDocumentKey
 } from '../../../shared/git-sync'
+import {
+  AI_SESSION_INDEX_SCHEMA_VERSION,
+  AI_SESSION_MAX_BYTES,
+  AI_SESSIONS_INDEX_FILE,
+  AI_SESSIONS_META_DIR,
+  isAiSessionFilePath,
+  sanitizeAiSessionIndex
+} from '../../../shared/ai-session'
 import { validateRemoteFiles, type RemoteFilesInfo } from './files-remote'
 import {
   NOTES_META_SCHEMA_VERSION,
@@ -77,6 +87,7 @@ export async function validateRemoteWorkspace(
     options.maxFiles ??
     GIT_SYNC_MAX_MODULE_COUNT +
       GIT_SYNC_MAX_NOTES_FILES +
+      GIT_SYNC_MAX_AI_SESSIONS +
       GIT_SYNC_MAX_FILES_ENTRIES +
       4
   const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
@@ -91,7 +102,9 @@ export async function validateRemoteWorkspace(
   let manifestEntry: GitTreeEntry | null = null
   let notesMetaEntry: GitTreeEntry | null = null
   let filesManifestEntry: GitTreeEntry | null = null
+  let aiIndexEntry: GitTreeEntry | null = null
   let notesFileCount = 0
+  let aiSessionCount = 0
   const moduleEntries = new Map<string, GitTreeEntry>()
   const filesEntries: GitTreeEntry[] = []
   const seenPaths = new Set<string>()
@@ -121,6 +134,35 @@ export async function validateRemoteWorkspace(
       }
       continue
     }
+
+    if (entry.path === '.wireclaw' || entry.path.startsWith('.wireclaw/')) {
+      invalid('The remote workspace contains unsupported attachment files.')
+    }
+
+    if (entry.path.startsWith(`${GIT_SYNC_SYNC_PATH_AI}/`)) {
+      const relative = entry.path.slice(GIT_SYNC_SYNC_PATH_AI.length + 1)
+      if (!relative.startsWith('sessions/')) {
+        invalid(`Unsupported AI file: ${entry.path}.`)
+      }
+      const sessionRelative = relative.slice('sessions/'.length)
+      if (`${AI_SESSIONS_META_DIR}/${AI_SESSIONS_INDEX_FILE}` === sessionRelative) {
+        aiIndexEntry = entry
+      } else if (!isAiSessionFilePath(sessionRelative)) {
+        invalid(`Unsupported AI session file: ${entry.path}.`)
+      } else {
+        aiSessionCount += 1
+        if (aiSessionCount > GIT_SYNC_MAX_AI_SESSIONS) {
+          invalid('The remote workspace contains too many AI sessions.')
+        }
+      }
+      if (entry.size > Math.max(maxFileBytes, AI_SESSION_MAX_BYTES)) {
+        invalid(`Remote file is too large: ${entry.path}.`)
+      }
+      totalBytes += entry.size
+      if (totalBytes > maxTotalBytes) invalid('The remote workspace is too large.')
+      continue
+    }
+
     if (entry.size > maxFileBytes) invalid(`Remote file is too large: ${entry.path}.`)
     totalBytes += entry.size
     if (totalBytes > maxTotalBytes) invalid('The remote workspace is too large.')
@@ -221,6 +263,17 @@ export async function validateRemoteWorkspace(
         invalid('Notes metadata contains an invalid icon entry.')
       }
     }
+  }
+
+  if (aiIndexEntry) {
+    const raw = parseJson(
+      await engine.showFile(gitDir, oid, aiIndexEntry.path),
+      'AI session index'
+    )
+    if (raw.schemaVersion !== AI_SESSION_INDEX_SCHEMA_VERSION) {
+      invalid('AI session index has an unsupported schema version.')
+    }
+    sanitizeAiSessionIndex(raw)
   }
 
   const modules: RemoteModuleInfo[] = []

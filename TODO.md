@@ -6,6 +6,27 @@
 
 ---
 
+## AI — wireclaw 集成（未完成）
+
+> 已落地：附件宿主与迁移、Session 数据层、本地 ToolProvider、Notes 读写/diff/undo、Session runtime、AI 会话浮窗、Session 文件树/收藏、附件图片与 `notes_view_image`。以下只保留未完成项；细节见 `docs/tools/ai-*.md` 和 `devlog/`。
+
+- [ ] **Step 7 — 实机测试闸门**
+  - 2 号屏实机跑：附件、Session 树、工具读写、`notes_view_image`、Provider/Model 切换、Workspace 切换、导出/云同步。
+  - 记录 bug、数据丢失风险、wireclaw 缺口；修完再进 Step 8。
+
+- [ ] **Step 8 — DittoAIConfigure**
+  - `ai/configures.json`：id/name/systemPrompt/providerId/model/thinking/toolScope/permission/isDefault。
+  - Session 创建时应用 Configure（system prompt、provider/model、工具范围）；Session 存配置快照。
+  - 管理 UI：AI Console 的 CONFIGURES 区块 + 聊天抽屉快速切换；默认 Configure 首次创建。
+  - 工具范围覆盖整个 App 的数据域，不按“只给 Notes”收窄。
+
+- [ ] **Step 9 — 收尾**
+  - 文档：`docs/tools/ai-configure.md`，同步 ARCHITECTURE / workspace / import-export / cloud / README。
+  - 主题矩阵、打包、迁移/备份/恢复验证。
+  - 维护 wireclaw 缺口清单，作为试验场反馈。
+
+---
+
 ## P0 — 下一批
 
 ### 1. 每日自动备份

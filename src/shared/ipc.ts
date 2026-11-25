@@ -1,5 +1,7 @@
 import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
+import type { AiSessionBridge } from './ai-session'
+import type { AiChatBridge } from './ai-chat'
 import type {
   CommandBindingOverride,
   CommandConfigDocument,
@@ -130,6 +132,35 @@ export const IPC_CHANNELS = {
   aiAbort: 'ditto:ai:abort',
   aiStreamEvent: 'ditto:ai:stream-event',
   aiStatus: 'ditto:ai:status',
+  aiAttachmentsInfo: 'ditto:ai:attachments-info',
+  aiAttachmentsRead: 'ditto:ai:attachments-read',
+  aiAttachmentsChoose: 'ditto:ai:attachments-choose',
+  aiAttachmentsReset: 'ditto:ai:attachments-reset',
+  aiAttachmentsReveal: 'ditto:ai:attachments-reveal',
+  aiSessionsList: 'ditto:ai:sessions-list',
+  aiSessionsRead: 'ditto:ai:sessions-read',
+  aiSessionsCreate: 'ditto:ai:sessions-create',
+  aiSessionsSave: 'ditto:ai:sessions-save',
+  aiSessionsRename: 'ditto:ai:sessions-rename',
+  aiSessionsSetFavorite: 'ditto:ai:sessions-set-favorite',
+  aiSessionsMove: 'ditto:ai:sessions-move',
+  aiSessionsRemove: 'ditto:ai:sessions-remove',
+  aiSessionsCreateFolder: 'ditto:ai:sessions-create-folder',
+  aiSessionsMoveFolder: 'ditto:ai:sessions-move-folder',
+  aiSessionsRemoveFolder: 'ditto:ai:sessions-remove-folder',
+  aiSessionsSetLast: 'ditto:ai:sessions-set-last',
+  aiContextUpdate: 'ditto:ai:context-update',
+  aiNotesEditRequest: 'ditto:ai:notes-edit-request',
+  aiNotesEditResult: 'ditto:ai:notes-edit-result',
+  aiNotesInsert: 'ditto:ai:notes-insert',
+  aiChatOpen: 'ditto:ai:chat-open',
+  aiChatSend: 'ditto:ai:chat-send',
+  aiChatAbort: 'ditto:ai:chat-abort',
+  aiChatApprove: 'ditto:ai:chat-approve',
+  aiChatRespondUserInput: 'ditto:ai:chat-respond-user-input',
+  aiChatSetModel: 'ditto:ai:chat-set-model',
+  aiChatClose: 'ditto:ai:chat-close',
+  aiChatEvent: 'ditto:ai:chat-event',
   workersGetSnapshot: 'ditto:workers:get-snapshot',
   workersUpdateConfig: 'ditto:workers:update-config',
   workersAttach: 'ditto:workers:attach',
@@ -210,6 +241,8 @@ export interface DittoBridge {
     list(): Promise<string[]>
   }
   ai: AiTool
+  aiSessions: AiSessionBridge
+  aiChat: AiChatBridge
   workers: WorkerBridge
   notices: NoticeBridge
   wallpaper: {
