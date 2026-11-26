@@ -165,11 +165,24 @@ export function normalizeRecordedAccelerator(
   return captureAcceleratorFromEvent(event, platform.value)
 }
 
+/**
+ * IPC uses structured clone, which rejects Vue's reactive Proxy. Overrides are
+ * shallow records of primitives, so an explicit plain copy keeps the persisted
+ * document cloneable (and no longer throws "An object could not be cloned").
+ */
+function plainOverrides(): Record<string, CommandBindingOverride> {
+  const snapshot: Record<string, CommandBindingOverride> = {}
+  for (const [id, binding] of Object.entries(overrides.value)) {
+    snapshot[id] = { ...binding }
+  }
+  return snapshot
+}
+
 async function persistOverrides(): Promise<void> {
   try {
     const bridge = window.ditto
     if (!bridge?.commands) return
-    const document = await bridge.commands.update(overrides.value)
+    const document = await bridge.commands.update(plainOverrides())
     overrides.value = document.bindings
   } catch (error) {
     notify({
