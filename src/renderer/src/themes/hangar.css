@@ -18,10 +18,10 @@
   --radius-control: 6px;
   --radius-chip: 6px;
   --font-display: 'Chakra Petch', 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --font-theme-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-body: var(--font-theme-body);
+  --font-mono: var(--font-theme-mono);
 
   /* Single vivid accent. Change this one value to retheme selection, focus and
    * primary actions across the whole Hangar surface. */

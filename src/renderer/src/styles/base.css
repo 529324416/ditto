@@ -1,7 +1,5 @@
 :root {
   --font-display: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   /*
    * Theme-owned font snapshots. The interface font preference overrides
    * --font-body / --font-mono inline on :root; content surfaces that own their
@@ -10,6 +8,8 @@
    */
   --font-theme-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-body: var(--font-theme-body);
+  --font-mono: var(--font-theme-mono);
 
   --header-height: 54px;
   --status-height: 30px;

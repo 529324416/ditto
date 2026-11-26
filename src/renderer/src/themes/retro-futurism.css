@@ -29,10 +29,10 @@
   --radius-chip: 0px;
 
   --font-display: 'Anton', 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
-  --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --font-theme-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-body: var(--font-theme-body);
+  --font-mono: var(--font-theme-mono);
 
   --rtf-shadow-popover: 6px 6px 0 rgb(17 17 17 / 20%);
   --rtf-shadow-control: 2px 2px 0 var(--rtf-ink);
