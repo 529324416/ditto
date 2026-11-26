@@ -46,6 +46,8 @@ import {
   type NotesOutlineItem
 } from '@renderer/features/notes/model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
+import { textLightnessShift } from '@renderer/features/notes/editor-colors'
+import { state as appearanceState } from '@renderer/stores/appearance'
 import {
   closeNotesSettings,
   createCanvas,
@@ -257,6 +259,16 @@ const saveStateClass = computed(() => {
   return 'is-saved'
 })
 
+const colorLightnessShift = computed(() => {
+  // Touch the appearance state so a theme / mode switch recomputes the shift.
+  void appearanceState.themeId
+  void appearanceState.mode
+  return textLightnessShift(
+    notesState.editor.colorBrightness,
+    appearanceState.mode === 'light'
+  )
+})
+
 const editorStyle = computed<CSSProperties>(() => ({
   '--notes-editor-font': notesFontStack(
     notesState.editor.bodyFont,
@@ -270,7 +282,8 @@ const editorStyle = computed<CSSProperties>(() => ({
   ),
   '--notes-editor-size': `${notesState.editor.fontSize}px`,
   '--notes-editor-line-height': String(notesState.editor.lineHeight),
-  '--notes-text-brightness': `${notesState.editor.textBrightness}%`
+  '--notes-text-brightness': `${notesState.editor.textBrightness}%`,
+  '--notes-lightness-shift': String(colorLightnessShift.value)
 }))
 
 const promptTitle = computed(() => {

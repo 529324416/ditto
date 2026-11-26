@@ -368,22 +368,38 @@
 .draft-panel .notes-prose {
   --text: color-mix(
     in srgb,
-    var(--notes-theme-text) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-theme-text) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --text-soft: color-mix(
     in srgb,
-    var(--notes-theme-text-soft) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-theme-text-soft) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --text-muted: color-mix(
     in srgb,
-    var(--notes-theme-text-muted) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-theme-text-muted) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --text-faint: color-mix(
     in srgb,
-    var(--notes-theme-text-faint) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-theme-text-faint) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
 }
@@ -391,52 +407,92 @@
 .notes-view .notes-prose pre {
   --notes-code-text: color-mix(
     in srgb,
-    var(--notes-code-text-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-text-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-keyword: color-mix(
     in srgb,
-    var(--notes-code-keyword-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-keyword-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-control: color-mix(
     in srgb,
-    var(--notes-code-control-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-control-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-string: color-mix(
     in srgb,
-    var(--notes-code-string-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-string-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-comment: color-mix(
     in srgb,
-    var(--notes-code-comment-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-comment-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-number: color-mix(
     in srgb,
-    var(--notes-code-number-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-number-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-function: color-mix(
     in srgb,
-    var(--notes-code-function-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-function-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-type: color-mix(
     in srgb,
-    var(--notes-code-type-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-type-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-variable: color-mix(
     in srgb,
-    var(--notes-code-variable-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-variable-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
   --notes-code-meta: color-mix(
     in srgb,
-    var(--notes-code-meta-base) var(--notes-text-brightness, 100%),
+    hsl(
+      from var(--notes-code-meta-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
     transparent
   );
 }
@@ -2310,7 +2366,9 @@ section.notes-modal--settings {
 
 .notes-type-preview__body {
   margin: 0;
-  color: var(--text);
+  color: hsl(
+    from var(--text) h s calc(l + (var(--notes-lightness-shift, 0))) / alpha
+  );
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -2321,7 +2379,9 @@ section.notes-modal--settings {
   border: 1px solid var(--line-soft);
   border-radius: 2px;
   background: var(--surface);
-  color: var(--text-soft);
+  color: hsl(
+    from var(--text-soft) h s calc(l + (var(--notes-lightness-shift, 0))) / alpha
+  );
   line-height: 1.4;
 }
 

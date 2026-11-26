@@ -53,7 +53,7 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 - channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:panel-config-get`, `notes:panel-config-set`, `notes:reveal`, `notes:remove`, `fonts:list`
 - `features/notes/repository.ts` wraps `window.ditto.notes`; `features/notes/store.ts` owns the reactive state and autosave
 - localStorage keys are UI-only: `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
-- `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, text brightness, tab size, toolbar and slash-menu switches
+- `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, text opacity, text colour brightness, tab size, toolbar and slash-menu switches
 - these keys never enter the Workspace or the Markdown files
 - opening a note flushes the previous draft; switching files/workspaces and hiding the window flush pending edits
 - the store serialises saves through one promise chain, debounces edits by 800 ms and keeps `saved / dirty / saving / error / conflict / missing` states

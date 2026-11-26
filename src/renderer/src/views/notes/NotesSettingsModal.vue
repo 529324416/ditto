@@ -6,6 +6,8 @@ import type { NotesEntry } from '@shared/notes'
 import {
   NOTES_BODY_FONT_SUGGESTIONS,
   NOTES_CODE_FONT_SUGGESTIONS,
+  NOTES_COLOR_BRIGHTNESS_MAX,
+  NOTES_COLOR_BRIGHTNESS_MIN,
   NOTES_FONT_SIZE_MAX,
   NOTES_FONT_SIZE_MIN,
   NOTES_TAB_SIZES,
@@ -13,6 +15,8 @@ import {
   NOTES_TEXT_BRIGHTNESS_MIN,
   notesFontStack
 } from '@renderer/features/notes/editor-fonts'
+import { textLightnessShift } from '@renderer/features/notes/editor-colors'
+import { state as appearanceState } from '@renderer/stores/appearance'
 import { loadSystemFonts } from '@renderer/tools/fonts'
 import { commandBindingLabel, getCommandDefinition } from '@renderer/tools/commands'
 import {
@@ -21,6 +25,7 @@ import {
   setEditorBodyFontFallback,
   setEditorCodeFont,
   setEditorCodeFontFallback,
+  setEditorColorBrightness,
   setEditorFontSize,
   setEditorShowToolbar,
   setEditorSlashMenu,
@@ -60,6 +65,13 @@ const codeStack = computed(() =>
 )
 const fontSize = computed(() => notesState.editor.fontSize)
 const textBrightness = computed(() => notesState.editor.textBrightness)
+const colorBrightness = computed(() => notesState.editor.colorBrightness)
+const colorLightnessShift = computed(() => {
+  // Depend on the active theme / mode: the 20–80% window reverses in light mode.
+  void appearanceState.themeId
+  void appearanceState.mode
+  return textLightnessShift(colorBrightness.value, appearanceState.mode === 'light')
+})
 const tabSize = computed(() => notesState.editor.tabSize)
 const showToolbar = computed(() => notesState.editor.showToolbar)
 const slashMenu = computed(() => notesState.editor.slashMenu)
@@ -372,7 +384,7 @@ async function openDraftPanel(): Promise<void> {
 
             <div class="notes-settings__row">
               <span class="notes-settings__label">
-                <span>TEXT BRIGHTNESS</span>
+                <span>TEXT OPACITY</span>
                 <small>
                   Note text opacity; lower dims WYSIWYG / SOURCE / Canvas text in both
                   themes. Images and media keep their brightness.
@@ -384,10 +396,31 @@ async function openDraftPanel(): Promise<void> {
                   :min="NOTES_TEXT_BRIGHTNESS_MIN"
                   :max="NOTES_TEXT_BRIGHTNESS_MAX"
                   :step="1"
-                  aria-label="Editor text brightness"
+                  aria-label="Editor text opacity"
                   @update:model-value="setEditorTextBrightness"
                 />
                 <output>{{ textBrightness }}%</output>
+              </div>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>TEXT BRIGHTNESS</span>
+                <small>
+                  Actual text lightness: 100% maps to 80%, 0% maps to 20%. Light
+                  themes reverse it; hue and saturation stay unchanged.
+                </small>
+              </span>
+              <div class="notes-font-size">
+                <UiRange
+                  :model-value="colorBrightness"
+                  :min="NOTES_COLOR_BRIGHTNESS_MIN"
+                  :max="NOTES_COLOR_BRIGHTNESS_MAX"
+                  :step="1"
+                  aria-label="Editor text colour brightness"
+                  @update:model-value="setEditorColorBrightness"
+                />
+                <output>{{ colorBrightness }}%</output>
               </div>
             </div>
 
@@ -539,7 +572,8 @@ async function openDraftPanel(): Promise<void> {
               :style="{
                 fontFamily: bodyStack,
                 fontSize: `${fontSize}px`,
-                opacity: textBrightness / 100
+                opacity: textBrightness / 100,
+                '--notes-lightness-shift': String(colorLightnessShift)
               }"
             >
               The quick brown fox jumps over the lazy dog. 永恒笔记，保持可读。
@@ -549,7 +583,8 @@ async function openDraftPanel(): Promise<void> {
               :style="{
                 fontFamily: codeStack,
                 fontSize: `${previewCodeSize}px`,
-                opacity: textBrightness / 100
+                opacity: textBrightness / 100,
+                '--notes-lightness-shift': String(colorLightnessShift)
               }"
             >
               const note = 'hello, ditto'

@@ -14,16 +14,20 @@ import { notesBaseName } from '@shared/notes'
 import NotesEditor from '@renderer/views/notes/NotesEditor.vue'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import {
+  clampNotesColorBrightness,
   clampNotesFontSize,
   clampNotesTextBrightness,
   normalizeNotesFontFamily,
   normalizeNotesTabSize,
   notesFontStack,
+  NOTES_COLOR_BRIGHTNESS_DEFAULT,
   NOTES_FONT_FALLBACK_DEFAULT,
   NOTES_TAB_SIZE_DEFAULT,
   NOTES_TEXT_BRIGHTNESS_DEFAULT,
   type NotesTabSize
 } from '@renderer/features/notes/editor-fonts'
+import { textLightnessShift } from '@renderer/features/notes/editor-colors'
+import { state as appearanceState } from '@renderer/stores/appearance'
 import {
   draftState,
   draftWordCount,
@@ -51,6 +55,7 @@ interface DraftTypography {
   codeFontFallback: string
   fontSize: number
   textBrightness: number
+  colorBrightness: number
   tabSize: NotesTabSize
   lineHeight: number
 }
@@ -63,6 +68,7 @@ function readTypography(): DraftTypography {
     codeFontFallback: NOTES_FONT_FALLBACK_DEFAULT,
     fontSize: 15,
     textBrightness: NOTES_TEXT_BRIGHTNESS_DEFAULT,
+    colorBrightness: NOTES_COLOR_BRIGHTNESS_DEFAULT,
     tabSize: NOTES_TAB_SIZE_DEFAULT,
     lineHeight: 1.78
   }
@@ -78,6 +84,7 @@ function readTypography(): DraftTypography {
       codeFontFallback: normalizeNotesFontFamily(raw.codeFontFallback) || defaults.codeFontFallback,
       fontSize: clampNotesFontSize(raw.fontSize),
       textBrightness: clampNotesTextBrightness(raw.textBrightness),
+      colorBrightness: clampNotesColorBrightness(raw.colorBrightness),
       tabSize: normalizeNotesTabSize(raw.tabSize),
       lineHeight:
         typeof raw.lineHeight === 'number' && Number.isFinite(raw.lineHeight)
@@ -96,6 +103,15 @@ const content = computed({
   set: (value: string) => setDraftContent(value)
 })
 
+const colorLightnessShift = computed(() => {
+  void appearanceState.themeId
+  void appearanceState.mode
+  return textLightnessShift(
+    typography.value.colorBrightness,
+    appearanceState.mode === 'light'
+  )
+})
+
 const editorStyle = computed<CSSProperties>(() => ({
   '--notes-editor-font': notesFontStack(
     typography.value.bodyFont,
@@ -109,7 +125,8 @@ const editorStyle = computed<CSSProperties>(() => ({
   ),
   '--notes-editor-size': `${typography.value.fontSize}px`,
   '--notes-editor-line-height': String(typography.value.lineHeight),
-  '--notes-text-brightness': `${typography.value.textBrightness}%`
+  '--notes-text-brightness': `${typography.value.textBrightness}%`,
+  '--notes-lightness-shift': String(colorLightnessShift.value)
 }))
 
 const statusLabel = computed(() => {

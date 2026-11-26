@@ -167,10 +167,10 @@ Markdown-only assumptions that remain are documented under
   `--notes-code-font`: card bodies, rich headings, list rows and the raw-Markdown
   `textarea` use the body font, code blocks / inline code use the code font, and
   glyphs missing from the chosen family fall back to the shared fallback chain
-  and then the theme stack. Canvas node text also follows the Notes `TEXT
-  BRIGHTNESS` opacity, while the canvas toolbar / minimap / chrome stays at the
-  theme brightness. Canvas chrome (card type label, `EMPTY` placeholder,
-  toolbar, stubs) keeps the theme mono face.
+  and then the theme stack. Canvas node text also follows both Notes text
+  sliders (`TEXT OPACITY` and `TEXT BRIGHTNESS`), while the canvas toolbar /
+  minimap / chrome stays at the theme brightness. Canvas chrome (card type label,
+  `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face.
 - **Images and videos use the same `files/ref` nodes as Notes** (`FileImage` /
   `FileVideo`), resolved through the `ditto-file://` protocol, so no separate
   media pipeline exists. Clicking an image or video opens the tool-layer Media

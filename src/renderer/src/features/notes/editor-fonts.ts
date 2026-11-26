@@ -15,6 +15,9 @@ export const NOTES_FONT_SIZE_DEFAULT = 15
 export const NOTES_TEXT_BRIGHTNESS_MIN = 30
 export const NOTES_TEXT_BRIGHTNESS_MAX = 100
 export const NOTES_TEXT_BRIGHTNESS_DEFAULT = 100
+export const NOTES_COLOR_BRIGHTNESS_MIN = 0
+export const NOTES_COLOR_BRIGHTNESS_MAX = 100
+export const NOTES_COLOR_BRIGHTNESS_DEFAULT = 100
 export const NOTES_TAB_SIZES: readonly NotesTabSize[] = [2, 4, 6]
 export const NOTES_TAB_SIZE_DEFAULT: NotesTabSize = 2
 
@@ -159,6 +162,22 @@ export function clampNotesTextBrightness(value: unknown): number {
   return Math.min(
     NOTES_TEXT_BRIGHTNESS_MAX,
     Math.max(NOTES_TEXT_BRIGHTNESS_MIN, Math.round(brightness))
+  )
+}
+
+/**
+ * Text-colour brightness (HSL lightness), 0–100. The renderer maps it to the
+ * 20–80% lightness window; 50 is the middle of that window, 100 the brightest.
+ */
+export function clampNotesColorBrightness(value: unknown): number {
+  if (value === null || value === undefined || value === '') {
+    return NOTES_COLOR_BRIGHTNESS_DEFAULT
+  }
+  const brightness = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(brightness)) return NOTES_COLOR_BRIGHTNESS_DEFAULT
+  return Math.min(
+    NOTES_COLOR_BRIGHTNESS_MAX,
+    Math.max(NOTES_COLOR_BRIGHTNESS_MIN, Math.round(brightness))
   )
 }
 
