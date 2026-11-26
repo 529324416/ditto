@@ -70,7 +70,7 @@ then open **only** the documents the task needs.
 | --- | --- |
 | [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, Zen / immersive layout, QA display placement |
 | [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
-| [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, per-theme engineering notes, adding a theme |
+| [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, interface font overrides, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
 | [config-export.md](desktop/config-export.md) | Machine-level App / WorkerHub / module configuration export and import |
 | [module-framework.md](desktop/module-framework.md) | Module registry, presentation metadata, feature-view mapping |
@@ -131,7 +131,7 @@ then open **only** the documents the task needs.
 | --- | --- |
 | [overview.md](modules/notes/overview.md) | Module position, page surface, Zen, PDF export, tree, outline, settings |
 | [storage.md](modules/notes/storage.md) | Path rules, `NotesStore`, metadata sidecar, IPC, renderer state |
-| [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, code blocks, math, slash menu, typography |
+| [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, code blocks, math, slash menu, typography (font / opacity / colour brightness) |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
