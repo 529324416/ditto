@@ -23,7 +23,9 @@ the full profile:
 - `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop, studioColors }` —
   `AppSettings` carries theme / mode and the machine-level interface fonts
   (`uiFonts.body` / `uiFonts.mono`, each `{ font, fallback }`; empty `font`
-  means the theme default). Command keybindings live in `<userData>/commands.json`
+  means the theme default). Font entries are family names, not embedded font
+  files; importing on a machine without that family falls through the configured
+  fallback and the system / CJK tail. Command keybindings live in `<userData>/commands.json`
   and are deliberately **not** part of the App section yet (follow-up;
   importing a profile must never silently rebind global shortcuts)
 - `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig, configures: AiConfigure[] }` —
