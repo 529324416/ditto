@@ -29,7 +29,9 @@ import type { AiSessionSummary } from '@shared/ai-session'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import {
   abortRun,
+  activeConfigureName,
   activeProviderLabel,
+  applyConfigure,
   approveTool,
   chatState,
   createSession,
@@ -40,11 +42,15 @@ import {
   initChat,
   openSession,
   providerOptions,
+  refreshConfigures,
   renameSession,
   resendLast,
   sendMessage,
   setSearch,
+  setThinking,
+  supportsThinking,
   switchModel,
+  thinkingLevelsFor,
   toggleFavorite,
   toggleFavoritesOnly,
   tokenLabel,
@@ -56,6 +62,10 @@ const props = defineProps<{ panelId: string }>()
 
 const sessionsOpen = ref(false)
 const menuOpen = ref(false)
+const providerMenuOpen = ref(false)
+const modelMenuOpen = ref(false)
+const thinkingMenuOpen = ref(false)
+const configureMenuOpen = ref(false)
 const draft = ref('')
 const textarea = ref<HTMLTextAreaElement | null>(null)
 const scrollEl = ref<HTMLElement | null>(null)
@@ -197,13 +207,56 @@ function toggleFolder(path: string): void {
 function closeOverlays(): void {
   sessionsOpen.value = false
   menuOpen.value = false
+  closeMenus()
   closeContextMenu()
+}
+
+function closeMenus(): void {
+  providerMenuOpen.value = false
+  modelMenuOpen.value = false
+  thinkingMenuOpen.value = false
+  configureMenuOpen.value = false
+}
+
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (
+    !providerMenuOpen.value &&
+    !modelMenuOpen.value &&
+    !thinkingMenuOpen.value &&
+    !configureMenuOpen.value
+  ) {
+    return
+  }
+  const target = event.target as HTMLElement | null
+  if (
+    target?.closest(
+      '.ai-chat__selectors, .ai-chat__configure-row, .ai-chat__configure-menu'
+    )
+  ) {
+    return
+  }
+  closeMenus()
+}
+
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return
+  if (
+    !providerMenuOpen.value &&
+    !modelMenuOpen.value &&
+    !thinkingMenuOpen.value &&
+    !configureMenuOpen.value
+  ) {
+    return
+  }
+  event.stopPropagation()
+  closeMenus()
 }
 
 function toggleSessions(): void {
   sessionsOpen.value = !sessionsOpen.value
   menuOpen.value = false
   closeContextMenu()
+  if (sessionsOpen.value) void refreshConfigures()
 }
 
 function toggleMenu(): void {
@@ -281,6 +334,38 @@ const activeModelOptions = computed(() => {
   return list
 })
 
+const providerTriggerLabel = computed(
+  () =>
+    providerOptions.find((provider) => provider.id === providerDraft.value)?.label ??
+    providerDraft.value
+)
+
+const modelTriggerLabel = computed(() => {
+  const model = activeModelOptions.value.find((item) => item.id === modelDraft.value)
+  return model ? modelLabel(model) : modelDraft.value
+})
+
+const thinkingSupported = computed(
+  () =>
+    Boolean(chatState.active) &&
+    supportsThinking(chatState.active!.providerId, chatState.active!.model)
+)
+
+const thinkingLevels = computed(() =>
+  chatState.active
+    ? thinkingLevelsFor(chatState.active.providerId, chatState.active.model)
+    : []
+)
+
+const thinkingLabel = computed(() => {
+  const active = chatState.active
+  if (!active || active.thinking === null || active.thinking === undefined) return 'DEFAULT'
+  if (active.thinking === false) return 'OFF'
+  return active.thinkingLevel !== null && active.thinkingLevel !== undefined
+    ? String(active.thinkingLevel).toUpperCase()
+    : 'ON'
+})
+
 const displayMessages = computed(() => {
   const messages = [...chatState.messages]
   if (
@@ -348,13 +433,13 @@ watch(
     const hashes = displayMessages.value.flatMap((message) =>
       (message.attachments ?? []).map((attachment) => attachment.contentHash)
     )
-    return [
-      chatState.active?.sessionId ?? '',
-      chatState.attachmentRevision,
-      [...new Set(hashes)].join(',')
-    ]
+    return {
+      sessionId: chatState.active?.sessionId ?? '',
+      revision: chatState.attachmentRevision,
+      hashes: [...new Set(hashes)].join(',')
+    }
   },
-  async ([, hashes]) => {
+  async ({ hashes }) => {
     if (!hashes) return
     const items = displayMessages.value.flatMap((message) => message.attachments ?? [])
     for (const attachment of items) {
@@ -409,6 +494,7 @@ function onSessionClick(session: AiSessionSummary): void {
 
 async function submit(): Promise<void> {
   if (!canSend.value) return
+  closeMenus()
   const text = draft.value.trim()
   draft.value = ''
   resizeInput()
@@ -484,6 +570,68 @@ async function insertMessage(content: string): Promise<void> {
   }
 }
 
+function toggleProviderMenu(): void {
+  if (!chatState.active || chatState.sending || switching.value) return
+  providerMenuOpen.value = !providerMenuOpen.value
+  modelMenuOpen.value = false
+  thinkingMenuOpen.value = false
+  configureMenuOpen.value = false
+}
+
+function toggleModelMenu(): void {
+  if (!chatState.active || chatState.sending || switching.value) return
+  if (!activeModelOptions.value.length) return
+  modelMenuOpen.value = !modelMenuOpen.value
+  providerMenuOpen.value = false
+  thinkingMenuOpen.value = false
+  configureMenuOpen.value = false
+}
+
+function toggleThinkingMenu(): void {
+  if (!chatState.active || chatState.sending || switching.value) return
+  if (!thinkingSupported.value) return
+  thinkingMenuOpen.value = !thinkingMenuOpen.value
+  providerMenuOpen.value = false
+  modelMenuOpen.value = false
+  configureMenuOpen.value = false
+}
+
+async function chooseThinking(
+  thinking: boolean | null,
+  level: string | number | null
+): Promise<void> {
+  closeMenus()
+  await setThinking(thinking, level)
+}
+
+function toggleConfigureMenu(): void {
+  if (!chatState.active) return
+  configureMenuOpen.value = !configureMenuOpen.value
+  providerMenuOpen.value = false
+  modelMenuOpen.value = false
+  thinkingMenuOpen.value = false
+}
+
+async function chooseConfigure(configureId: string): Promise<void> {
+  configureMenuOpen.value = false
+  sessionsOpen.value = false
+  await applyConfigure(configureId)
+}
+
+async function chooseProvider(providerId: AiProviderId): Promise<void> {
+  closeMenus()
+  if (providerId === providerDraft.value && chatState.active?.providerId === providerId) return
+  providerDraft.value = providerId
+  await onProviderChange()
+}
+
+async function chooseModel(modelId: string): Promise<void> {
+  closeMenus()
+  if (modelId === modelDraft.value) return
+  modelDraft.value = modelId
+  await onModelChange()
+}
+
 async function onProviderChange(): Promise<void> {
   if (!chatState.active || chatState.sending || switching.value) return
   switching.value = true
@@ -513,6 +661,7 @@ watch(
   async () => {
     const active = chatState.active
     if (!active) return
+    closeMenus()
     providerDraft.value = active.providerId
     modelDraft.value = active.model
     availableModels.value = await ensureModels(active.providerId)
@@ -545,12 +694,18 @@ onMounted(() => {
       if (message.panelId !== props.panelId) return
       if (message.action === 'focus') textarea.value?.focus()
     }) ?? null
+  document.addEventListener('pointerdown', onDocumentPointerDown, true)
+  document.addEventListener('keydown', onDocumentKeydown, true)
+  window.addEventListener('blur', closeMenus)
   void initChat()
 })
 
 onBeforeUnmount(() => {
   disposeAction?.()
   disposeAction = null
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
+  document.removeEventListener('keydown', onDocumentKeydown, true)
+  window.removeEventListener('blur', closeMenus)
   disposeChatEvents()
 })
 </script>
@@ -621,6 +776,41 @@ onBeforeUnmount(() => {
             >
               <Plus :size="13" :stroke-width="1.8" />
             </button>
+          </div>
+        </div>
+        <div class="ai-chat__configure" :class="{ 'is-open': configureMenuOpen }">
+          <button
+            type="button"
+            class="ai-chat__configure-row"
+            :disabled="!chatState.active || chatState.sending"
+            :aria-expanded="configureMenuOpen"
+            aria-haspopup="listbox"
+            @click="toggleConfigureMenu"
+          >
+            <span>CONFIGURE</span>
+            <strong>{{ activeConfigureName }}</strong>
+            <ChevronDown :size="11" :stroke-width="1.8" />
+          </button>
+          <div
+            v-if="configureMenuOpen"
+            class="ai-chat__context ai-chat__configure-menu"
+            role="listbox"
+          >
+            <button
+              v-for="configure in chatState.configures"
+              :key="configure.id"
+              type="button"
+              role="option"
+              :aria-selected="configure.id === chatState.active?.configureId"
+              :class="{ 'is-selected': configure.id === chatState.active?.configureId }"
+              @click="chooseConfigure(configure.id)"
+            >
+              {{ configure.name }}
+              <small v-if="configure.isDefault">DEFAULT</small>
+            </button>
+            <p v-if="!chatState.configures.length" class="ai-chat__configure-empty">
+              NO CONFIGURES
+            </p>
           </div>
         </div>
         <label class="ai-chat__search">
@@ -937,35 +1127,151 @@ onBeforeUnmount(() => {
           @keydown="onInputKeydown"
         ></textarea>
         <div class="ai-chat__input-bar">
-          <div class="ai-chat__selectors">
-            <label>
+          <div class="ai-chat__selectors" @click.stop @keydown.esc.stop="closeMenus">
+            <div class="ai-chat__selector">
               <span>PROVIDER</span>
-              <select
-                v-model="providerDraft"
-                :disabled="!chatState.active || chatState.sending"
-                @change="onProviderChange"
-              >
-                <option v-for="provider in providerOptions" :key="provider.id" :value="provider.id">
-                  {{ provider.label }}
-                </option>
-              </select>
-            </label>
-            <label>
-              <span>MODEL</span>
-              <select
-                v-model="modelDraft"
-                :disabled="!chatState.active || chatState.sending || !activeModelOptions.length"
-                @change="onModelChange"
-              >
-                <option
-                  v-for="model in activeModelOptions"
-                  :key="model.id"
-                  :value="model.id"
+              <div class="ai-chat__select" :class="{ 'is-open': providerMenuOpen }">
+                <button
+                  type="button"
+                  class="ai-chat__select-trigger"
+                  :disabled="!chatState.active || chatState.sending || switching"
+                  :aria-expanded="providerMenuOpen"
+                  aria-haspopup="listbox"
+                  @click="toggleProviderMenu"
                 >
-                  {{ modelLabel(model) }}
-                </option>
-              </select>
-            </label>
+                  <span class="ai-chat__select-value">{{ providerTriggerLabel }}</span>
+                  <ChevronDown :size="11" :stroke-width="1.8" class="ai-chat__select-chevron" />
+                </button>
+                <div
+                  v-if="providerMenuOpen"
+                  class="ai-chat__context ai-chat__select-menu"
+                  role="listbox"
+                >
+                  <button
+                    v-for="provider in providerOptions"
+                    :key="provider.id"
+                    type="button"
+                    role="option"
+                    :aria-selected="provider.id === providerDraft"
+                    :class="{ 'is-selected': provider.id === providerDraft }"
+                    @click="chooseProvider(provider.id)"
+                  >
+                    {{ provider.label }}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div class="ai-chat__selector">
+              <span>MODEL</span>
+              <div class="ai-chat__select" :class="{ 'is-open': modelMenuOpen }">
+                <button
+                  type="button"
+                  class="ai-chat__select-trigger"
+                  :disabled="
+                    !chatState.active ||
+                    chatState.sending ||
+                    switching ||
+                    !activeModelOptions.length
+                  "
+                  :aria-expanded="modelMenuOpen"
+                  aria-haspopup="listbox"
+                  @click="toggleModelMenu"
+                >
+                  <span class="ai-chat__select-value">{{ modelTriggerLabel }}</span>
+                  <ChevronDown :size="11" :stroke-width="1.8" class="ai-chat__select-chevron" />
+                </button>
+                <div v-if="modelMenuOpen" class="ai-chat__context ai-chat__select-menu" role="listbox">
+                  <button
+                    v-for="model in activeModelOptions"
+                    :key="model.id"
+                    type="button"
+                    role="option"
+                    :aria-selected="model.id === modelDraft"
+                    :class="{ 'is-selected': model.id === modelDraft }"
+                    @click="chooseModel(model.id)"
+                  >
+                    {{ modelLabel(model) }}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-if="thinkingSupported" class="ai-chat__selector">
+              <span>THINKING</span>
+              <div class="ai-chat__select" :class="{ 'is-open': thinkingMenuOpen }">
+                <button
+                  type="button"
+                  class="ai-chat__select-trigger"
+                  :disabled="!chatState.active || chatState.sending || switching"
+                  :aria-expanded="thinkingMenuOpen"
+                  aria-haspopup="listbox"
+                  @click="toggleThinkingMenu"
+                >
+                  <span class="ai-chat__select-value">{{ thinkingLabel }}</span>
+                  <ChevronDown :size="11" :stroke-width="1.8" class="ai-chat__select-chevron" />
+                </button>
+                <div
+                  v-if="thinkingMenuOpen"
+                  class="ai-chat__context ai-chat__select-menu"
+                  role="listbox"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    :aria-selected="chatState.active?.thinking == null"
+                    :class="{ 'is-selected': chatState.active?.thinking == null }"
+                    @click="chooseThinking(null, null)"
+                  >
+                    DEFAULT
+                  </button>
+                  <button
+                    type="button"
+                    role="option"
+                    :aria-selected="chatState.active?.thinking === false"
+                    :class="{ 'is-selected': chatState.active?.thinking === false }"
+                    @click="chooseThinking(false, null)"
+                  >
+                    OFF
+                  </button>
+                  <template v-if="thinkingLevels.length">
+                    <button
+                      v-for="level in thinkingLevels"
+                      :key="`thinking-${level}`"
+                      type="button"
+                      role="option"
+                      :aria-selected="
+                        chatState.active?.thinking === true &&
+                        chatState.active?.thinkingLevel === level
+                      "
+                      :class="{
+                        'is-selected':
+                          chatState.active?.thinking === true &&
+                          chatState.active?.thinkingLevel === level
+                      }"
+                      @click="chooseThinking(true, level)"
+                    >
+                      {{ String(level).toUpperCase() }}
+                    </button>
+                  </template>
+                  <button
+                    v-else
+                    type="button"
+                    role="option"
+                    :aria-selected="
+                      chatState.active?.thinking === true &&
+                      chatState.active?.thinkingLevel == null
+                    "
+                    :class="{
+                      'is-selected':
+                        chatState.active?.thinking === true &&
+                        chatState.active?.thinkingLevel == null
+                    }"
+                    @click="chooseThinking(true, null)"
+                  >
+                    ON
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
           <span class="ai-chat__tokens">TOKENS {{ tokenLabel }}</span>
           <button
@@ -1076,6 +1382,80 @@ onBeforeUnmount(() => {
 .ai-chat__session-row:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.ai-chat__configure {
+  position: relative;
+  margin: 0 8px 6px;
+}
+
+.ai-chat__configure-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-align: left;
+}
+
+.ai-chat__configure-row strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat__configure-row:hover:not(:disabled),
+.ai-chat__configure.is-open .ai-chat__configure-row {
+  background: var(--surface-hover);
+  color: var(--text-soft);
+}
+
+.ai-chat__configure-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ai-chat__context.ai-chat__configure-menu {
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 9;
+  width: 100%;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.ai-chat__context.ai-chat__configure-menu > button {
+  height: 30px;
+  padding: 0 10px;
+}
+
+.ai-chat__context.ai-chat__configure-menu > button small {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.ai-chat__configure-empty {
+  margin: 4px 7px 6px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
 }
 
 .ai-chat__search {
@@ -1622,10 +2002,13 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 3px;
   padding: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  box-shadow: 0 6px 16px color-mix(in srgb, #000 18%, transparent);
+  /* Translucent so the toolbar never hides the message text underneath. */
+  background: color-mix(in srgb, var(--surface-raised) 70%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, #000 14%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 .ai-chat__float button {
@@ -1652,8 +2035,8 @@ onBeforeUnmount(() => {
 .ai-chat__input {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 9px 10px 8px;
+  gap: 7px;
+  padding: 10px 12px;
   border-top: 1px solid var(--line);
   background: var(--surface-raised);
 }
@@ -1674,8 +2057,11 @@ onBeforeUnmount(() => {
   resize: none;
 }
 
-.ai-chat__input textarea:focus {
-  border-color: var(--accent);
+/* No focus ring on the composer: the caret already marks the active field. */
+.ai-chat__input textarea:focus,
+.ai-chat__input textarea:focus-visible {
+  border-color: var(--line);
+  outline: 0;
 }
 
 .ai-chat__input-bar {
@@ -1692,28 +2078,93 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 
-.ai-chat__selectors label {
+.ai-chat__selector {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
-.ai-chat__selectors span {
+.ai-chat__selector > span {
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.1em;
 }
 
-.ai-chat__selectors select {
-  max-width: 150px;
-  padding: 1px 2px;
+.ai-chat__select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  max-width: 190px;
+}
+
+.ai-chat__select-trigger {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 3px;
   border: 0;
+  border-radius: var(--radius-control);
+  outline: 0;
   background: transparent;
   color: var(--text-soft);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-chat__select-trigger:focus,
+.ai-chat__select-trigger:focus-visible {
+  outline: 0;
+}
+
+.ai-chat__select-trigger:hover:not(:disabled),
+.ai-chat__select.is-open .ai-chat__select-trigger {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.ai-chat__select-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ai-chat__select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-chat__select-chevron {
+  flex: 0 0 auto;
+  opacity: 0.6;
+}
+
+/* Reuse the session context menu material for the selector popovers. */
+.ai-chat__context.ai-chat__select-menu {
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  min-width: 150px;
+  max-width: 280px;
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.ai-chat__context.ai-chat__select-menu > button {
+  height: 30px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.ai-chat__context.ai-chat__select-menu > button.is-selected {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .ai-chat__tokens {
@@ -1981,12 +2432,8 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.ai-chat__selectors span {
+.ai-chat__selector > span {
   font-size: 9px;
-}
-
-.ai-chat__selectors select {
-  font-size: 11px;
 }
 
 .ai-chat__tokens {

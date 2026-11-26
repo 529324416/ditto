@@ -1,4 +1,8 @@
 import { isAiProviderId, type AiProviderId } from './ai'
+import {
+  sanitizeAiConfigureSnapshot,
+  type AiConfigureSnapshot
+} from './ai-configure'
 
 export const AI_DIR = 'ai'
 export const AI_SESSIONS_DIR = 'ai/sessions'
@@ -36,6 +40,8 @@ export interface AiSessionEnvelope {
   providerId: AiProviderId | null
   model: string | null
   configureId: string | null
+  /** Applied configure values; editing the configure never rewrites this. */
+  configureSnapshot: AiConfigureSnapshot | null
   favorite: boolean
   usage: AiSessionUsage
   /** Wireclaw `SessionData`; validated by the main-process serializer. */
@@ -243,6 +249,7 @@ export function sanitizeAiSessionEnvelope(input: unknown): AiSessionEnvelope | n
     providerId: isAiProviderId(raw.providerId) ? raw.providerId : null,
     model: cleanString(raw.model, AI_SESSION_MODEL_MAX) || null,
     configureId: cleanString(raw.configureId, AI_SESSION_CONFIGURE_MAX) || null,
+    configureSnapshot: sanitizeAiConfigureSnapshot(raw.configureSnapshot),
     favorite: raw.favorite === true,
     usage: sanitizeAiSessionUsage(raw.usage),
     session: raw.session

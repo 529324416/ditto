@@ -1,6 +1,7 @@
 import { computed, reactive } from 'vue'
 import { AI_PROVIDERS, type AiConfig, type AiModelInfo, type AiProviderId } from '@shared/ai'
 import type { AiChatEvent, AiChatSessionInfo } from '@shared/ai-chat'
+import type { AiConfigure } from '@shared/ai-configure'
 import type { AiSessionEnvelope, AiSessionSummary, AiSessionTree } from '@shared/ai-session'
 
 export interface ChatToolView {
@@ -53,6 +54,7 @@ interface ChatState {
   attachmentRevision: number
   pendingApproval: PendingApprovalView | null
   config: AiConfig | null
+  configures: AiConfigure[]
   models: Partial<Record<AiProviderId, AiModelInfo[]>>
   lastUserText: string
 }
@@ -76,6 +78,7 @@ const state = reactive<ChatState>({
   attachmentRevision: 0,
   pendingApproval: null,
   config: null,
+  configures: [],
   models: {},
   lastUserText: ''
 })
@@ -338,7 +341,7 @@ export async function initChat(): Promise<void> {
   state.loading = true
   state.error = ''
   try {
-    await Promise.all([refreshSessions(), loadConfig()])
+    await Promise.all([refreshSessions(), loadConfig(), refreshConfigures()])
     const last = state.sessions.lastSessionId
       ? state.sessions.sessions.find((session) => session.id === state.sessions.lastSessionId)
       : null
@@ -465,7 +468,12 @@ export async function switchModel(
   if (!state.active) return
   try {
     await loadModels(providerId)
-    const info = await window.ditto!.aiChat.setModel(state.active.sessionId, providerId, model)
+    let info = await window.ditto!.aiChat.setModel(state.active.sessionId, providerId, model)
+    // A model that does not declare thinking support falls back to the provider
+    // default instead of keeping an option the model cannot use.
+    if (!supportsThinking(providerId, model) && info.thinking !== null) {
+      info = await window.ditto!.aiChat.setThinking(state.active.sessionId, null, null)
+    }
     state.active = info
   } catch (error) {
     state.error = error instanceof Error ? error.message : 'Could not switch the model.'
@@ -530,6 +538,56 @@ export async function deleteSession(path: string): Promise<void> {
   }
 }
 
+export async function refreshConfigures(): Promise<void> {
+  try {
+    state.configures = await window.ditto!.aiConfigures.list()
+  } catch {
+    // The panel falls back to the session snapshot when listing fails.
+  }
+}
+
+export function modelInfoFor(providerId: AiProviderId, modelId: string): AiModelInfo | null {
+  return state.models[providerId]?.find((model) => model.id === modelId) ?? null
+}
+
+export function supportsThinking(providerId: AiProviderId, modelId: string): boolean {
+  return modelInfoFor(providerId, modelId)?.capabilities?.includes('thinking') === true
+}
+
+export function thinkingLevelsFor(
+  providerId: AiProviderId,
+  modelId: string
+): (string | number)[] {
+  return modelInfoFor(providerId, modelId)?.thinkingLevels ?? []
+}
+
+export async function setThinking(
+  thinking: boolean | null,
+  thinkingLevel: string | number | null
+): Promise<void> {
+  if (!state.active) return
+  try {
+    state.active = await window.ditto!.aiChat.setThinking(
+      state.active.sessionId,
+      thinking,
+      thinkingLevel
+    )
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not update thinking options.'
+  }
+}
+
+export async function applyConfigure(configureId: string): Promise<void> {
+  if (!state.active) return
+  try {
+    const info = await window.ditto!.aiChat.applyConfigure(state.active.sessionId, configureId)
+    state.active = info
+    await loadModels(info.providerId)
+  } catch (error) {
+    state.error = error instanceof Error ? error.message : 'Could not apply the AI configure.'
+  }
+}
+
 export const chatState = state
 export const chatReady = computed(() => state.ready)
 export const providerOptions = AI_PROVIDERS
@@ -551,6 +609,10 @@ export const activeProviderLabel = computed(() => {
 })
 export const tokenLabel = computed(() =>
   state.active ? String(state.active.usage.totalTokens) : '—'
+)
+
+export const activeConfigureName = computed(
+  () => state.active?.configureName || state.configures.find((item) => item.isDefault)?.name || 'Default'
 )
 
 export function disposeChatEvents(): void {

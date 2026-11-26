@@ -20,6 +20,7 @@ import type {
   AiUserInputResult
 } from '../../../../shared/ai-chat'
 import type { AiSessionEnvelope } from '../../../../shared/ai-session'
+import type { AiConfigureSnapshot } from '../../../../shared/ai-configure'
 import type { AiSessionStore } from '../sessions/store'
 import type { AiService } from '../service'
 import type { DittoAiToolService } from '../tools/service'
@@ -36,6 +37,9 @@ export interface AiSessionRuntimeOptions {
   ai: AiService
   tools: DittoAiToolService
   attachments?: AiSessionAttachmentHost
+  /** Applied configure snapshot; edits to the saved configure never touch it. */
+  configure: AiConfigureSnapshot
+  configureId: string
   onEvent: (event: AiChatEvent) => void
   permission?: SessionPermission
 }
@@ -90,12 +94,17 @@ export class AiSessionRuntime {
   private provider: ChatProvider | null = null
   private providerId = ''
   private model = ''
+  private configure: AiConfigureSnapshot
+  private configureId = ''
+  private attachmentManager: AttachmentFileManager | undefined
   private mtimeMs = 0
   private unsubscribe: (() => void) | null = null
   private sending = false
 
   constructor(options: AiSessionRuntimeOptions) {
     this.options = options
+    this.configure = options.configure
+    this.configureId = options.configureId
   }
 
   get id(): string {
@@ -116,33 +125,40 @@ export class AiSessionRuntime {
     let history = SessionSerializer.deserialize(file.envelope.session)
     let historyChanged = false
     if (history.messages.length === 0) {
-      history = new SessionHistory(history.id, [system(DEFAULT_AI_SESSION_PROMPT)])
+      const prompt = this.configure.systemPrompt.trim() || DEFAULT_AI_SESSION_PROMPT
+      history = new SessionHistory(history.id, [system(prompt)])
       historyChanged = true
     }
 
     const providerInfo = this.options.ai.createChatProvider(
-      file.envelope.providerId ?? undefined
+      file.envelope.providerId ?? this.configure.providerId ?? undefined
     )
-    const model = (file.envelope.model || providerInfo.model).trim()
+    const model = (file.envelope.model || this.configure.model || providerInfo.model).trim()
     if (!model) throw new Error('Select a model for this AI session first.')
     this.provider = providerInfo.provider
     this.providerId = providerInfo.providerId
     this.model = model
 
-    const attachmentManager = this.options.attachments
+    this.attachmentManager = this.options.attachments
       ? await this.options.attachments.getManager(file.envelope.id)
       : undefined
 
     this.session = new Session(
       providerInfo.provider,
       history,
-      { model },
-      attachmentManager,
+      this.runtimeOptions(),
+      this.attachmentManager,
       { hostTools: { askUser: false, viewMedia: false } }
     )
     this.unsubscribe = this.session.subscribe((event) => this.handleEvent(event))
 
-    if (historyChanged) {
+    const configureChanged =
+      this.envelope.configureId !== this.configureId ||
+      !this.envelope.configureSnapshot ||
+      this.envelope.providerId !== this.providerId ||
+      this.envelope.model !== this.model
+    this.applyEnvelope()
+    if (historyChanged || configureChanged) {
       await this.persist().catch((error) => this.emitError(error))
     } else {
       this.emitState()
@@ -157,7 +173,11 @@ export class AiSessionRuntime {
       providerId: this.providerId as AiChatSessionInfo['providerId'],
       model: this.model,
       state: this.session ? mapState(this.session) : 'idle',
-      usage: this.usage()
+      usage: this.usage(),
+      configureId: this.configureId,
+      configureName: this.configure.name,
+      thinking: this.configure.thinking,
+      thinkingLevel: this.configure.thinkingLevel
     }
   }
 
@@ -189,8 +209,8 @@ export class AiSessionRuntime {
     let status: 'success' | 'error' | 'aborted' = 'success'
     try {
       const run = await session.run(text, {
-        tools: this.options.tools.scopedSource(),
-        permission: this.options.permission ?? 'approval',
+        tools: this.options.tools.scopedSource(this.configure.toolScope),
+        permission: this.options.permission ?? this.configure.permission,
         maxSteps: 16,
         toolConcurrency: 1,
         enableUserInput: false
@@ -237,7 +257,57 @@ export class AiSessionRuntime {
     this.provider = info.provider
     this.providerId = info.providerId
     this.model = nextModel
+    this.configure = {
+      ...this.configure,
+      providerId: info.providerId,
+      model: nextModel
+    }
+    this.applyEnvelope()
     await this.persist()
+    return this.info()
+  }
+
+  /**
+   * Thinking options are fixed when wireclaw's Session is constructed, so an
+   * idle runtime is rebuilt with the same history and provider.
+   */
+  async setThinking(
+    thinking: boolean | null,
+    thinkingLevel: string | number | null
+  ): Promise<AiChatSessionInfo> {
+    if (this.isBusy()) throw new Error('The AI session is busy.')
+    this.configure = {
+      ...this.configure,
+      thinking: thinking === true ? true : thinking === false ? false : null,
+      thinkingLevel: thinking === true ? thinkingLevel ?? null : null
+    }
+    this.rebuild()
+    this.applyEnvelope()
+    await this.persist()
+    this.emitState()
+    return this.info()
+  }
+
+  /** Applies a saved configure to an idle session without rewriting history. */
+  async applyConfigure(
+    configure: AiConfigureSnapshot,
+    configureId: string
+  ): Promise<AiChatSessionInfo> {
+    if (this.isBusy()) throw new Error('The AI session is busy.')
+    const providerInfo = this.options.ai.createChatProvider(
+      configure.providerId ?? undefined
+    )
+    const nextModel = (configure.model || providerInfo.model).trim()
+    if (!nextModel) throw new Error('Select a model first.')
+    this.provider = providerInfo.provider
+    this.providerId = providerInfo.providerId
+    this.model = nextModel
+    this.configure = { ...configure, providerId: providerInfo.providerId, model: nextModel }
+    this.configureId = configureId
+    this.rebuild()
+    this.applyEnvelope()
+    await this.persist()
+    this.emitState()
     return this.info()
   }
 
@@ -252,6 +322,7 @@ export class AiSessionRuntime {
       this.unsubscribe = null
       this.session = null
       this.provider = null
+      this.attachmentManager = undefined
       if (this.envelope && this.options.attachments) {
         await this.options.attachments.release(this.envelope.id).catch(() => undefined)
       }
@@ -262,6 +333,45 @@ export class AiSessionRuntime {
   private requireSession(): Session {
     if (!this.session) throw new Error('The AI session is not open.')
     return this.session
+  }
+
+  private runtimeOptions(): { model: string; think?: boolean; thinkingLv?: string | number } {
+    const options: { model: string; think?: boolean; thinkingLv?: string | number } = {
+      model: this.model
+    }
+    if (this.configure.thinking === true) options.think = true
+    else if (this.configure.thinking === false) options.think = false
+    if (this.configure.thinking === true && this.configure.thinkingLevel !== null) {
+      options.thinkingLv = this.configure.thinkingLevel
+    }
+    return options
+  }
+
+  private applyEnvelope(): void {
+    if (!this.envelope) return
+    this.envelope = {
+      ...this.envelope,
+      providerId: this.providerId as AiSessionEnvelope['providerId'],
+      model: this.model || null,
+      configureId: this.configureId,
+      configureSnapshot: this.configure
+    }
+  }
+
+  /** Rebuilds the idle wireclaw Session so new runtime options take effect. */
+  private rebuild(): void {
+    const history = this.session?.history
+    if (!history || !this.provider) throw new Error('The AI session is not ready.')
+    this.unsubscribe?.()
+    this.unsubscribe = null
+    this.session = new Session(
+      this.provider,
+      history,
+      this.runtimeOptions(),
+      this.attachmentManager,
+      { hostTools: { askUser: false, viewMedia: false } }
+    )
+    this.unsubscribe = this.session.subscribe((event) => this.handleEvent(event))
   }
 
   private emit(event: AiChatEvent): void {
@@ -381,6 +491,8 @@ export class AiSessionRuntime {
       updatedAt: new Date().toISOString(),
       providerId: this.providerId as AiSessionEnvelope['providerId'],
       model: this.model || null,
+      configureId: this.configureId || this.envelope.configureId,
+      configureSnapshot: this.configure,
       usage,
       session: SessionSerializer.serialize(history)
     }

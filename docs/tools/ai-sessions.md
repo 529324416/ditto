@@ -35,7 +35,10 @@ and are not part of this tree.
 - `favorite` is stored in the envelope too; old files without it default to `false`
 - session ids are `[A-Za-z0-9_-]{8,64}`; `randomUUID()` is used for new sessions
 - deletes go to the OS recycle bin when `trashItem` is injected
-- writes are temp-file + rename; failed JSON never replaces the previous file
+- writes are temp-file + rename; failed JSON never replaces the previous file.
+  Windows can reject replacing a file another reader holds open (`EPERM` /
+  `EBUSY`), so the store retries briefly and then falls back to a copy, the same
+  guard the Notes store uses.
 
 ## Envelope
 
@@ -50,6 +53,7 @@ and are not part of this tree.
   "providerId": "ollama | deepseek | minimax | qwen | null",
   "model": "…",
   "configureId": null,
+  "configureSnapshot": null,
   "favorite": false,
   "usage": { "promptTokens": 0, "completionTokens": 0, "totalTokens": 0 },
   "session": { "id": "…", "messages": [], "isArchived": false, "version": 2 }
@@ -58,7 +62,10 @@ and are not part of this tree.
 
 `session` is wireclaw `SessionData`. The main store round-trips it through
 `SessionSerializer` before writing, so a corrupt message cannot be persisted.
-Provider API keys never enter this file; they stay in `<userData>/ai/config.json`.
+`configureSnapshot` holds the applied [DittoAIConfigure](ai-configure.md) values
+(name, prompt, provider / model, thinking, tool scope, permission); editing or
+deleting the configure later never rewrites an existing session. Provider API
+keys never enter this file; they stay in `<userData>/ai/config.json`.
 
 ## Operations
 

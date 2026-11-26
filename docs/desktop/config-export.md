@@ -23,8 +23,11 @@ the full profile:
 - `app`: `{ settings: AppSettings, wallpaper: WallpaperState, techwearBackdrop, studioColors }` —
   command keybindings live in `<userData>/commands.json` and are deliberately **not** part of
   the App section yet (follow-up; importing a profile must never silently rebind global shortcuts)
-- `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig }` — Worker bindings
-  and every provider's base URL / model / **plaintext API key**
+- `workers`: `{ workers: WorkerConfigDocument, ai: AiConfig, configures: AiConfigure[] }` —
+  Worker bindings, every provider's base URL / model / **plaintext API key**, and
+  the machine-level [DittoAIConfigure](../tools/ai-configure.md) presets.
+  `configures` is optional when reading: a file without it leaves the current
+  presets untouched.
 - `modules.notes` / `modules.tasks` / `modules.files`: `{ preferences }`, a map
   of the module's machine-local `localStorage` keys to their stored strings
 
@@ -40,7 +43,7 @@ localStorage data URL. `studioColors` is the optional Studio palette override:
 | Scope | File | Includes |
 | --- | --- | --- |
 | `app` | `ditto-config-app-<timestamp>.json` | theme / mode / wallpaper / Techwear backdrop / Studio palette |
-| `workers` | `ditto-config-workers-<timestamp>.json` | WorkerHub config + AI provider config |
+| `workers` | `ditto-config-workers-<timestamp>.json` | WorkerHub config + AI provider config + AI configures |
 | `notes` | `ditto-config-notes-<timestamp>.json` | typography, outline, Canvas, tree layout prefs |
 | `tasks` | `ditto-config-tasks-<timestamp>.json` | browse mode + FLOW prefs / viewports |
 | `files` | `ditto-config-files-<timestamp>.json` | library grid / list view |
@@ -72,6 +75,9 @@ button (the reader applies only the section the button owns).
     machine-local override
   - Worker and AI documents are structurally checked and passed through
     `sanitizeWorkerConfigDocument` / `sanitizeAiConfig`
+  - `workers.configures` entries go through `sanitizeAiConfigureDocument`; a
+    malformed entry rejects the import, and the store restores exactly one
+    default after applying
   - module preference keys must belong to that module's allow-list, values must
     be strings, and known JSON values must parse
 - any failure raises `ConfigImportError`; the page shows the reason inline and
@@ -84,8 +90,9 @@ button (the reader applies only the section the button owns).
 
 ## Security / scope notes
 
-- the exported Worker section contains **plaintext API keys**; the page warns
-  about this and the file should be treated like a credential
+- the exported Worker section contains **plaintext API keys** and the
+  DittoAIConfigure system prompts; the page warns about this and the file should
+  be treated like a credential
 - configuration is machine-level, not Workspace data: it is not included in
   `.ditto`, cloud sync or module backups, and importing it does not touch the
   current Workspace

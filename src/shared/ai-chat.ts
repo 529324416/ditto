@@ -12,6 +12,12 @@ export interface AiChatSessionInfo {
   model: string
   state: AiChatState
   usage: AiChatUsage
+  /** Applied DittoAIConfigure; the snapshot lives in the session envelope. */
+  configureId?: string
+  configureName?: string
+  /** Null means the provider default (no `think` parameter is sent). */
+  thinking?: boolean | null
+  thinkingLevel?: string | number | null
 }
 
 export interface AiUserInputAnswer {
@@ -80,6 +86,14 @@ export interface AiChatBridge {
     providerId: AiProviderId,
     model: string
   ): Promise<AiChatSessionInfo>
+  /** Thinking is re-applied by rebuilding the idle runtime. */
+  setThinking(
+    sessionId: string,
+    thinking: boolean | null,
+    thinkingLevel: string | number | null
+  ): Promise<AiChatSessionInfo>
+  /** Applies a saved configure to an idle session (provider / model / thinking). */
+  applyConfigure(sessionId: string, configureId: string): Promise<AiChatSessionInfo>
   close(sessionId: string): Promise<void>
   onEvent(callback: (event: AiChatEvent & { sessionId: string }) => void): () => void
 }

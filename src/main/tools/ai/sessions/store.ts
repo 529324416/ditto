@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  copyFile,
   lstat,
   mkdir,
   readFile,
@@ -148,13 +149,37 @@ export class AiSessionStore {
     }
   }
 
+  /**
+   * Writes a temp file over the target. Windows can reject replacing a file
+   * that another reader currently holds open (EPERM / EBUSY), so retry briefly
+   * and fall back to a copy, mirroring the Notes store's atomic write.
+   */
+  private async replaceFile(temp: string, target: string): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await rename(temp, target)
+        return
+      } catch (error) {
+        const code = isNodeError(error) ? error.code : ''
+        const transient = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES'
+        if (!transient) throw error
+        if (attempt === 2) {
+          await copyFile(temp, target)
+          await rm(temp, { force: true })
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, 30 * (attempt + 1)))
+      }
+    }
+  }
+
   private async writeIndex(index: AiSessionIndex): Promise<void> {
     const normalized = sanitizeAiSessionIndex(index)
     const path = this.indexPath()
     await mkdir(dirname(path), { recursive: true })
     const temp = `${path}.tmp-${randomUUID()}`
     await writeFile(temp, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
-    await rename(temp, path)
+    await this.replaceFile(temp, path)
   }
 
   private async mergeFolders(folder: string): Promise<void> {
@@ -286,6 +311,7 @@ export class AiSessionStore {
       providerId: options.providerId ?? null,
       model: options.model?.trim().slice(0, 200) || null,
       configureId: null,
+      configureSnapshot: null,
       favorite: false,
       usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
       session: SessionSerializer.serialize(history)
@@ -472,7 +498,7 @@ export class AiSessionStore {
     await mkdir(dirname(absolute), { recursive: true })
     const temp = `${absolute}.tmp-${randomUUID()}`
     await writeFile(temp, serialized, 'utf8')
-    await rename(temp, absolute)
+    await this.replaceFile(temp, absolute)
     return 'saved'
   }
 }

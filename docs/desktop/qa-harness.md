@@ -109,6 +109,40 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 - It is separate from `npm run qa:notes`; the latter remains the six-theme
   screenshot gate.
 
+## AI chat gate
+
+- `scripts/qa/ai-chat-smoke.mjs` (`npm run qa:ai`) launches the AI fixture
+  (`scripts/qa/ai-fixture.mjs`) and drives the floating chat panel: session tree
+  create / rename / favorite / search / move / delete, a real streaming
+  round-trip, `notes_read` + `notes_replace` behind the approval pause,
+  `notes_view_image`, provider / model switch (plus outside-click / Escape
+  dismissal), workspace switch, folder-cloud link / push / pull, `.ditto` export,
+  workspace import and the open-folder transition. Each workspace change must
+  release the live session.
+- The fixture profile copies provider config from `.ditto-data/ai/config.json`
+  into the ignored `.qa/` tree, so a real key is never written into the repo. It
+  pins a test provider (DeepSeek → Qwen → MiniMax with a key, otherwise Ollama)
+  via `DITTO_QA_AI_PROVIDER`; without a usable provider the network sections are
+  skipped and reported.
+- Native dialogs and the OS recycle bin are replaced only for the run through
+  `DITTO_QA_*` hooks read by `src/main/tools/qa-hooks.ts`:
+  `DITTO_QA_EXPORT_PATH`, `DITTO_QA_IMPORT_FOLDER`, `DITTO_QA_OPEN_FOLDER`,
+  `DITTO_QA_CLOUD_FOLDER`, `DITTO_QA_CONFIRM=1` and `DITTO_QA_TRASH=permanent`.
+  Unset hooks leave the shipped dialogs, confirmations and trash behaviour intact.
+- Screenshots are `devlog/screenshots/ai-chat-*.png`; any renderer error fails the
+  run.
+- `scripts/qa/ai-panel-themes.mjs` (`npm run qa:ai:themes`) is the panel material
+  sweep: one launch per theme, then `ai-panel-<theme>-<mode>.png` (focused
+  composer) and `ai-panel-<theme>-<mode>-menu.png` (Provider popover). It makes no
+  provider calls.
+- `scripts/qa/ai-configure-smoke.mjs` (`npm run qa:ai:configure`) drives the
+  Step 8 data path: seeded default configure, remembered provider / model,
+  thinking visibility + persistence, drawer apply, CRUD with the last-one guard,
+  and a new session inheriting the remembered default.
+- `scripts/qa/ai-configure-themes.mjs` (`npm run qa:ai:configure:themes`) captures
+  the AI Console `CONFIGURES` panel and the chat drawer `CONFIGURE` row in every
+  theme (`ai-configure-<theme>-<mode>-*.png`).
+
 ## Output and gate
 
 - output names are deterministic (`<theme>-<mode>-<surface>.png` plus

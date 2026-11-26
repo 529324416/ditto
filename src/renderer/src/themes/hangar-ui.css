@@ -4147,11 +4147,8 @@
   box-shadow: var(--hg-shadow-control);
 }
 :root[data-theme='hangar'] .ai-chat__input textarea:focus {
-  box-shadow: var(--hg-shadow-control), 0 0 0 3px var(--hg-accent-soft-strong);
-}
-:root[data-theme='hangar'] .ai-chat__selectors select {
   border: 0;
-  background: transparent;
+  box-shadow: var(--hg-shadow-control);
 }
 :root[data-theme='hangar'] .ai-chat__send {
   border: 0;

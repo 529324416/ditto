@@ -310,8 +310,8 @@
   border-radius: 6px;
 }
 :root[data-theme='studio'] .ai-chat__input textarea:focus {
-  border-color: var(--st-primary);
-  box-shadow: 0 0 0 2px var(--st-primary-soft);
+  border-color: var(--line);
+  box-shadow: none;
 }
 :root[data-theme='studio'] .ai-chat__send {
   border: 0;

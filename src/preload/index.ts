@@ -23,6 +23,7 @@ import type {
   AiStreamEvent,
   AiTestResponse
 } from '../shared/ai'
+import type { AiConfigure } from '../shared/ai-configure'
 import type {
   AiSessionEnvelope,
   AiSessionFile,
@@ -440,6 +441,23 @@ const bridge: DittoBridge = {
         providerId,
         model
       ) as Promise<AiChatSessionInfo>,
+    setThinking: (
+      sessionId: string,
+      thinking: boolean | null,
+      thinkingLevel: string | number | null
+    ) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatSetThinking,
+        sessionId,
+        thinking,
+        thinkingLevel
+      ) as Promise<AiChatSessionInfo>,
+    applyConfigure: (sessionId: string, configureId: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatApplyConfigure,
+        sessionId,
+        configureId
+      ) as Promise<AiChatSessionInfo>,
     close: (sessionId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiChatClose, sessionId) as Promise<void>,
     onEvent: (callback: (event: AiChatEvent & { sessionId: string }) => void) => {
@@ -453,6 +471,18 @@ const bridge: DittoBridge = {
       ipcRenderer.on(IPC_CHANNELS.aiChatEvent, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.aiChatEvent, listener)
     }
+  },
+  aiConfigures: {
+    list: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiConfiguresList) as Promise<AiConfigure[]>,
+    save: (input: Partial<AiConfigure> & { id?: string }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiConfiguresSave, input) as Promise<AiConfigure>,
+    remove: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiConfiguresRemove, id) as Promise<void>,
+    setDefault: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiConfiguresSetDefault, id) as Promise<AiConfigure>,
+    replace: (input: AiConfigure[]) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiConfiguresReplace, input) as Promise<AiConfigure[]>
   },
   aiSessions: {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.aiSessionsList) as Promise<AiSessionTree>,

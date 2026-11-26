@@ -27,6 +27,8 @@ import {
   type AiStatusResponse,
   type AiStreamEvent
 } from '@shared/ai'
+import type { AiConfigure } from '@shared/ai-configure'
+import type { AiToolScope } from '@shared/ai-tools'
 import { aiBridge } from '@renderer/tools/ai'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 
@@ -60,6 +62,17 @@ const attachmentBusy = ref(false)
 const attachmentError = ref('')
 const attachmentNotice = ref('')
 
+const configures = ref<AiConfigure[]>([])
+const selectedConfigureId = ref('')
+const configureDraft = ref<AiConfigure | null>(null)
+const configureThinkingMode = ref<'default' | 'off' | 'on'>('default')
+const configureAllow = ref('')
+const configureDeny = ref('')
+const configureBusy = ref(false)
+const configureNotice = ref('')
+const configureError = ref('')
+const configureDeleteArmed = ref(false)
+
 const prompt = ref('用一句中文确认 Ditto 的 AI 工具层已经连接成功。')
 const running = ref(false)
 const streamed = ref('')
@@ -78,6 +91,20 @@ const baseUrlInvalid = computed(
 const keyMissing = computed(
   () => provider.value.requiresApiKey && providerConfig.value.apiKey.trim() === ''
 )
+
+const selectedConfigure = computed(
+  () => configures.value.find((item) => item.id === selectedConfigureId.value) ?? null
+)
+const configureModelList = computed(() =>
+  configureDraft.value?.providerId ? models[configureDraft.value.providerId] ?? [] : []
+)
+const configureModelInfo = computed(
+  () => configureModelList.value.find((model) => model.id === configureDraft.value?.model) ?? null
+)
+const configureThinkingSupported = computed(
+  () => configureModelInfo.value?.capabilities?.includes('thinking') === true
+)
+const configureThinkingLevels = computed(() => configureModelInfo.value?.thinkingLevels ?? [])
 const providerHealth = computed(
   () => aiStatuses.value.find((status) => status.providerId === draft.activeProvider) ?? null
 )
@@ -348,6 +375,200 @@ async function revealAttachmentRoot(): Promise<void> {
   }
 }
 
+async function loadConfigures(preferredId?: string): Promise<void> {
+  try {
+    configures.value = await window.ditto!.aiConfigures.list()
+    const target =
+      configures.value.find((item) => item.id === (preferredId ?? selectedConfigureId.value)) ??
+      configures.value.find((item) => item.isDefault) ??
+      configures.value[0] ??
+      null
+    if (target) selectConfigure(target.id)
+    else {
+      selectedConfigureId.value = ''
+      configureDraft.value = null
+    }
+  } catch (error) {
+    configureError.value =
+      error instanceof Error ? error.message : 'Could not load AI configures'
+  }
+}
+
+function selectConfigure(id: string): void {
+  const configure = configures.value.find((item) => item.id === id) ?? null
+  selectedConfigureId.value = configure?.id ?? ''
+  configureDeleteArmed.value = false
+  configureNotice.value = ''
+  configureError.value = ''
+  if (!configure) {
+    configureDraft.value = null
+    return
+  }
+  configureDraft.value = {
+    ...configure,
+    toolScope: configure.toolScope
+      ? {
+          ...(configure.toolScope.providers
+            ? { providers: [...configure.toolScope.providers] }
+            : {}),
+          ...(configure.toolScope.tools ? { tools: [...configure.toolScope.tools] } : {}),
+          ...(configure.toolScope.deny ? { deny: [...configure.toolScope.deny] } : {})
+        }
+      : null
+  }
+  configureThinkingMode.value =
+    configure.thinking === true ? 'on' : configure.thinking === false ? 'off' : 'default'
+  configureAllow.value = (configure.toolScope?.tools ?? []).join(', ')
+  configureDeny.value = (configure.toolScope?.deny ?? []).join(', ')
+  void ensureConfigureModels(configure.providerId)
+}
+
+async function ensureConfigureModels(providerId: AiProviderId | null): Promise<void> {
+  if (!providerId || models[providerId]?.length) return
+  try {
+    const response = await aiBridge().listModels(providerId)
+    if (response.ok) models[providerId] = response.models
+  } catch {
+    // Thinking stays hidden until the catalogue is known.
+  }
+}
+
+async function onConfigureProviderChange(event: Event): Promise<void> {
+  if (!configureDraft.value) return
+  const value = (event.target as HTMLSelectElement).value
+  configureDraft.value.providerId = AI_PROVIDERS.some((item) => item.id === value)
+    ? (value as AiProviderId)
+    : null
+  const providerId = configureDraft.value.providerId
+  await ensureConfigureModels(providerId)
+  const list = providerId ? models[providerId] ?? [] : []
+  if (!list.some((model) => model.id === configureDraft.value?.model)) {
+    const first =
+      list.find((model) => model.capabilities?.includes('completion')) ?? list[0] ?? null
+    configureDraft.value.model = first?.id ?? null
+  }
+  syncConfigureThinking()
+}
+
+function syncConfigureThinking(): void {
+  if (!configureThinkingSupported.value) configureThinkingMode.value = 'default'
+}
+
+function buildConfigureScope(): AiToolScope | null {
+  const tools = configureAllow.value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  const deny = configureDeny.value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+  if (!tools.length && !deny.length) return null
+  const scope: AiToolScope = {}
+  if (tools.length) scope.tools = tools
+  if (deny.length) scope.deny = deny
+  return scope
+}
+
+async function saveConfigure(): Promise<void> {
+  const current = configureDraft.value
+  if (!current || configureBusy.value) return
+  configureBusy.value = true
+  configureError.value = ''
+  configureNotice.value = ''
+  try {
+    const supported = configureThinkingSupported.value
+    const thinking = supported
+      ? configureThinkingMode.value === 'on'
+        ? true
+        : configureThinkingMode.value === 'off'
+          ? false
+          : null
+      : null
+    const saved = await window.ditto!.aiConfigures.save({
+      ...current,
+      name: current.name.trim() || 'Configure',
+      model: current.model?.trim() || null,
+      thinking,
+      thinkingLevel: thinking === true ? current.thinkingLevel ?? null : null,
+      toolScope: buildConfigureScope()
+    })
+    await loadConfigures(saved.id)
+    configureNotice.value = 'Configure saved.'
+  } catch (error) {
+    configureError.value =
+      error instanceof Error ? error.message : 'Could not save the configure'
+  } finally {
+    configureBusy.value = false
+  }
+}
+
+async function createConfigure(): Promise<void> {
+  if (configureBusy.value) return
+  configureBusy.value = true
+  configureError.value = ''
+  configureNotice.value = ''
+  try {
+    const saved = await window.ditto!.aiConfigures.save({
+      name: 'New configure',
+      providerId: draft.activeProvider,
+      model: draft.providers[draft.activeProvider].model || null,
+      systemPrompt: '',
+      thinking: null,
+      thinkingLevel: null,
+      toolScope: null,
+      permission: 'approval'
+    })
+    await loadConfigures(saved.id)
+    configureNotice.value = 'Configure created.'
+  } catch (error) {
+    configureError.value =
+      error instanceof Error ? error.message : 'Could not create the configure'
+  } finally {
+    configureBusy.value = false
+  }
+}
+
+async function makeConfigureDefault(): Promise<void> {
+  if (!selectedConfigureId.value || configureBusy.value) return
+  configureBusy.value = true
+  configureError.value = ''
+  try {
+    const saved = await window.ditto!.aiConfigures.setDefault(selectedConfigureId.value)
+    await loadConfigures(saved.id)
+    configureNotice.value = 'Default configure updated.'
+  } catch (error) {
+    configureError.value =
+      error instanceof Error ? error.message : 'Could not set the default configure'
+  } finally {
+    configureBusy.value = false
+  }
+}
+
+async function deleteConfigure(): Promise<void> {
+  const current = selectedConfigure.value
+  if (!current || configures.value.length <= 1 || configureBusy.value) return
+  if (!configureDeleteArmed.value) {
+    configureDeleteArmed.value = true
+    configureNotice.value = `Click DELETE again to remove "${current.name}".`
+    return
+  }
+  configureDeleteArmed.value = false
+  configureBusy.value = true
+  configureError.value = ''
+  configureNotice.value = ''
+  try {
+    await window.ditto!.aiConfigures.remove(current.id)
+    await loadConfigures()
+    configureNotice.value = 'Configure deleted.'
+  } catch (error) {
+    configureError.value =
+      error instanceof Error ? error.message : 'Could not delete the configure'
+  } finally {
+    configureBusy.value = false
+  }
+}
+
 const workspaceStore = useWorkspaceStore()
 
 watch(draft, scheduleSave, { deep: true })
@@ -376,6 +597,7 @@ onMounted(async () => {
     hydrated.value = true
     void refreshAiStatus()
     void refreshAttachments()
+    void loadConfigures()
     const active = aiProviderDefinition(draft.activeProvider)
     const activeConfig = draft.providers[draft.activeProvider]
     const missingKey = active.requiresApiKey && !activeConfig.apiKey.trim()
@@ -590,6 +812,178 @@ onBeforeUnmount(() => {
                     class="model-row__check"
                   />
                 </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="ai-panel ai-configures">
+            <header class="ai-panel__head">
+              <span>CONFIGURES</span>
+              <span class="ai-panel__head-meta">
+                {{ String(configures.length).padStart(2, '0') }} · DITTOAICONFIGURE
+              </span>
+            </header>
+
+            <div class="ai-configures__body">
+              <div class="ai-configures__list">
+                <button
+                  v-for="configure in configures"
+                  :key="configure.id"
+                  type="button"
+                  class="configure-row"
+                  :class="{ 'is-active': configure.id === selectedConfigureId }"
+                  @click="selectConfigure(configure.id)"
+                >
+                  <span class="configure-row__name">{{ configure.name }}</span>
+                  <span class="configure-row__meta">
+                    {{ configure.providerId ? aiProviderDefinition(configure.providerId).label : 'ACTIVE' }}
+                    / {{ configure.model || 'auto' }}
+                  </span>
+                  <span v-if="configure.isDefault" class="configure-row__badge">DEFAULT</span>
+                </button>
+
+                <div class="ai-configures__actions">
+                  <button
+                    type="button"
+                    class="ai-mini"
+                    :disabled="configureBusy"
+                    @click="createConfigure"
+                  >
+                    NEW
+                  </button>
+                  <button
+                    type="button"
+                    class="ai-mini"
+                    :disabled="configureBusy || !selectedConfigure || selectedConfigure.isDefault"
+                    @click="makeConfigureDefault"
+                  >
+                    DEFAULT
+                  </button>
+                  <button
+                    type="button"
+                    class="ai-mini is-danger"
+                    :disabled="configureBusy || configures.length <= 1"
+                    @click="deleteConfigure"
+                  >
+                    {{ configureDeleteArmed ? 'CONFIRM' : 'DELETE' }}
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="configureDraft" class="ai-configures__editor">
+                <div class="ai-configures__grid">
+                  <label class="ai-field">
+                    <span class="ai-field__label">NAME</span>
+                    <input v-model="configureDraft.name" type="text" spellcheck="false" maxlength="60" />
+                  </label>
+                  <label class="ai-field">
+                    <span class="ai-field__label">PERMISSION</span>
+                    <select v-model="configureDraft.permission">
+                      <option value="readonly">READONLY</option>
+                      <option value="approval">APPROVAL</option>
+                      <option value="full">FULL</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="ai-field">
+                  <span class="ai-field__label">SYSTEM PROMPT</span>
+                  <textarea
+                    v-model="configureDraft.systemPrompt"
+                    rows="4"
+                    spellcheck="false"
+                    placeholder="Empty uses the Ditto default prompt."
+                  ></textarea>
+                </label>
+
+                <div class="ai-configures__grid">
+                  <label class="ai-field">
+                    <span class="ai-field__label">PROVIDER</span>
+                    <select :value="configureDraft.providerId ?? ''" @change="onConfigureProviderChange">
+                      <option value="">ACTIVE PROVIDER</option>
+                      <option v-for="item in AI_PROVIDERS" :key="item.id" :value="item.id">
+                        {{ item.label }}
+                      </option>
+                    </select>
+                  </label>
+                  <label class="ai-field">
+                    <span class="ai-field__label">MODEL</span>
+                    <input
+                      v-model="configureDraft.model"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="model id"
+                      @change="syncConfigureThinking"
+                      @blur="syncConfigureThinking"
+                    />
+                  </label>
+                </div>
+
+                <div v-if="configureThinkingSupported" class="ai-configures__grid">
+                  <label class="ai-field">
+                    <span class="ai-field__label">THINKING</span>
+                    <select v-model="configureThinkingMode">
+                      <option value="default">DEFAULT</option>
+                      <option value="off">OFF</option>
+                      <option value="on">ON</option>
+                    </select>
+                  </label>
+                  <label v-if="configureThinkingMode === 'on'" class="ai-field">
+                    <span class="ai-field__label">THINKING LEVEL</span>
+                    <select v-if="configureThinkingLevels.length" v-model="configureDraft.thinkingLevel">
+                      <option :value="null">DEFAULT</option>
+                      <option v-for="level in configureThinkingLevels" :key="`level-${level}`" :value="level">
+                        {{ String(level).toUpperCase() }}
+                      </option>
+                    </select>
+                    <input
+                      v-else
+                      v-model="configureDraft.thinkingLevel"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="provider default"
+                    />
+                  </label>
+                </div>
+                <p v-else class="ai-field__hint">
+                  This model does not declare thinking support; the provider default is used.
+                </p>
+
+                <div class="ai-configures__grid">
+                  <label class="ai-field">
+                    <span class="ai-field__label">ALLOW TOOLS</span>
+                    <input
+                      v-model="configureAllow"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="empty = all; e.g. notes_*, files_*"
+                    />
+                  </label>
+                  <label class="ai-field">
+                    <span class="ai-field__label">DENY TOOLS</span>
+                    <input
+                      v-model="configureDeny"
+                      type="text"
+                      spellcheck="false"
+                      placeholder="comma-separated prefixes"
+                    />
+                  </label>
+                </div>
+
+                <div class="ai-actions">
+                  <button
+                    type="button"
+                    class="ai-button ai-button--primary"
+                    :disabled="configureBusy"
+                    @click="saveConfigure"
+                  >
+                    <Loader2 v-if="configureBusy" :size="13" class="is-spinning" />
+                    <Check v-else :size="13" />
+                    SAVE CONFIGURE
+                  </button>
+                  <span v-if="configureNotice" class="ai-save is-saved">{{ configureNotice }}</span>
+                  <span v-if="configureError" class="ai-save is-error">{{ configureError }}</span>
+                </div>
               </div>
             </div>
           </section>
@@ -914,6 +1308,91 @@ onBeforeUnmount(() => {
   font-size: 10px;
 }
 
+.ai-configures__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+
+.ai-configures__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.configure-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  background: var(--surface-raised);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+}
+
+.configure-row:hover {
+  background: var(--surface-hover);
+}
+
+.configure-row.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.configure-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.configure-row__meta {
+  color: var(--text-faint);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.configure-row__badge {
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-faint);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+
+.ai-configures__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.ai-configures__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.ai-configures__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ai-mini.is-danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--line));
+  color: var(--danger);
+}
+
 .provider-card {
   display: flex;
   flex-direction: column;
@@ -1097,7 +1576,8 @@ onBeforeUnmount(() => {
 }
 
 .ai-field input,
-.ai-field textarea {
+.ai-field textarea,
+.ai-field select {
   width: 100%;
   box-sizing: border-box;
   padding: 9px 11px;
@@ -1109,6 +1589,16 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 13px;
   letter-spacing: 0.01em;
+}
+
+.ai-field select {
+  height: 37px;
+}
+
+.ai-field input:focus,
+.ai-field textarea:focus,
+.ai-field select:focus {
+  border-color: var(--accent);
 }
 
 .ai-field textarea {

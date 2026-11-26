@@ -96,6 +96,8 @@ then open **only** the documents the task needs.
 | [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, events, approval, persistence, attachments and chat IPC |
+| [ai-configure.md](tools/ai-configure.md) | DittoAIConfigure: saved provider / prompt / tool scope / permission / thinking, session snapshots, chat memory |
+| [wireclaw-gaps.md](tools/wireclaw-gaps.md) | Known wireclaw limits that force Ditto-side workarounds |
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer, per-window one-video playback and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
@@ -154,10 +156,10 @@ then open **only** the documents the task needs.
 ## Not implemented yet
 
 Hosted cloud providers, background sync for the folder adapter, automatic
-conflict merge, self-hosted Git hosts, AI sessions and tool calls, the
-notification / reminder scheduler, arbitrary filesystem browsing, the Reminders /
-Focus / System modules, Mermaid, remote-URL images, background file watching,
-and deletion of the checkpoint themes.
+conflict merge, self-hosted Git hosts, the notification / reminder scheduler,
+arbitrary filesystem browsing, the Reminders / Focus / System modules, Mermaid,
+remote-URL images, background file watching, and deletion of the checkpoint
+themes.
 
 Planned command extensions are documented in
 [tools/commands.md](tools/commands.md): a **Python runtime** tool (bundled env or

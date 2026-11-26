@@ -14,6 +14,10 @@ import {
 } from '@shared/config'
 import { sanitizeAiConfig, isAiProviderId, type AiConfig } from '@shared/ai'
 import {
+  sanitizeAiConfigureDocument,
+  type AiConfigure
+} from '@shared/ai-configure'
+import {
   sanitizeWorkerConfigDocument,
   WORKER_DEFINITIONS,
   type WorkerConfigDocument
@@ -156,8 +160,12 @@ async function collectAppSnapshot(): Promise<ConfigAppSnapshot> {
 async function collectWorkerSnapshot(): Promise<ConfigWorkerSnapshot> {
   const bridge = window.ditto
   if (!bridge) invalid('The app bridge is unavailable.')
-  const [snapshot, ai] = await Promise.all([bridge.workers.getSnapshot(), bridge.ai.getConfig()])
-  return { workers: snapshot.config, ai }
+  const [snapshot, ai, configures] = await Promise.all([
+    bridge.workers.getSnapshot(),
+    bridge.ai.getConfig(),
+    bridge.aiConfigures.list()
+  ])
+  return { workers: snapshot.config, ai, configures }
 }
 
 function collectModuleSnapshot(id: ConfigModuleId): ConfigModuleSnapshot {
@@ -292,7 +300,19 @@ function readWorkerSnapshot(value: unknown): ConfigWorkerSnapshot {
   }
   const ai = sanitizeAiConfig(raw.ai) as AiConfig
 
-  return { workers, ai }
+  let configures: AiConfigure[] | undefined
+  if (raw.configures !== undefined) {
+    if (!Array.isArray(raw.configures) || raw.configures.length === 0) {
+      invalid('workers.configures')
+    }
+    const document = sanitizeAiConfigureDocument({ configures: raw.configures })
+    if (document.configures.length !== raw.configures.length) {
+      invalid('workers.configures')
+    }
+    configures = document.configures
+  }
+
+  return { workers, ai, ...(configures ? { configures } : {}) }
 }
 
 function readModuleSnapshot(id: ConfigModuleId, value: unknown): ConfigModuleSnapshot {
@@ -390,6 +410,9 @@ async function applyBundle(bundle: ConfigBundle): Promise<void> {
 
   if (bundle.workers) {
     await bridge.ai.updateConfig(bundle.workers.ai)
+    if (bundle.workers.configures) {
+      await bridge.aiConfigures.replace(bundle.workers.configures)
+    }
     for (const definition of WORKER_DEFINITIONS) {
       const config = bundle.workers.workers.workers[definition.id]
       if (config) await bridge.workers.updateConfig(definition.id, config)

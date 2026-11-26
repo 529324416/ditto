@@ -18,6 +18,9 @@ provider SDK of its own.
   [AI attachments](ai-attachments.md)
 - session storage: `src/main/tools/ai/sessions/` — workspace `ai/sessions/`
   tree; documented in [AI sessions](ai-sessions.md)
+- configure store: `src/main/tools/ai/configures/store.ts` →
+  `<userData>/ai/configures.json`; documented in
+  [DittoAIConfigure](ai-configure.md)
 - queue: `src/main/tools/ai/queue.ts`
 - IPC bridge: `window.ditto.ai` (`ditto:ai:*`); stream events use `ditto:ai:stream-event`
 - renderer client: `src/renderer/src/tools/ai.ts`
@@ -103,6 +106,17 @@ Four providers are wired through wireclaw:
 - `AiChatOptions` supports a per-request model override, the wireclaw `think`
   toggle and `thinkingLv`. The today brief sends only `model` + `think: false` and
   relies on its prompt for structured output.
+
+## Configures
+
+The `CONFIGURES` panel manages [DittoAIConfigure](ai-configure.md) presets:
+provider, model, system prompt, thinking mode / level, tool scope and
+permission. One configure is the default used by new chat sessions; the list can
+create, save, promote and delete presets (the last one is protected). A configure
+only offers thinking controls when the selected model declares thinking support.
+The chat drawer and the chat footer consume the same store through
+`window.ditto.aiConfigures` and the `aiChat.setThinking` / `aiChat.applyConfigure`
+bridges.
 
 ## Attachment storage
 

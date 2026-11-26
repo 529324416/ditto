@@ -187,6 +187,7 @@ function toModelInfo(model: WireclawModelInfo): AiModelInfo {
   if (model.name) info.name = model.name
   if (model.size) info.size = model.size
   if (capabilities.length) info.capabilities = capabilities
+  if (model.thinkingLevels?.length) info.thinkingLevels = [...model.thinkingLevels]
   return info
 }
 

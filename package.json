@@ -66,6 +66,10 @@
     "qa:notes:shots": "node scripts/qa/notes.mjs",
     "qa:panel": "node scripts/qa/panel-smoke.mjs",
     "qa:panel:themes": "node scripts/qa/panel-matrix.mjs",
+    "qa:ai": "node scripts/qa/ai-chat-smoke.mjs",
+    "qa:ai:themes": "node scripts/qa/ai-panel-themes.mjs",
+    "qa:ai:configure": "node scripts/qa/ai-configure-smoke.mjs",
+    "qa:ai:configure:themes": "node scripts/qa/ai-configure-themes.mjs",
     "qa:flows": "node scripts/qa/flows.mjs",
     "dist:win": "npm run typecheck && npm run build && electron-builder --win nsis"
   },

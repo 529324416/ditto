@@ -1,9 +1,15 @@
 import type { WebContents } from 'electron'
 import type { AiChatEvent, AiChatSessionInfo, AiUserInputResult } from '../../../../shared/ai-chat'
+import {
+  configureSnapshot,
+  sanitizeThinkingLevel,
+  type AiConfigureSnapshot
+} from '../../../../shared/ai-configure'
 import { IPC_CHANNELS } from '../../../../shared/ipc'
 import type { FilesStore } from '../../files-store'
 import type { NotesStore } from '../../notes-store'
 import type { AiService } from '../service'
+import type { AiConfigureStore } from '../configures/store'
 import type { AiSessionStore } from '../sessions/store'
 import type { AiAttachmentService } from '../attachments/service'
 import type { AiContextBroker } from '../context/broker'
@@ -22,6 +28,7 @@ export interface AiSessionRuntimeServiceOptions {
   getWorkspaceId: () => string | null
   ai: AiService
   sessions: AiSessionStore
+  configures: AiConfigureStore
   attachments: AiAttachmentService
   notes: NotesStore
   files: FilesStore
@@ -60,6 +67,25 @@ export class AiSessionRuntimeService {
     const existing = this.live.get(sessionId)
     if (existing) await this.close(sessionId)
 
+    const resolved = file.envelope.configureSnapshot
+      ? null
+      : this.options.configures.resolve(file.envelope.configureId)
+    const configure: AiConfigureSnapshot =
+      file.envelope.configureSnapshot ??
+      (resolved
+        ? configureSnapshot(resolved)
+        : {
+            name: 'Default',
+            systemPrompt: '',
+            providerId: null,
+            model: null,
+            thinking: null,
+            thinkingLevel: null,
+            toolScope: null,
+            permission: 'approval'
+          })
+    const configureId = file.envelope.configureId ?? resolved?.id ?? ''
+
     const tools = new DittoAiToolService()
     tools.registerModule(
       createNotesToolModule({
@@ -79,6 +105,8 @@ export class AiSessionRuntimeService {
       ai: this.options.ai,
       tools,
       attachments: this.options.attachments,
+      configure,
+      configureId,
       onEvent: (event) => {
         if (webContents.isDestroyed()) return
         webContents.send(
@@ -141,10 +169,50 @@ export class AiSessionRuntimeService {
     sender?: WebContents
   ): Promise<AiChatSessionInfo> {
     const runtime = this.require(sessionId, sender)
-    return await runtime.setModel(
+    const info = await runtime.setModel(
       typeof providerId === 'string' ? providerId : '',
       typeof model === 'string' ? model : ''
     )
+    this.remember(info)
+    return info
+  }
+
+  async setThinking(
+    sessionId: string,
+    thinking: unknown,
+    thinkingLevel: unknown,
+    sender?: WebContents
+  ): Promise<AiChatSessionInfo> {
+    const runtime = this.require(sessionId, sender)
+    const value = thinking === true ? true : thinking === false ? false : null
+    const level = value === true ? sanitizeThinkingLevel(thinkingLevel) : null
+    const info = await runtime.setThinking(value, level)
+    this.remember(info)
+    return info
+  }
+
+  async applyConfigure(
+    sessionId: string,
+    configureId: unknown,
+    sender?: WebContents
+  ): Promise<AiChatSessionInfo> {
+    const configure = this.options.configures.get(
+      typeof configureId === 'string' ? configureId : ''
+    )
+    if (!configure) throw new Error('AI configure does not exist.')
+    return await this.require(sessionId, sender).applyConfigure(
+      configureSnapshot(configure),
+      configure.id
+    )
+  }
+
+  private remember(info: AiChatSessionInfo): void {
+    this.options.configures.rememberSelection({
+      providerId: info.providerId,
+      model: info.model,
+      thinking: info.thinking ?? null,
+      thinkingLevel: info.thinkingLevel ?? null
+    })
   }
 
   async close(sessionId: string): Promise<void> {

@@ -83,8 +83,9 @@ Successful handlers return:
 - `providers` filters by the part before `__`
 - `deny` always wins
 
-The future `DittoAIConfigure` stores this scope and the Session passes
-`scopedSource(configure.toolScope)` to `Session.run({ tools })`.
+The [DittoAIConfigure](ai-configure.md) stores this scope and the Session runtime
+passes `scopedSource(configure.toolScope)` to `Session.run({ tools })`. A missing
+configure scope means no restriction, matching the contract below.
 
 ## Lifecycle
 

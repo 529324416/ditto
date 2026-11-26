@@ -1,4 +1,5 @@
 import type { AiConfig } from './ai'
+import type { AiConfigure } from './ai-configure'
 import type { AppSettings } from './settings'
 import type { ColorMode } from './theme'
 import type { WallpaperState } from './ipc'
@@ -40,6 +41,11 @@ export interface ConfigAppSnapshot {
 export interface ConfigWorkerSnapshot {
   workers: WorkerConfigDocument
   ai: AiConfig
+  /**
+   * DittoAIConfigure presets. Optional so older files still import; an absent
+   * value leaves the current presets untouched.
+   */
+  configures?: AiConfigure[]
 }
 
 /** Raw localStorage strings, keyed by their `ditto:` key. */

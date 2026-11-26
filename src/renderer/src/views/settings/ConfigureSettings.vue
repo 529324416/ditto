@@ -53,8 +53,8 @@ const SCOPES: readonly ConfigureScopeCard[] = [
     label: 'WorkerHub',
     zh: '后台服务配置',
     description:
-      'Todo AI Helper 的开关、频率、额度与 AI 绑定，以及各 Provider 的 Base URL、模型与 API Key。',
-    meta: 'WORKERS / PROVIDERS / KEYS',
+      'Todo AI Helper 的开关、频率、额度与 AI 绑定，各 Provider 的 Base URL、模型与 API Key，以及 DittoAIConfigure 预设。',
+    meta: 'WORKERS / PROVIDERS / CONFIGURES / KEYS',
     icon: Bot
   },
   {
@@ -183,7 +183,7 @@ onMounted(() => {
         <p class="settings-note configure-warning">
           <AlertTriangle :size="13" :stroke-width="1.7" />
           <span>
-            导出文件包含明文 AI API Key、App 壁纸与 Techwear 背景图片数据，请只保存在可信位置；
+            导出文件包含明文 AI API Key、DittoAIConfigure 的系统提示词、App 壁纸与 Techwear 背景图片数据，请只保存在可信位置；
             它不包含 Workspace 文档、Notes 内容或 Files blob。
           </span>
         </p>

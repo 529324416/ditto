@@ -310,6 +310,8 @@ export interface AiModelInfo {
   parameterSize?: string
   modifiedAt?: string
   capabilities?: string[]
+  /** Provider-declared thinking levels; missing means a plain on / off toggle. */
+  thinkingLevels?: (string | number)[]
 }
 
 export type AiModelsResponse =

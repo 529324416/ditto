@@ -53,6 +53,7 @@ import { IconLibrary } from './tools/icon-library'
 import { AiService } from './tools/ai/service'
 import { AiAttachmentService } from './tools/ai/attachments/service'
 import { AiSessionStore } from './tools/ai/sessions/store'
+import { AiConfigureStore } from './tools/ai/configures/store'
 import { AiContextBroker } from './tools/ai/context/broker'
 import { AiNotesEditBroker } from './tools/ai/context/edit-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
@@ -67,6 +68,7 @@ import { FilesStore } from './tools/files-store'
 import { FilesThumbnailer } from './tools/files-thumbnailer'
 import { CommandService } from './tools/commands'
 import { PanelManager } from './tools/panels'
+import { qaHooks, qaTrashItem } from './tools/qa-hooks'
 import { PANEL_COMMAND_IDS, PANEL_IDS } from '../shared/panels'
 import { GitSyncConfigStore } from './tools/git-sync/config-store'
 import { GitEngine } from './tools/git-sync/git-engine'
@@ -536,6 +538,7 @@ function registerIpc(
   aiContext: AiContextBroker,
   aiNotesEdit: AiNotesEditBroker,
   aiChat: AiSessionRuntimeService,
+  aiConfigures: AiConfigureStore,
   workers: WorkerService,
   gitSync: GitSyncService,
   gitProxy: GitProxyStore,
@@ -788,21 +791,38 @@ function registerIpc(
   )
 
   ipcMain.handle(IPC_CHANNELS.workspaceBootstrap, () => workspace.getState())
+
+  /**
+   * Every path that changes the current workspace must release the surfaces
+   * bound to the old root: live AI runtimes, editor contexts, pending edit
+   * requests, attachment managers and the external panels.
+   */
+  async function releaseWorkspaceSurfaces(): Promise<void> {
+    await aiChat.closeAll()
+    aiContext.clearAll()
+    aiNotesEdit.cancelAll('The workspace changed.')
+    await aiAttachments.closeAll()
+    panels.hideAll()
+  }
+
   ipcMain.handle(IPC_CHANNELS.workspaceOpenFolder, async (event) => {
     try {
-      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      const options: OpenDialogOptions = {
-        title: 'Open or Create Workspace Folder',
-        properties: ['openDirectory', 'createDirectory']
+      let folderPath = qaHooks.openFolder
+      if (!folderPath) {
+        const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        const options: OpenDialogOptions = {
+          title: 'Open or Create Workspace Folder',
+          properties: ['openDirectory', 'createDirectory']
+        }
+        const result = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+        folderPath = result.filePaths[0]
+        if (result.canceled || !folderPath) return { canceled: true }
       }
-      const result = owner
-        ? await dialog.showOpenDialog(owner, options)
-        : await dialog.showOpenDialog(options)
-      const folderPath = result.filePaths[0]
-      if (result.canceled || !folderPath) return { canceled: true }
+      await releaseWorkspaceSurfaces()
       const state = await workspace.openFolder(folderPath)
       gitSync.onWorkspaceChanged()
-      panels.hideAll()
       return { canceled: false, state }
     } catch (error) {
       return {
@@ -813,13 +833,9 @@ function registerIpc(
     }
   })
   ipcMain.handle(IPC_CHANNELS.workspaceSwitch, async (_event, id: string) => {
-    await aiChat.closeAll()
-    aiContext.clearAll()
-    aiNotesEdit.cancelAll('The workspace changed.')
-    await aiAttachments.closeAll()
+    await releaseWorkspaceSurfaces()
     const state = await workspace.switch(id)
     gitSync.onWorkspaceChanged()
-    panels.hideAll()
     return state
   })
   ipcMain.handle(IPC_CHANNELS.workspaceLocate, async (event, id: string) => {
@@ -884,6 +900,10 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.workspaceExport, async (event) => {
     try {
       const name = workspace.getState().current.name
+      if (qaHooks.exportPath) {
+        await workspace.exportArchive(qaHooks.exportPath)
+        return { canceled: false, path: qaHooks.exportPath }
+      }
       const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
       const options: SaveDialogOptions = {
         title: 'Export Workspace',
@@ -968,16 +988,20 @@ function registerIpc(
       if (typeof archivePath !== 'string' || !archivePath) {
         return { canceled: false, error: 'Invalid workspace archive path' }
       }
-      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      const options: OpenDialogOptions = {
-        title: 'Choose an Empty Folder for the Imported Workspace',
-        properties: ['openDirectory', 'createDirectory']
+      let folderPath = qaHooks.importFolder
+      if (!folderPath) {
+        const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        const options: OpenDialogOptions = {
+          title: 'Choose an Empty Folder for the Imported Workspace',
+          properties: ['openDirectory', 'createDirectory']
+        }
+        const result = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+        folderPath = result.filePaths[0]
+        if (result.canceled || !folderPath) return { canceled: true }
       }
-      const result = owner
-        ? await dialog.showOpenDialog(owner, options)
-        : await dialog.showOpenDialog(options)
-      const folderPath = result.filePaths[0]
-      if (result.canceled || !folderPath) return { canceled: true }
+      await releaseWorkspaceSurfaces()
       const state = await workspace.importArchive(archivePath, folderPath)
       gitSync.onWorkspaceChanged()
       return { canceled: false, state }
@@ -991,16 +1015,20 @@ function registerIpc(
 
   ipcMain.handle(IPC_CHANNELS.workspaceImportBundle, async (event, bundle: unknown) => {
     try {
-      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      const options: OpenDialogOptions = {
-        title: 'Choose an Empty Folder for the Imported Workspace',
-        properties: ['openDirectory', 'createDirectory']
+      let folderPath = qaHooks.importFolder
+      if (!folderPath) {
+        const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        const options: OpenDialogOptions = {
+          title: 'Choose an Empty Folder for the Imported Workspace',
+          properties: ['openDirectory', 'createDirectory']
+        }
+        const result = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+        folderPath = result.filePaths[0]
+        if (result.canceled || !folderPath) return { canceled: true }
       }
-      const result = owner
-        ? await dialog.showOpenDialog(owner, options)
-        : await dialog.showOpenDialog(options)
-      const folderPath = result.filePaths[0]
-      if (result.canceled || !folderPath) return { canceled: true }
+      await releaseWorkspaceSurfaces()
       const state = await workspace.importIntoFolder(bundle, folderPath)
       gitSync.onWorkspaceChanged()
       return { canceled: false, state }
@@ -1163,16 +1191,19 @@ function registerIpc(
 
   ipcMain.handle(IPC_CHANNELS.cloudLink, async (event) => {
     try {
-      const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
-      const options: OpenDialogOptions = {
-        title: 'Choose a Cloud Sync Folder',
-        properties: ['openDirectory', 'createDirectory']
+      let folderPath = qaHooks.cloudFolder
+      if (!folderPath) {
+        const owner = BrowserWindow.fromWebContents(event.sender) ?? undefined
+        const options: OpenDialogOptions = {
+          title: 'Choose a Cloud Sync Folder',
+          properties: ['openDirectory', 'createDirectory']
+        }
+        const result = owner
+          ? await dialog.showOpenDialog(owner, options)
+          : await dialog.showOpenDialog(options)
+        folderPath = result.filePaths[0]
+        if (result.canceled || !folderPath) return { canceled: true }
       }
-      const result = owner
-        ? await dialog.showOpenDialog(owner, options)
-        : await dialog.showOpenDialog(options)
-      const folderPath = result.filePaths[0]
-      if (result.canceled || !folderPath) return { canceled: true }
       return { canceled: false, status: await workspace.link(folderPath) }
     } catch (error) {
       return {
@@ -1184,16 +1215,18 @@ function registerIpc(
 
   ipcMain.handle(IPC_CHANNELS.cloudUnlink, async () => {
     try {
-      const response = await dialog.showMessageBox({
-        type: 'question',
-        buttons: ['Keep Link', 'Unlink'],
-        defaultId: 0,
-        cancelId: 0,
-        title: 'Unlink Cloud Sync',
-        message: 'Stop syncing this workspace with its cloud folder?',
-        detail: 'Cloud and local files are not deleted.'
-      })
-      if (response.response !== 1) return { canceled: true }
+      if (!qaHooks.autoConfirm) {
+        const response = await dialog.showMessageBox({
+          type: 'question',
+          buttons: ['Keep Link', 'Unlink'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Unlink Cloud Sync',
+          message: 'Stop syncing this workspace with its cloud folder?',
+          detail: 'Cloud and local files are not deleted.'
+        })
+        if (response.response !== 1) return { canceled: true }
+      }
       return { canceled: false, status: await workspace.unlink() }
     } catch (error) {
       return {
@@ -1206,18 +1239,20 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.cloudPush, async () => {
     try {
       const current = await workspace.status()
-      const response = await dialog.showMessageBox({
-        type: 'question',
-        buttons: ['Cancel', 'Push'],
-        defaultId: 0,
-        cancelId: 0,
-        title: 'Push Workspace to Cloud',
-        message: 'Overwrite the cloud snapshot with this workspace?',
-        detail: current.remoteUpdatedAt
-          ? `Cloud snapshot: ${new Date(current.remoteUpdatedAt).toLocaleString()}\nLocal workspace: ${new Date(current.localUpdatedAt ?? Date.now()).toLocaleString()}`
-          : 'No cloud snapshot exists yet.'
-      })
-      if (response.response !== 1) return { canceled: true }
+      if (!qaHooks.autoConfirm) {
+        const response = await dialog.showMessageBox({
+          type: 'question',
+          buttons: ['Cancel', 'Push'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Push Workspace to Cloud',
+          message: 'Overwrite the cloud snapshot with this workspace?',
+          detail: current.remoteUpdatedAt
+            ? `Cloud snapshot: ${new Date(current.remoteUpdatedAt).toLocaleString()}\nLocal workspace: ${new Date(current.localUpdatedAt ?? Date.now()).toLocaleString()}`
+            : 'No cloud snapshot exists yet.'
+        })
+        if (response.response !== 1) return { canceled: true }
+      }
       return { canceled: false, status: await workspace.push() }
     } catch (error) {
       return {
@@ -1230,16 +1265,19 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.cloudPull, async () => {
     try {
       const current = await workspace.status()
-      const response = await dialog.showMessageBox({
-        type: 'warning',
-        buttons: ['Cancel', 'Pull'],
-        defaultId: 0,
-        cancelId: 0,
-        title: 'Pull Workspace from Cloud',
-        message: 'Replace this workspace with the cloud snapshot?',
-        detail: `Current modules will be backed up in the workspace backups folder first.\nCloud snapshot: ${new Date(current.remoteUpdatedAt ?? Date.now()).toLocaleString()}`
-      })
-      if (response.response !== 1) return { canceled: true }
+      if (!qaHooks.autoConfirm) {
+        const response = await dialog.showMessageBox({
+          type: 'warning',
+          buttons: ['Cancel', 'Pull'],
+          defaultId: 0,
+          cancelId: 0,
+          title: 'Pull Workspace from Cloud',
+          message: 'Replace this workspace with the cloud snapshot?',
+          detail: `Current modules will be backed up in the workspace backups folder first.\nCloud snapshot: ${new Date(current.remoteUpdatedAt ?? Date.now()).toLocaleString()}`
+        })
+        if (response.response !== 1) return { canceled: true }
+      }
+      await releaseWorkspaceSurfaces()
       const result = await workspace.pull()
       return { canceled: false, status: result.status, moduleIds: result.moduleIds }
     } catch (error) {
@@ -1492,6 +1530,20 @@ function registerIpc(
     aiSessions.setLastSession(typeof id === 'string' ? id : null)
   )
 
+  ipcMain.handle(IPC_CHANNELS.aiConfiguresList, () => aiConfigures.list())
+  ipcMain.handle(IPC_CHANNELS.aiConfiguresSave, (_event, input: unknown) =>
+    aiConfigures.save(input)
+  )
+  ipcMain.handle(IPC_CHANNELS.aiConfiguresRemove, (_event, id: unknown) => {
+    aiConfigures.remove(typeof id === 'string' ? id : '')
+  })
+  ipcMain.handle(IPC_CHANNELS.aiConfiguresSetDefault, (_event, id: unknown) =>
+    aiConfigures.setDefault(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.aiConfiguresReplace, (_event, input: unknown) =>
+    aiConfigures.replace(input)
+  )
+
   ipcMain.handle(IPC_CHANNELS.aiContextUpdate, (event, update: unknown) => {
     aiContext.update(event.sender, update)
   })
@@ -1540,10 +1592,28 @@ function registerIpc(
         event.sender
       )
   )
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatSetThinking,
+    (event, sessionId: unknown, thinking: unknown, thinkingLevel: unknown) =>
+      aiChat.setThinking(
+        typeof sessionId === 'string' ? sessionId : '',
+        thinking,
+        thinkingLevel,
+        event.sender
+      )
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatApplyConfigure,
+    (event, sessionId: unknown, configureId: unknown) =>
+      aiChat.applyConfigure(
+        typeof sessionId === 'string' ? sessionId : '',
+        configureId,
+        event.sender
+      )
+  )
   ipcMain.handle(IPC_CHANNELS.aiChatClose, (event, sessionId: unknown) =>
     aiChat.close(typeof sessionId === 'string' ? sessionId : '')
   )
-
   ipcMain.handle(IPC_CHANNELS.workersGetSnapshot, () => workers.getSnapshot())
   ipcMain.handle(
     IPC_CHANNELS.workersUpdateConfig,
@@ -1814,7 +1884,7 @@ if (!singleInstance) {
     const iconLibrary = new IconLibrary({ userDataPath })
     const notes = new NotesStore({
       getWorkspaceRoot: () => workspace.getCurrentRootPath(),
-      trashItem: (absolutePath) => shell.trashItem(absolutePath),
+      trashItem: qaHooks.permanentDelete ? qaTrashItem : (absolutePath) => shell.trashItem(absolutePath),
       onNotesChanged: () => workspace.touchCurrent()
     })
     const filesThumbnailer = new FilesThumbnailer(FILES_THUMBNAIL_MAX_SIZE, (id) =>
@@ -1857,13 +1927,26 @@ if (!singleInstance) {
         createFilesThumbnail(sourcePath, targetPath, kind, file, filesThumbnailer)
     })
     const ai = new AiService(userDataPath)
+    const aiConfigures = new AiConfigureStore({
+      userDataPath,
+      currentSelection: () => {
+        const config = ai.getConfig()
+        const provider = config.providers[config.activeProvider]
+        return {
+          providerId: config.activeProvider,
+          model: provider?.model ?? '',
+          thinking: null,
+          thinkingLevel: null
+        }
+      }
+    })
     const aiAttachments = new AiAttachmentService(userDataPath, () => {
       const current = workspace.getState().current
       return { id: current.id, rootPath: current.rootPath }
     })
     const aiSessions = new AiSessionStore({
       getWorkspaceRoot: () => workspace.getCurrentRootPath(),
-      trashItem: (absolutePath) => shell.trashItem(absolutePath),
+      trashItem: qaHooks.permanentDelete ? qaTrashItem : (absolutePath) => shell.trashItem(absolutePath),
       onSessionsChanged: () => workspace.touchCurrent()
     })
     const aiContext = new AiContextBroker(
@@ -1875,6 +1958,7 @@ if (!singleInstance) {
       getWorkspaceId: () => workspace.getState().current?.id ?? null,
       ai,
       sessions: aiSessions,
+      configures: aiConfigures,
       attachments: aiAttachments,
       notes,
       files,
@@ -1901,6 +1985,7 @@ if (!singleInstance) {
       aiContext,
       aiNotesEdit,
       aiChat,
+      aiConfigures,
       workers,
       gitSync,
       gitProxyStore,

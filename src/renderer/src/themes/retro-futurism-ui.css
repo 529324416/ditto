@@ -1729,11 +1729,7 @@
   background: var(--rtf-paper);
 }
 :root[data-theme='retro-futurism'] .ai-chat__input textarea:focus {
-  box-shadow: 0 0 0 2px var(--rtf-red);
-}
-:root[data-theme='retro-futurism'] .ai-chat__selectors select {
-  border: 0;
-  background: transparent;
+  box-shadow: none;
 }
 :root[data-theme='retro-futurism'] .ai-chat__send {
   border: 1px solid var(--rtf-ink);
@@ -1751,11 +1747,15 @@
   border-radius: 0;
   background: var(--rtf-paper);
 }
-:root[data-theme='retro-futurism'] .ai-approval,
-:root[data-theme='retro-futurism'] .ai-chat__float {
+:root[data-theme='retro-futurism'] .ai-approval {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: var(--rtf-paper);
+}
+:root[data-theme='retro-futurism'] .ai-chat__float {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--rtf-paper) 78%, transparent);
 }
 :root[data-theme='retro-futurism'] .ai-chat__float {
   box-shadow: 4px 4px 0 var(--rtf-ink);

@@ -2,6 +2,7 @@ import type { AppMeta, AppSettings } from './settings'
 import type { AiTool } from './ai'
 import type { AiSessionBridge } from './ai-session'
 import type { AiChatBridge } from './ai-chat'
+import type { AiConfigureBridge } from './ai-configure'
 import type {
   CommandBindingOverride,
   CommandConfigDocument,
@@ -149,6 +150,11 @@ export const IPC_CHANNELS = {
   aiSessionsMoveFolder: 'ditto:ai:sessions-move-folder',
   aiSessionsRemoveFolder: 'ditto:ai:sessions-remove-folder',
   aiSessionsSetLast: 'ditto:ai:sessions-set-last',
+  aiConfiguresList: 'ditto:ai:configures-list',
+  aiConfiguresSave: 'ditto:ai:configures-save',
+  aiConfiguresRemove: 'ditto:ai:configures-remove',
+  aiConfiguresSetDefault: 'ditto:ai:configures-set-default',
+  aiConfiguresReplace: 'ditto:ai:configures-replace',
   aiContextUpdate: 'ditto:ai:context-update',
   aiNotesEditRequest: 'ditto:ai:notes-edit-request',
   aiNotesEditResult: 'ditto:ai:notes-edit-result',
@@ -159,6 +165,8 @@ export const IPC_CHANNELS = {
   aiChatApprove: 'ditto:ai:chat-approve',
   aiChatRespondUserInput: 'ditto:ai:chat-respond-user-input',
   aiChatSetModel: 'ditto:ai:chat-set-model',
+  aiChatSetThinking: 'ditto:ai:chat-set-thinking',
+  aiChatApplyConfigure: 'ditto:ai:chat-apply-configure',
   aiChatClose: 'ditto:ai:chat-close',
   aiChatEvent: 'ditto:ai:chat-event',
   workersGetSnapshot: 'ditto:workers:get-snapshot',
@@ -242,6 +250,7 @@ export interface DittoBridge {
   }
   ai: AiTool
   aiSessions: AiSessionBridge
+  aiConfigures: AiConfigureBridge
   aiChat: AiChatBridge
   workers: WorkerBridge
   notices: NoticeBridge

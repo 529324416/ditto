@@ -37,6 +37,7 @@ paths under `<userData>/workspaces/` are owned by the
   wallpaper.json           # optional backdrop path for backdrop themes (machine-local)
   ai/
     config.json            # AI base URLs / keys / models (plain text)
+    configures.json        # DittoAIConfigure presets (machine-level)
   workers/
     workers.json           # Worker config: enabled / interval / power / binding / quota
     state.json             # daily AI-call counters + last run / failures / next run

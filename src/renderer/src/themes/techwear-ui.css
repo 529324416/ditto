@@ -1861,11 +1861,7 @@
   background: rgb(255 255 255 / 4%);
 }
 :root[data-theme='techwear'] .ai-chat__input textarea:focus {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-:root[data-theme='techwear'] .ai-chat__selectors select {
-  border: 0;
-  background: transparent;
+  box-shadow: none;
 }
 :root[data-theme='techwear'] .ai-chat__send {
   border: 0;
@@ -1886,11 +1882,17 @@
   border-radius: 2px;
   background: rgb(255 255 255 / 4%);
 }
-:root[data-theme='techwear'] .ai-approval,
-:root[data-theme='techwear'] .ai-chat__float {
+:root[data-theme='techwear'] .ai-approval {
   border: 1px solid var(--tw-hair-strong);
   border-radius: 2px;
   background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(18px);
+}
+:root[data-theme='techwear'] .ai-chat__float {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--tw-glass-strong) 80%, transparent);
   box-shadow: var(--tw-shadow-panel);
   backdrop-filter: blur(18px);
 }
