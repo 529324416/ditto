@@ -24,8 +24,28 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // FLOW-only `fixed` flag. Schema 25 adds the calendar reminder flag. Schema 26
 // adds the per-Task date-change counter. Schema 27 adds Project task templates.
 // Schema 28 adds the soft-completion (in-progress) flag. Schema 29 adds the
-// Project repository folder tree and active/idle Project activity.
-export const TODO_SCHEMA_VERSION = 29
+// Project repository folder tree and active/idle Project activity. Schema 30
+// stores the last browse mode so each Workspace reopens on its own view.
+export const TODO_SCHEMA_VERSION = 30
+
+/**
+ * Browse views in mode-switch order; also the ← / → cycle order. The persisted
+ * `lastBrowseMode` is validated against this list.
+ */
+export const TODO_BROWSE_MODES = [
+  'edit',
+  'kanban',
+  'stats',
+  'gantt',
+  'calendar',
+  'loop',
+  'flow'
+] as const
+export type TodoBrowseMode = (typeof TODO_BROWSE_MODES)[number]
+
+export function isTodoBrowseMode(value: unknown): value is TodoBrowseMode {
+  return typeof value === 'string' && (TODO_BROWSE_MODES as readonly string[]).includes(value)
+}
 
 /** Soft-deleted nodes are kept for this many days before they are purged. */
 export const TODO_TRASH_RETENTION_DAYS = 30
@@ -306,6 +326,8 @@ export interface TodoDocument {
   repositoryFolders: TodoRepositoryFolder[]
   items: TodoNode[]
   filter: TodoFilterState
+  /** Browse mode restored when the Tasks page is entered for this Workspace. */
+  lastBrowseMode: TodoBrowseMode
   /** Custom templates only; built-in templates live in `tag-templates.ts`. */
   tagTemplates: TodoTagTemplate[]
   /** Template preselected when a new project is created. */
@@ -475,6 +497,7 @@ export function createEmptyTodoDocument(): TodoDocument {
     repositoryFolders: [],
     items: [],
     filter: defaultTodoFilterState(),
+    lastBrowseMode: 'edit',
     tagTemplates: [],
     lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     trash: [],
@@ -1129,6 +1152,7 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     repositoryFolders,
     items: nodes,
     filter: sanitizeTodoFilter(source.filter, knownTagIds),
+    lastBrowseMode: isTodoBrowseMode(source.lastBrowseMode) ? source.lastBrowseMode : 'edit',
     tagTemplates,
     lastTagTemplateId,
     trash: sanitizeTodoTrash(source.trash, projects, knownTagIds, nodeIds),

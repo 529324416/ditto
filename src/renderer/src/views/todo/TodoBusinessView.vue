@@ -984,6 +984,9 @@ function openCompletedDay(date: string): void {
   min-height: 0;
   padding: 16px var(--page-pad) 20px;
   overflow: auto;
+  /* Views have different heights: keep the scrollbar gutter so the top bar
+     never shifts left / right when ← / → switches the mode. */
+  scrollbar-gutter: stable;
   color: var(--text);
 }
 
@@ -991,6 +994,7 @@ function openCompletedDay(date: string): void {
   gap: 0;
   padding: 0;
   overflow: hidden;
+  scrollbar-gutter: auto;
 }
 
 .todo-biz__top {

@@ -6,14 +6,12 @@ import { useClock } from '@renderer/composables/useClock'
 import { MODULES, findModule, modulePath } from '@renderer/data/modules'
 import { telemetryFor } from '@renderer/data/telemetry'
 import { useModuleMetrics } from '@renderer/features/todo/metrics'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoStore } from '@renderer/features/todo/store'
 import DashboardSummaryWidget from './widgets/DashboardSummaryWidget.vue'
 
 const router = useRouter()
 const { clock } = useClock()
 const { state: todoState, stats: todoStats } = useTodoStore()
-const { setMode } = useTodoBrowseMode()
 const metricFor = useModuleMetrics()
 const selectedId = ref(MODULES[0].id)
 
@@ -269,8 +267,7 @@ function openModule(id: string): void {
         <RouterLink
           class="sf-task-focus"
           :to="modulePath('tasks')"
-          aria-label="Open Today Brief in Kanban"
-          @click="setMode('kanban')"
+          aria-label="Open Tasks"
         >
           <DashboardSummaryWidget id="tasks-brief" variant="scifi" />
         </RouterLink>

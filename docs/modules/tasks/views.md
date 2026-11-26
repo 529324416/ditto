@@ -1,19 +1,29 @@
 # Browse modes and analytic views
 
 Tasks has seven browse modes behind one shared switch, and the read-only modes reuse cross-mode
-helpers instead of mutating Task data. The mode and the session state described here are UI state,
-not Workspace data.
+helpers instead of mutating Task data. The active mode is stored in the Workspace Tasks document;
+the tool ranges and selected days described here are session-only UI state.
 
 ## Browse modes
 
-- `features/todo/browse-mode.ts` owns the shared mode ref and the localStorage key `ditto:tasks:browse-mode`; the modes are `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
-- the mode switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
+- `features/todo/browse-mode.ts` owns the shared mode ref and the switch order, also used by the
+  ← / → shortcut; the modes are `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
+- the switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
+- the mode lives in `todos.json` as `lastBrowseMode` (schema 30): entering Tasks restores the view
+  of the current Workspace, and switching views uses the same debounced save as the filter. The
+  value therefore travels with `.ditto`, Folder cloud and Git cloud instead of staying machine-local
+- a schema-29 Workspace is seeded once from the legacy `ditto:tasks:browse-mode` localStorage key
+- ← / → cycle the views in switch order, with wrap-around. The shortcut is ignored while text
+  input / `<select>` / contenteditable has focus, while any dialog or popup menu (modal, date
+  picker, select, tag filter, command palette) is open, and with Ctrl / Cmd / Alt held; FLOW is
+  part of the cycle
 - the [Project Repository](repository.md) is a large Modal opened from the Project rail, not a
   browse mode. It keeps the Tasks page underneath and closes back to the current mode.
 - each theme view keeps the top bar and branches its body: `edit` renders the existing editor, `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders `TodoCalendarView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop` renders `TodoLoopView`
 - FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
 - switching modes resets the Task page scroll container to the top
-- mode is a UI preference and never enters the Workspace document; the `loop` and `flow` surfaces are covered in [recurring tasks](loop.md) and [flow](flow.md)
+- the mode is Workspace data (see [persistence](persistence.md)); the `loop` and `flow` surfaces are
+  covered in [recurring tasks](loop.md) and [flow](flow.md)
 - undo is scoped to the active mode: each mode owns its own stack, so a FLOW drag cannot be undone from EDIT or KANBAN — see [undo](undo.md)
 
 ### Shared task modal
@@ -118,7 +128,8 @@ Both theme pages pass these helpers to Stats / Gantt / Calendar through events, 
 
 - Dashboard `TODAY BRIEF` renders the Worker output and falls back to the focus builder while the output is missing or unavailable; the Worker side is documented in [todo AI helper](../../workers/todo-ai-helper.md)
 - Business / Sci-Fi use the sequential borderless list, Hangar uses its own technical-poster branch and Retro-Futurism uses the paper engineering-log branch
-- the whole surface is a single link to Tasks → KANBAN, with no nested action
+- the whole surface is a single link to Tasks, with no nested action; it never changes the browse
+  mode, so the entry restores the Workspace's last view like every other Tasks entry point
 - Business keeps the existing blue focus tile (`--accent-fill` / `--on-accent` / OrbitArt), while Sci-Fi, Hangar and Retro-Futurism reuse their existing focus slots
 - the widget's tokens are overridden from the host tile via `:deep()`
 - the board and Dashboard Today Brief intentionally exclude archived Projects

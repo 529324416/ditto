@@ -15,7 +15,7 @@ Model, store and view state:
 - headless store: `store.ts`
 - view state: `useTodoView.ts`
 - active metrics: `metrics.ts`
-- browse mode: `browse-mode.ts`
+- browse mode: `browse-mode.ts`; ← / → shortcut: `mode-shortcuts.ts`
 
 Pure builders and adapters:
 
@@ -72,17 +72,16 @@ Dashboard and shared widgets:
 
 ## Persisted and ephemeral state
 
-Persisted in the Tasks document (schema 29):
+Persisted in the Tasks document (schema 30):
 
 - Tasks with `softDone`, `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate` and `loopTemplateId`
-- `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`)
+- `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`) and `lastBrowseMode` (the view restored when the Workspace's Tasks page opens)
 - Project `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle`, `activity`, `repositoryFolderId`, `repositoryOrder` and `taskTemplate`; `collections`; `repositoryFolders`
 - custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
 - `trash` snapshots and recurring `loops` (with `enabled` and `completedCount`)
 
 Ephemeral UI state:
 
-- browse mode in localStorage
 - Gantt range / scope / length in a session composable
 - Calendar month / selected day in a session composable
 - the Undo toast in the store session
@@ -100,8 +99,7 @@ Schema, migrations and sanitize rules live in [persistence](persistence.md).
 
 A new browse mode requires:
 
-- extend `TODO_BROWSE_MODES`
-- add the switch option
+- extend `TODO_BROWSE_MODES` (the mode switch, ← / → cycle and `lastBrowseMode` validation derive from it)
 - add a branch in both theme pages
 - add the new surface
 
@@ -112,6 +110,7 @@ Do not duplicate the top bar.
 - contract / registry: `features/dashboard/summary.ts`
 - host: `views/dashboards/widgets/DashboardSummaryWidget.vue`
 - a module owns its widget component and receives only `variant`; Dashboard owns placement
+- Dashboard Tasks / Today Brief entry points never set the browse mode: they open Tasks directly and restore the Workspace's last view
 - current default widget: `DashboardTodoBriefWidget.vue` (`tasks-brief`); the older `DashboardTaskFocusWidget.vue` (`tasks-focus`) remains registered but is no longer mounted
 - Hot is intentionally not registered yet; adding it later should only add a registry entry and a Dashboard slot, not import Hot internals into the Dashboard
 - Dashboard remains a coarse overview; detailed task work stays in Tasks

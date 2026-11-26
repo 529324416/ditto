@@ -116,6 +116,8 @@ export function mergeTodoDocuments(
     repositoryFolders: currentDoc.repositoryFolders,
     items: [...currentDoc.items, ...imported],
     filter: currentDoc.filter,
+    // The view is per-Workspace state; an imported bundle must not move it.
+    lastBrowseMode: currentDoc.lastBrowseMode,
     tagTemplates: [...currentDoc.tagTemplates, ...importedTemplates],
     lastTagTemplateId: currentDoc.lastTagTemplateId,
     // The recycle bin is local history, not module content: a merge keeps the

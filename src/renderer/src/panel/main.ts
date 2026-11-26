@@ -38,6 +38,11 @@ import { hydrateStudioColors, STUDIO_COLORS_KEY } from '@renderer/stores/studio-
 import { installSingleVideoPlayback } from '@renderer/tools/video-playback'
 
 async function boot(): Promise<void> {
+  // The chat panel is a transparent acrylic window; CSS selects it from this
+  // marker to make only the panel backgrounds translucent, never the text.
+  const panelId = new URLSearchParams(window.location.search).get('panel') ?? ''
+  document.documentElement.dataset.panelId = panelId
+  document.body.dataset.panelId = panelId
   installSingleVideoPlayback()
   await hydrateAppearance()
   // Studio palette overrides are machine-local (localStorage); the panel entry

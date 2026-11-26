@@ -17,6 +17,7 @@ import {
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
 import { useTodoUndo } from './undo'
+import { useTodoModeShortcuts } from './mode-shortcuts'
 import { todoRangeSelection } from './batch'
 import { todoGroupIsHidden } from './group-visibility'
 import { openExternalUrl } from '@renderer/tools/external'
@@ -57,6 +58,8 @@ export function useTodoView() {
   // Registers the per-browse-mode stacks and the Ctrl/Cmd+Z binding. Called by
   // the Tasks page, so the shortcut disappears when another module is open.
   useTodoUndo()
+  // ← / → cycle the browse views; also scoped to the Tasks page.
+  useTodoModeShortcuts()
 
   // The persisted document filter is the single source of truth, so a filter
   // change is written back to todos.json and restored after an app restart.

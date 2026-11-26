@@ -96,6 +96,7 @@ then open **only** the documents the task needs.
 | [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, events, approval, persistence, attachments and chat IPC |
+| [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat appearance panel: message fonts / sizes, frosted-glass switch, acrylic panel background alpha, live cross-window updates |
 | [ai-configure.md](tools/ai-configure.md) | DittoAIConfigure: saved provider / prompt / tool scope / permission / thinking, session snapshots, chat memory |
 | [wireclaw-gaps.md](tools/wireclaw-gaps.md) | Known wireclaw limits that force Ditto-side workarounds |
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |

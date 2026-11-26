@@ -43,8 +43,19 @@ export const CONFIG_MODULE_KEYS: Record<ConfigModuleId, readonly string[]> = {
     'ditto:notes:outline-side',
     'ditto:notes:outline-enabled'
   ],
-  tasks: ['ditto:tasks:browse-mode', 'ditto:tasks:flow-prefs', 'ditto:tasks:flow-project'],
+  tasks: ['ditto:tasks:flow-prefs', 'ditto:tasks:flow-project'],
   files: ['ditto:files:view']
+}
+
+/**
+ * Keys older profiles may still contain. They are accepted so an existing
+ * export keeps importing, but they are never written by a current export.
+ * `ditto:tasks:browse-mode` moved into the Workspace Tasks document.
+ */
+const CONFIG_MODULE_LEGACY_KEYS: Record<ConfigModuleId, readonly string[]> = {
+  notes: [],
+  tasks: ['ditto:tasks:browse-mode'],
+  files: []
 }
 
 const JSON_PREFERENCE_KEYS = new Set([
@@ -318,7 +329,7 @@ function readWorkerSnapshot(value: unknown): ConfigWorkerSnapshot {
 function readModuleSnapshot(id: ConfigModuleId, value: unknown): ConfigModuleSnapshot {
   const raw = asRecord(value)
   const preferencesRaw = asRecord(raw.preferences)
-  const allowed = new Set(CONFIG_MODULE_KEYS[id])
+  const allowed = new Set([...CONFIG_MODULE_KEYS[id], ...CONFIG_MODULE_LEGACY_KEYS[id]])
   const preferences: Record<string, string> = {}
 
   for (const [key, value] of Object.entries(preferencesRaw)) {
@@ -372,8 +383,9 @@ function readBundle(scope: ConfigScope, value: unknown): ConfigBundle {
 
 function applyModulePreferences(id: ConfigModuleId, snapshot: ConfigModuleSnapshot): void {
   for (const key of CONFIG_MODULE_KEYS[id]) localStorage.removeItem(key)
+  const written = new Set(CONFIG_MODULE_KEYS[id])
   for (const [key, value] of Object.entries(snapshot.preferences)) {
-    localStorage.setItem(key, value)
+    if (written.has(key)) localStorage.setItem(key, value)
   }
 }
 

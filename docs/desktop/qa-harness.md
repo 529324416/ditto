@@ -12,7 +12,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 ```
 
 - `scripts/qa/fixture.mjs` rewrites `.qa/runtime/` from scratch: a profile (`settings.json`
-  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 29
+  theme/mode + one-entry workspace registry), a valid `workspace.json` manifest, and a schema 30
   `todos.json` with three user projects (two active, one archived), groups, every due-date bucket
   and a year of completion history. Dates are relative to "today".
 - the app derives `userData` from `process.cwd()` while unpackaged, so the harness launches
@@ -135,6 +135,11 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   sweep: one launch per theme, then `ai-panel-<theme>-<mode>.png` (focused
   composer) and `ai-panel-<theme>-<mode>-menu.png` (Provider popover). It makes no
   provider calls.
+- the AI chat panel is now an acrylic BrowserWindow. CDP screenshots capture the
+  page content, not the desktop bleed-through, so check the glass background
+  alpha and native rounded corners / shadow manually on Windows 11.
+- the independent `ai-chat-settings` appearance panel has no dedicated capture
+  script yet; check it manually in all six themes (display 1) until one is added.
 - `scripts/qa/ai-configure-smoke.mjs` (`npm run qa:ai:configure`) drives the
   Step 8 data path: seeded default configure, remembered provider / model,
   thinking visibility + persistence, drawer apply, CRUD with the last-one guard,

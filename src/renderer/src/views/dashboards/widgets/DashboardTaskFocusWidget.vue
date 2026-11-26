@@ -50,12 +50,12 @@ function timing(item: TodoFocusItem): string {
     </div>
     <div v-else class="task-focus-widget__empty">
       <strong>NO DATED TASKS</strong>
-      <span>Use KANBAN to review the unscheduled backlog.</span>
+      <span>Use Tasks to review the unscheduled backlog.</span>
     </div>
 
     <footer class="task-focus-widget__foot">
       <span class="task-focus-widget__action">
-        OPEN KANBAN
+        OPEN TASKS
         <ArrowUpRight :size="12" :stroke-width="1.6" />
       </span>
       <span>{{ data.next7 }} NEXT 7D</span>

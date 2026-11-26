@@ -68,6 +68,11 @@ import {
   resetTodoHealth
 } from './health/store'
 import { clearTodoUndo, recordTodoUndo, suspendTodoUndo } from './undo'
+import {
+  hydrateTodoBrowseMode,
+  registerTodoBrowseModePersister,
+  todoBrowseMode
+} from './browse-mode'
 
 export interface TodoState {
   projects: TodoProject[]
@@ -132,6 +137,14 @@ const state = reactive<TodoState>({
 
 const collapsedIds = reactive(new Set<string>())
 const undoState = reactive<{ value: TodoUndoState | null }>({ value: null })
+
+// The browse mode is UI state, but it is persisted with the Workspace document
+// so each Workspace reopens on its own view. `browse-mode.ts` stays store-free
+// and calls back here; the write is quiet so a view switch never flashes the
+// document SAVING indicator (which would shift the Tasks top bar).
+registerTodoBrowseModePersister(() => {
+  if (state.loaded) scheduleSave(false, false)
+})
 let undoToken = 0
 
 const projects = computed(() => state.projects)
@@ -337,32 +350,42 @@ const stats = computed(() => {
 let hydrated = false
 let hydration: Promise<void> | null = null
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+let pendingAnnounceSave = true
 let saving = false
 let saveQueued = false
+let queuedAnnounceSave = false
 let loopClock: ReturnType<typeof setInterval> | null = null
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown document error'
 }
 
-function scheduleSave(): void {
+function scheduleSave(updateHealth = true, announce = true): void {
   if (!state.loaded) return
-  notifyTodoHealthDataChanged(state.projects, state.items)
+  // View-only preferences never change task data, so they skip the health
+  // snapshot pass and only schedule the debounced document write.
+  if (updateHealth) notifyTodoHealthDataChanged(state.projects, state.items)
+  // A pending content save must keep showing SAVING even if a quiet view save
+  // replaces its timer.
+  pendingAnnounceSave = saveTimer ? pendingAnnounceSave || announce : announce
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
+    const showSaving = pendingAnnounceSave
     saveTimer = null
-    void persist()
+    pendingAnnounceSave = true
+    void persist(showSaving)
   }, 220)
 }
 
-async function persist(): Promise<void> {
+async function persist(showSaving = true): Promise<void> {
   if (saving) {
     saveQueued = true
+    queuedAnnounceSave = queuedAnnounceSave || showSaving
     return
   }
 
   saving = true
-  state.saving = true
+  if (showSaving) state.saving = true
   try {
     const updatedAt = await saveTodos(
       state.projects,
@@ -370,6 +393,7 @@ async function persist(): Promise<void> {
       state.repositoryFolders,
       state.items,
       state.filter,
+      todoBrowseMode.value,
       state.tagTemplates,
       state.lastTagTemplateId,
       state.trash,
@@ -381,10 +405,12 @@ async function persist(): Promise<void> {
     state.error = errorMessage(error)
   } finally {
     saving = false
-    state.saving = false
+    if (showSaving) state.saving = false
     if (saveQueued) {
+      const nextShowSaving = queuedAnnounceSave
       saveQueued = false
-      await persist()
+      queuedAnnounceSave = false
+      await persist(nextShowSaving)
     }
   }
 }
@@ -402,6 +428,7 @@ export function hydrateTodoStore(): Promise<void> {
       state.repositoryFolders = document.repositoryFolders
       state.items = document.items
       state.filter = document.filter
+      hydrateTodoBrowseMode(document.lastBrowseMode)
       state.tagTemplates = document.tagTemplates
       state.lastTagTemplateId = document.lastTagTemplateId
       const nextTrash = pruneTodoTrash(document.trash)
@@ -426,6 +453,7 @@ export function hydrateTodoStore(): Promise<void> {
       state.repositoryFolders = []
       state.items = []
       state.filter = defaultTodoFilterState()
+      hydrateTodoBrowseMode('edit')
       state.tagTemplates = []
       state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
       state.trash = []
@@ -471,11 +499,14 @@ export async function reloadTodoStore(): Promise<void> {
   hydrated = false
   hydration = null
   saveQueued = false
+  pendingAnnounceSave = true
+  queuedAnnounceSave = false
   collapsedIds.clear()
   state.projects = []
   state.collections = []
   state.items = []
   state.filter = defaultTodoFilterState()
+  hydrateTodoBrowseMode('edit')
   state.tagTemplates = []
   state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
   state.trash = []

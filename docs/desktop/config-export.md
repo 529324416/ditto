@@ -50,7 +50,7 @@ localStorage data URL. `studioColors` is the optional Studio palette override:
 | `app` | `ditto-config-app-<timestamp>.json` | theme / mode / interface fonts / wallpaper / Techwear backdrop / Studio palette |
 | `workers` | `ditto-config-workers-<timestamp>.json` | WorkerHub config + AI provider config + AI configures |
 | `notes` | `ditto-config-notes-<timestamp>.json` | typography, outline, Canvas, tree layout prefs |
-| `tasks` | `ditto-config-tasks-<timestamp>.json` | browse mode + FLOW prefs / viewports |
+| `tasks` | `ditto-config-tasks-<timestamp>.json` | FLOW prefs / viewports (the old browse-mode key is accepted on import but no longer exported) |
 | `files` | `ditto-config-files-<timestamp>.json` | library grid / list view |
 | `all` | `ditto-config-all-<timestamp>.json` | all of the above in one file |
 
@@ -105,3 +105,5 @@ button (the reader applies only the section the button owns).
   current Workspace
 - permanent module data such as Notes documents, Tasks documents, Files blobs,
   icon-pool SVGs and Worker logs is out of scope
+- AI chat appearance (`ditto:ai-chat:appearance`) is machine-local and not part
+  of this profile yet; exporting / importing does not change it

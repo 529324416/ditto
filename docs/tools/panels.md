@@ -5,8 +5,8 @@ surface. It is intentionally not a modal of the main window: it can be opened
 while Ditto is hidden in the tray, it keeps its own bounds, and it receives theme
 updates without the full application shell.
 
-The Notes draft window and the AI chat window are the current consumers. The
-generic panel tool knows nothing about Notes or AI.
+The Notes draft window, the AI chat window and the AI chat settings window are the
+current consumers. The generic panel tool knows nothing about Notes or AI.
 
 ## Layers
 
@@ -39,10 +39,16 @@ main adapter     src/main/tools/panels.ts (PanelManager)
   working after the panel loses focus.
 - `frame: false`, `resizable: true`, `skipTaskbar: true`, fixed min size,
   opaque background, native window shadow. Native frameless resizing is used;
-  the window itself stays square so resize handles remain reliable.
+  the window itself stays square so resize handles remain reliable. The AI chat
+  panel is the one exception: its window uses the Windows 11 acrylic backdrop,
+  keeps native rounded corners / shadow, and only its body surface is translucent.
+  Older platforms fall back to a transparent window.
 - The panel has no outer CSS border. Elevation comes from `hasShadow` plus a
   soft bottom-biased `box-shadow`; the shell background is opaque `--bg` so page
-  wallpapers / `body::before` textures never leak into the panel.
+  wallpapers / `body::before` textures never leak into the panel. In the AI chat
+  glass panel the shell uses `--surface` at `--ai-chat-panel-alpha` and the body
+  is transparent; the header / footer chrome, text, bubbles and controls stay
+  opaque.
 - Close / `Esc` hides the panel instead of destroying it, so reopening is
   instant and unsaved renderer state survives.
 - Every `show()` sends a `focus` action after revealing the window; content
@@ -51,6 +57,7 @@ main adapter     src/main/tools/panels.ts (PanelManager)
   folders are workspace-scoped.
 - Bounds and `alwaysOnTop` persist in `<userData>/panels.json` (machine-level,
   never Workspace data). Bounds are clamped to a visible work area on open.
+  AI chat background alpha is UI state in `ditto:ai-chat:appearance`, not here.
 - The renderer can signal `panels.ready(id)` and drain actions queued before it
   subscribed; `notes.draft.new` relies on this.
 
@@ -90,7 +97,8 @@ main adapter     src/main/tools/panels.ts (PanelManager)
 - Same preload and isolation as the main window (`contextIsolation: true`,
   `nodeIntegration: false`, `sandbox: true`).
 - Panel ids and actions are pattern-validated in main; bounds are finite-number
-  sanitized and clamped.
+  sanitized and clamped. The AI chat window's acrylic / transparent-fallback
+  setup is fixed by panel id, not controlled by renderer input.
 - Navigation and `window.open` are denied by the panel window.
 - A panel renderer never executes filesystem or shell code; Notes access goes
   through the existing typed `window.ditto.notes` bridge.

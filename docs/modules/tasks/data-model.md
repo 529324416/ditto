@@ -5,7 +5,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 ## Containers
 
 - outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `activity`, `repositoryFolderId`, `repositoryOrder`, `archivedAt`, `lastActivityAt`, timestamps
-- `taskTemplate` (introduced in schema 27; current document schema 29) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
+- `taskTemplate` (introduced in schema 27; current document schema 30) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
 - `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores `collections` in display order and each Project has an optional `collectionId`
 - a Collection is a classification, not a container: no tasks, no nesting, no completion state and no independent archive state
 - Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order. The repository tree is a separate hierarchy: `repositoryFolders` is a flat list of `{ id, title, parentId, order, timestamps }`, and each Project carries `repositoryFolderId` / `repositoryOrder`. See [repository](repository.md)

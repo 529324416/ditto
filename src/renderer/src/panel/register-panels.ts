@@ -1,4 +1,7 @@
-import { aiChatPanel } from '@renderer/features/ai/chat/definition'
+import {
+  aiChatPanel,
+  aiChatSettingsPanel
+} from '@renderer/features/ai/chat/definition'
 import { notesDraftPanel } from '@renderer/features/notes/draft-panel/definition'
 import { registerPanel } from '@renderer/tools/panels/registry'
 
@@ -6,4 +9,5 @@ import { registerPanel } from '@renderer/tools/panels/registry'
 export function registerPanels(): void {
   registerPanel(notesDraftPanel)
   registerPanel(aiChatPanel)
+  registerPanel(aiChatSettingsPanel)
 }

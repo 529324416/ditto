@@ -10,7 +10,8 @@ export const PANEL_CONFIG_SCHEMA_VERSION = 1
 
 export const PANEL_IDS = {
   notesDraft: 'notes-draft',
-  aiChat: 'ai-chat'
+  aiChat: 'ai-chat',
+  aiChatSettings: 'ai-chat-settings'
 } as const
 
 /** Command ids that the main process must handle without a renderer round-trip. */
@@ -25,7 +26,8 @@ export const PANEL_PREFERRED_SIZES: Readonly<
   Record<string, { width: number; height: number }>
 > = {
   [PANEL_IDS.notesDraft]: { width: 480, height: 460 },
-  [PANEL_IDS.aiChat]: { width: 620, height: 820 }
+  [PANEL_IDS.aiChat]: { width: 620, height: 820 },
+  [PANEL_IDS.aiChatSettings]: { width: 720, height: 780 }
 }
 
 export function preferredPanelSize(id: string): { width: number; height: number } {

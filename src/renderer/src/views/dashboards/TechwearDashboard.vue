@@ -6,12 +6,10 @@ import TechwearPanel from '@renderer/components/TechwearPanel.vue'
 import DashboardTodoBriefWidget from './widgets/DashboardTodoBriefWidget.vue'
 import { MODULES, modulePath } from '@renderer/data/modules'
 import { useTodoStore } from '@renderer/features/todo/store'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTechwearBackdrop } from '@renderer/stores/techwear-backdrop'
 
 const router = useRouter()
 const todo = useTodoStore()
-const { setMode } = useTodoBrowseMode()
 const { hasBackdrop, backdropStyle } = useTechwearBackdrop()
 
 const stats = todo.stats
@@ -36,7 +34,6 @@ function pad(value: number): string {
 }
 
 function openTasks(): void {
-  setMode('kanban')
   void router.push(modulePath('tasks'))
 }
 

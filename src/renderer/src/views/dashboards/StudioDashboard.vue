@@ -28,7 +28,6 @@ import {
   isTodoOverdue,
   type TodoTask
 } from '@renderer/features/todo/model'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoStore } from '@renderer/features/todo/store'
 import { useAppearance } from '@renderer/stores/appearance'
 
@@ -36,7 +35,6 @@ const router = useRouter()
 const workspaceStore = useWorkspaceStore()
 const { clock } = useClock()
 const { state } = useAppearance()
-const { setMode } = useTodoBrowseMode()
 const { stats, activeProjects, taskNodes, projectById } = useTodoStore()
 
 const recentNotes = ref<NotesEntry[]>([])
@@ -272,8 +270,7 @@ const moduleCount = String(MODULES.length).padStart(2, '0')
       <RouterLink
         class="studio-tile studio-tile--tasks"
         :to="modulePath('tasks')"
-        aria-label="Open Tasks in Kanban"
-        @click="setMode('kanban')"
+        aria-label="Open Tasks"
       >
         <header class="studio-tile__head">
           <span class="studio-tile__kicker">TASKS / TODAY</span>
@@ -310,7 +307,7 @@ const moduleCount = String(MODULES.length).padStart(2, '0')
         <footer class="studio-tile__foot">
           <span>{{ focusTasks.length }} PRIORITIES</span>
           <span class="studio-tile__action">
-            OPEN KANBAN
+            OPEN TASKS
             <ArrowUpRight :size="12" :stroke-width="1.7" />
           </span>
         </footer>

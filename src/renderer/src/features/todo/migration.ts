@@ -4,6 +4,7 @@ import {
   createLegacyDefaultProject,
   createTodoId,
   defaultTodoFilterState,
+  isTodoBrowseMode,
   isValidDueDate,
   localDateISO,
   sanitizeTodoDocument,
@@ -525,6 +526,18 @@ function migrateV28ToV29(data: unknown): unknown {
   return { ...source, projects, repositoryFolders: [] }
 }
 
+// Schema 30 stores the browse view the Workspace was last on. Existing
+// workspaces default to EDIT; `repository.ts` may seed a legacy localStorage
+// value before this step's default is written back.
+function migrateV29ToV30(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  return {
+    ...source,
+    lastBrowseMode: isTodoBrowseMode(source.lastBrowseMode) ? source.lastBrowseMode : 'edit'
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -556,7 +569,8 @@ registerModuleMigration({
     { from: 25, to: 26, migrate: migrateV25ToV26 },
     { from: 26, to: 27, migrate: migrateV26ToV27 },
     { from: 27, to: 28, migrate: migrateV27ToV28 },
-    { from: 28, to: 29, migrate: migrateV28ToV29 }
+    { from: 28, to: 29, migrate: migrateV28ToV29 },
+    { from: 29, to: 30, migrate: migrateV29ToV30 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

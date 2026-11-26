@@ -8,7 +8,6 @@ import DashboardTodoBriefWidget from './widgets/DashboardTodoBriefWidget.vue'
 import { useClock } from '@renderer/composables/useClock'
 import { MODULES, findModule, modulePath } from '@renderer/data/modules'
 import { telemetryFor } from '@renderer/data/telemetry'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoFocus } from '@renderer/features/todo/useTodoFocus'
 import { useModuleMetrics } from '@renderer/features/todo/metrics'
 import { useTodoStore } from '@renderer/features/todo/store'
@@ -17,7 +16,6 @@ const router = useRouter()
 const { clock } = useClock()
 const { stats: todoStats, state: todoState } = useTodoStore()
 const { data: focus } = useTodoFocus()
-const { setMode } = useTodoBrowseMode()
 const metricFor = useModuleMetrics()
 
 const selectedId = ref('tasks')
@@ -67,8 +65,7 @@ function sortie(): void {
   openModule(selected.value.id)
 }
 
-function openKanban(): void {
-  setMode('kanban')
+function openTasks(): void {
   openModule('tasks')
 }
 </script>
@@ -396,10 +393,10 @@ function openKanban(): void {
           :elevation="2"
           role="link"
           tabindex="0"
-          aria-label="Open Today Brief in Kanban"
-          @click="openKanban"
-          @keydown.enter="openKanban"
-          @keydown.space.prevent="openKanban"
+          aria-label="Open Tasks"
+          @click="openTasks"
+          @keydown.enter="openTasks"
+          @keydown.space.prevent="openTasks"
         >
           <DashboardTodoBriefWidget variant="hangar" />
         </HangarPlate>

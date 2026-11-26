@@ -44,7 +44,7 @@ const headline = computed(() => {
   if (brief.value?.headline) return brief.value.headline
   if (stats.value.overdue > 0) return '先清理逾期，再推进今天的关键事项'
   if (stats.value.dueToday > 0) return '先完成今天到期的事项'
-  if (stats.value.open > 0) return '从看板里挑一件最重要的事开始'
+  if (stats.value.open > 0) return '从 Tasks 里挑一件最重要的事开始'
   return '今天没有未完成任务'
 })
 
@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
 
       <div v-else class="dashboard-brief__empty">
         <strong>暂无重点</strong>
-        <span>打开看板，先挑一件今天要做的事。</span>
+        <span>打开 Tasks，先挑一件今天要做的事。</span>
       </div>
 
       <footer class="dashboard-brief__foot">
@@ -397,7 +397,7 @@ onBeforeUnmount(() => {
           {{ generatedLabel }}
         </span>
         <span class="dashboard-brief__action">
-          OPEN KANBAN
+          OPEN TASKS
           <ArrowUpRight :size="12" :stroke-width="1.7" />
         </span>
       </footer>

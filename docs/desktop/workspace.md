@@ -35,6 +35,7 @@ paths under `<userData>/workspaces/` are owned by the
   settings.json            # theme / mode / interface font overrides
   window-state.json        # size + maximized
   wallpaper.json           # optional backdrop path for backdrop themes (machine-local)
+  panels.json              # external panel bounds / always-on-top
   ai/
     config.json            # AI base URLs / keys / models (plain text)
     configures.json        # DittoAIConfigure presets (machine-level)
@@ -58,7 +59,7 @@ paths under `<userData>/workspaces/` are owned by the
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 29)
+    todos.json             # TODO domain document (schema 30)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   notes/                   # native Notes tree; not a module document and not in workspace.json

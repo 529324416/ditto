@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { useTodoBrowseMode, type TodoBrowseMode } from '@renderer/features/todo/browse-mode'
+import {
+  TODO_BROWSE_MODES,
+  useTodoBrowseMode
+} from '@renderer/features/todo/browse-mode'
 
 defineProps<{
   variant: 'business' | 'scifi'
@@ -7,15 +10,7 @@ defineProps<{
 
 const { mode, setMode } = useTodoBrowseMode()
 
-const options: Array<{ value: TodoBrowseMode; label: string }> = [
-  { value: 'edit', label: 'EDIT' },
-  { value: 'kanban', label: 'KANBAN' },
-  { value: 'stats', label: 'STATS' },
-  { value: 'gantt', label: 'GANTT' },
-  { value: 'calendar', label: 'CALENDAR' },
-  { value: 'loop', label: 'LOOP' },
-  { value: 'flow', label: 'FLOW' }
-]
+const options = TODO_BROWSE_MODES.map((value) => ({ value, label: value.toUpperCase() }))
 </script>
 
 <template>

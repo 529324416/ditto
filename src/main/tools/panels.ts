@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC_CHANNELS } from '../../shared/ipc'
 import {
+  PANEL_IDS,
   PANEL_MIN_HEIGHT,
   PANEL_MIN_WIDTH,
   emptyPanelConfig,
@@ -25,6 +26,17 @@ export interface PanelManagerOptions {
   isQuitting: () => boolean
   /** Defaults place a new panel on the main window's display (QA display too). */
   getAnchorBounds?: () => { x: number; y: number; width: number; height: number } | null
+}
+
+/**
+ * Windows 11 22H2 (build 22621) is the first release where Electron can request
+ * the DWM acrylic backdrop. Older Windows keeps the transparent window without
+ * the blur instead of receiving an unsupported material.
+ */
+function supportsAcrylicBackdrop(): boolean {
+  if (process.platform !== 'win32') return false
+  const build = Number(process.getSystemVersion().split('.')[2] ?? 0)
+  return Number.isFinite(build) && build >= 22621
 }
 
 /**
@@ -180,6 +192,12 @@ export class PanelManager {
 
     const preferences = this.config.panels[id]
     const bounds = this.clampBounds(preferences?.bounds ?? this.defaultBounds(id))
+    // Only the AI chat panel uses the glass surface. On Windows 11 22H2+ the
+    // DWM acrylic material makes the page backing transparent by itself; adding
+    // `transparent: true` would disable native rounded corners and window shadow.
+    // Older Windows / other platforms fall back to a transparent window.
+    const glass = id === PANEL_IDS.aiChat
+    const acrylic = glass && supportsAcrylicBackdrop()
     const window = new BrowserWindow({
       ...bounds,
       minWidth: PANEL_MIN_WIDTH,
@@ -193,7 +211,9 @@ export class PanelManager {
       fullscreenable: false,
       skipTaskbar: true,
       autoHideMenuBar: true,
-      backgroundColor: '#121316',
+      backgroundColor: glass ? '#00000000' : '#121316',
+      ...(glass && !acrylic ? { transparent: true } : {}),
+      ...(acrylic ? { backgroundMaterial: 'acrylic' as const } : {}),
       webPreferences: {
         preload: this.options.preloadPath,
         contextIsolation: true,
@@ -258,6 +278,45 @@ export class PanelManager {
   }
 
   private defaultBounds(id: string): PanelBounds {
+    // The appearance dialog opens beside the chat window it edits, so the live
+    // preview is visible instead of being covered by a centered settings window.
+    if (id === PANEL_IDS.aiChatSettings) {
+      const chat = this.windows.get(PANEL_IDS.aiChat)
+      if (chat && !chat.isDestroyed()) {
+        const chatBounds = chat.getBounds()
+        const display = screen.getDisplayMatching(chatBounds)
+        const area = display.workArea
+        const preferred = preferredPanelSize(id)
+        const width = Math.min(preferred.width, area.width)
+        const height = Math.min(preferred.height, area.height)
+        const gap = 12
+        const right = chatBounds.x + chatBounds.width + gap
+        const left = chatBounds.x - width - gap
+        const below = chatBounds.y + chatBounds.height + gap
+        const above = chatBounds.y - height - gap
+        // Prefer a side-by-side layout so the live glass preview is visible.
+        // On a portrait display neither side fits, so fall back to below / above.
+        const candidates: Array<{ x: number; y: number }> = [
+          { x: right, y: chatBounds.y },
+          { x: left, y: chatBounds.y },
+          { x: chatBounds.x, y: below },
+          { x: chatBounds.x, y: above }
+        ]
+        const fits = (candidate: { x: number; y: number }): boolean =>
+          candidate.x >= area.x &&
+          candidate.x + width <= area.x + area.width &&
+          candidate.y >= area.y &&
+          candidate.y + height <= area.y + area.height
+        const chosen = candidates.find(fits) ?? candidates[0]
+        return {
+          x: Math.max(area.x, Math.min(chosen.x, area.x + area.width - width)),
+          y: Math.max(area.y, Math.min(chosen.y, area.y + area.height - height)),
+          width,
+          height
+        }
+      }
+    }
+
     const anchor = this.options.getAnchorBounds?.()
     const display = anchor
       ? screen.getDisplayMatching(anchor)

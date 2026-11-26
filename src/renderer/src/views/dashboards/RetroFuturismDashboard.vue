@@ -5,14 +5,12 @@ import { ArrowRight, ArrowUpRight, Plus } from '@lucide/vue'
 import DashboardTodoBriefWidget from './widgets/DashboardTodoBriefWidget.vue'
 import { useClock } from '@renderer/composables/useClock'
 import { MODULES, modulePath } from '@renderer/data/modules'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useModuleMetrics } from '@renderer/features/todo/metrics'
 import { useTodoStore } from '@renderer/features/todo/store'
 
 const router = useRouter()
 const { clock } = useClock()
 const { stats: todoStats, projectStats, projects, state: todoState } = useTodoStore()
-const { setMode } = useTodoBrowseMode()
 const metricFor = useModuleMetrics()
 
 const services = MODULES.slice(0, 6)
@@ -43,13 +41,7 @@ function openModule(id: string): void {
   void router.push(modulePath(id))
 }
 
-function openKanban(): void {
-  setMode('kanban')
-  openModule('tasks')
-}
-
-function startProject(): void {
-  setMode('edit')
+function openTasks(): void {
   openModule('tasks')
 }
 </script>
@@ -176,10 +168,10 @@ function startProject(): void {
         class="rtf-brief"
         role="link"
         tabindex="0"
-        aria-label="Open Today Brief in Kanban"
-        @click="openKanban"
-        @keydown.enter="openKanban"
-        @keydown.space.prevent="openKanban"
+        aria-label="Open Tasks"
+        @click="openTasks"
+        @keydown.enter="openTasks"
+        @keydown.space.prevent="openTasks"
       >
         <span class="rtf-brief__tag">[ 02 ] TODAY BRIEF</span>
         <DashboardTodoBriefWidget variant="retro-futurism" />
@@ -233,7 +225,7 @@ function startProject(): void {
           :key="project.id"
           type="button"
           class="rtf-project"
-          @click="startProject"
+          @click="openTasks"
         >
           <span class="rtf-project__no">PROJECT / {{ pad(index + 1) }}</span>
           <strong>{{ project.title }}</strong>
@@ -266,7 +258,7 @@ function startProject(): void {
       </ol>
       <div class="rtf-cta__action">
         <p>READY TO BUILD<br /><strong>WHAT MATTERS?</strong></p>
-        <button type="button" @click="startProject">
+        <button type="button" @click="openTasks">
           START A PROJECT
           <ArrowRight :size="16" :stroke-width="1.8" />
         </button>

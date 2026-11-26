@@ -4,7 +4,6 @@ import BalanceRing from '@renderer/components/BalanceRing.vue'
 import OrbitArt from '@renderer/components/OrbitArt.vue'
 import { MODULES, modulePath } from '@renderer/data/modules'
 import { useClock } from '@renderer/composables/useClock'
-import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
 import { useTodoStore } from '@renderer/features/todo/store'
 import { useAppearance } from '@renderer/stores/appearance'
 import DashboardSummaryWidget from './widgets/DashboardSummaryWidget.vue'
@@ -12,7 +11,6 @@ import DashboardSummaryWidget from './widgets/DashboardSummaryWidget.vue'
 const { clock } = useClock()
 const { state } = useAppearance()
 const { stats: todoStats } = useTodoStore()
-const { setMode } = useTodoBrowseMode()
 
 const moduleLinks = MODULES.slice(0, 6)
 const recentFiles = ['Q4_STRATEGY.MD', 'DITTO_UI.FIG', 'INBOX_05.TXT']
@@ -39,8 +37,7 @@ const recentFiles = ['Q4_STRATEGY.MD', 'DITTO_UI.FIG', 'INBOX_05.TXT']
       <RouterLink
         class="tile tile--task-focus"
         :to="modulePath('tasks')"
-        aria-label="Open Today Brief in Kanban"
-        @click="setMode('kanban')"
+        aria-label="Open Tasks"
       >
         <OrbitArt class="focus-orbit" variant="quadrant" />
         <DashboardSummaryWidget id="tasks-brief" variant="business" />

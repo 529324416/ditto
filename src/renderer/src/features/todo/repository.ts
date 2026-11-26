@@ -16,6 +16,7 @@ import {
   type TodoTagTemplate,
   type TodoTrashEntry
 } from './model'
+import { isTodoBrowseMode, readLegacyTodoBrowseMode } from './browse-mode'
 
 export async function loadTodos(): Promise<TodoDocument> {
   const document = await readDocument<TodoDocument>(TODO_DOCUMENT_KEY)
@@ -27,6 +28,7 @@ export async function loadTodos(): Promise<TodoDocument> {
       fresh.repositoryFolders,
       fresh.items,
       fresh.filter,
+      fresh.lastBrowseMode,
       fresh.tagTemplates,
       fresh.lastTagTemplateId,
       fresh.trash,
@@ -35,8 +37,15 @@ export async function loadTodos(): Promise<TodoDocument> {
     return fresh
   }
 
+  const storedBrowseMode = (document.data as { lastBrowseMode?: unknown } | null)?.lastBrowseMode
   const migrated = migrateModuleDocument('todos', document.schemaVersion, document.data)
   const data = migrated.data as TodoDocument
+  // A workspace created before schema 30 has no stored view. Seed it once from
+  // the old machine-local value so the update does not jump back to EDIT.
+  if (!isTodoBrowseMode(storedBrowseMode)) {
+    const legacyMode = readLegacyTodoBrowseMode()
+    if (legacyMode) data.lastBrowseMode = legacyMode
+  }
   if (migrated.schemaVersion !== document.schemaVersion) {
     // Main-process backup is created when schemaVersion increases.
     await writeDocument<TodoDocument>(TODO_DOCUMENT_KEY, data, {
@@ -57,6 +66,7 @@ export async function saveTodos(
   repositoryFolders: readonly TodoRepositoryFolder[],
   items: readonly TodoNode[],
   filter: TodoFilterState,
+  lastBrowseMode: TodoDocument['lastBrowseMode'],
   tagTemplates: readonly TodoTagTemplate[],
   lastTagTemplateId: string,
   trash: readonly TodoTrashEntry[],
@@ -68,6 +78,7 @@ export async function saveTodos(
     repositoryFolders: repositoryFolders.map((folder) => ({ ...folder })),
     items: items.map((item) => ({ ...item })),
     filter: { ...filter },
+    lastBrowseMode,
     tagTemplates: tagTemplates.map((template) => ({
       ...template,
       items: template.items.map((tag) => ({ ...tag }))

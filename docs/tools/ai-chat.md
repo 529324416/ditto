@@ -76,7 +76,7 @@ The first chat surface is the floating `ai-chat` panel:
 
 - command: `ai.chat.toggle`, default `Ctrl/Cmd+Alt+A`; also in the command palette
 - preferred size 620×820, `PanelShell` Header / Body / Input layout
-- Header: session list trigger on the left; menu placeholder on the right
+- Header: session list trigger on the left; menu with HISTORY / COMPRESS placeholders and a working SETTINGS entry on the right
 - Session drawer: a collapsible folder tree, title search, star-only filter,
   open/create session, and a `CONFIGURE` row that applies another saved
   configure to the running session; right-click a session for rename / delete /
@@ -98,6 +98,10 @@ The first chat surface is the floating `ai-chat` panel:
   the composer deliberately has no focus ring.
 - Provider / model / thinking changes rewrite the session and the default
   configure, so a new session starts from the last selection.
+- Message font / size and the translucent acrylic panel background come from the
+  [appearance settings](ai-chat-settings.md); the chat panel repaints from the
+  cross-window storage event and the CSS variables on `.ai-chat__messages`, while
+  `--ai-chat-panel-alpha` only affects the panel background layers.
 - Markdown is rendered with `marked`; raw HTML is escaped and external links are
   allow-listed. Images are rendered as placeholder text for now.
 
@@ -108,9 +112,9 @@ Right-clicking a session opens a small context menu with rename, favorite and
 delete; delete asks for confirmation and trashes the session file, its last-open
 pointer and the machine-local diff cache.
 
-The top-right menu intentionally keeps HISTORY and COMPRESS as disabled
-placeholders. Settings and other session-management actions are not implemented
-in this step.
+The top-right menu keeps HISTORY and COMPRESS as disabled placeholders.
+`SETTINGS` opens the separate [AI chat appearance settings](ai-chat-settings.md)
+panel; session-management actions are still not implemented there.
 
 ## Bridge
 
@@ -192,7 +196,7 @@ captures the console section and the drawer row in every theme.
 
 ## Not implemented yet
 
-- menu actions other than the disabled HISTORY / COMPRESS placeholders
+- HISTORY / COMPRESS behavior; only the appearance SETTINGS panel is implemented
 - archive / history / compaction behavior
 - attachment playback for video / audio (only images and filename chips now)
 - `ditto-attachment://` protocol; images use a base64 IPC read capped at 20 MB

@@ -26,7 +26,9 @@ import {
 } from '@lucide/vue'
 import type { AiModelInfo, AiProviderId } from '@shared/ai'
 import type { AiSessionSummary } from '@shared/ai-session'
+import { PANEL_IDS } from '@shared/panels'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
+import { aiChatAppearanceStyle, useAiChatAppearance } from './appearance'
 import {
   abortRun,
   activeConfigureName,
@@ -59,6 +61,20 @@ import {
 import { renderAssistantMarkdown } from './markdown'
 
 const props = defineProps<{ panelId: string }>()
+
+const { appearance } = useAiChatAppearance()
+const messageStyle = computed(() => aiChatAppearanceStyle(appearance.value))
+
+watch(
+  () => [appearance.value.glassEnabled, appearance.value.panelAlpha] as const,
+  ([enabled, alpha]) => {
+    document.documentElement.style.setProperty(
+      '--ai-chat-panel-alpha',
+      String(enabled ? alpha : 1)
+    )
+  },
+  { immediate: true }
+)
 
 const sessionsOpen = ref(false)
 const menuOpen = ref(false)
@@ -257,6 +273,11 @@ function toggleSessions(): void {
   menuOpen.value = false
   closeContextMenu()
   if (sessionsOpen.value) void refreshConfigures()
+}
+
+function openSettings(): void {
+  menuOpen.value = false
+  void window.ditto?.panels?.show(PANEL_IDS.aiChatSettings)
 }
 
 function toggleMenu(): void {
@@ -942,13 +963,13 @@ onBeforeUnmount(() => {
           <span>COMPRESS</span>
           <small>Not implemented in this step.</small>
         </button>
-        <button type="button" disabled>
+        <button type="button" @click="openSettings">
           <span>SETTINGS</span>
-          <small>Coming soon.</small>
+          <small>Appearance</small>
         </button>
       </div>
 
-      <div ref="scrollEl" class="ai-chat__messages" @scroll="onScroll">
+      <div ref="scrollEl" class="ai-chat__messages" :style="messageStyle" @scroll="onScroll">
         <div v-if="chatState.loading" class="ai-chat__empty">
           <Loader2 :size="18" class="is-spinning" />
           <span>LOADING SESSION…</span>
@@ -2472,5 +2493,56 @@ onBeforeUnmount(() => {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* User-selected appearance (AI chat settings panel). The variables are set on
+   `.ai-chat__messages` by `aiChatAppearanceStyle`; the fallbacks keep the panel
+   correct when localStorage is unavailable. */
+.ai-message__bubble {
+  font-family: var(--ai-chat-user-font, var(--font-body));
+  font-size: var(--ai-chat-user-size, 14px);
+}
+
+.ai-md {
+  font-family: var(--ai-chat-assistant-font, var(--font-body));
+  font-size: var(--ai-chat-assistant-size, 14px);
+}
+
+.ai-md :deep(h1),
+.ai-md :deep(h2),
+.ai-md :deep(h3),
+.ai-md :deep(h4) {
+  font-family: var(--ai-chat-assistant-font, var(--font-body));
+}
+
+.ai-md :deep(h1) {
+  font-size: calc(var(--ai-chat-assistant-size, 14px) * 1.43);
+}
+
+.ai-md :deep(h2) {
+  font-size: calc(var(--ai-chat-assistant-size, 14px) * 1.21);
+}
+
+.ai-md :deep(h3) {
+  font-size: calc(var(--ai-chat-assistant-size, 14px) * 1.07);
+}
+
+.ai-md :deep(code),
+.ai-md :deep(pre code) {
+  font-size: calc(var(--ai-chat-assistant-size, 14px) * 0.86);
+}
+
+.ai-thinking,
+.ai-thinking pre,
+.ai-tool,
+.ai-tool pre,
+.ai-tool__error {
+  font-size: var(--ai-chat-meta-size, 11px);
+}
+
+/* Let the acrylic window show through the message area; bubbles and tool cards
+   keep their own opaque surfaces. */
+.ai-chat__body {
+  background: transparent;
 }
 </style>

@@ -393,3 +393,38 @@ body,
   font-family: var(--font-mono);
   font-size: 10px;
 }
+
+/* AI chat glass panel ------------------------------------------------------
+ * The chat BrowserWindow is created transparent with the Windows 11 acrylic
+ * backdrop; only these background layers get alpha. Text, icons, bubbles,
+ * menus and controls keep their normal opacity. The alpha variable is written
+ * by `AiChatPanel.vue` from the appearance settings. */
+
+:root[data-panel-id='ai-chat'],
+:root[data-panel-id='ai-chat'] body,
+:root[data-panel-id='ai-chat'] body #panel {
+  background: transparent;
+}
+
+/* Theme wallpapers / grids belong to the main window, not the glass panel. */
+:root[data-panel-id='ai-chat'] body::before,
+:root[data-panel-id='ai-chat'] body::after {
+  display: none;
+}
+
+:root[data-panel-id='ai-chat'] .panel-shell {
+  border-radius: var(--radius-card, 0);
+  overflow: hidden;
+  background: color-mix(
+    in srgb,
+    var(--surface) calc(var(--ai-chat-panel-alpha, 1) * 100%),
+    transparent
+  );
+}
+
+/* Header / footer keep their themed chrome: only the large body surface is
+   translucent, so Hangar's ink bar and the Studio / Techwear chrome are not
+   repainted by a generic token. */
+:root[data-panel-id='ai-chat'] .panel-shell__body {
+  background: transparent;
+}
