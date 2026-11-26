@@ -269,7 +269,8 @@ const editorStyle = computed<CSSProperties>(() => ({
     notesState.editor.codeFontFallback
   ),
   '--notes-editor-size': `${notesState.editor.fontSize}px`,
-  '--notes-editor-line-height': String(notesState.editor.lineHeight)
+  '--notes-editor-line-height': String(notesState.editor.lineHeight),
+  '--notes-text-brightness': `${notesState.editor.textBrightness}%`
 }))
 
 const promptTitle = computed(() => {

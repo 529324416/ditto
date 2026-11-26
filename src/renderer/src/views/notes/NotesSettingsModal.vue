@@ -9,6 +9,8 @@ import {
   NOTES_FONT_SIZE_MAX,
   NOTES_FONT_SIZE_MIN,
   NOTES_TAB_SIZES,
+  NOTES_TEXT_BRIGHTNESS_MAX,
+  NOTES_TEXT_BRIGHTNESS_MIN,
   notesFontStack
 } from '@renderer/features/notes/editor-fonts'
 import { loadSystemFonts } from '@renderer/tools/fonts'
@@ -23,6 +25,7 @@ import {
   setEditorShowToolbar,
   setEditorSlashMenu,
   setEditorTabSize,
+  setEditorTextBrightness,
   setOutlineSide,
   state as notesState
 } from '@renderer/features/notes/store'
@@ -56,6 +59,7 @@ const codeStack = computed(() =>
   )
 )
 const fontSize = computed(() => notesState.editor.fontSize)
+const textBrightness = computed(() => notesState.editor.textBrightness)
 const tabSize = computed(() => notesState.editor.tabSize)
 const showToolbar = computed(() => notesState.editor.showToolbar)
 const slashMenu = computed(() => notesState.editor.slashMenu)
@@ -366,6 +370,27 @@ async function openDraftPanel(): Promise<void> {
               </div>
             </div>
 
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>TEXT BRIGHTNESS</span>
+                <small>
+                  Note text opacity; lower dims WYSIWYG / SOURCE / Canvas text in both
+                  themes. Images and media keep their brightness.
+                </small>
+              </span>
+              <div class="notes-font-size">
+                <UiRange
+                  :model-value="textBrightness"
+                  :min="NOTES_TEXT_BRIGHTNESS_MIN"
+                  :max="NOTES_TEXT_BRIGHTNESS_MAX"
+                  :step="1"
+                  aria-label="Editor text brightness"
+                  @update:model-value="setEditorTextBrightness"
+                />
+                <output>{{ textBrightness }}%</output>
+              </div>
+            </div>
+
           </div>
 
           <div class="notes-settings__group">
@@ -511,13 +536,21 @@ async function openDraftPanel(): Promise<void> {
           <div class="notes-type-preview" aria-live="polite">
             <p
               class="notes-type-preview__body"
-              :style="{ fontFamily: bodyStack, fontSize: `${fontSize}px` }"
+              :style="{
+                fontFamily: bodyStack,
+                fontSize: `${fontSize}px`,
+                opacity: textBrightness / 100
+              }"
             >
               The quick brown fox jumps over the lazy dog. 永恒笔记，保持可读。
             </p>
             <code
               class="notes-type-preview__code"
-              :style="{ fontFamily: codeStack, fontSize: `${previewCodeSize}px` }"
+              :style="{
+                fontFamily: codeStack,
+                fontSize: `${previewCodeSize}px`,
+                opacity: textBrightness / 100
+              }"
             >
               const note = 'hello, ditto'
             </code>

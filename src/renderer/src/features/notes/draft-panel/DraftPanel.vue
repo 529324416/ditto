@@ -15,11 +15,13 @@ import NotesEditor from '@renderer/views/notes/NotesEditor.vue'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import {
   clampNotesFontSize,
+  clampNotesTextBrightness,
   normalizeNotesFontFamily,
   normalizeNotesTabSize,
   notesFontStack,
   NOTES_FONT_FALLBACK_DEFAULT,
   NOTES_TAB_SIZE_DEFAULT,
+  NOTES_TEXT_BRIGHTNESS_DEFAULT,
   type NotesTabSize
 } from '@renderer/features/notes/editor-fonts'
 import {
@@ -48,6 +50,7 @@ interface DraftTypography {
   codeFont: string
   codeFontFallback: string
   fontSize: number
+  textBrightness: number
   tabSize: NotesTabSize
   lineHeight: number
 }
@@ -59,6 +62,7 @@ function readTypography(): DraftTypography {
     codeFont: '',
     codeFontFallback: NOTES_FONT_FALLBACK_DEFAULT,
     fontSize: 15,
+    textBrightness: NOTES_TEXT_BRIGHTNESS_DEFAULT,
     tabSize: NOTES_TAB_SIZE_DEFAULT,
     lineHeight: 1.78
   }
@@ -73,6 +77,7 @@ function readTypography(): DraftTypography {
       codeFont: normalizeNotesFontFamily(raw.codeFont),
       codeFontFallback: normalizeNotesFontFamily(raw.codeFontFallback) || defaults.codeFontFallback,
       fontSize: clampNotesFontSize(raw.fontSize),
+      textBrightness: clampNotesTextBrightness(raw.textBrightness),
       tabSize: normalizeNotesTabSize(raw.tabSize),
       lineHeight:
         typeof raw.lineHeight === 'number' && Number.isFinite(raw.lineHeight)
@@ -103,7 +108,8 @@ const editorStyle = computed<CSSProperties>(() => ({
     typography.value.codeFontFallback
   ),
   '--notes-editor-size': `${typography.value.fontSize}px`,
-  '--notes-editor-line-height': String(typography.value.lineHeight)
+  '--notes-editor-line-height': String(typography.value.lineHeight),
+  '--notes-text-brightness': `${typography.value.textBrightness}%`
 }))
 
 const statusLabel = computed(() => {

@@ -127,7 +127,7 @@ Outline panel:
 
 Settings modal:
 
-- the typography group is split into `BODY` and `CODE` subgroups; each has a `FONT` and a `FALLBACK` slot driven by the themed font picker (search, keyboard navigation, per-family preview), plus code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a live preview, and a compact RESET action in the group head. Families are read once at startup; the modal states that a new system font needs a restart
+- the typography group is split into `BODY` and `CODE` subgroups; each has a `FONT` and a `FALLBACK` slot driven by the themed font picker (search, keyboard navigation, per-family preview), plus code tab size 2 / 4 / 6, an outline side (left / right), 12–24px Markdown size, a 30–100% text-brightness (opacity) slider, a live preview, and a compact RESET action in the group head. Families are read once at startup; the modal states that a new system font needs a restart
 - an INSERTION group exposes independent FORMATTING TOOLBAR and SLASH MENU OFF / ON controls
 - a DRAFT PANEL group selects the draft folder (stored in the Notes sidecar, not localStorage), toggles the panel's always-on-top default, shows the `notes.draft.toggle` binding and opens the panel
 - it writes family names, size, tab size and both insertion switches to `localStorage`; changing a control applies immediately behind the modal

@@ -17,7 +17,9 @@ import {
   NOTES_FONT_SIZE_DEFAULT,
   NOTES_THEME_FONT,
   NOTES_TAB_SIZE_DEFAULT,
+  NOTES_TEXT_BRIGHTNESS_DEFAULT,
   clampNotesFontSize,
+  clampNotesTextBrightness,
   normalizeNotesFontFallbacks,
   normalizeNotesFontFamily,
   normalizeNotesTabSize,
@@ -51,6 +53,8 @@ export interface NotesEditorPreferences {
   /** Per-glyph fallback for the code font (empty = theme stack only). */
   codeFontFallback: string
   fontSize: number
+  /** Editor text opacity percentage (30–100); lower dims note text. */
+  textBrightness: number
   /** Spaces inserted by Tab inside a code block. */
   tabSize: NotesTabSize
   lineHeight: number
@@ -199,6 +203,7 @@ function defaultEditorPreferences(): NotesEditorPreferences {
     codeFont: NOTES_THEME_FONT,
     codeFontFallback: NOTES_FONT_FALLBACK_DEFAULT,
     fontSize: NOTES_FONT_SIZE_DEFAULT,
+    textBrightness: NOTES_TEXT_BRIGHTNESS_DEFAULT,
     tabSize: NOTES_TAB_SIZE_DEFAULT,
     lineHeight: 1.78,
     showToolbar: true,
@@ -231,6 +236,7 @@ function readEditorPreferences(): NotesEditorPreferences {
         1
       ),
       fontSize: clampNotesFontSize(record.fontSize),
+      textBrightness: clampNotesTextBrightness(record.textBrightness),
       tabSize: normalizeNotesTabSize(record.tabSize),
       lineHeight: fallback.lineHeight,
       showToolbar: record.showToolbar !== false,
@@ -878,6 +884,11 @@ export function setEditorCodeFontFallback(family: string): void {
 
 export function setEditorFontSize(size: number): void {
   state.editor.fontSize = clampNotesFontSize(size)
+  persistEditorPreferences()
+}
+
+export function setEditorTextBrightness(brightness: number): void {
+  state.editor.textBrightness = clampNotesTextBrightness(brightness)
   persistEditorPreferences()
 }
 

@@ -335,6 +335,112 @@
   padding: 16px var(--page-pad) var(--page-pad);
 }
 
+/*
+ * Note text brightness. The editor preference is a percentage written inline
+ * on `.notes-view` / `.draft-panel`; these snapshots keep the original theme
+ * colours available so the override can dim text without touching surfaces,
+ * images, media, links or the surrounding Notes chrome.
+ */
+.notes-view,
+.draft-panel {
+  --notes-theme-text: var(--text);
+  --notes-theme-text-soft: var(--text-soft);
+  --notes-theme-text-muted: var(--text-muted);
+  --notes-theme-text-faint: var(--text-faint);
+}
+
+.notes-view {
+  --notes-code-text-base: var(--notes-code-text);
+  --notes-code-keyword-base: var(--notes-code-keyword);
+  --notes-code-control-base: var(--notes-code-control);
+  --notes-code-string-base: var(--notes-code-string);
+  --notes-code-comment-base: var(--notes-code-comment);
+  --notes-code-number-base: var(--notes-code-number);
+  --notes-code-function-base: var(--notes-code-function);
+  --notes-code-type-base: var(--notes-code-type);
+  --notes-code-variable-base: var(--notes-code-variable);
+  --notes-code-meta-base: var(--notes-code-meta);
+}
+
+.notes-view .notes-prose,
+.notes-view .notes-source,
+.notes-view .notes-canvas__node,
+.draft-panel .notes-prose {
+  --text: color-mix(
+    in srgb,
+    var(--notes-theme-text) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --text-soft: color-mix(
+    in srgb,
+    var(--notes-theme-text-soft) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --text-muted: color-mix(
+    in srgb,
+    var(--notes-theme-text-muted) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --text-faint: color-mix(
+    in srgb,
+    var(--notes-theme-text-faint) var(--notes-text-brightness, 100%),
+    transparent
+  );
+}
+
+.notes-view .notes-prose pre {
+  --notes-code-text: color-mix(
+    in srgb,
+    var(--notes-code-text-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-keyword: color-mix(
+    in srgb,
+    var(--notes-code-keyword-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-control: color-mix(
+    in srgb,
+    var(--notes-code-control-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-string: color-mix(
+    in srgb,
+    var(--notes-code-string-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-comment: color-mix(
+    in srgb,
+    var(--notes-code-comment-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-number: color-mix(
+    in srgb,
+    var(--notes-code-number-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-function: color-mix(
+    in srgb,
+    var(--notes-code-function-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-type: color-mix(
+    in srgb,
+    var(--notes-code-type-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-variable: color-mix(
+    in srgb,
+    var(--notes-code-variable-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-meta: color-mix(
+    in srgb,
+    var(--notes-code-meta-base) var(--notes-text-brightness, 100%),
+    transparent
+  );
+}
+
 .notes-topbar {
   display: flex;
   flex: 0 0 auto;

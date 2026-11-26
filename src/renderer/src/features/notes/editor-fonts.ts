@@ -12,6 +12,9 @@ export const NOTES_THEME_FONT = ''
 export const NOTES_FONT_SIZE_MIN = 12
 export const NOTES_FONT_SIZE_MAX = 24
 export const NOTES_FONT_SIZE_DEFAULT = 15
+export const NOTES_TEXT_BRIGHTNESS_MIN = 30
+export const NOTES_TEXT_BRIGHTNESS_MAX = 100
+export const NOTES_TEXT_BRIGHTNESS_DEFAULT = 100
 export const NOTES_TAB_SIZES: readonly NotesTabSize[] = [2, 4, 6]
 export const NOTES_TAB_SIZE_DEFAULT: NotesTabSize = 2
 
@@ -138,6 +141,24 @@ export function clampNotesFontSize(value: unknown): number {
   return Math.min(
     NOTES_FONT_SIZE_MAX,
     Math.max(NOTES_FONT_SIZE_MIN, Math.round(size))
+  )
+}
+
+/**
+ * Editor text opacity, expressed as an integer percentage. 100% is the theme's
+ * normal text brightness; lower values blend the text toward the surface behind
+ * it, which dims note content in both light and dark themes without touching
+ * images or media.
+ */
+export function clampNotesTextBrightness(value: unknown): number {
+  if (value === null || value === undefined || value === '') {
+    return NOTES_TEXT_BRIGHTNESS_DEFAULT
+  }
+  const brightness = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(brightness)) return NOTES_TEXT_BRIGHTNESS_DEFAULT
+  return Math.min(
+    NOTES_TEXT_BRIGHTNESS_MAX,
+    Math.max(NOTES_TEXT_BRIGHTNESS_MIN, Math.round(brightness))
   )
 }
 
