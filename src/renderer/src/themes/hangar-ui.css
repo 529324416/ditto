@@ -4064,6 +4064,10 @@
 }
 
 /* AI chat panel ----------------------------------------------------------- */
+:root[data-theme='hangar'] .panel-shell__foot.is-grow {
+  border-top: 0;
+  background: var(--hg-paper);
+}
 :root[data-theme='hangar'] .ai-chat__session-trigger {
   color: var(--hg-paper);
 }
