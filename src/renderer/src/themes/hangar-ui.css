@@ -4044,6 +4044,25 @@
   background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
 }
 
+/* Notes Zen bar ----------------------------------------------------------- */
+:root[data-theme='hangar'] .notes-zen-bar__exit {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+:root[data-theme='hangar'] .notes-zen-bar__exit:hover {
+  border: 0;
+  background: var(--hg-paper);
+  color: var(--hg-accent);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .notes-zen-bar__exit kbd {
+  border: 0;
+  background: var(--hg-soft);
+}
+
 /* AI chat panel ----------------------------------------------------------- */
 :root[data-theme='hangar'] .ai-chat__session-trigger {
   color: var(--hg-paper);
@@ -4089,8 +4108,10 @@
   box-shadow: var(--hg-shadow-panel);
 }
 :root[data-theme='hangar'] .ai-chat__input {
-  border-top-color: var(--hg-hair);
+  border-top: 0;
+  border-radius: 6px 6px 0 0;
   background: var(--hg-paper);
+  box-shadow: 0 -10px 26px rgb(var(--hg-shadow-rgb) / 7%);
 }
 :root[data-theme='hangar'] .ai-chat__input textarea {
   border: 0;
@@ -4100,6 +4121,24 @@
 }
 :root[data-theme='hangar'] .ai-chat__input textarea:focus {
   border: 0;
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-attachment-image {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-message__actions button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  color: var(--hg-ink);
+  box-shadow: var(--hg-shadow-control);
+}
+:root[data-theme='hangar'] .ai-message__actions button:hover {
+  background: var(--hg-paper);
+  color: var(--hg-accent);
   box-shadow: var(--hg-shadow-control);
 }
 :root[data-theme='hangar'] .ai-chat__send {
