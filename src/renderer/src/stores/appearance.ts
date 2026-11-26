@@ -1,13 +1,15 @@
 import { computed, reactive } from 'vue'
 import { sanitizeSettings, type AppMeta, type AppSettings } from '@shared/settings'
+import {
+  uiFontStack,
+  type UiFontRole,
+  type UiFontSettings
+} from '@shared/fonts'
 import { THEMES, type ColorMode, type ThemeId } from '@shared/theme'
 
 const STORAGE_KEY = 'ditto:appearance'
 
-export const state = reactive<AppSettings>({
-  themeId: 'business',
-  mode: 'dark'
-})
+export const state = reactive<AppSettings>(sanitizeSettings(null))
 
 export const activeTheme = computed(
   () => THEMES.find((theme) => theme.id === state.themeId) ?? THEMES[0]
@@ -31,11 +33,22 @@ export const appMeta: AppMeta = (() => {
   return { version: '0.1.0', platform: 'browser', electron: 'preview' }
 })()
 
+function applyUiFonts(): void {
+  const root = document.documentElement
+  for (const role of ['body', 'mono'] as const) {
+    const token = role === 'body' ? '--font-body' : '--font-mono'
+    const stack = uiFontStack(role, state.uiFonts[role])
+    if (stack) root.style.setProperty(token, stack)
+    else root.style.removeProperty(token)
+  }
+}
+
 function paint(): void {
   const root = document.documentElement
   root.dataset.theme = state.themeId
   root.dataset.mode = state.mode
   root.style.colorScheme = state.mode
+  applyUiFonts()
 }
 
 function mirrorLocally(): void {
@@ -49,7 +62,10 @@ function mirrorLocally(): void {
 function persist(): void {
   mirrorLocally()
   if (window.ditto?.settings) {
-    void window.ditto.settings.update({ ...state }).catch(() => undefined)
+    // Structured clone rejects Vue's reactive Proxy; send a plain snapshot.
+    void window.ditto.settings
+      .update(sanitizeSettings({ ...state }))
+      .catch(() => undefined)
   }
 }
 
@@ -57,6 +73,7 @@ function commit(next: Partial<AppSettings>): void {
   const sanitized = sanitizeSettings({ ...state, ...next })
   state.themeId = sanitized.themeId
   state.mode = sanitized.mode
+  state.uiFonts = sanitized.uiFonts
   paint()
   persist()
 }
@@ -106,8 +123,36 @@ export async function hydrateAppearance(): Promise<void> {
 
   state.themeId = initial.themeId
   state.mode = initial.mode
+  state.uiFonts = initial.uiFonts
   paint()
   mirrorLocally()
+}
+
+export function setUiFontFamily(role: UiFontRole, font: string): void {
+  commitUiFonts({ ...state.uiFonts, [role]: { ...state.uiFonts[role], font } })
+}
+
+export function setUiFontFallback(role: UiFontRole, fallback: string): void {
+  commitUiFonts({ ...state.uiFonts, [role]: { ...state.uiFonts[role], fallback } })
+}
+
+/** Clearing a role restores the active theme's own font stack. */
+export function clearUiFont(role: UiFontRole): void {
+  commitUiFonts({ ...state.uiFonts, [role]: { font: '', fallback: '' } })
+}
+
+export function clearAllUiFonts(): void {
+  commitUiFonts({
+    body: { font: '', fallback: '' },
+    mono: { font: '', fallback: '' }
+  })
+}
+
+function commitUiFonts(next: UiFontSettings): void {
+  const sanitized = sanitizeSettings({ ...state, uiFonts: next })
+  state.uiFonts = sanitized.uiFonts
+  paint()
+  persist()
 }
 
 export function setMode(mode: ColorMode, origin?: { x: number; y: number }): void {

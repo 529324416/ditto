@@ -164,7 +164,7 @@
   padding: 9px 11px;
   overflow-y: auto;
   /* Card text follows the Notes typography settings, not the raw theme font. */
-  font-family: var(--notes-editor-font, var(--font-body));
+  font-family: var(--notes-editor-font, var(--font-theme-body));
   font-size: 12px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -198,7 +198,7 @@
 .notes-canvas__node-body.is-rich h6 {
   margin: 8px 0 4px;
   color: var(--text);
-  font-family: var(--notes-editor-font, var(--font-body));
+  font-family: var(--notes-editor-font, var(--font-theme-body));
   font-weight: 600;
   line-height: 1.25;
 }
@@ -266,7 +266,7 @@
   border-radius: 3px;
   background: var(--surface);
   color: var(--text-soft);
-  font-family: var(--notes-code-font, var(--font-mono));
+  font-family: var(--notes-code-font, var(--font-theme-mono));
   font-size: 0.92em;
 }
 
@@ -387,7 +387,7 @@
   background: transparent;
   color: var(--text);
   /* The raw card Markdown is still the card body, so it follows the body font. */
-  font-family: var(--notes-editor-font, var(--font-body));
+  font-family: var(--notes-editor-font, var(--font-theme-body));
   font-size: 12px;
   line-height: 1.55;
   resize: none;
@@ -417,7 +417,7 @@
   border-bottom: 1px solid var(--line-soft);
   color: var(--text);
   box-sizing: border-box;
-  font-family: var(--notes-editor-font, var(--font-body));
+  font-family: var(--notes-editor-font, var(--font-theme-body));
   font-size: 12px;
   line-height: 1;
   overflow: hidden;
@@ -609,7 +609,7 @@
   outline: none;
   background: transparent;
   color: var(--text);
-  font-family: var(--notes-editor-font, var(--font-body));
+  font-family: var(--notes-editor-font, var(--font-theme-body));
   font-size: 12px;
 }
 

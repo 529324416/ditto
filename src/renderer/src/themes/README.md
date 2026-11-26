@@ -230,7 +230,10 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - Chrome: `--overlay`, `--shadow-popover`, `--bg-glow`, `--grid-line`,
   `--grid-opacity`
 - Shape/type hooks: `--radius-card`, `--radius-control`, `--font-display`,
-  `--font-body`, `--font-mono`
+  `--font-body`, `--font-mono`; the last two are user-overridable through
+  Settings → Appearance → Interface font. `--font-theme-body` /
+  `--font-theme-mono` are the theme-owned snapshots used by the Notes editor and
+  code defaults, so a UI font override never changes a document's typography.
 
 Studio additionally exposes `--st-primary` / `--st-accent` / `--st-secondary`
 as a local three-colour layer; the shared semantic tokens map onto it. These

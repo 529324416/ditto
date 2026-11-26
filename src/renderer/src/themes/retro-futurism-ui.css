@@ -1,5 +1,5 @@
 /*
- * Retro-Futurism — Tasks workflow, modals, search, batch and FLOW surfaces.
+ * Retro-Futurism �?Tasks workflow, modals, search, batch and FLOW surfaces.
  *
  * Material rules:
  * - content surfaces: warm paper + 1px ink rule, never rounded, never shadowed
@@ -1278,63 +1278,6 @@
 :root[data-theme='retro-futurism'] .notes-toolbar {
   border-bottom: 1px solid var(--rtf-ink);
   background: var(--rtf-paper);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__trigger {
-  border: 1px solid var(--rtf-ink);
-  border-radius: 0;
-  background: var(--rtf-paper-hi);
-  color: var(--rtf-ink);
-  font-family: var(--font-mono);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__panel {
-  border: 1px solid var(--rtf-ink);
-  border-radius: 0;
-  background: var(--rtf-paper-hi);
-  box-shadow: var(--rtf-shadow-popover);
-  color: var(--rtf-ink);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__search-row {
-  border-bottom: 1px solid var(--rtf-ink);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__search {
-  border: 1px solid var(--rtf-ink);
-  border-radius: 0;
-  background: var(--rtf-paper-hi);
-  color: var(--rtf-ink);
-  font-family: var(--font-mono);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option {
-  border-radius: 0;
-  color: var(--rtf-ink-soft);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-active {
-  background: var(--rtf-ink);
-  color: var(--rtf-paper-hi);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-empty .notes-font-picker__option-label {
-  color: var(--rtf-muted);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-active .notes-font-picker__option-label {
-  color: var(--rtf-paper-hi);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-current,
-:root[data-theme='retro-futurism'] .notes-font-picker__check,
-:root[data-theme='retro-futurism'] .notes-font-picker__use {
-  color: var(--rtf-red);
-}
-
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-active .notes-font-picker__check,
-:root[data-theme='retro-futurism'] .notes-font-picker__option.is-active .notes-font-picker__use {
-  color: var(--rtf-paper-hi);
 }
 
 :root[data-theme='retro-futurism'] .notes-tool {

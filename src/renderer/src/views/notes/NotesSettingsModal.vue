@@ -11,7 +11,7 @@ import {
   NOTES_TAB_SIZES,
   notesFontStack
 } from '@renderer/features/notes/editor-fonts'
-import { loadSystemFonts } from '@renderer/features/notes/font-catalog'
+import { loadSystemFonts } from '@renderer/tools/fonts'
 import { commandBindingLabel, getCommandDefinition } from '@renderer/tools/commands'
 import {
   resetEditorPreferences,
@@ -26,7 +26,7 @@ import {
   setOutlineSide,
   state as notesState
 } from '@renderer/features/notes/store'
-import NotesFontPicker from './NotesFontPicker.vue'
+import UiFontPicker from '@renderer/ui/UiFontPicker.vue'
 import NotesModal from './NotesModal.vue'
 import UiRange from '@renderer/ui/UiRange.vue'
 import UiSegmented from '@renderer/ui/UiSegmented.vue'
@@ -44,14 +44,14 @@ const fontsLoaded = ref(false)
 const bodyStack = computed(() =>
   notesFontStack(
     notesState.editor.bodyFont,
-    'var(--font-body)',
+    'var(--font-theme-body)',
     notesState.editor.bodyFontFallback
   )
 )
 const codeStack = computed(() =>
   notesFontStack(
     notesState.editor.codeFont,
-    'var(--font-mono)',
+    'var(--font-theme-mono)',
     notesState.editor.codeFontFallback
   )
 )
@@ -243,7 +243,7 @@ async function openDraftPanel(): Promise<void> {
                   <small>Paragraphs, lists and tables.</small>
                 </span>
                 <span class="notes-settings__font-control">
-                  <NotesFontPicker
+                  <UiFontPicker
                     :value="notesState.editor.bodyFont"
                     :options="bodyFontOptions"
                     label="Body font family"
@@ -257,7 +257,7 @@ async function openDraftPanel(): Promise<void> {
                   <small>Fills glyphs the body font lacks.</small>
                 </span>
                 <span class="notes-settings__font-control">
-                  <NotesFontPicker
+                  <UiFontPicker
                     :value="notesState.editor.bodyFontFallback"
                     :options="bodyFontOptions"
                     label="Body fallback font family"
@@ -276,7 +276,7 @@ async function openDraftPanel(): Promise<void> {
                   <small>Code blocks and inline code.</small>
                 </span>
                 <span class="notes-settings__font-control">
-                  <NotesFontPicker
+                  <UiFontPicker
                     :value="notesState.editor.codeFont"
                     :options="codeFontOptions"
                     label="Code font family"
@@ -290,7 +290,7 @@ async function openDraftPanel(): Promise<void> {
                   <small>Fills glyphs the code font lacks.</small>
                 </span>
                 <span class="notes-settings__font-control">
-                  <NotesFontPicker
+                  <UiFontPicker
                     :value="notesState.editor.codeFontFallback"
                     :options="codeFontOptions"
                     label="Code fallback font family"

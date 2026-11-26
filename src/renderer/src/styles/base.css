@@ -2,6 +2,14 @@
   --font-display: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  /*
+   * Theme-owned font snapshots. The interface font preference overrides
+   * --font-body / --font-mono inline on :root; content surfaces that own their
+   * own typography (Notes editor / code) fall back to these theme snapshots so
+   * a UI font never leaks into a document.
+   */
+  --font-theme-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
 
   --header-height: 54px;
   --status-height: 30px;

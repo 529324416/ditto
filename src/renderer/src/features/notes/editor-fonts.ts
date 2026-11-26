@@ -126,17 +126,7 @@ export function notesFontStack(
  * with the query rank first, then alphabetical; the installed list is already
  * sorted, so an empty query returns it unchanged.
  */
-export function filterFontFamilies(options: readonly string[], query: string): string[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return [...options]
-  const matches = options.filter((name) => name.toLowerCase().includes(needle))
-  return matches.sort((a, b) => {
-    const aStart = a.toLowerCase().startsWith(needle) ? 0 : 1
-    const bStart = b.toLowerCase().startsWith(needle) ? 0 : 1
-    if (aStart !== bStart) return aStart - bStart
-    return a.localeCompare(b)
-  })
-}
+export { filterFontFamilies } from '@renderer/tools/fonts'
 
 export function clampNotesFontSize(value: unknown): number {
   if (typeof value !== 'number' && typeof value !== 'string') {

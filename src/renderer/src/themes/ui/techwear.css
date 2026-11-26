@@ -141,3 +141,51 @@
   border-radius: 2px;
   color: var(--text-muted);
 }
+
+/* Font picker material */
+
+:root[data-theme='techwear'] .ui-font-picker__trigger {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__panel {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-glass-strong);
+  box-shadow: var(--tw-shadow-popover);
+  /* The panel floats over dense settings rows; without the blur the rows show
+     through the translucent glass. */
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__search-row {
+  border-bottom: 1px solid var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__search {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-soft);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__option {
+  border-radius: 2px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__option.is-active {
+  background: var(--tw-soft-hover);
+  color: var(--text);
+}
+
+:root[data-theme='techwear'] .ui-font-picker__option.is-current,
+:root[data-theme='techwear'] .ui-font-picker__check,
+:root[data-theme='techwear'] .ui-font-picker__use {
+  color: var(--accent);
+}

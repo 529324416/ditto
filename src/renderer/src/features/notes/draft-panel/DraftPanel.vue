@@ -94,12 +94,12 @@ const content = computed({
 const editorStyle = computed<CSSProperties>(() => ({
   '--notes-editor-font': notesFontStack(
     typography.value.bodyFont,
-    'var(--font-body)',
+    'var(--font-theme-body)',
     typography.value.bodyFontFallback
   ),
   '--notes-code-font': notesFontStack(
     typography.value.codeFont,
-    'var(--font-mono)',
+    'var(--font-theme-mono)',
     typography.value.codeFontFallback
   ),
   '--notes-editor-size': `${typography.value.fontSize}px`,

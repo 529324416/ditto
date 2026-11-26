@@ -10,6 +10,8 @@
   --font-display: 'Michroma', 'Chakra Petch', 'Microsoft YaHei', 'PingFang SC', sans-serif;
   --font-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
   --font-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-theme-body: 'IBM Plex Mono', 'Cascadia Mono', 'Microsoft YaHei', 'PingFang SC', monospace;
+  --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
   --card-shadow: none;
 }
 

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
- * Themed font-family picker for the Notes settings.
+ * Themed font-family picker shared by Notes typography and the Appearance
+ * interface-font setting.
  *
  * The trigger is a button, not a text field, so typing and choosing never fight:
  * opening the panel shows a dedicated search box over a filtered list. The list
- * is the app-run font snapshot (see `font-catalog.ts`), so filtering stays local
+ * is the app-run font snapshot (see `tools/fonts.ts`), so filtering stays local
  * and instant. A typed family that is not installed is offered as a custom row,
  * which keeps the previous "type any family" escape hatch.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, ChevronDown } from '@lucide/vue'
-import { filterFontFamilies } from '@renderer/features/notes/editor-fonts'
+import { filterFontFamilies } from '@renderer/tools/fonts'
 
 interface PickerRow {
   value: string
@@ -82,7 +83,7 @@ function updatePosition(): void {
 function scrollActiveIntoView(): void {
   void nextTick(() => {
     panelRef.value
-      ?.querySelector<HTMLElement>('.notes-font-picker__option.is-active')
+      ?.querySelector<HTMLElement>('.ui-font-picker__option.is-active')
       ?.scrollIntoView({ block: 'nearest' })
   })
 }
@@ -171,11 +172,11 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <span class="notes-font-picker">
+  <span class="ui-font-picker">
     <button
       ref="triggerRef"
       type="button"
-      class="notes-font-picker__trigger"
+      class="ui-font-picker__trigger"
       :class="{ 'is-open': open, 'is-empty': !value }"
       :aria-label="label"
       aria-haspopup="listbox"
@@ -183,26 +184,26 @@ onBeforeUnmount(close)
       @click="openPanel"
       @keydown="onTriggerKeydown"
     >
-      <span class="notes-font-picker__value">{{ value || emptyLabel }}</span>
-      <ChevronDown class="notes-font-picker__chevron" :size="13" :stroke-width="1.8" />
+      <span class="ui-font-picker__value">{{ value || emptyLabel }}</span>
+      <ChevronDown class="ui-font-picker__chevron" :size="13" :stroke-width="1.8" />
     </button>
 
     <Teleport to="body">
       <div
         v-if="open"
         ref="panelRef"
-        class="notes-font-picker__panel"
+        class="ui-font-picker__panel"
         :class="`is-${placement}`"
         :style="panelStyle"
         role="listbox"
         :aria-label="label"
       >
-        <div class="notes-font-picker__search-row">
+        <div class="ui-font-picker__search-row">
           <input
             ref="inputRef"
             v-model="query"
             type="text"
-            class="notes-font-picker__search"
+            class="ui-font-picker__search"
             placeholder="Search installed fonts…"
             spellcheck="false"
             autocomplete="off"
@@ -210,12 +211,12 @@ onBeforeUnmount(close)
             @keydown="onSearchKeydown"
           />
         </div>
-        <div class="notes-font-picker__list">
+        <div class="ui-font-picker__list">
           <button
             v-for="(row, index) in rows"
             :key="`${row.kind}:${row.value}`"
             type="button"
-            class="notes-font-picker__option"
+            class="ui-font-picker__option"
             :class="{
               'is-active': index === activeIndex,
               'is-current': row.kind !== 'custom' && row.value === value,
@@ -228,18 +229,18 @@ onBeforeUnmount(close)
             @pointermove="activeIndex = index"
             @click="select(row.value)"
           >
-            <span class="notes-font-picker__option-label" :style="familyStyle(row)">
+            <span class="ui-font-picker__option-label" :style="familyStyle(row)">
               {{ row.label }}
             </span>
             <Check
               v-if="row.kind !== 'custom' && row.value === value"
-              class="notes-font-picker__check"
+              class="ui-font-picker__check"
               :size="12"
               :stroke-width="2"
             />
-            <span v-else-if="row.kind === 'custom'" class="notes-font-picker__use">USE</span>
+            <span v-else-if="row.kind === 'custom'" class="ui-font-picker__use">USE</span>
           </button>
-          <p v-if="filtered.length === 0 && !typedFamily" class="notes-font-picker__empty">
+          <p v-if="filtered.length === 0 && !typedFamily" class="ui-font-picker__empty">
             No installed font matches.
           </p>
         </div>

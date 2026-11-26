@@ -63,13 +63,30 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
   OUTLINE SIDE / OFF-ON controls use the `UiSegmented` `separated` variant
   (51×27, 4px gap, individual borders); the code tab sizes use the same variant
   with `size="sm"` (32×27). The font-size and canvas tension ranges use
-  `UiRange`. Notes tree rows, the font combobox, toolbar icon buttons and the
-  canvas graph remain intentionally bespoke; they have no second consumer yet.
+  `UiRange`. Notes tree rows, toolbar icon buttons and the canvas graph
+  remain intentionally bespoke; the font picker is now shared (`UiFontPicker`).
+- `UiFontPicker` backs both the Notes typography rows and Settings → Appearance
+  → Interface font. Its base material lives in `styles/ui.css` under
+  `ui-font-picker__*`; Hangar / Retro-Futurism / Techwear / Studio material lives
+  in the corresponding `themes/ui/*.css`, so it has no module-specific rule.
 - `scripts/qa/capture.mjs` selects the primitive DOM in the Files walk
   (`.ui-button[data-variant="primary"]`, `.ui-modal__close`).
 - Rollback is source-only: there are no workspace or schema changes. Revert the
   migration commit, or restore `views/files/files.css` plus the Files sections in
   the three `*-ui.css` files.
+
+## Interface font override
+
+- Settings → Appearance → Interface font is a machine-level override of the
+  `--font-body` / `--font-mono` tokens. `stores/appearance.ts` applies the
+  resolved stack inline on `<html>`, independent of the active theme, and removes
+  the property on clear so the theme token takes over again.
+- `AppSettings.uiFonts` stores `body` / `mono` families plus one fallback each in
+  `<userData>/settings.json`; it is part of the `ditto-config` App section and
+  never enters the Workspace.
+- Notes editor body / code fall back to the per-theme `--font-theme-body` /
+  `--font-theme-mono` snapshots, and `--font-display` art headings are untouched.
+  This is what keeps a UI font from rewriting a note document or a code block.
 
 ## Adding a theme
 

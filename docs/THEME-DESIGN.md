@@ -176,7 +176,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 
 ## Notes 模块表面
 
-- 以下 Notes 表面刻意保留模块专属，不强行原语化：文件树行（缩进、chevron、拖拽、行内 actions、选中线、多选选中行）、字体选择器（自定义 combobox + Teleport 面板）、工具栏图标按钮、树 footer，以及 Canvas 节点 / 边 / 小地图。它们的状态和跨主题材质差异大，且目前只有 Notes 一个消费者；出现第二个消费者时再抽原语。
+- 以下 Notes 表面刻意保留模块专属，不强行原语化：文件树行（缩进、chevron、拖拽、行内 actions、选中线、多选选中行）、工具栏图标按钮、树 footer，以及 Canvas 节点 / 边 / 小地图。它们的状态和跨主题材质差异大，且目前只有 Notes 一个消费者；出现第二个消费者时再抽原语。字体选择器已有第二个消费者，已抽为 `UiFontPicker`。
 - 文件树多选：普通点击文件打开并重置选择，点击文件夹只展开 / 收起；`Ctrl/Cmd` 追加或取消单个条目，`Shift` 从锚点选到目标的所有可见行（含文件夹，折叠子项不参与）。选中行用 `--accent` 8% tint + 2px inset 左线；Hangar 用蓝色、Retro 用红色、Techwear 用中性 6% 白 + `--text-soft` 线；Studio 用 primary 8% tint + 6px 圆角，无左线。打开中的笔记仍走 `is-active`，与多选 `is-selected` 是两个独立状态。
 - 全局搜索：`NotesModal` 的 780px 宽变体 `notes-modal--search`，上半部是搜索输入 + 状态行，下半部是文件分组 / 匹配行 / 空状态。全部使用语义 token（`surface-raised` / `line-soft` / `text*` / `accent`），高亮为 `--accent` 28% 混合；不写主题专用布局，不引入第四色。验证：`qa:notes` 的 `search` surface。
 - Notes 的两个并排表面：左侧文件树、右侧文档；它们是独立面板，不是一张卡片的两个区域。两侧都必须有自己的材质收口。
@@ -185,7 +185,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 文档：文档头（面包屑、保存状态、WYSIWYG / SOURCE 切换）、工具栏、正文、底部字数条。正文标题使用 `--notes-editor-display-font`，正文使用 `--notes-editor-font` / `--notes-editor-size`；代码、表格、引用、任务列表都要有主题材质。
 - SOURCE 模式是 CodeMirror 6：语法高亮只能使用语义 token。Retro-Futurism 不允许出现蓝 / 紫等第四色；Techwear 不允许把普通代码高亮成绿色。自定义 `HighlightStyle` 已按 `--text` / `--text-soft` / `--text-faint` / `--accent` / `--danger` 定义。
 - 文件 / 文件夹图标集中在 `NotesTreeIcon`；有自定义 `iconId` 时渲染图标池 `AppIcon`，否则使用默认 Lucide 图标。设置入口是树右键 `SET ICON` + `NotesIconModal` + 共享 `IconPicker`；`body.notes-icon-picker-open` 把共享图标面板提到 Notes Modal 之上。
-- 编辑器字体 / 字号在 Notes 设置 Modal 中：TYPOGRAPHY 分为 `BODY` / `CODE` 两个子组，每组一个 `FONT` 与一个 `FALLBACK`，四项都用主题化字体选择器；代码 Tab 长度 2 / 4 / 6，大纲左右位置，12–24px 全局 Markdown 字号，实时生效并写入 `localStorage`。FALLBACK 只补主字体缺的字形，之后才回落到主题字体栈；正文字体作用于正文，标题保留 `--notes-editor-display-font`；代码字体作用于行内代码、代码块与 SOURCE；字号由 `--notes-editor-size` 统一缩放。不要在组件里写死具体字体或 px。INSERTION 组用两个独立 OFF / ON 控制格式工具栏与 `/` 插入菜单，两者可以同时开启，也可以只留一个。OUTLINE SIDE / OFF / ON 使用 `UiSegmented` 的 `separated` 变体（51×27、4px 间距、独立边框），Tab 尺寸用同变体的 `size="sm"`（32×27），字号与 Canvas TENSION 用 `UiRange`。
+- 编辑器字体 / 字号在 Notes 设置 Modal 中：TYPOGRAPHY 分为 `BODY` / `CODE` 两个子组，每组一个 `FONT` 与一个 `FALLBACK`，四项都用主题化字体选择器；代码 Tab 长度 2 / 4 / 6，大纲左右位置，12–24px 全局 Markdown 字号，实时生效并写入 `localStorage`。FALLBACK 只补主字体缺的字形，之后才回落到主题字体快照（`--font-theme-body` / `--font-theme-mono`）；正文字体作用于正文，标题保留 `--notes-editor-display-font`；代码字体作用于行内代码、代码块与 SOURCE；字号由 `--notes-editor-size` 统一缩放。不要在组件里写死具体字体或 px。INSERTION 组用两个独立 OFF / ON 控制格式工具栏与 `/` 插入菜单，两者可以同时开启，也可以只留一个。OUTLINE SIDE / OFF / ON 使用 `UiSegmented` 的 `separated` 变体（51×27、4px 间距、独立边框），Tab 尺寸用同变体的 `size="sm"`（32×27），字号与 Canvas TENSION 用 `UiRange`。
 - Wide mode 是文档头 toggle，正文 780 → 1180px、SOURCE 920 → 1400px，同时收窄左右 padding；以 token 材质为准，不引入新颜色。
 - 大纲是文档内的浮动覆盖层：固定 300px 宽、正文 13.5px、内容自适应高度并限制到 `min(60vh, 520px)`，使用 `surface-raised` / `line-strong` / `shadow-popover` / `radius-card`；垂直居中，源侧边缘有细虚线 handle，hover 显示、移出隐藏。文档头的 outline 按钮按笔记启停这套 hover 交互（默认开启），关闭时 handle 和面板都移除；可在 Settings 切到左侧或右侧。H1–H6 用缩进与字重区分，不使用额外色相。
 - 代码块使用 Visual Studio 经典 Light / Dark 配色（`views/notes/notes-code.css`），这是**唯一**刻意独立于 Ditto 主题 token 的正文表面；代码块背景、边框和 token 颜色固定，圆角 / 外部形状仍由主题决定。不要为了“统一主题”把代码块重新染成主题色。代码块语言 / 块样式选择器复用 `UiSelect` 的 `size="sm"` / `tone="sunken"` 变体与主题材质；Tab / Enter 缩进是行为层，不引入新材质。
@@ -195,12 +195,18 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - Techwear 例外：全局 `:focus-visible` 使用 `--tw-neon`，但 Notes 正文 contenteditable 是文字表面，不应出现绿色 focus 边框；`techwear-ui.css` 必须显式把 `.notes-prose:focus` / `:focus-visible` 的 outline 置空。
 - 新表面检查：默认、hover、active / selected、focus-visible、disabled、空文件树、冲突 / 缺失文件提示、长文件名、长正文、折叠树、1440×920 与 1120×720 都必须看。
 
-## Notes 字体选择器表面
+## 字体选择器表面（Notes / Appearance 共用）
 
-- 结构：按钮触发器（显示当前家族，空值为 `Theme default` / `None`）打开一个传送到 `body` 的浮层；浮层内是独立搜索框 + 过滤后的家族列表 + 自定义 `USE "<typed>"` 行。搜索框与取值分离，输入不会与选择互相抢焦点；↑ / ↓ / Enter / Esc 与点击外部关闭都在这一个组件里。
-- 基础材质：`surface-raised` / `line-strong` / `text*` / `surface-sunken` / `surface-hover` / `accent` / `radius-card` / `shadow-popover`，浮层 `z-index: 380`（Notes Modal overlay 320 之上）；贴底时向上翻转，滚动时跟随触发器。
-- Hangar：白纸面板 + 6px + 软阴影，选项 hover 用 `--hg-soft-hover`，当前项 / 勾选 `--hg-accent`；Retro-Futurism：纸面 + 1px 墨线 + 方角 + 硬偏移阴影，选项 active 为墨底纸字，当前项 / 勾选 `--rtf-red`；Techwear：`--tw-glass-strong` + hairline + 2px，选项 hover 9% 白，当前项用中性 `--accent`，不使用 neon；Business / Sci-Fi 走 token。
-- 状态：关闭 / 打开、hover、键盘 active、当前项、空结果、长字体名（ellipsis）、滚动、向上翻转、1440×920 与 1120×720。验证：`qa:notes` 的 `font-picker` surface。
+- 共享组件 `src/renderer/src/ui/UiFontPicker.vue`，类名 `ui-font-picker*`；Notes 排版设置与 Settings → Appearance → Interface font 使用同一份实现。结构：按钮触发器（显示当前家族，空值为 `Theme default` / `None`）打开一个传送到 `body` 的浮层；浮层内是独立搜索框 + 过滤后的家族列表 + 自定义 `USE "<typed>"` 行。搜索框与取值分离，输入不会与选择互相抢焦点；↑ / ↓ / Enter / Esc 与点击外部关闭都在这一个组件里。
+- 基础材质：`surface-raised` / `line-strong` / `text*` / `surface-sunken` / `surface-hover` / `accent` / `radius-card` / `shadow-popover`，浮层 `z-index: 380`；贴底时向上翻转，滚动时跟随触发器。
+- Hangar：白纸面板 + 6px + 软阴影，选项 hover 用 `--hg-soft-hover`，当前项 / 勾选 `--hg-accent`；Retro-Futurism：纸面 + 1px 墨线 + 方角 + 硬偏移阴影，选项 active 为墨底纸字，当前项 / 勾选 `--rtf-red`；Techwear：`--tw-glass-strong` + hairline + 2px，选项 hover 9% 白，当前项用中性 `--accent`，不使用 neon；Studio：trigger / search 6px、panel 12px、option / check 2px；Business / Sci-Fi 走 token。
+- 状态：关闭 / 打开、hover、键盘 active、当前项、空结果、长字体名（ellipsis）、滚动、向上翻转、1440×920 与 1120×720。Notes 验证：`qa:notes` 的 `font-picker` surface；Appearance 的新栏随 Settings 六主题门禁检查。
+
+## Interface font 覆盖（Appearance）
+
+- Settings → Appearance → Interface font 提供 BODY / MONO 两组 FONT + FALLBACK；空 FONT = 当前主题默认，CLEAR 清空该组并恢复主题字体。设置是机器级偏好，不跟随主题切换，不写入 Workspace。
+- 渲染层在 `<html>` 上 inline 覆盖 `--font-body` / `--font-mono`；fallback 按“主字体 → 用户 fallback → 系统 / CJK 尾巴”解析。
+- 保护核心内容：Notes 编辑器正文与代码分别回落到 `--font-theme-body` / `--font-theme-mono`（主题字体快照）；`--font-display` 艺术标题、代码块、Media Viewer 舞台与 PDF 打印不参与覆盖。
 
 ## Notes `/` 插入菜单表面
 
@@ -294,6 +300,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Task 紧凑属性栏 / TASK SETTINGS Modal / 日期弹层 / 里程碑标记 / TaskGroup 选择器 / Calendar Reminder | 共享 | 共享（`TodoSciFiView`） | `hangar-ui.css`（白板 / 黑头条 / 6px / 蓝色选中态） | `retro-futurism-ui.css`（纸面 / 墨线 / 红色信号） | `techwear-ui.css`（切角玻璃 / 中性信号） |
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） | `techwear-pages.css`（玻璃卡片 / 中性图标块） |
 | Settings center：常驻左侧导航 / Appearance / Commands / Configure / Data & Storage / System & About / Git modal | 共享 `styles/settings.css` + 语义 token；字号与控件高度不随主题缩小；Configure 复用 settings-card / settings-button，仅新增两列网格；Commands 行复用 `settings-command*` + `settings-badge`，只走 token（Business / Sci-Fi 与 1120 已验证；Hangar / Retro / Techwear / Studio 另有页面材质） | 共享面板 + SciFi shell；token 方角 / 红色 active / 黑色 panel head | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；nav active 淡蓝） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作 / hard shadow Modal） | `techwear-pages.css`（玻璃 / 2px 控制 / 中性 active 线 / 仅主操作 `--tw-neon`；Modal 切角） |
+| Settings → Appearance → Interface font（BODY / MONO × FONT + FALLBACK + CLEAR） | 共享 `settings.css` 行布局 + `UiFontPicker`；只覆盖 UI `--font-body` / `--font-mono`，Notes 编辑器使用主题快照 | 共享 token（方角 / 单红信号） | `themes/ui/hangar.css`（白纸 / 软阴影 / 蓝色选中） | `themes/ui/retro-futurism.css`（纸面 / 墨线 / 方角 / 红选中） | `themes/ui/techwear.css`（玻璃 / hairline / 2px / 中性选中） |
 | External panel window（Notes draft）：38px Header / Body / 30px Footer | 共享 `styles/panel.css` + 语义 token；不加载 ThemeAtmosphere / 壁纸；不透明方形窗口，原生阴影、无外边框 | 共享 token（方角 / 单一强调色） | `hangar-ui.css`：黑标题条 + paper 文字 / 图标，无 header 边框；body / footer 仍为白纸 | 共享 token；纸面 / 墨线材质 | 共享 token；玻璃材质在 `--bg` 不透明底上合成，不显示壁纸 |
 | External panel window（AI chat）：Header / session drawer / message body / input / approval / float toolbar | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped 语义 token；Markdown 用 marked 且禁用 raw HTML；Provider / Model / Thinking 为自定义弹层并复用 `.ai-chat__context` 材质；drawer 内 CONFIGURE 行复用抽屉行材质；composer 不画 focus ring；float toolbar 半透明 + backdrop blur | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（黑标题条 / 白纸 drawer / 6px / 软阴影 / 蓝选中 / 无边框输入；composer focus 无蓝环） | `retro-futurism-ui.css`（黑头条 / 纸面 / 1px 墨线 / 方角 / 硬阴影 / 红色主操作；composer focus 无红环；float 半透明纸面） | `techwear-ui.css`（玻璃 drawer / hairline / 2px / 中性选中 / 仅主操作与审批用 `--tw-neon`；composer focus 无描边；float 半透明玻璃） |
 | Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
@@ -310,6 +317,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Zen / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色；Zen 只保留 token 化拖拽条与阅读栏 |
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |
+| Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/studio.css` 的 6px / 12px / 2px 圆角与三色 token |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，DRAFT / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 | AI chat external panel（Header / session drawer / message body / input / approval / float toolbar） | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped token；Markdown 用 marked 且禁用 raw HTML；12px 卡片 / 6px 控件 / 2px 小按钮；Provider / Model / Thinking 弹层复用 `.ai-chat__context` 材质；drawer CONFIGURE 行 6px；composer 无 focus ring；float toolbar 半透明 + blur |
 

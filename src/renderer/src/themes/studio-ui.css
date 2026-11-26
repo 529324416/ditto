@@ -199,9 +199,7 @@
 }
 
 :root[data-theme='studio'] .notes-action,
-:root[data-theme='studio'] .notes-mode-switch,
-:root[data-theme='studio'] .notes-font-picker__trigger,
-:root[data-theme='studio'] .notes-font-picker__search {
+:root[data-theme='studio'] .notes-mode-switch {
   border-radius: 6px;
 }
 
@@ -209,7 +207,6 @@
   .notes-outline,
   .notes-menu,
   .notes-slash,
-  .notes-font-picker__panel,
   .notes-canvas__node,
   .notes-canvas__toolbar
 ) {
@@ -221,8 +218,6 @@
   .notes-tree-row__action,
   .notes-tool,
   .notes-mode-switch button,
-  .notes-font-picker__option,
-  .notes-font-picker__check,
   .notes-slash__item,
   .notes-slash__close,
   .notes-menu__item,

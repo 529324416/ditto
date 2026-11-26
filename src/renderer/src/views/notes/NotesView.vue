@@ -260,12 +260,12 @@ const saveStateClass = computed(() => {
 const editorStyle = computed<CSSProperties>(() => ({
   '--notes-editor-font': notesFontStack(
     notesState.editor.bodyFont,
-    'var(--font-body)',
+    'var(--font-theme-body)',
     notesState.editor.bodyFontFallback
   ),
   '--notes-code-font': notesFontStack(
     notesState.editor.codeFont,
-    'var(--font-mono)',
+    'var(--font-theme-mono)',
     notesState.editor.codeFontFallback
   ),
   '--notes-editor-size': `${notesState.editor.fontSize}px`,

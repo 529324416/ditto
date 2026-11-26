@@ -90,8 +90,9 @@ node node_modules/electron/install.js
 
 - 单模式主题由 `sanitizeSettings` 强制落到支持的模式；Hangar 还受 `HANGAR_THEME_ENABLED` 总开关控制。
 - Studio 的三主题色可在 Settings → Appearance → `STUDIO PALETTE` 按当前明暗模式调整；柔色 / hover / focus / 文字色自动派生。颜色只保存在本机 `localStorage`，不写入 Workspace、备份或 `.ditto`，但会随 App `ditto-config` 导出 / 导入。
+- Settings → Appearance → `INTERFACE FONT` 可分别覆盖界面 `BODY` / `MONO` 字体，并各配一个 fallback；设置不跟随主题切换，清除后回到当前主题字体。Notes 正文 / 代码与主题艺术标题不受影响。偏好保存在 `<userData>/settings.json`，随 App `ditto-config` 导出。
 - Studio Dashboard 是紧凑 12 列网格：Tasks tile + 左右两个独立 Notes panel（workspace 入口 / 最近 5 个文档）+ Module Matrix + Settings / Files / AI / Workers + Library；点击最近文档直接打开对应 Notes 文件。
-- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。Studio 的原语材质在 `themes/ui/studio.css`，工作流与页面材质分别在 `themes/studio-ui.css` / `studio-pages.css`。
+- 共享 UI 原语层：`src/renderer/src/ui/` 提供 Panel / Header / Button / Search / Segmented / NavRow / Card / Modal / Input / Select / FontPicker，基础材质在 `styles/ui.css`，主题材质在 `themes/ui/<theme>.css`。Files 页面、三个 Modal、Media Viewer 外壳、FilePicker 与六个 Notes Modal 已迁移；新模块直接组合原语，主题 CSS 不再为原语表面写模块专用规则。Studio 的原语材质在 `themes/ui/studio.css`，工作流与页面材质分别在 `themes/studio-ui.css` / `studio-pages.css`。
 - TODO Modal 开始迁移：New Task Modal、Project Modal、Collection Modal、Tag Template Modal、Trash Modal、Task Settings Modal、Dependency Modal 与 Global Search Modal 使用 `views/todo/TodoModal.vue`（`UiModal` 薄包装）+ `views/todo/todo.css` 布局层；New Task 表单控件已迁到 `UiInput` / `UiSelect` / `UiTextarea`，字段材质暂留 `todo.css`；EDIT 视图右栏 TITLE / GROUP NOTES / PRIORITY 与 LOOP 编辑器的 TITLE / NOTES / PROJECT / TASK GROUP / PRIORITY / START DATE / INTERVAL / DAY OF MONTH 也已使用这些原语；行、卡、筛选条、模式切换与只读视图仍保留 bespoke 布局，按批次推进。KANBAN / CALENDAR 已按 bespoke 视图处理并补 1440×920 / 1120×720 基线（CALENDAR 修复了 Retro-Futurism 黑色 toolbar 的月份导航对比度）；FLOW 的属性面板 TITLE / PRIORITY 已使用 `UiInput` / `UiSelect`，画布 / 节点 / 连线仍保持 bespoke，并新增 `tasks-flow-inspector` surface；GANTT 已按 bespoke 视图审计并补 1440×920 / 1120×720 基线（SCOPE / FROM / TO 本就用 `TodoSelect` / `TodoDatePicker`）；STATS 是纯只读图表页，已补基线并修复 Retro-Futurism stats board 黑标题条首列文字对比度。阶段 E 已清理可证明 dead 的 TODO 主题选择器，`test:module -- tasks` 186/186、当时 `qa:themes` 五主题 × 33 surfaces 全部通过；剩余 1c（类型切换 / footer 按钮）与字段材质归一化属于可选后续。
 - 每个主题的材质规则、Surface 覆盖矩阵与新增页面检查表见 [docs/THEME-DESIGN.md](docs/THEME-DESIGN.md)；主题世代与回滚细节见 [docs/THEME-GENERATIONS.md](docs/THEME-GENERATIONS.md) 与 [主题系统](docs/desktop/theme-system.md)。
 - Techwear 的自定义背景是本机 UI 偏好（`localStorage`），Techwear 默认壁纸与应用级 wallpaper 偏好不进入 Workspace。
@@ -124,10 +125,10 @@ node node_modules/electron/install.js
 - Tasks / Notes / Files 相对独立：Tasks 与健康度是 JSON 文档，Notes 是原生 Markdown 文件，Files 是内容寻址资产库；AI Session 是 `ai/sessions/` 下的原生 JSON 树。它们都随 Workspace 导出与云同步移动（`.wireclaw` 附件除外）。
 - `.ditto` 导出为 ZIP v2（`workspace.json` + `modules/` + `notes/` + `ai/sessions/` + `files/`）；模块导入支持 Merge / Replace，写入前会备份。
 - Folder cloud 使用增量目录快照；Git cloud 采用云端覆盖 + 本地备份，`files/lfs` 中 >5 MB 的对象走 Git LFS。
-- AI provider 配置、DittoAIConfigure、Worker 配置 / 日志、窗口状态在 `<userData>`；Techwear 自定义背景与 Studio 三主题色是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
+- AI provider 配置、DittoAIConfigure、Worker 配置 / 日志、界面字体与窗口状态在 `<userData>`；Techwear 自定义背景与 Studio 三主题色是 localStorage 的本机偏好。它们都不进入 Workspace 或 `.ditto`。
 - AI 附件默认位于 `<workspace>/.wireclaw/<sessionId>/<sha256>`；AI Console → `ATTACHMENT STORAGE` 可改到本机文件夹，换目录会复制并校验旧文件后删除旧目录。第一版 `.wireclaw` 不进入 Git cloud、Folder cloud 或 `.ditto` 导出。
 - AI Session 存在 `<workspace>/ai/sessions/<group>/<sessionId>.json`，随 `.ditto`、Folder cloud 与 Git cloud 同步；文件内含 Ditto envelope 与 wireclaw `SessionData`，不含 API Key。
-- Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 壁纸 / Techwear 背景 / Studio 三主题色）、WorkerHub（Worker + AI Provider / API Key + DittoAIConfigure）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
+- Settings → DATA → Configure 可分别或整体导出 / 导入 App（主题 / 界面字体 / 壁纸 / Techwear 背景 / Studio 三主题色）、WorkerHub（Worker + AI Provider / API Key + DittoAIConfigure）与 Notes / Tasks / Files 的模块配置；格式为 `ditto-config` JSON，包含明文 API Key，不包含任何 Workspace 文档或用户内容。
 
 ## 测试与验证
 

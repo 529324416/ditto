@@ -32,7 +32,7 @@ paths under `<userData>/workspaces/` are owned by the
 
 ```text
 <userData>/
-  settings.json            # theme / mode
+  settings.json            # theme / mode / interface font overrides
   window-state.json        # size + maximized
   wallpaper.json           # optional backdrop path for backdrop themes (machine-local)
   ai/

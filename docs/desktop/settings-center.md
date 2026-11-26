@@ -32,11 +32,12 @@ Settings is a persistent-left-navigation configuration center rather than one de
 - panel headings 18–24px
 - page titles 28–42px
 
-The theme still provides fonts, materials and accent colour; configuration text is not allowed to fall back to the 6–8px HUD micro-labels. 1440×920 and 1120×720 are both supported; the nav narrows at 1180 and the section grids collapse before any font-size reduction.
+The theme still provides the default fonts, materials and accent colour; the machine-level Interface font can override the UI BODY / MONO families, but configuration text is not allowed to fall back to the 6–8px HUD micro-labels. 1440×920 and 1120×720 are both supported; the nav narrows at 1180 and the section grids collapse before any font-size reduction.
 
 ## Appearance
 
-- theme cards, Dark/Light, the Techwear backdrop and the Studio palette.
+- theme cards, Dark/Light, the Techwear backdrop, the Studio palette and the machine-level `INTERFACE FONT` section.
+- `INTERFACE FONT` overrides UI `BODY` / `MONO` families with an optional fallback per role. It is theme-independent, can be cleared back to the theme default, and does not touch Notes editor / code typography or `--font-display` art headings. See [theme system](theme-system.md#interface-font-override).
 - Studio palette edits are per-mode local colours; soft / hover / focus / ink values are derived automatically and `RESET CURRENT MODE` clears only that mode.
 - the semantic token specimen, font sample and theme QA information live under System → Developer.
 

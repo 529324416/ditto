@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Check, ImagePlus, Lock, Palette, RotateCcw } from '@lucide/vue'
 import { AVAILABLE_THEMES, type ColorMode, type ThemeId } from '@shared/theme'
-import { activeTheme, isLight, setMode, setTheme, state } from '@renderer/stores/appearance'
+import {
+  activeTheme,
+  clearUiFont,
+  isLight,
+  setMode,
+  setTheme,
+  setUiFontFallback,
+  setUiFontFamily,
+  state
+} from '@renderer/stores/appearance'
 import {
   clearBackdrop,
   hasBackdrop,
@@ -13,6 +22,8 @@ import {
   useStudioColors,
   type StudioColorKey
 } from '@renderer/stores/studio-colors'
+import { loadSystemFonts } from '@renderer/tools/fonts'
+import UiFontPicker from '@renderer/ui/UiFontPicker.vue'
 
 const backdropInput = ref<HTMLInputElement | null>(null)
 const {
@@ -32,6 +43,86 @@ const STUDIO_COLOR_FIELDS: ReadonlyArray<{
   { key: 'accent', label: 'ACCENT', hint: 'Overdue / destructive emphasis' },
   { key: 'secondary', label: 'SECONDARY', hint: 'Completion / positive data' }
 ]
+
+const UI_BODY_FONT_SUGGESTIONS = [
+  'Space Grotesk',
+  'Chakra Petch',
+  'Inter',
+  'Segoe UI',
+  'Microsoft YaHei UI',
+  'PingFang SC',
+  'Georgia'
+] as const
+
+const UI_MONO_FONT_SUGGESTIONS = [
+  'IBM Plex Mono',
+  'Cascadia Mono',
+  'Cascadia Code',
+  'Consolas',
+  'Fira Code',
+  'JetBrains Mono',
+  'SF Mono',
+  'Microsoft YaHei UI'
+] as const
+
+const systemFonts = ref<string[]>([])
+
+function uniqueFonts(fonts: readonly string[]): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const value of fonts) {
+    const name = value.trim()
+    const key = name.toLowerCase()
+    if (!name || seen.has(key)) continue
+    seen.add(key)
+    result.push(name)
+  }
+  return result
+}
+
+const bodyFontOptions = computed(() =>
+  uniqueFonts([...UI_BODY_FONT_SUGGESTIONS, ...systemFonts.value])
+)
+const monoFontOptions = computed(() =>
+  uniqueFonts([...UI_MONO_FONT_SUGGESTIONS, ...systemFonts.value])
+)
+
+const hasCustomUiFont = computed(() =>
+  Boolean(
+    state.uiFonts.body.font ||
+      state.uiFonts.body.fallback ||
+      state.uiFonts.mono.font ||
+      state.uiFonts.mono.fallback
+  )
+)
+const hasCustomBodyFont = computed(() =>
+  Boolean(state.uiFonts.body.font || state.uiFonts.body.fallback)
+)
+const hasCustomMonoFont = computed(() =>
+  Boolean(state.uiFonts.mono.font || state.uiFonts.mono.fallback)
+)
+
+function updateBodyFont(value: string): void {
+  setUiFontFamily('body', value)
+}
+
+function updateBodyFallback(value: string): void {
+  setUiFontFallback('body', value)
+}
+
+function updateMonoFont(value: string): void {
+  setUiFontFamily('mono', value)
+}
+
+function updateMonoFallback(value: string): void {
+  setUiFontFallback('mono', value)
+}
+
+onMounted(() => {
+  void loadSystemFonts().then((fonts) => {
+    systemFonts.value = uniqueFonts(fonts)
+  })
+})
 
 const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
@@ -189,6 +280,126 @@ function modeState(mode: 'light' | 'dark'): string {
             </span>
           </button>
         </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Interface font</h3>
+            <small>
+              机器级偏好，不跟随主题切换；清除后回到当前主题自带的字体。Notes 正文 / 代码与
+              主题标题字不受影响。
+            </small>
+          </div>
+          <span class="settings-badge" :class="{ 'is-accent': hasCustomUiFont }">
+            {{ hasCustomUiFont ? 'CUSTOM' : 'THEME DEFAULT' }}
+          </span>
+        </header>
+
+        <div class="appearance-fonts">
+          <div class="appearance-fonts__group">
+            <div class="appearance-fonts__head">
+              <div>
+                <strong>BODY</strong>
+                <small>标题、描述、表单与消息正文。</small>
+              </div>
+              <button
+                type="button"
+                class="settings-button"
+                :disabled="!hasCustomBodyFont"
+                @click="clearUiFont('body')"
+              >
+                <RotateCcw :size="12" :stroke-width="1.6" />
+                CLEAR
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row__copy">
+                <strong>FONT</strong>
+                <small>Primary interface family.</small>
+              </div>
+              <div class="appearance-fonts__control">
+                <UiFontPicker
+                  :value="state.uiFonts.body.font"
+                  :options="bodyFontOptions"
+                  label="Interface body font family"
+                  @update:value="updateBodyFont"
+                />
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row__copy">
+                <strong>FALLBACK</strong>
+                <small>Fills glyphs the body font lacks.</small>
+              </div>
+              <div class="appearance-fonts__control">
+                <UiFontPicker
+                  :value="state.uiFonts.body.fallback"
+                  :options="bodyFontOptions"
+                  label="Interface body fallback font family"
+                  empty-label="None"
+                  @update:value="updateBodyFallback"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="appearance-fonts__group">
+            <div class="appearance-fonts__head">
+              <div>
+                <strong>MONO</strong>
+                <small>按钮、标签、状态与数字等等宽 UI 文本。</small>
+              </div>
+              <button
+                type="button"
+                class="settings-button"
+                :disabled="!hasCustomMonoFont"
+                @click="clearUiFont('mono')"
+              >
+                <RotateCcw :size="12" :stroke-width="1.6" />
+                CLEAR
+              </button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row__copy">
+                <strong>FONT</strong>
+                <small>Primary monospace interface family.</small>
+              </div>
+              <div class="appearance-fonts__control">
+                <UiFontPicker
+                  :value="state.uiFonts.mono.font"
+                  :options="monoFontOptions"
+                  label="Interface mono font family"
+                  @update:value="updateMonoFont"
+                />
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row__copy">
+                <strong>FALLBACK</strong>
+                <small>Fills glyphs the mono font lacks.</small>
+              </div>
+              <div class="appearance-fonts__control">
+                <UiFontPicker
+                  :value="state.uiFonts.mono.fallback"
+                  :options="monoFontOptions"
+                  label="Interface mono fallback font family"
+                  empty-label="None"
+                  @update:value="updateMonoFallback"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="settings-note">
+          FALLBACK 在 FONT 之后按字形回退；两者留空时使用当前主题字体。设置在切换主题后仍然生效，
+          保存在本机并随 App 配置导出。
+        </p>
       </section>
 
       <section v-if="state.themeId === 'techwear'" class="settings-section">
@@ -740,7 +951,55 @@ function modeState(mode: 'light' | 'dark'): string {
   letter-spacing: 0.08em;
 }
 
+.appearance-fonts {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.appearance-fonts__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.appearance-fonts__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+
+.appearance-fonts__head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.appearance-fonts__head strong {
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.appearance-fonts__head small {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.appearance-fonts__control {
+  display: flex;
+  flex: 0 1 340px;
+  min-width: 190px;
+}
+
 @media (max-width: 1180px) {
+  .appearance-fonts__control {
+    flex-basis: 250px;
+  }
+
   .appearance-mode-grid,
   .appearance-theme-grid {
     grid-template-columns: 1fr;

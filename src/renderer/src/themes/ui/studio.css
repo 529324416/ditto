@@ -99,3 +99,17 @@
   border-color: var(--st-primary);
   box-shadow: 0 0 0 3px var(--st-primary-soft);
 }
+
+/* Font picker material ---------------------------------------------------- */
+
+:root[data-theme='studio'] :is(.ui-font-picker__trigger, .ui-font-picker__search) {
+  border-radius: 6px;
+}
+
+:root[data-theme='studio'] .ui-font-picker__panel {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] :is(.ui-font-picker__option, .ui-font-picker__check) {
+  border-radius: 2px;
+}
