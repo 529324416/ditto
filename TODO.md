@@ -10,11 +10,6 @@
 
 > 已完成：附件宿主与迁移、Session 数据层、本地 ToolProvider、Notes 读写/diff/undo、Session runtime、AI 会话浮窗、Session 文件树/收藏、附件图片与 `notes_view_image`、DittoAIConfigure 与 thinking。细节见 `docs/tools/ai-*.md`、`docs/tools/wireclaw-gaps.md` 和 `devlog/`。
 
-- [ ] **人工验收（正常启动、不设 QA 钩子）**
-  - 真实回收站删除、`.ditto` 导出 / 导入与 Folder cloud 的原生对话框交互。
-  - 视觉模型对 `notes_view_image` 的实际理解；附件存储目录迁移。
-  - Qwen provider 更新后重测工具调用；如复现 `Invalid Qwen tool arguments`，继续记入 wireclaw 缺口清单。
-
 - [ ] **进行中会话的 system prompt 重写策略**
   - 当前只在 history 为空时应用 Configure 的系统提示；抽屉切换不会改写已有对话的 system message，需确定“重新应用提示”的交互与历史处理方式。
 
@@ -152,11 +147,3 @@
 - 每日备份数量与保留天数（回收站已定为 30 天）
 
 ---
-
-## 不做的事情
-
-- 不把 Dashboard 做成完整自由布局编辑器
-- 不为资产库新增独立账号系统
-- 不把资产库做成通用网盘 / 文件管理器，也不把所有类型都强制内嵌渲染
-- 不把 TODO 扩展成完整项目管理套件
-- 不在 KANBAN 第一版做复杂拖拽和依赖线
