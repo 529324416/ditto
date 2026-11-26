@@ -44,8 +44,11 @@ The theme still provides the default fonts, materials and accent colour; the mac
 ## Commands
 
 - lists every builtin command grouped by source (Shell / Navigation /
-  Appearance / Notes / Files); a command cannot be deleted, only its binding can
-  be set, cleared or reset.
+  Appearance / Notes / Files / Scripts); a command cannot be deleted, only its
+  binding can be set, cleared or reset.
+- the filter field searches title / id / description / keywords / palette meta
+  through the command model's `commandSearchText`, shows the filtered count and
+  keeps the source-group order; an empty result is an explicit message.
 - click a binding to record a new one; `Esc` cancels, `Backspace` clears, and a
   conflicting accelerator shows the owning command instead of saving.
 - commands that declare both scopes expose an `APP` / `SYSTEM` toggle; system
@@ -53,7 +56,8 @@ The theme still provides the default fonts, materials and accent colour; the mac
   Ditto is hidden in the tray.
 - global registration failures (key already owned by the OS / another app) are
   listed inline; QA runs deliberately skip global registration.
-- the full model and the planned Scripts provider are in
+- user script commands appear under `SCRIPTS` once they are trusted and deployed
+  from the Scripts page; the full model and the dynamic provider are in
   [commands](../tools/commands.md).
 
 ## Configure

@@ -17,7 +17,12 @@ release/
 .DS_Store
 Thumbs.db
 
-# Local-only: dev logs and dev/test scripts, never pushed
-scripts/
-tests/
-devlog/
+# Local-only: dev logs and dev/test scripts, never pushed.
+# Anchored to the repo root so `docs/modules/scripts/` stays committed.
+/scripts/
+/tests/
+/devlog/
+
+# Bundled Python base, fetched by `npm run python:fetch`
+/vendor/python-env/
+/.python-env-download/

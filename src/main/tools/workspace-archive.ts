@@ -34,6 +34,7 @@ import {
   isValidNotesIconId,
   normalizeNotesPath
 } from '../../shared/notes'
+import { sanitizeScriptsDocument } from '../../shared/scripts'
 import {
   AI_SESSION_MAX_BYTES,
   AI_SESSION_MAX_COUNT,
@@ -53,7 +54,15 @@ import {
   type WorkspaceArchiveManifest
 } from '../../shared/workspace'
 
-const ALLOWED_ROOTS = new Set([WORKSPACE_ARCHIVE_ENTRY, 'workspace.json', 'modules', 'notes', 'files', 'ai'])
+const ALLOWED_ROOTS = new Set([
+  WORKSPACE_ARCHIVE_ENTRY,
+  'workspace.json',
+  'modules',
+  'notes',
+  'files',
+  'ai',
+  'scripts'
+])
 const MAX_MODULE_BYTES = 5 * 1024 * 1024
 const MODULE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/
 
@@ -247,6 +256,15 @@ export async function writeWorkspaceArchive(
     },
     (name) => name.includes('.tmp-') || name.endsWith('.tmp')
   )
+  await walk(
+    join(sourceRoot, 'scripts'),
+    'scripts',
+    (sourcePath, name, directory) => {
+      if (directory) zip.addEmptyDirectory(`${name}/`)
+      else if (!name.endsWith('.tmp')) zip.addFile(sourcePath, name)
+    },
+    (name) => name.includes('.tmp-')
+  )
   zip.end()
   await finishedOutput
 }
@@ -402,6 +420,10 @@ export async function validateWorkspaceArchive(
 
   const notesDir = join(extractedRoot, 'notes')
   await validateNotesDirectory(notesDir)
+  const scriptsRoot = join(extractedRoot, 'scripts')
+  if (await stat(scriptsRoot).then((info) => info.isDirectory(), () => false)) {
+    await validateScriptsDirectory(scriptsRoot)
+  }
   const aiRoot = join(extractedRoot, 'ai')
   if (await stat(aiRoot).then((info) => info.isDirectory(), () => false)) {
     const aiEntries = await readdir(aiRoot, { withFileTypes: true })
@@ -425,6 +447,36 @@ export async function validateWorkspaceArchive(
     await stat(filesRoot).then((info) => info.isDirectory(), () => false)
   ) {
     throw new Error('Workspace archive has Files data without a manifest entry')
+  }
+}
+
+async function validateScriptsDirectory(
+  directory: string,
+  relativePrefix = ''
+): Promise<void> {
+  let entries
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    const child = join(directory, entry.name)
+    const relativePath = relativePrefix ? `${relativePrefix}/${entry.name}` : entry.name
+    if (entry.isSymbolicLink()) throw new Error('Workspace archive contains a symbolic link')
+    if (entry.isDirectory()) {
+      await validateScriptsDirectory(child, relativePath)
+      continue
+    }
+    if (!entry.isFile()) throw new Error('Workspace archive contains an unsupported Scripts entry')
+    if (relativePath !== '.ditto/scripts.json') continue
+    const info = await stat(child)
+    if (info.size > MAX_MODULE_BYTES) throw new Error('Workspace archive Scripts metadata is too large')
+    try {
+      sanitizeScriptsDocument(JSON.parse(await readFile(child, 'utf8')))
+    } catch {
+      throw new Error('Workspace archive has invalid Scripts metadata')
+    }
   }
 }
 

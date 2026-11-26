@@ -130,24 +130,26 @@ cancels, `Backspace`/`Delete` clears.
 - Bindings are per machine. They are not yet part of `ditto-config` export; that
   is a deliberate follow-up.
 
-## Planned: Python runtime and the Scripts module
+## Scripts integration (implemented)
 
-The command model already reserves the two extension points needed for user
-scripts:
+The command model reserves the two extension points needed for user scripts:
 
-- **Python runtime (tool layer)**: resolves a bundled `python-env` first, then
-  `py -3` / `python3` / `python`; interpreter path, version, timeout and logs are
-  machine-level settings under `<userData>`. Execution happens in main with
-  `spawn`, no shell concatenation, an environment allow-list and output caps;
-  the renderer never executes code.
-- **Scripts (module layer)**: an independent user-data module that owns the
-  user's Python script collection. A script can be deployed to the command list;
-  the module then exposes a `CommandProvider` whose commands use
-  `origin: 'user'`, `runtime: 'main'` and the `script.` id namespace. Deleting a
-  script removes its commands and bindings.
-- Security rules: scripts are never synced through Workspace / cloud sync and
-  are never silently imported by configuration files. See `TODO.md` for the
-  full backlog entry.
+- **Python runtime (tool layer)** — implemented: a bundled base plus a
+  user-initialized venv, pip package management, spawn / timeout / kill-tree
+  execution, documented in [python-env.md](python-env.md).
+- **Scripts (module layer)** — implemented: an independent module that owns the
+  user's script collection. A trusted script with `deploy` enabled is exposed by
+  the module's `CommandProvider` as `script.<id>` with `origin: 'user'`,
+  `runtime: 'main'`, `reveal: 'silent'` and `scopes: ['app', 'system']`.
+  Removing or undeploying the script removes the command.
+- **Dynamic main handler**: script ids come from Workspace data, so main does not
+  enumerate commands. It registers one `script.` prefix fallback at boot
+  (`CommandService.registerMainFallback`); the fallback re-reads the script and
+  re-checks its trust fingerprint before spawning, so a stale accelerator cannot
+  execute unapproved content.
+- Security rules: scripts travel with the Workspace, so content that arrived from
+  sync / import is `unknown` until approved on this machine, and unknown scripts
+  never enter the catalog. See [scripts security](../modules/scripts/security.md).
 
 ## Palette and Settings
 

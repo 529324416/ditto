@@ -48,6 +48,8 @@ then open **only** the documents the task needs.
 | Renderer / main boundary, IPC, security | `docs/desktop/boundaries.md` |
 | Unit tests, screenshots, behaviour flows | `docs/desktop/testing.md`, `docs/desktop/qa-harness.md` |
 | AI provider, Icon Pool, Media Viewer | `docs/tools/` |
+| Python interpreter, venv, pip, script execution | `docs/tools/python-env.md` |
+| User scripts, trust approval, script shortcuts | `docs/modules/scripts/` |
 | Tasks / Notes / Files behaviour | `docs/modules/` |
 | WorkerHub or the TODO AI Helper | `docs/workers/` |
 
@@ -103,7 +105,8 @@ then open **only** the documents the task needs.
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer, per-window one-video playback and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
 | [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
-| [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, planned Scripts provider |
+| [python-env.md](tools/python-env.md) | Owned Python base + explicitly initialized venv, pip package management, tool page and IPC; spawn / timeout / kill-tree run contract used by Scripts |
+| [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, dynamic Scripts provider |
 | [panels.md](tools/panels.md) | External frameless panel windows: registry, bounds, always-on-top, actions, theme sync |
 
 ## 模块层 — `docs/modules/`
@@ -147,6 +150,15 @@ then open **only** the documents the task needs.
 | [storage.md](modules/files/storage.md) | Manifest, content-addressed blobs, trash, protocols, thumbnails |
 | [file-picker.md](modules/files/file-picker.md) | Shared FilePicker modal and its consumers |
 
+### Scripts — `docs/modules/scripts/`
+
+| Document | Covers |
+| --- | --- |
+| [overview.md](modules/scripts/overview.md) | Module position, page surfaces, script states, v1 scope and file map |
+| [storage.md](modules/scripts/storage.md) | Workspace `scripts/` tree, document schema, machine-level links / runs, sync integration points |
+| [security.md](modules/scripts/security.md) | Threat model, approval fingerprint, unknown / trusted states, enforcement points |
+| [commands.md](modules/scripts/commands.md) | `script.<id>` command shape, global shortcut path, provider registration order, limits |
+
 ## Worker 层 — `docs/workers/`
 
 | Document | Covers |
@@ -162,11 +174,14 @@ arbitrary filesystem browsing, the Reminders / Focus / System modules, Mermaid,
 remote-URL images, background file watching, and deletion of the checkpoint
 themes.
 
-Planned command extensions are documented in
-[tools/commands.md](tools/commands.md): a **Python runtime** tool (bundled env or
-system Python, machine-level config under `<userData>`) and an independent
-**Scripts** module that owns the user's script collection and deploys scripts as
-`script.*` commands. See [TODO.md](../TODO.md) for the backlog entry.
+Implemented command extensions are documented in
+[tools/commands.md](tools/commands.md) and [python-env.md](tools/python-env.md):
+the tool layer owns a bundled Python base plus a user-initialized venv, and the
+Scripts module deploys trusted scripts as `script.*` commands through a dynamic
+provider with a `script.` prefix handler in main. Scripts and the Python env page
+are not yet part of the automated screenshot matrix; the remaining Scripts
+backlog (warm worker, HTTP context server, non-Python engines) lives in
+[TODO.md](../TODO.md).
 
 Roadmap detail lives in [TODO.md](../TODO.md); known limitations are repeated at
 the end of the document that owns the surface.

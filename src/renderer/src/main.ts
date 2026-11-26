@@ -43,6 +43,8 @@ import router from './router'
 import { appMeta, hydrateAppearance } from './stores/appearance'
 import { hydrateStudioColors } from './stores/studio-colors'
 import { registerBuiltinCommands } from './features/commands/register-builtin'
+import { startScriptCommands } from './features/scripts/commands'
+import { reloadScripts } from './features/scripts/store'
 import { installNotesOpenHandler } from './features/notes/open-in-main'
 import {
   hydrateCommandSystem,
@@ -80,6 +82,9 @@ async function bootstrap(): Promise<void> {
   setCommandPlatform(
     appMeta.platform === 'darwin' ? 'darwin' : appMeta.platform === 'linux' ? 'linux' : 'win32'
   )
+  // The Scripts provider must exist before the first global-shortcut sync, or
+  // the boot-time rebuild would drop every script accelerator from the table.
+  await startScriptCommands()
   await hydrateCommandSystem()
   setWorkspaceLifecycle({
     beforeSwitch: async () => {
@@ -94,6 +99,7 @@ async function bootstrap(): Promise<void> {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
       if (isFilesStoreHydrated()) await reloadFilesStore()
+      await reloadScripts()
       await onGitSyncWorkspaceChanged()
     },
     beforeSnapshot: async () => {
@@ -122,6 +128,7 @@ async function bootstrap(): Promise<void> {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
       if (isFilesStoreHydrated()) await reloadFilesStore()
+      await reloadScripts()
     }
   })
   setGitSyncLifecycle({
@@ -136,6 +143,7 @@ async function bootstrap(): Promise<void> {
       await reloadTodoStore()
       if (isNotesStoreHydrated()) await reloadNotesStore()
       if (isFilesStoreHydrated()) await reloadFilesStore()
+      await reloadScripts()
       await reloadOutputs()
     },
     refreshWorkspace: hydrateWorkspaceStore,

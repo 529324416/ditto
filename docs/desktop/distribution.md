@@ -13,7 +13,8 @@ application identity, the build chain and the packaging contract.
 ## Build chain
 
 - `build.bat` is a thin entry point for `npm run dist:win`: it checks Node / npm,
-  runs `typecheck`, runs `electron-vite build`, then calls
+  runs `python:fetch` (a no-op when the base is already unpacked), runs
+  `typecheck`, runs `electron-vite build`, then calls
   `electron-builder --win nsis --x64 --publish never`.
 - It also rewrites `release/Ditto-0.1.0-Setup.exe.sha256` from the finished
   installer.
@@ -27,6 +28,10 @@ application identity, the build chain and the packaging contract.
 - The packaged main process is `out/main/index.js` inside `app.asar`; the custom
   `ditto://app/` protocol resolves `../renderer` relative to `__dirname`, so the
   same renderer path works from `out/` and from `resources/app.asar/out/`.
+- The Python base is an `extraResources` entry (`vendor/python-env` →
+  `resources/python-env`), because an interpreter cannot run from inside an asar
+  archive. It is read-only at runtime; the writable venv lives in `<userData>` and
+  is created by the user from the Python env page.
 
 ## Installer
 

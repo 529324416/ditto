@@ -17,6 +17,12 @@
       "out/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "vendor/python-env",
+        "to": "python-env"
+      }
+    ],
     "win": {
       "target": [
         {
@@ -71,10 +77,12 @@
     "qa:ai:configure": "node scripts/qa/ai-configure-smoke.mjs",
     "qa:ai:configure:themes": "node scripts/qa/ai-configure-themes.mjs",
     "qa:flows": "node scripts/qa/flows.mjs",
-    "dist:win": "npm run typecheck && npm run build && electron-builder --win nsis"
+    "python:fetch": "node build/python-env.mjs",
+    "dist:win": "npm run python:fetch && npm run typecheck && npm run build && electron-builder --win nsis"
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.13.1",
     "@fontsource/anton": "^5.3.0",
     "@fontsource/chakra-petch": "^5.3.0",

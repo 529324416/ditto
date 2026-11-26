@@ -73,6 +73,11 @@ paths under `<userData>/workspaces/` are owned by the
       .ditto/
         sessions.json      # folders / lastSessionId
       <group>/<sessionId>.json
+  scripts/                 # Scripts module tree (not a module document)
+    .ditto/
+      scripts.json         # script definitions (schema 1)
+    <scriptId>/
+      main.py              # managed entry + helper files
   files/                   # Files module asset store (page + data layer; not yet exported)
     .ditto/
       files.json           # logical tree (schema 2; includes uploadedAt)
@@ -122,6 +127,19 @@ only receives a label and counts.
 Git cloud excludes `.wireclaw` in the first version (binary payloads need a
 separate LFS plan). `.ditto` ZIP v2 and Folder cloud inclusion lands with the
 Session data integration. See [AI attachments](../tools/ai-attachments.md).
+
+## Scripts outside `modules/`
+
+`scripts/` is a workspace-scoped module tree like Notes: the code files are the
+payload and the hidden sidecar `scripts/.ditto/scripts.json` holds the definitions.
+It is included in `.ditto` ZIP v2, Folder cloud and Git cloud so scripts travel
+with the Workspace. Trust is deliberately **not** workspace data: the approval
+ledger, linked paths and run history live under `<userData>/scripts/`, so content
+that arrives from sync or import is `unknown` until the user approves it on that
+machine. Linked scripts store their absolute path machine-locally, which also
+means a foreign Workspace cannot point one at a file on the receiving machine.
+See [Scripts storage](../modules/scripts/storage.md) and
+[Scripts security](../modules/scripts/security.md).
 
 ## Lifecycle
 

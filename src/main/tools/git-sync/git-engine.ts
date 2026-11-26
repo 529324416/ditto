@@ -624,7 +624,8 @@ export class GitEngine implements GitSyncEngine {
         'modules',
         'notes',
         'files',
-        'ai'
+        'ai',
+        'scripts'
       ],
       { timeoutMs: this.localTimeoutMs }
     )
@@ -636,6 +637,7 @@ export class GitEngine implements GitSyncEngine {
     if (existsSync(join(worktree, 'notes'))) paths.push('notes')
     if (existsSync(join(worktree, 'files'))) paths.push('files')
     if (existsSync(join(worktree, 'ai'))) paths.push('ai')
+    if (existsSync(join(worktree, 'scripts'))) paths.push('scripts')
     await this.repoRun(gitDir, worktree, ['add', '-A', '--', ...paths])
   }
 
@@ -652,7 +654,8 @@ export class GitEngine implements GitSyncEngine {
         'modules',
         'notes',
         'files',
-        'ai'
+        'ai',
+        'scripts'
       ],
       { cwd: worktree }
     )
@@ -743,6 +746,7 @@ export class GitEngine implements GitSyncEngine {
   async cleanModules(gitDir: string, worktree: string): Promise<void> {
     const paths = ['modules', 'notes']
     if (existsSync(join(worktree, 'ai'))) paths.push('ai')
+    if (existsSync(join(worktree, 'scripts'))) paths.push('scripts')
     await this.repoRun(gitDir, worktree, ['clean', '-fd', '--', ...paths])
   }
 

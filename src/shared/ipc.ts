@@ -20,6 +20,20 @@ import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
 import type { NotesBridge } from './notes'
+import type {
+  PythonEnvOperationResult,
+  PythonEnvSettings,
+  PythonEnvStatus,
+  PythonPackageInfo
+} from './python-env'
+import type {
+  ScriptDraft,
+  ScriptEntryFile,
+  ScriptImportCheck,
+  ScriptRunOutcome,
+  ScriptRunRecord,
+  ScriptsState
+} from './scripts'
 import type { WorkerBridge } from './workers'
 import type { CloudSyncBridge, ModuleBridge, WorkspaceBridge } from './workspace'
 
@@ -125,6 +139,28 @@ export const IPC_CHANNELS = {
   iconsRename: 'ditto:icons:rename',
   iconsRemove: 'ditto:icons:remove',
   fontsList: 'ditto:fonts:list',
+  pythonEnvStatus: 'ditto:python-env:status',
+  pythonEnvInitialize: 'ditto:python-env:initialize',
+  pythonEnvRebuild: 'ditto:python-env:rebuild',
+  pythonEnvReveal: 'ditto:python-env:reveal',
+  pythonEnvPackages: 'ditto:python-env:packages',
+  pythonEnvInstall: 'ditto:python-env:install',
+  pythonEnvUninstall: 'ditto:python-env:uninstall',
+  pythonEnvGetSettings: 'ditto:python-env:get-settings',
+  pythonEnvUpdateSettings: 'ditto:python-env:update-settings',
+  scriptsState: 'ditto:scripts:state',
+  scriptsRead: 'ditto:scripts:read',
+  scriptsSave: 'ditto:scripts:save',
+  scriptsRemove: 'ditto:scripts:remove',
+  scriptsImport: 'ditto:scripts:import',
+  scriptsLink: 'ditto:scripts:link',
+  scriptsUnlink: 'ditto:scripts:unlink',
+  scriptsApprove: 'ditto:scripts:approve',
+  scriptsReveal: 'ditto:scripts:reveal',
+  scriptsRun: 'ditto:scripts:run',
+  scriptsCancel: 'ditto:scripts:cancel',
+  scriptsRuns: 'ditto:scripts:runs',
+  scriptsCheckImports: 'ditto:scripts:check-imports',
   aiGetConfig: 'ditto:ai:get-config',
   aiUpdateConfig: 'ditto:ai:update-config',
   aiListModels: 'ditto:ai:list-models',
@@ -247,6 +283,33 @@ export interface DittoBridge {
   icons: IconLibraryTool
   fonts: {
     list(): Promise<string[]>
+  }
+  pythonEnv: {
+    status(): Promise<PythonEnvStatus>
+    /** Creates the venv from the bundled base; only ever called by an explicit user action. */
+    initialize(): Promise<PythonEnvOperationResult>
+    rebuild(): Promise<PythonEnvOperationResult>
+    reveal(): Promise<void>
+    packages(): Promise<PythonPackageInfo[]>
+    install(specs: string[]): Promise<PythonEnvOperationResult>
+    uninstall(name: string): Promise<PythonEnvOperationResult>
+    getSettings(): Promise<PythonEnvSettings>
+    updateSettings(patch: Partial<PythonEnvSettings>): Promise<PythonEnvSettings>
+  }
+  scripts: {
+    state(): Promise<ScriptsState>
+    read(id: string): Promise<ScriptEntryFile>
+    save(draft: ScriptDraft): Promise<ScriptsState>
+    remove(id: string): Promise<ScriptsState>
+    importFile(): Promise<ScriptsState>
+    linkFile(id?: string): Promise<ScriptsState>
+    unlink(id: string): Promise<ScriptsState>
+    approve(id: string): Promise<ScriptsState>
+    reveal(id: string): Promise<boolean>
+    run(id: string): Promise<ScriptRunOutcome>
+    cancel(id: string): Promise<boolean>
+    runs(id: string): Promise<ScriptRunRecord[]>
+    checkImports(id: string): Promise<ScriptImportCheck>
   }
   ai: AiTool
   aiSessions: AiSessionBridge

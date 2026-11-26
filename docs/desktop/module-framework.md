@@ -58,6 +58,12 @@ Files provides one shared page for every theme:
 - `views/files/files.css` owns the semantic-token surface; the three material themes add a Files section to `hangar-ui.css`, `retro-futurism-ui.css` and `techwear-ui.css`.
 - state / pure model / bridge live in `features/files/{store,model,repository}.ts`; there is no per-theme fork.
 
+Scripts provides one shared page for every theme:
+
+- business / scifi / hangar / retro-futurism / techwear / studio → async `views/scripts/ScriptsView.vue`, loaded on demand because it pulls CodeMirror + `@codemirror/lang-python`.
+- state and command-provider wiring live in `features/scripts/{store,commands}.ts`; the page is token-only and adds no per-theme rules (coverage decision recorded in [THEME-DESIGN](../THEME-DESIGN.md)).
+- module commands are not surface commands: a trusted, deployed script is registered by the provider and its handler lives in main, so it works while the page is not mounted.
+
 ## No-fork rule
 
 - A theme adds a feature view only through `features/index.ts`; the material themes restyle the shared pages through their `*-ui.css` / `*-pages.css` files.

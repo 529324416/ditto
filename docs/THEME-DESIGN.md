@@ -307,6 +307,8 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
 | Module Shell | 共享 | 专属 | 共享 token | `retro-futurism-pages.css`（纸面 / 墨线 / 方角） | `techwear-pages.css` + token（切角玻璃面板 / 中性图标） |
 | WorkerHub / Worker config / AI Console / Notice | 共享 `ai-*` scoped token；AI Console 的 CONFIGURES 列表 / 编辑器复用 `ai-panel` / `ai-field` / `ai-mini`，不写主题专用规则 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 软阴影） | `retro-futurism-pages.css` + `retro-futurism.css`（纸面 / 黑头条 / 红色状态） | `techwear-pages.css` + `techwear.css`（玻璃 / 中性状态 / 红色异常） |
+| Python Environment 工具页（BASE / ENV 状态卡、INITIALIZE / REPAIR / REBUILD、库列表与安装、pip 设置、操作日志） | 共享 `UiPanel` / `UiButton` / `UiInput` + `views/PythonEnvView.vue` scoped 语义 token；页面自身不写主题专用规则（token-only 决策，待逐主题截图验收） | 共享 token（方角 / 红信号 / Light 反色） | 原语材质由 `themes/ui/hangar.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/retro-futurism.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/techwear.css` 承担；页面无模块覆盖 |
+| Scripts 模块（列表 rail / 信任徽标 / CodeMirror Python 编辑器 / 参数与环境变量 / 运行输出 / 批准声明） | 共享 `UiPanel` / `UiButton` / `UiInput` / `UiTextarea` + `views/scripts/ScriptsView.vue` scoped 语义 token；CodeMirror 高亮只用 `--text*` / `--accent` / `--danger`（token-only 决策，待逐主题截图验收） | 共享 token（方角 / 红信号 / Light 反色） | 原语材质由 `themes/ui/hangar.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/retro-futurism.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/techwear.css` 承担；页面无模块覆盖 |
 
 ### Studio 覆盖（第六主题）
 
@@ -318,6 +320,8 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Zen / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色；Zen 只保留 token 化拖拽条与阅读栏 |
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |
+| Python Environment 工具页 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；页面无模块专用覆盖 |
+| Scripts 模块 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；CodeMirror 高亮走 token；页面无模块专用覆盖 |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/studio.css` 的 6px / 12px / 2px 圆角与三色 token |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，DRAFT / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 | AI chat external panel（Header / session drawer / message body / input / approval / float toolbar） | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped token；Markdown 用 marked 且禁用 raw HTML；12px 卡片 / 6px 控件 / 2px 小按钮；Provider / Model / Thinking 弹层复用 `.ai-chat__context` 材质；drawer CONFIGURE 行 6px；composer 无 focus ring；float toolbar 半透明 + blur |

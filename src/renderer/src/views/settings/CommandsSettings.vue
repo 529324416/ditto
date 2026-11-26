@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Keyboard, RotateCcw, X } from '@lucide/vue'
+import { Keyboard, RotateCcw, Search, X } from '@lucide/vue'
 import type { CommandScope } from '@shared/commands'
 import {
   allCommands,
   commandBindingLabel,
   commandGlobalFailures,
   commandGlobalSkipped,
+  commandSearchText,
   formatAccelerator,
   getCommandPlatform,
   normalizeRecordedAccelerator,
@@ -17,6 +18,7 @@ import {
   setCommandScope
 } from '@renderer/tools/commands'
 import type { CommandDefinition, CommandSource } from '@renderer/tools/commands'
+import UiSearchField from '@renderer/ui/UiSearchField.vue'
 
 const SOURCE_ORDER: readonly CommandSource[] = [
   'shell',
@@ -39,15 +41,27 @@ const SOURCE_LABELS: Record<CommandSource, { label: string; zh: string }> = {
   files: { label: 'FILES', zh: '资产库' },
   tools: { label: 'TOOLS', zh: '工具层' },
   workers: { label: 'WORKERS', zh: '后台服务' },
-  scripts: { label: 'SCRIPTS', zh: '脚本命令（规划中）' }
+  scripts: { label: 'SCRIPTS', zh: '脚本命令' }
 }
 
 const recordingId = ref<string | null>(null)
 const recordError = ref<string | null>(null)
+const query = ref('')
+
+const normalizedQuery = computed(() => query.value.trim().toLowerCase())
+
+/** Search reuses the command model's own text fields (title / id / keywords / meta). */
+const filteredCommands = computed(() =>
+  normalizedQuery.value
+    ? allCommands.value.filter((definition) =>
+        commandSearchText(definition).includes(normalizedQuery.value)
+      )
+    : allCommands.value
+)
 
 const groups = computed(() => {
   const buckets = new Map<CommandSource, CommandDefinition[]>()
-  for (const definition of allCommands.value) {
+  for (const definition of filteredCommands.value) {
     const list = buckets.get(definition.source) ?? []
     list.push(definition)
     buckets.set(definition.source, list)
@@ -167,7 +181,10 @@ onBeforeUnmount(() => {
           标记 GLOBAL 的命令在 Ditto 未聚焦时也会响应，其余只在窗口内生效。
         </p>
       </div>
-      <span class="settings-panel__meta">{{ allCommands.length }} COMMANDS</span>
+      <span class="settings-panel__meta">
+        {{ normalizedQuery ? `${filteredCommands.length} / ${allCommands.length}` : allCommands.length }}
+        COMMANDS
+      </span>
     </header>
 
     <div class="settings-panel__body">
@@ -175,6 +192,19 @@ onBeforeUnmount(() => {
         点击键位开始录制：Esc 取消，Backspace 清除。文本编辑区保留常规编辑键，除非命令明确启用。
         {{ getCommandPlatform() === 'darwin' ? 'Command' : 'Ctrl' }} 表示当前平台的主修饰键。
       </p>
+
+      <UiSearchField class="settings-command-search">
+        <Search :size="14" :stroke-width="1.7" />
+        <input
+          v-model="query"
+          type="search"
+          placeholder="Filter commands · title / id / keyword"
+          spellcheck="false"
+        />
+        <button v-if="query" type="button" title="Clear filter" @click="query = ''">
+          <X :size="13" :stroke-width="1.8" />
+        </button>
+      </UiSearchField>
 
       <p v-if="commandGlobalSkipped" class="settings-note">
         当前会话不注册系统级快捷键（QA / 开发模式），键位仍会保存。
@@ -188,6 +218,10 @@ onBeforeUnmount(() => {
       </p>
 
       <p v-if="recordError" class="settings-error">{{ recordError }}</p>
+
+      <p v-if="filteredCommands.length === 0" class="settings-note">
+        没有匹配「{{ query.trim() }}」的命令。
+      </p>
 
       <section v-for="group in groups" :key="group.source" class="settings-section">
         <div class="settings-section__head">
@@ -262,8 +296,14 @@ onBeforeUnmount(() => {
       </section>
 
       <p class="settings-note">
-        脚本命令规划中：未来的 Scripts 模块会把用户脚本部署成命令，由同一个列表管理；Python 运行时会作为工具层能力接入。
+        脚本命令在 Scripts 页面勾选 DEPLOY TO COMMANDS 后出现在 SCRIPTS 分组；未批准的脚本不会进入列表。
       </p>
     </div>
   </section>
 </template>
+
+<style scoped>
+.settings-command-search {
+  max-width: 420px;
+}
+</style>

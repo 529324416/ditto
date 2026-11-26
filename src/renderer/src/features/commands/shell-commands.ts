@@ -120,6 +120,22 @@ const navigation: CommandDefinition[] = [
     defaultScope: 'app',
     scopes: ['app'],
     run: navigate('/tools/ai')
+  },
+  {
+    id: 'nav.python',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Python Environment',
+    titleZh: 'Python 环境',
+    source: 'tools',
+    group: 'TOOLS',
+    meta: 'TOOL LAYER / PYTHON',
+    icon: 'terminal',
+    keywords: ['python', 'env', 'venv', 'pip', 'interpreter', '环境', '解释器', '库'],
+    defaultBinding: null,
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: navigate('/tools/python')
   }
 ]
 

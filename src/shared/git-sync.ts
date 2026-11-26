@@ -23,6 +23,7 @@ export const GIT_SYNC_MAX_TOKEN_LENGTH = 512
 export const GIT_SYNC_MAX_MODULE_COUNT = 64
 export const GIT_SYNC_MAX_NOTES_FILES = 5000
 export const GIT_SYNC_MAX_AI_SESSIONS = 2000
+export const GIT_SYNC_MAX_SCRIPT_FILES = 2000
 export const GIT_SYNC_MAX_REMOTE_FILE_BYTES = 5 * 1024 * 1024
 export const GIT_SYNC_MAX_REMOTE_TOTAL_BYTES = 60 * 1024 * 1024
 export const GIT_SYNC_MAX_FILES_ENTRIES = 50_000
@@ -33,6 +34,7 @@ export const GIT_SYNC_SYNC_PATH_MODULES = 'modules'
 export const GIT_SYNC_SYNC_PATH_NOTES = 'notes'
 export const GIT_SYNC_SYNC_PATH_FILES = 'files'
 export const GIT_SYNC_SYNC_PATH_AI = 'ai'
+export const GIT_SYNC_SYNC_PATH_SCRIPTS = 'scripts'
 export const GIT_SYNC_EXCLUDED_MODULE_KEYS = ['todo-brief'] as const
 
 export type GitSyncPhase =

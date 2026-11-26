@@ -325,6 +325,10 @@ export async function writeFolderSnapshot(
     removeMissing: true,
     skip: (path) => path.includes('.tmp-') || path.endsWith('.tmp')
   })
+  await syncTree(join(sourceRoot, 'scripts'), join(snapshotDir, 'scripts'), {
+    removeMissing: true,
+    skip: (path) => path.includes('.tmp-') || path.endsWith('.tmp')
+  })
 
   const manifest: FolderSnapshotManifest = {
     format: FOLDER_SNAPSHOT_FORMAT,
@@ -368,6 +372,9 @@ export async function applyFolderSnapshot(
     removeMissing: true
   })
   await syncTree(join(snapshotDir, 'ai'), join(workspaceRoot, 'ai'), {
+    removeMissing: true
+  })
+  await syncTree(join(snapshotDir, 'scripts'), join(workspaceRoot, 'scripts'), {
     removeMissing: true
   })
   if (await isDirectory(join(snapshotDir, 'files'))) {

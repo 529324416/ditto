@@ -50,6 +50,11 @@ import {
   trackWindowState
 } from './window-state'
 import { IconLibrary } from './tools/icon-library'
+import { PythonEnvService } from './tools/python/service'
+import { ScriptsStore } from './tools/scripts/store'
+import type { PythonEnvSettings } from '../shared/python-env'
+import type { ScriptDraft } from '../shared/scripts'
+import { SCRIPT_COMMAND_PREFIX, scriptIdFromCommandId } from '../shared/scripts'
 import { AiService } from './tools/ai/service'
 import { AiAttachmentService } from './tools/ai/attachments/service'
 import { AiSessionStore } from './tools/ai/sessions/store'
@@ -543,11 +548,73 @@ function registerIpc(
   gitSync: GitSyncService,
   gitProxy: GitProxyStore,
   commands: CommandService,
-  panels: PanelManager
+  panels: PanelManager,
+  pythonEnv: PythonEnvService,
+  scripts: ScriptsStore
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
   ipcMain.handle(IPC_CHANNELS.fontsList, () => loadSystemFonts())
+
+  ipcMain.handle(IPC_CHANNELS.pythonEnvStatus, () => pythonEnv.getStatus())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvInitialize, () => pythonEnv.initialize())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvRebuild, () => pythonEnv.rebuild())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvReveal, () => pythonEnv.reveal())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvPackages, () => pythonEnv.packages())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvInstall, (_event, specs: unknown) =>
+    pythonEnv.install(
+      Array.isArray(specs) ? specs.filter((spec): spec is string => typeof spec === 'string') : []
+    )
+  )
+  ipcMain.handle(IPC_CHANNELS.pythonEnvUninstall, (_event, name: unknown) =>
+    pythonEnv.uninstall(typeof name === 'string' ? name : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.pythonEnvGetSettings, () => pythonEnv.getSettings())
+  ipcMain.handle(IPC_CHANNELS.pythonEnvUpdateSettings, (_event, patch: unknown) =>
+    pythonEnv.updateSettings(
+      patch && typeof patch === 'object' && !Array.isArray(patch)
+        ? (patch as Partial<PythonEnvSettings>)
+        : {}
+    )
+  )
+
+  ipcMain.handle(IPC_CHANNELS.scriptsState, () => scripts.state())
+  ipcMain.handle(IPC_CHANNELS.scriptsRead, (_event, id: unknown) =>
+    scripts.readEntry(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsSave, (_event, draft: unknown) =>
+    scripts.save(
+      draft && typeof draft === 'object' && !Array.isArray(draft) ? (draft as ScriptDraft) : {}
+    )
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsRemove, (_event, id: unknown) =>
+    scripts.remove(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsImport, () => scripts.importFile())
+  ipcMain.handle(IPC_CHANNELS.scriptsLink, (_event, id: unknown) =>
+    scripts.linkFile(typeof id === 'string' ? id : undefined)
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsUnlink, (_event, id: unknown) =>
+    scripts.unlink(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsApprove, (_event, id: unknown) =>
+    scripts.approve(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsReveal, (_event, id: unknown) =>
+    scripts.reveal(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsRun, (_event, id: unknown) =>
+    scripts.run(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsCancel, (_event, id: unknown) =>
+    scripts.cancel(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsRuns, (_event, id: unknown) =>
+    scripts.listRuns(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.scriptsCheckImports, (_event, id: unknown) =>
+    scripts.checkImports(typeof id === 'string' ? id : '')
+  )
 
   ipcMain.on(IPC_CHANNELS.settingsGetSync, (event) => {
     event.returnValue = getSettings()
@@ -1882,6 +1949,27 @@ if (!singleInstance) {
     await gitSync.initialize()
     gitSyncService = gitSync
     const iconLibrary = new IconLibrary({ userDataPath })
+    const pythonEnv = new PythonEnvService({
+      userDataPath,
+      baseDir: app.isPackaged
+        ? join(process.resourcesPath, 'python-env')
+        : join(app.getAppPath(), 'vendor', 'python-env')
+    })
+    await pythonEnv.load()
+    const scripts = new ScriptsStore({
+      userDataPath,
+      getWorkspaceRoot: () => {
+        try {
+          return workspace.getCurrentRootPath()
+        } catch {
+          return null
+        }
+      },
+      getInterpreter: () => pythonEnv.interpreter(),
+      getAppVersion: () => app.getVersion(),
+      onScriptsChanged: () => workspace.touchCurrent()
+    })
+    await scripts.load()
     const notes = new NotesStore({
       getWorkspaceRoot: () => workspace.getCurrentRootPath(),
       trashItem: qaHooks.permanentDelete ? qaTrashItem : (absolutePath) => shell.trashItem(absolutePath),
@@ -1966,6 +2054,37 @@ if (!singleInstance) {
       edit: aiNotesEdit
     })
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
+    commandRuntime.registerMainFallback(SCRIPT_COMMAND_PREFIX, async (commandId) => {
+      const scriptId = scriptIdFromCommandId(commandId)
+      if (!scriptId) return
+      const outcome = await scripts.run(scriptId)
+      if (!outcome.ok) {
+        notices.publish({
+          level: 'error',
+          title: 'SCRIPT',
+          message: outcome.message ?? commandId,
+          source: 'SCRIPTS'
+        })
+        return
+      }
+      const run = outcome.run
+      if (!run) return
+      if (run.timedOut) {
+        notices.publish({
+          level: 'warning',
+          title: 'SCRIPT TIMED OUT',
+          message: commandId,
+          source: 'SCRIPTS'
+        })
+      } else if (run.exitCode !== 0) {
+        notices.publish({
+          level: 'error',
+          title: 'SCRIPT EXITED',
+          message: `${commandId} · exit ${run.exitCode}`,
+          source: 'SCRIPTS'
+        })
+      }
+    })
     const workers = new WorkerService({
       userDataPath,
       isWindowHidden: () =>
@@ -1990,7 +2109,9 @@ if (!singleInstance) {
       gitSync,
       gitProxyStore,
       commandRuntime,
-      panelRuntime
+      panelRuntime,
+      pythonEnv,
+      scripts
     )
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()

@@ -114,15 +114,16 @@
 
 ---
 
-## Scripts — 用户脚本（规划，未开始）
+## Scripts — v1 之后
 
-> 定位：**独立功能模块**（用户自己的数据），不是命令系统的一部分；Python 执行环境属于**工具层**，配置跟随 `<userData>`。命令系统已预留 `origin: 'user'`、`runtime: 'main'` 与 CommandProvider 接口，本轮只留占位，不实现。
+> Phase 1–3 已落地（PythonEnv 工具层、Scripts 模块、`script.*` 命令与全局热键）；契约与实现见 `docs/modules/scripts/`、`docs/tools/python-env.md` 与 `devlog/`。以下只保留尚未完成的增强项。
 
-- [ ] Scripts 模块：管理用户的 Python 脚本集合；每个脚本可配置名称、脚本路径、参数、工作目录、超时、是否部署为命令；部署后通过 CommandProvider 动态出现在命令列表，id 使用 `script.<uuid>` 前缀。
-- [ ] Python 运行时（工具层）：解析内置 `python-env` / 系统 `py -3` / `python3` / `python`；解释器路径、版本、超时与日志配置写入 `<userData>`；主进程 `spawn` 执行，渲染层不执行代码。
-- [ ] 命令触发：脚本命令 `runtime: 'main'`，默认 `reveal: 'silent'`，可在 Ditto 未聚焦时直接运行；命令系统只负责触发与冲突管理。
-- [ ] 安全：脚本不随 Workspace / 云同步 / `ditto-config` 自动导入；导入配置不得创建或覆盖脚本；首次运行确认；无 shell 拼接、环境变量白名单、超时与输出上限。
-- [ ] 文档：实现时新增 `docs/modules/scripts/` 与 `docs/tools/python-runtime.md`，并在 `docs/tools/commands.md` 的 provider 契约上扩展。
+- [ ] 常驻 Python worker 预热，把热键到执行的延迟从 ~100ms 降到 ~10ms
+- [ ] 以本地 HTTP server 向脚本开放 Ditto 上下文（当前 Workspace / 选中 task / note）；v1 只预留 `DITTO_*` 环境变量，不实现
+- [ ] 非 Python 引擎（JS / Lua）与 `engine` adapter
+- [ ] 脚本 stdin、定时执行、依赖锁文件
+- [ ] Scripts / PythonEnv 接入单测与六主题截图门禁（`qa:module -- scripts` + fixture）
+- [ ] 隐藏到托盘时的脚本失败改用原生通知，避免 notice 在窗口恢复前过期
 
 ---
 
@@ -139,6 +140,7 @@
 ## 已确认 / 仍需确认
 
 - 已确认：Files 独立模块；内容寻址 + 清单虚拟树；`files/ref/<fileId>.<ext>`；`.ditto` ZIP v2 + Folder cloud 增量目录；Git LFS 分层；单文件 2 GB / 工作区 50 GB；回收站 30 天 / 200 条。
+- 已确认（Scripts）：venv 走内置 base；脚本进 Workspace 并支持托管 / 链接外部文件两种模式；未知脚本必须人工确认；v1 不做 Ditto 上下文注入与非 Python 引擎；热键走 `runtime: 'main'` + `reveal: 'silent'`。
 - 仍需确认：图片是否默认压缩 / 裁剪 EXIF，是否保留原始文件；动图、SVG、HEIC 的支持边界。
 - 仍需确认：Git LFS 配额不足时是阻止同步并保留本地，还是允许“仅本地资产”；Files 删除时引用占用的确认策略。
 - 未使用资产的清理宽限期、回收站保留时间与跨云删除策略。

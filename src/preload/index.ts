@@ -69,6 +69,20 @@ import type {
   NotesWriteResult
 } from '../shared/notes'
 import type { IconImportResult, IconMeta } from '../shared/icons'
+import type {
+  PythonEnvOperationResult,
+  PythonEnvSettings,
+  PythonEnvStatus,
+  PythonPackageInfo
+} from '../shared/python-env'
+import type {
+  ScriptDraft,
+  ScriptEntryFile,
+  ScriptImportCheck,
+  ScriptRunOutcome,
+  ScriptRunRecord,
+  ScriptsState
+} from '../shared/scripts'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import type {
   CommandConfigDocument,
@@ -362,6 +376,53 @@ const bridge: DittoBridge = {
   },
   fonts: {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.fontsList) as Promise<string[]>
+  },
+  pythonEnv: {
+    status: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.pythonEnvStatus) as Promise<PythonEnvStatus>,
+    initialize: () =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.pythonEnvInitialize
+      ) as Promise<PythonEnvOperationResult>,
+    rebuild: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.pythonEnvRebuild) as Promise<PythonEnvOperationResult>,
+    reveal: () => ipcRenderer.invoke(IPC_CHANNELS.pythonEnvReveal) as Promise<void>,
+    packages: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.pythonEnvPackages) as Promise<PythonPackageInfo[]>,
+    install: (specs) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.pythonEnvInstall,
+        specs
+      ) as Promise<PythonEnvOperationResult>,
+    uninstall: (name) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.pythonEnvUninstall,
+        name
+      ) as Promise<PythonEnvOperationResult>,
+    getSettings: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.pythonEnvGetSettings) as Promise<PythonEnvSettings>,
+    updateSettings: (patch) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.pythonEnvUpdateSettings,
+        patch
+      ) as Promise<PythonEnvSettings>
+  },
+  scripts: {
+    state: () => ipcRenderer.invoke(IPC_CHANNELS.scriptsState) as Promise<ScriptsState>,
+    read: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsRead, id) as Promise<ScriptEntryFile>,
+    save: (draft) => ipcRenderer.invoke(IPC_CHANNELS.scriptsSave, draft) as Promise<ScriptsState>,
+    remove: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsRemove, id) as Promise<ScriptsState>,
+    importFile: () => ipcRenderer.invoke(IPC_CHANNELS.scriptsImport) as Promise<ScriptsState>,
+    linkFile: (id) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scriptsLink, id) as Promise<ScriptsState>,
+    unlink: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsUnlink, id) as Promise<ScriptsState>,
+    approve: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsApprove, id) as Promise<ScriptsState>,
+    reveal: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsReveal, id) as Promise<boolean>,
+    run: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsRun, id) as Promise<ScriptRunOutcome>,
+    cancel: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsCancel, id) as Promise<boolean>,
+    runs: (id) => ipcRenderer.invoke(IPC_CHANNELS.scriptsRuns, id) as Promise<ScriptRunRecord[]>,
+    checkImports: (id) =>
+      ipcRenderer.invoke(IPC_CHANNELS.scriptsCheckImports, id) as Promise<ScriptImportCheck>
   },
   ai: {
     getConfig: () => ipcRenderer.invoke(IPC_CHANNELS.aiGetConfig) as Promise<AiConfig>,

@@ -5,7 +5,15 @@
  * imported by the main process, preload and future feature stores.
  */
 
-export const MODULE_IDS = ['tasks', 'reminders', 'notes', 'focus', 'files', 'system'] as const
+export const MODULE_IDS = [
+  'tasks',
+  'reminders',
+  'notes',
+  'focus',
+  'files',
+  'system',
+  'scripts'
+] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
 
@@ -59,6 +67,13 @@ export const MODULE_DEFINITIONS: readonly ModuleDefinition[] = [
     nameZh: '系统状态',
     description: '本机资源、运行状态与 Ditto 服务健康度，一眼看清。',
     tags: ['MONITOR', 'LOCAL']
+  },
+  {
+    id: 'scripts',
+    name: 'Scripts',
+    nameZh: '脚本',
+    description: '用户脚本集合：托管或链接本机代码，用 Ditto 自带的 Python 环境执行。',
+    tags: ['AUTOMATION', 'LOCAL']
   }
 ]
 

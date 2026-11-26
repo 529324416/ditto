@@ -1294,6 +1294,11 @@ export class GitSyncManager {
     if (aiInfo?.isDirectory()) {
       await cp(aiDir, join(folder, 'ai'), { recursive: true, force: true })
     }
+    const scriptsDir = join(stagingDir, 'scripts')
+    const scriptsInfo = await stat(scriptsDir).catch(() => null)
+    if (scriptsInfo?.isDirectory()) {
+      await cp(scriptsDir, join(folder, 'scripts'), { recursive: true, force: true })
+    }
     await mkdir(join(folder, 'backups'), { recursive: true })
   }
 
@@ -1303,6 +1308,7 @@ export class GitSyncManager {
     await rm(join(folder, 'notes'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'files'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'ai'), { recursive: true, force: true }).catch(() => undefined)
+    await rm(join(folder, 'scripts'), { recursive: true, force: true }).catch(() => undefined)
     await rm(join(folder, 'backups'), { recursive: true, force: true }).catch(() => undefined)
   }
 

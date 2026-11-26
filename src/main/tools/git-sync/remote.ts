@@ -5,11 +5,13 @@ import {
   GIT_SYNC_MAX_NOTES_FILES,
   GIT_SYNC_MAX_REMOTE_FILE_BYTES,
   GIT_SYNC_MAX_REMOTE_TOTAL_BYTES,
+  GIT_SYNC_MAX_SCRIPT_FILES,
   GIT_SYNC_SYNC_PATH_AI,
   GIT_SYNC_SYNC_PATH_FILES,
   GIT_SYNC_SYNC_PATH_MODULES,
   GIT_SYNC_SYNC_PATH_NOTES,
   GIT_SYNC_SYNC_PATH_ROOT,
+  GIT_SYNC_SYNC_PATH_SCRIPTS,
   isExcludedModuleKey,
   isValidModuleDocumentKey
 } from '../../../shared/git-sync'
@@ -28,6 +30,7 @@ import {
   isValidNotesIconId,
   normalizeNotesPath
 } from '../../../shared/notes'
+import { isScriptId } from '../../../shared/scripts'
 import { WORKSPACE_MANIFEST_SCHEMA_VERSION } from '../../../shared/workspace'
 import { GitSyncError } from './errors'
 import type { GitSyncEngine, GitTreeEntry } from './git-engine'
@@ -89,6 +92,7 @@ export async function validateRemoteWorkspace(
       GIT_SYNC_MAX_NOTES_FILES +
       GIT_SYNC_MAX_AI_SESSIONS +
       GIT_SYNC_MAX_FILES_ENTRIES +
+      GIT_SYNC_MAX_SCRIPT_FILES +
       4
   const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? GIT_SYNC_MAX_REMOTE_TOTAL_BYTES
@@ -105,6 +109,7 @@ export async function validateRemoteWorkspace(
   let aiIndexEntry: GitTreeEntry | null = null
   let notesFileCount = 0
   let aiSessionCount = 0
+  let scriptFileCount = 0
   const moduleEntries = new Map<string, GitTreeEntry>()
   const filesEntries: GitTreeEntry[] = []
   const seenPaths = new Set<string>()
@@ -185,6 +190,21 @@ export async function validateRemoteWorkspace(
       notesFileCount += 1
       if (notesFileCount > GIT_SYNC_MAX_NOTES_FILES) {
         invalid('The remote workspace contains too many Notes files.')
+      }
+      continue
+    }
+
+    if (entry.path.startsWith(`${GIT_SYNC_SYNC_PATH_SCRIPTS}/`)) {
+      const relative = entry.path.slice(GIT_SYNC_SYNC_PATH_SCRIPTS.length + 1)
+      if (relative === '.ditto/scripts.json') continue
+      const segments = relative.split('/')
+      const scriptId = segments[0] ?? ''
+      if (!isScriptId(scriptId) || segments.length < 2 || segments.some((part) => !part)) {
+        invalid(`Unsupported Scripts file: ${entry.path}.`)
+      }
+      scriptFileCount += 1
+      if (scriptFileCount > GIT_SYNC_MAX_SCRIPT_FILES) {
+        invalid('The remote workspace contains too many script files.')
       }
       continue
     }

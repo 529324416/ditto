@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, Palette, Settings2, Sparkles } from '@lucide/vue'
+import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, Palette, Settings2, Sparkles, Terminal } from '@lucide/vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import CommandsSettings from './CommandsSettings.vue'
 import ConfigureSettings from './ConfigureSettings.vue'
@@ -95,6 +95,13 @@ export const SETTINGS_TOOLS: readonly SettingsToolDefinition[] = [
     description: '导入与管理本地 SVG',
     path: '/tools/icons',
     icon: ImagePlus
+  },
+  {
+    label: 'Python Environment',
+    zh: 'Python 环境',
+    description: '初始化解释器、安装库',
+    path: '/tools/python',
+    icon: Terminal
   },
   {
     label: 'Module Library',

@@ -4,6 +4,7 @@ import ModuleLibraryView from '@renderer/views/ModuleLibraryView.vue'
 import ModuleView from '@renderer/views/ModuleView.vue'
 import SettingsView from '@renderer/views/SettingsView.vue'
 import IconPoolView from '@renderer/views/IconPoolView.vue'
+import PythonEnvView from '@renderer/views/PythonEnvView.vue'
 import AiToolView from '@renderer/views/AiToolView.vue'
 import WorkersView from '@renderer/views/WorkersView.vue'
 
@@ -44,6 +45,11 @@ const router = createRouter({
       path: '/tools/ai',
       name: 'tools-ai',
       component: AiToolView
+    },
+    {
+      path: '/tools/python',
+      name: 'tools-python',
+      component: PythonEnvView
     },
     {
       path: '/workers',

@@ -48,7 +48,7 @@ export interface CommandConfigDocument {
 }
 
 export const COMMAND_CONFIG_MAX_BINDINGS = 400
-export const COMMAND_CONFIG_MAX_SYSTEM = 64
+export const COMMAND_CONFIG_MAX_SYSTEM = 256
 export const COMMAND_ID_MAX_LENGTH = 120
 export const COMMAND_ACCELERATOR_MAX_LENGTH = 80
 

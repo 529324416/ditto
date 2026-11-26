@@ -5,6 +5,7 @@ import {
   FileText,
   FolderOpen,
   ListChecks,
+  Terminal,
   Timer
 } from '@lucide/vue'
 import {
@@ -74,6 +75,12 @@ const MODULE_PRESENTATION: Record<ModuleId, ModulePresentation> = {
     metric: '47.8',
     unit: '%',
     metricLabel: 'SYSTEM LOAD'
+  },
+  scripts: {
+    index: '07',
+    icon: Terminal,
+    metric: '—',
+    metricLabel: 'SCRIPTS'
   }
 }
 

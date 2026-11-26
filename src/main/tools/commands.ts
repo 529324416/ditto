@@ -31,6 +31,7 @@ export class CommandService {
   private config: CommandConfigDocument = emptyCommandConfig()
   private readonly registeredAccelerators = new Set<string>()
   private readonly mainHandlers = new Map<string, () => void | Promise<void>>()
+  private readonly mainFallbacks = new Map<string, (commandId: string) => void | Promise<void>>()
 
   constructor(private readonly options: CommandServiceOptions) {
     this.filePath = join(options.userDataPath, 'commands.json')
@@ -86,21 +87,47 @@ export class CommandService {
     this.mainHandlers.set(id, handler)
   }
 
+  /**
+   * Script commands are dynamic: their ids come from the Workspace document, so
+   * main registers one prefix handler instead of guessing ids at boot. The
+   * handler re-reads the script and re-checks trust before spawning.
+   */
+  registerMainFallback(
+    prefix: string,
+    handler: (commandId: string) => void | Promise<void>
+  ): void {
+    if (!prefix) return
+    this.mainFallbacks.set(prefix, handler)
+  }
+
   async runMain(id: string): Promise<boolean> {
     const handler = this.mainHandlers.get(id)
-    if (!handler) return false
-    try {
-      await handler()
-      return true
-    } catch (error) {
-      console.warn(`[ditto] main command failed: ${id}`, error)
-      return false
+    if (handler) {
+      try {
+        await handler()
+        return true
+      } catch (error) {
+        console.warn(`[ditto] main command failed: ${id}`, error)
+        return false
+      }
     }
+    for (const [prefix, fallback] of this.mainFallbacks) {
+      if (!id.startsWith(prefix)) continue
+      try {
+        await fallback(id)
+        return true
+      } catch (error) {
+        console.warn(`[ditto] main command failed: ${id}`, error)
+        return false
+      }
+    }
+    return false
   }
 
   dispose(): void {
     this.unregisterGlobal()
     this.mainHandlers.clear()
+    this.mainFallbacks.clear()
   }
 
   private persist(): void {

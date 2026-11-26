@@ -18,6 +18,9 @@ Feature layer
   Files (page + data layer + Folder cloud / Git sync implemented)
     ├─ files/.ditto/files.json (schema 2 manifest)
     └─ files/blobs + files/lfs (content-addressed binaries)
+  Scripts (implemented)
+    ├─ <workspace>/scripts/ tree (definitions + managed code)
+    └─ <userData>/scripts/ trust ledger, links, run history
   reminders / focus (next)
         ↓ uses narrow contracts
 Worker layer (implicit background services)
@@ -37,6 +40,7 @@ Tool layer
   AI provider (implemented; wireclaw-backed stateless chat + streaming + health)
   AI session store (implemented; workspace `ai/sessions` tree + wireclaw SessionData)
   Command registry (implemented; palette + keybinding + global shortcut dispatch)
+  Python env (implemented; bundled base + `<userData>` venv + pip package management)
   External panel manager (implemented; frameless windows + bounds + theme sync)
   File / Notifier / Timer (later)
         ↓ implemented by

@@ -16,6 +16,9 @@ const NotesView = defineAsyncComponent(() => import('@renderer/views/notes/Notes
  */
 const FilesView = defineAsyncComponent(() => import('@renderer/views/files/FilesView.vue'))
 
+/** Scripts pulls CodeMirror + the Python language mode, so it stays lazy. */
+const ScriptsView = defineAsyncComponent(() => import('@renderer/views/scripts/ScriptsView.vue'))
+
 /**
  * Module feature view contract.
  *
@@ -57,6 +60,16 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       'retro-futurism': FilesView,
       techwear: FilesView,
       studio: FilesView
+    }
+  },
+  scripts: {
+    views: {
+      business: ScriptsView,
+      scifi: ScriptsView,
+      hangar: ScriptsView,
+      'retro-futurism': ScriptsView,
+      techwear: ScriptsView,
+      studio: ScriptsView
     }
   }
 }
