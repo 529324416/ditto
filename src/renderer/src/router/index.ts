@@ -6,6 +6,7 @@ import SettingsView from '@renderer/views/SettingsView.vue'
 import IconPoolView from '@renderer/views/IconPoolView.vue'
 import PythonEnvView from '@renderer/views/PythonEnvView.vue'
 import AiToolView from '@renderer/views/AiToolView.vue'
+import WebSearchView from '@renderer/views/WebSearchView.vue'
 import WorkersView from '@renderer/views/WorkersView.vue'
 
 const router = createRouter({
@@ -45,6 +46,11 @@ const router = createRouter({
       path: '/tools/ai',
       name: 'tools-ai',
       component: AiToolView
+    },
+    {
+      path: '/tools/web-search',
+      name: 'tools-web-search',
+      component: WebSearchView
     },
     {
       path: '/tools/python',

@@ -88,6 +88,12 @@ import type {
   CommandConfigDocument,
   CommandGlobalSyncResult
 } from '../shared/commands'
+import type {
+  WebFetchOutcome,
+  WebSearchConfig,
+  WebSearchOutcome
+} from '../shared/web-search'
+import type { McpStatus } from '../shared/mcp'
 import type { PanelActionMessage, PanelState } from '../shared/panels'
 import type { ConfigExportResult, ConfigImportPickResult } from '../shared/config'
 import type {
@@ -481,6 +487,25 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.aiNotesEditResult, result) as Promise<void>,
     insertIntoActiveNote: (text: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiNotesInsert, text) as Promise<boolean>
+  },
+  webSearch: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.webSearchGet) as Promise<WebSearchConfig>,
+    update: (config: WebSearchConfig) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.webSearchUpdate,
+        config
+      ) as Promise<WebSearchConfig>,
+    test: (query: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.webSearchTest, query) as Promise<WebSearchOutcome>,
+    fetch: (url: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.webSearchFetch, url) as Promise<WebFetchOutcome>
+  },
+  mcp: {
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus) as Promise<McpStatus>,
+    setEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(IPC_CHANNELS.mcpSetEnabled, enabled) as Promise<McpStatus>,
+    rotateToken: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.mcpRotateToken) as Promise<McpStatus>
   },
   aiChat: {
     open: (path: string) =>

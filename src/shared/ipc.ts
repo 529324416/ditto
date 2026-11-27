@@ -19,6 +19,7 @@ import type { FilesBridge } from './files'
 import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
+import type { McpStatus } from './mcp'
 import type { NotesBridge } from './notes'
 import type {
   PythonEnvOperationResult,
@@ -35,6 +36,11 @@ import type {
   ScriptsState
 } from './scripts'
 import type { WorkerBridge } from './workers'
+import type {
+  WebFetchOutcome,
+  WebSearchConfig,
+  WebSearchOutcome
+} from './web-search'
 import type { CloudSyncBridge, ModuleBridge, WorkspaceBridge } from './workspace'
 
 export const IPC_CHANNELS = {
@@ -206,6 +212,13 @@ export const IPC_CHANNELS = {
   aiChatApplyConfigure: 'ditto:ai:chat-apply-configure',
   aiChatClose: 'ditto:ai:chat-close',
   aiChatEvent: 'ditto:ai:chat-event',
+  webSearchGet: 'ditto:web-search:get',
+  webSearchUpdate: 'ditto:web-search:update',
+  webSearchTest: 'ditto:web-search:test',
+  webSearchFetch: 'ditto:web-search:fetch',
+  mcpGetStatus: 'ditto:mcp:get-status',
+  mcpSetEnabled: 'ditto:mcp:set-enabled',
+  mcpRotateToken: 'ditto:mcp:rotate-token',
   workersGetSnapshot: 'ditto:workers:get-snapshot',
   workersUpdateConfig: 'ditto:workers:update-config',
   workersAttach: 'ditto:workers:attach',
@@ -324,6 +337,18 @@ export interface DittoBridge {
   aiSessions: AiSessionBridge
   aiConfigures: AiConfigureBridge
   aiChat: AiChatBridge
+  webSearch: {
+    get(): Promise<WebSearchConfig>
+    update(config: WebSearchConfig): Promise<WebSearchConfig>
+    /** Runs the configured provider chain for the Web Search page. */
+    test(query: string): Promise<WebSearchOutcome>
+    fetch(url: string): Promise<WebFetchOutcome>
+  }
+  mcp: {
+    status(): Promise<McpStatus>
+    setEnabled(enabled: boolean): Promise<McpStatus>
+    rotateToken(): Promise<McpStatus>
+  }
   workers: WorkerBridge
   notices: NoticeBridge
   wallpaper: {

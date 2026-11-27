@@ -77,6 +77,9 @@ Four providers are wired through wireclaw:
   under `<userData>/ai/config.json`.
 - Schema 2 drops the retired `custom` entry (including its key) and adds
   `minimax` / `qwen`; the sanitized document is rewritten on load.
+- Web Search is a separate tool-layer object with its own `web-search.json`; its
+  optional DeepSeek search credentials are not part of `AiConfig`. See
+  [web-search.md](web-search.md).
 - All provider network traffic happens in the main process. The renderer cannot
   fetch a provider directly, which also avoids CORS for a local Ollama server.
 

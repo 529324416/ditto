@@ -55,6 +55,7 @@ const ICONS: Record<string, Component> = {
   workers: Boxes,
   image: ImageIcon,
   ai: Bot,
+  search: Search,
   command: Command,
   window: LayoutGrid,
   'sun-moon': Sun,

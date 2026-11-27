@@ -123,6 +123,31 @@ const navigation: CommandDefinition[] = [
     run: navigate('/tools/ai')
   },
   {
+    id: 'nav.web-search',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Web Search',
+    titleZh: '网页搜索',
+    source: 'tools',
+    group: 'TOOLS',
+    meta: 'TOOL LAYER / WEB SEARCH',
+    icon: 'search',
+    keywords: [
+      'web',
+      'search',
+      'websearch',
+      'deepseek',
+      'browser',
+      '搜索',
+      '网页',
+      '浏览器'
+    ],
+    defaultBinding: null,
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: navigate('/tools/web-search')
+  },
+  {
     id: 'nav.python',
     origin: 'builtin',
     runtime: 'renderer',

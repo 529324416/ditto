@@ -29,6 +29,7 @@ import {
 } from '@shared/ai'
 import type { AiConfigure } from '@shared/ai-configure'
 import type { AiToolScope } from '@shared/ai-tools'
+import type { McpStatus } from '@shared/mcp'
 import { aiBridge } from '@renderer/tools/ai'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 
@@ -72,6 +73,12 @@ const configureBusy = ref(false)
 const configureNotice = ref('')
 const configureError = ref('')
 const configureDeleteArmed = ref(false)
+
+const mcpStatus = ref<McpStatus | null>(null)
+const mcpBusy = ref(false)
+const mcpError = ref('')
+const mcpNotice = ref('')
+const mcpShowToken = ref(false)
 
 const prompt = ref('用一句中文确认 Ditto 的 AI 工具层已经连接成功。')
 const running = ref(false)
@@ -163,6 +170,87 @@ async function saveNow(): Promise<void> {
     saveState.value = 'error'
     saveError.value = error instanceof Error ? error.message : 'Could not save AI config'
   }
+}
+
+async function refreshMcp(): Promise<void> {
+  try {
+    mcpStatus.value = await window.ditto!.mcp.status()
+    mcpError.value = ''
+  } catch (error) {
+    mcpError.value = error instanceof Error ? error.message : 'Could not read the MCP status'
+  }
+}
+
+async function toggleMcp(): Promise<void> {
+  if (mcpBusy.value || !mcpStatus.value) return
+  mcpBusy.value = true
+  mcpError.value = ''
+  mcpNotice.value = ''
+  try {
+    mcpStatus.value = await window.ditto!.mcp.setEnabled(!mcpStatus.value.enabled)
+    mcpNotice.value = mcpStatus.value.running
+      ? 'MCP server is running.'
+      : 'MCP server is stopped.'
+  } catch (error) {
+    mcpError.value =
+      error instanceof Error ? error.message : 'Could not change the MCP server'
+  } finally {
+    mcpBusy.value = false
+  }
+}
+
+async function rotateMcpToken(): Promise<void> {
+  if (mcpBusy.value || !mcpStatus.value) return
+  mcpBusy.value = true
+  mcpError.value = ''
+  mcpNotice.value = ''
+  try {
+    mcpStatus.value = await window.ditto!.mcp.rotateToken()
+    mcpNotice.value = 'Token rotated. Reconnect clients with the new token.'
+  } catch (error) {
+    mcpError.value = error instanceof Error ? error.message : 'Could not rotate the token'
+  } finally {
+    mcpBusy.value = false
+  }
+}
+
+function mcpClientConfig(): string {
+  const status = mcpStatus.value
+  if (!status) return ''
+  return JSON.stringify(
+    {
+      mcpServers: {
+        ditto: {
+          type: 'http',
+          url: status.endpoint,
+          headers: { Authorization: `Bearer ${status.token}` }
+        }
+      }
+    },
+    null,
+    2
+  )
+}
+
+async function copyMcpConfig(): Promise<void> {
+  const text = mcpClientConfig()
+  if (!text) return
+  const ok = await window.ditto!.clipboard.writeText(text)
+  mcpNotice.value = ok ? 'Client config copied.' : 'Could not copy the client config.'
+}
+
+async function copyMcpToken(): Promise<void> {
+  const token = mcpStatus.value?.token
+  if (!token) return
+  const ok = await window.ditto!.clipboard.writeText(token)
+  mcpNotice.value = ok ? 'Token copied.' : 'Could not copy the token.'
+}
+
+async function copyMcpEndpoint(): Promise<void> {
+  const endpoint = mcpStatus.value?.endpoint
+  if (!endpoint) return
+  const ok = await window.ditto!.clipboard.writeText(endpoint)
+  mcpNotice.value = ok ? 'Endpoint copied.' : 'Could not copy the endpoint.'
 }
 
 function describeError(error: AiErrorInfo): string {
@@ -598,6 +686,7 @@ onMounted(async () => {
     void refreshAiStatus()
     void refreshAttachments()
     void loadConfigures()
+    void refreshMcp()
     const active = aiProviderDefinition(draft.activeProvider)
     const activeConfig = draft.providers[draft.activeProvider]
     const missingKey = active.requiresApiKey && !activeConfig.apiKey.trim()
@@ -1047,6 +1136,110 @@ onBeforeUnmount(() => {
                 </span>
                 <span>FINISH {{ (chatResult.finishReason ?? 'stop').toUpperCase() }}</span>
               </div>
+            </div>
+          </section>
+
+          <section class="ai-panel ai-mcp">
+            <header class="ai-panel__head">
+              <span>MCP SERVER</span>
+              <span class="ai-panel__head-meta">
+                {{ mcpStatus?.running ? 'RUNNING' : mcpStatus?.enabled ? 'ERROR' : 'STOPPED' }}
+                · READ ONLY
+              </span>
+            </header>
+            <div class="ai-mcp__body">
+              <div class="ai-configures__grid">
+                <label class="ai-field">
+                  <span class="ai-field__label">ENDPOINT</span>
+                  <span class="ai-field__with-button">
+                    <input :value="mcpStatus?.endpoint ?? '—'" type="text" readonly />
+                    <button
+                      type="button"
+                      class="ai-mini"
+                      :disabled="!mcpStatus"
+                      @click="copyMcpEndpoint"
+                    >
+                      COPY
+                    </button>
+                  </span>
+                </label>
+                <label class="ai-field">
+                  <span class="ai-field__label">BEARER TOKEN</span>
+                  <span class="ai-field__with-button">
+                    <input
+                      :value="mcpShowToken ? (mcpStatus?.token ?? '') : '••••••••••••••••'"
+                      type="text"
+                      readonly
+                    />
+                    <button
+                      type="button"
+                      class="ai-mini"
+                      @click="mcpShowToken = !mcpShowToken"
+                    >
+                      {{ mcpShowToken ? 'HIDE' : 'SHOW' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ai-mini"
+                      :disabled="!mcpStatus"
+                      @click="copyMcpToken"
+                    >
+                      COPY
+                    </button>
+                  </span>
+                </label>
+              </div>
+
+              <div class="ai-actions ai-mcp__actions">
+                <button
+                  type="button"
+                  class="ai-button ai-button--primary"
+                  :disabled="mcpBusy || !mcpStatus"
+                  @click="toggleMcp"
+                >
+                  <Loader2 v-if="mcpBusy" :size="13" class="is-spinning" />
+                  <Play v-else :size="13" />
+                  {{ mcpStatus?.enabled ? 'STOP SERVER' : 'START SERVER' }}
+                </button>
+                <button
+                  type="button"
+                  class="ai-button"
+                  :disabled="mcpBusy || !mcpStatus"
+                  @click="copyMcpConfig"
+                >
+                  COPY CLIENT CONFIG
+                </button>
+                <button
+                  type="button"
+                  class="ai-button"
+                  :disabled="mcpBusy || !mcpStatus"
+                  @click="rotateMcpToken"
+                >
+                  ROTATE TOKEN
+                </button>
+                <span class="ai-save">{{ mcpStatus?.tools.length ?? 0 }} READ TOOLS</span>
+              </div>
+
+              <p v-if="mcpNotice" class="ai-status is-ok">{{ mcpNotice }}</p>
+              <p v-if="mcpError || mcpStatus?.lastError" class="ai-status is-error">
+                {{ mcpError || mcpStatus?.lastError }}
+              </p>
+
+              <div v-if="mcpStatus?.tools.length" class="ai-mcp__tools">
+                <span v-for="tool in mcpStatus.tools" :key="tool" class="ai-mcp__tool">
+                  {{ tool }}
+                </span>
+              </div>
+
+              <p class="ai-field__hint">
+                Binds 127.0.0.1 only. Client config uses Streamable HTTP with a bearer
+                token. Only read-only tools are exposed in this build; writes stay in the
+                local AI Session until the in-app confirmation flow lands.
+              </p>
+              <p class="ai-field__hint">
+                The token is stored in <code>userData/mcp.json</code>, outside the
+                Workspace, `.ditto` archives and the App `ditto-config` export.
+              </p>
             </div>
           </section>
 
@@ -1930,6 +2123,33 @@ onBeforeUnmount(() => {
   .is-spinning {
     animation: none;
   }
+}
+
+.ai-mcp__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.ai-mcp__actions {
+  padding: 0;
+}
+
+.ai-mcp__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-mcp__tool {
+  padding: 3px 7px;
+  border: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
 }
 
 @media (max-width: 1040px) {

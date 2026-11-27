@@ -97,6 +97,8 @@ then open **only** the documents the task needs.
 | [ai-attachments.md](tools/ai-attachments.md) | Wireclaw `IFileHost` storage, `.wireclaw` root override and migration |
 | [ai-sessions.md](tools/ai-sessions.md) | Workspace `ai/sessions/` tree, envelope, store and sync |
 | [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
+| [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
+| [mcp-server.md](tools/mcp-server.md) | Loopback Streamable HTTP MCP server for external AI clients: token, read-only tool surface, workspace scope and client config |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, events, approval, persistence, attachments and chat IPC |
 | [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat appearance panel: message fonts / sizes, frosted-glass switch, acrylic panel background alpha, live cross-window updates |

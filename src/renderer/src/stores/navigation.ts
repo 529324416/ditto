@@ -78,6 +78,7 @@ function routeLabel(path: string): string {
   if (path.startsWith('/settings')) return 'Settings'
   if (path.startsWith('/workers')) return 'Workers'
   if (path.startsWith('/tools/icons')) return 'Icon Pool'
+  if (path.startsWith('/tools/web-search')) return 'Web Search'
   if (path.startsWith('/tools/python')) return 'Python Environment'
   if (path.startsWith('/tools/ai')) return 'AI Console'
   const moduleMatch = /^\/module\/([^/]+)/.exec(path)

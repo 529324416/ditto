@@ -16,6 +16,8 @@ import type { AiContextBroker } from '../context/broker'
 import type { AiNotesEditBroker } from '../context/edit-broker'
 import { DittoAiToolService } from '../tools/service'
 import { createNotesToolModule } from '../tools/modules/notes'
+import { createWebToolModule } from '../tools/modules/web'
+import type { WebSearchService } from '../../web-search/service'
 import { AiSessionRuntime } from './session-runtime'
 
 interface LiveSession {
@@ -34,6 +36,7 @@ export interface AiSessionRuntimeServiceOptions {
   files: FilesStore
   context: AiContextBroker
   edit: AiNotesEditBroker
+  webSearch: WebSearchService
 }
 
 function eventChannelPayload(sessionId: string, event: AiChatEvent): {
@@ -98,6 +101,7 @@ export class AiSessionRuntimeService {
         edit: this.options.edit
       })
     )
+    tools.registerModule(createWebToolModule({ search: this.options.webSearch }))
 
     const runtime = new AiSessionRuntime({
       sessionPath: file.path,

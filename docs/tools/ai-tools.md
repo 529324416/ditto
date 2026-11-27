@@ -1,10 +1,10 @@
 # AI tools
 
 Ditto exposes its own capabilities to wireclaw through a **local** `ToolProvider`.
-There is no MCP server in the desktop app: the model runs in the same main
-process as the tools, so a JSON-RPC hop and a localhost listener would add
-surface without adding capability. A future external client can wrap the same
-tool modules in an MCP transport, but that is not part of the runtime path.
+In-app sessions do not take a JSON-RPC hop: the model and the tools share the
+main process. A separate loopback MCP server now exposes the read-only subset to
+external AI clients; the in-app runtime still calls the provider directly. See
+[MCP server](mcp-server.md).
 
 ## Layer map
 
@@ -98,17 +98,21 @@ configure scope means no restriction, matching the contract below.
 
 ## Current modules
 
-The runtime currently registers the `notes` module:
+The runtime registers the `notes` and `web` modules:
 
 - `notes_open` — active note + external draft window
 - `notes_read` — Markdown content + revision id
 - `notes_diff` — line hunks against a stored revision
 - `notes_replace` — exact replacement through the editor undo stack
 - `notes_view_image` — `files/ref` image as a tool attachment for vision models
+- `web_search` — host-side live search through the local browser → DeepSeek chain
+- `web_fetch` — readable page text / Markdown for a public URL
 
 See [Notes AI tools](ai-notes-tools.md) for the revision workflow, diff cache
-and undo contract.
+and undo contract, and [Web search](web-search.md) for the provider chain,
+settings and URL safety. Search is workspace- and editor-independent, so the MCP
+server can register the same `web` module without a Ditto Session.
 
-Still planned: Files management (upload / organize), tasks, search and the rest
-of the App data model. The final tool surface is expected to cover the whole App,
-not a Notes-only subset.
+Still planned: Files management (upload / organize), tasks and the rest of the
+App data model. The final tool surface is expected to cover the whole App, not a
+Notes-only subset.

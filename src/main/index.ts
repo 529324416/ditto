@@ -63,6 +63,9 @@ import { AiConfigureStore } from './tools/ai/configures/store'
 import { AiContextBroker } from './tools/ai/context/broker'
 import { AiNotesEditBroker } from './tools/ai/context/edit-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
+import { WebSearchService } from './tools/web-search/service'
+import { WebSearchConfigStore } from './tools/web-search/config-store'
+import { McpServerService } from './tools/mcp/service'
 import { isAiProviderId } from '../shared/ai'
 import { aiSessionIdFromPath, type AiSessionEnvelope } from '../shared/ai-session'
 import { NoticeBus } from './notices'
@@ -139,6 +142,8 @@ let workerService: WorkerService | null = null
 let gitSyncService: GitSyncService | null = null
 let commandService: CommandService | null = null
 let panelManager: PanelManager | null = null
+let webSearchService: WebSearchService | null = null
+let mcpService: McpServerService | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -553,6 +558,9 @@ function registerIpc(
   aiNotesEdit: AiNotesEditBroker,
   aiChat: AiSessionRuntimeService,
   aiConfigures: AiConfigureStore,
+  webSearch: WebSearchService,
+  webSearchConfig: WebSearchConfigStore,
+  mcp: McpServerService,
   workers: WorkerService,
   gitSync: GitSyncService,
   gitProxy: GitProxyStore,
@@ -1529,6 +1537,22 @@ function registerIpc(
   })
   ipcMain.handle(IPC_CHANNELS.aiAttachmentsReveal, () => aiAttachments.reveal())
 
+  ipcMain.handle(IPC_CHANNELS.webSearchGet, () => webSearchConfig.get())
+  ipcMain.handle(IPC_CHANNELS.webSearchUpdate, (_event, config: unknown) =>
+    webSearchConfig.update(config)
+  )
+  ipcMain.handle(IPC_CHANNELS.webSearchTest, (_event, query: unknown) =>
+    webSearch.search(query)
+  )
+  ipcMain.handle(IPC_CHANNELS.webSearchFetch, (_event, url: unknown) =>
+    webSearch.fetch(url)
+  )
+  ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => mcp.getStatus())
+  ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, (_event, enabled: unknown) =>
+    mcp.setEnabled(enabled === true)
+  )
+  ipcMain.handle(IPC_CHANNELS.mcpRotateToken, () => mcp.rotateToken())
+
   ipcMain.handle(IPC_CHANNELS.aiSessionsList, () => aiSessions.list())
   ipcMain.handle(IPC_CHANNELS.aiSessionsRead, (_event, path: unknown) =>
     aiSessions.read(typeof path === 'string' ? path : '')
@@ -1909,6 +1933,10 @@ if (!singleInstance) {
     commandService = null
     panelManager?.dispose()
     panelManager = null
+    webSearchService?.dispose()
+    webSearchService = null
+    mcpService?.dispose()
+    mcpService = null
     flushWindowState()
   })
 
@@ -2056,7 +2084,13 @@ if (!singleInstance) {
       createThumbnail: (sourcePath, targetPath, kind, file) =>
         createFilesThumbnail(sourcePath, targetPath, kind, file, filesThumbnailer)
     })
+    const webSearchConfig = new WebSearchConfigStore(userDataPath)
     const ai = new AiService(userDataPath)
+    const webSearch = new WebSearchService({
+      getConfig: () => webSearchConfig.get(),
+      getOwnerWindow: () => mainWindow
+    })
+    webSearchService = webSearch
     const aiConfigures = new AiConfigureStore({
       userDataPath,
       currentSelection: () => {
@@ -2093,8 +2127,20 @@ if (!singleInstance) {
       notes,
       files,
       context: aiContext,
-      edit: aiNotesEdit
+      edit: aiNotesEdit,
+      webSearch
     })
+    const mcp = new McpServerService({
+      userDataPath,
+      getWorkspaceId: () => workspace.getState().current?.id ?? null,
+      notes,
+      files,
+      context: aiContext,
+      edit: aiNotesEdit,
+      webSearch,
+      getAppVersion: () => app.getVersion()
+    })
+    mcpService = mcp
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     commandRuntime.registerMainFallback(SCRIPT_COMMAND_PREFIX, async (commandId) => {
       const scriptId = scriptIdFromCommandId(commandId)
@@ -2147,6 +2193,9 @@ if (!singleInstance) {
       aiNotesEdit,
       aiChat,
       aiConfigures,
+      webSearch,
+      webSearchConfig,
+      mcp,
       workers,
       gitSync,
       gitProxyStore,
@@ -2155,6 +2204,7 @@ if (!singleInstance) {
       pythonEnv,
       scripts
     )
+    await mcp.initialize()
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()
       gitSyncService?.handlePowerResume()
