@@ -46,6 +46,8 @@ import { registerBuiltinCommands } from './features/commands/register-builtin'
 import { startScriptCommands } from './features/scripts/commands'
 import { reloadScripts } from './features/scripts/store'
 import { installNotesOpenHandler } from './features/notes/open-in-main'
+import './tools/ditto-links/providers'
+import { openDittoLinkEverywhere } from './tools/ditto-links/open'
 import {
   hydrateCommandSystem,
   setCommandPlatform
@@ -61,6 +63,7 @@ import { TODO_SCHEMA_VERSION } from './features/todo/model'
 import { TODO_HEALTH_SCHEMA_VERSION } from './features/todo/health/model'
 import { reloadOutputs, startWorkerRuntime } from './workers/runtime'
 import { startNoticeBridge } from './stores/notices'
+import './stores/navigation'
 import { hydrateWorkspaceStore, setWorkspaceLifecycle } from './stores/workspace'
 import { flushNotesStore, hasNotesUnresolvedConflict, isNotesStoreHydrated, reloadNotesStore } from './features/notes/store'
 import { isFilesStoreHydrated, reloadFilesStore } from './features/files/store'
@@ -163,6 +166,11 @@ async function bootstrap(): Promise<void> {
   await router.isReady()
   app.mount('#app')
   installNotesOpenHandler()
+  // Providers must be registered before a panel can forward a link; the
+  // listener only exists in the main window, which owns module routing.
+  window.ditto?.links?.onOpen((href) => {
+    void openDittoLinkEverywhere(href)
+  })
   void startWorkerRuntime()
   void startGitSyncRuntime()
 }

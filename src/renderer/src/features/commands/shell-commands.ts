@@ -10,6 +10,7 @@ import {
   toggleMode
 } from '@renderer/stores/appearance'
 import { toggleCommandPalette } from '@renderer/stores/ui'
+import { goBackNavigation, goForwardNavigation } from '@renderer/stores/navigation'
 import type { CommandDefinition } from '@renderer/tools/commands/model'
 
 function navigate(path: string): () => void {
@@ -136,6 +137,42 @@ const navigation: CommandDefinition[] = [
     defaultScope: 'app',
     scopes: ['app'],
     run: navigate('/tools/python')
+  },
+  {
+    id: 'nav.history.back',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Go Back',
+    titleZh: '返回',
+    description: '回到上一个位置（模块、Project / 视图、笔记）。',
+    source: 'navigation',
+    group: 'GO',
+    meta: 'HISTORY',
+    keywords: ['back', 'previous', 'history', '返回', '后退'],
+    defaultBinding: 'Alt+Left',
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: () => {
+      void goBackNavigation()
+    }
+  },
+  {
+    id: 'nav.history.forward',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Go Forward',
+    titleZh: '前进',
+    description: '前进到下一个位置。',
+    source: 'navigation',
+    group: 'GO',
+    meta: 'HISTORY',
+    keywords: ['forward', 'next', 'history', '前进', '向前'],
+    defaultBinding: 'Alt+Right',
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: () => {
+      void goForwardNavigation()
+    }
   }
 ]
 

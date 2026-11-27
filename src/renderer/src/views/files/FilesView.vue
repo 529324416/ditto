@@ -67,6 +67,7 @@ import {
   state as filesState,
   useFilesStore
 } from '@renderer/features/files/store'
+import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import FilesPromptModal from './FilesPromptModal.vue'
 import FilesConfirmModal from './FilesConfirmModal.vue'
 import FilesTrashModal from './FilesTrashModal.vue'
@@ -403,6 +404,14 @@ function clearSelection(): void {
   selectionAnchorId.value = null
   selectEntry(null)
   resetRefs()
+}
+
+function copyDittoEntryLink(entry: FilesEntry): void {
+  void copyDittoLink({
+    module: 'files',
+    kind: entry.kind === 'folder' ? 'folder' : 'file',
+    id: entry.id
+  })
 }
 
 function select(entry: FilesEntry, event?: MouseEvent): void {
@@ -1093,6 +1102,14 @@ onBeforeUnmount(() => {
               @click="copyRef(selectedEntry)"
             >
               <Copy :size="13" :stroke-width="1.7" />
+              COPY REF
+            </UiButton>
+            <UiButton
+              class="files-button"
+              size="sm"
+              @click="copyDittoEntryLink(selectedEntry)"
+            >
+              <Link2 :size="13" :stroke-width="1.7" />
               COPY LINK
             </UiButton>
             <UiButton class="files-button" size="sm" @click="openRename">

@@ -16,6 +16,7 @@ import {
   FolderOpen,
   FolderPlus,
   LayoutDashboard,
+  Link2,
   ListTree,
   Maximize2,
   Minimize2,
@@ -46,8 +47,11 @@ import {
   type NotesOutlineItem
 } from '@renderer/features/notes/model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
-import { textLightnessShift } from '@renderer/features/notes/editor-colors'
-import { state as appearanceState } from '@renderer/stores/appearance'
+import { textLightnessShift, themeTextLightness } from '@renderer/features/notes/editor-colors'
+import {
+  onAppearanceApplied,
+  state as appearanceState
+} from '@renderer/stores/appearance'
 import {
   closeNotesSettings,
   createCanvas,
@@ -93,6 +97,7 @@ import NotesSearchModal from './NotesSearchModal.vue'
 import NotesButton from './NotesButton.vue'
 import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
 import { notify } from '@renderer/stores/notices'
+import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import {
   commandPaletteOpen,
   exitZenMode,
@@ -259,13 +264,27 @@ const saveStateClass = computed(() => {
   return 'is-saved'
 })
 
+/**
+ * Theme base text lightness for the brightness slider. Read only after the
+ * theme has actually painted (`onAppearanceApplied`): during a view transition
+ * the document still reports the previous theme's colours, which used to bake a
+ * wrong shift into the CSS variables until the next theme round-trip.
+ */
+const themeBaseLightness = ref(themeTextLightness(appearanceState.mode === 'light'))
+function refreshThemeBaseLightness(): void {
+  themeBaseLightness.value = themeTextLightness(appearanceState.mode === 'light')
+}
+
+let stopAppearanceApplied: (() => void) | null = null
+
 const colorLightnessShift = computed(() => {
   // Touch the appearance state so a theme / mode switch recomputes the shift.
   void appearanceState.themeId
   void appearanceState.mode
   return textLightnessShift(
     notesState.editor.colorBrightness,
-    appearanceState.mode === 'light'
+    appearanceState.mode === 'light',
+    themeBaseLightness.value
   )
 })
 
@@ -490,7 +509,7 @@ async function onMove(path: string, targetFolder: string): Promise<void> {
 
 function openMenu(entry: NotesEntry, x: number, y: number): void {
   const width = 224
-  const height = 292
+  const height = 326
   menu.entry = entry
   menu.x = Math.max(8, Math.min(x, window.innerWidth - width))
   menu.y = Math.max(8, Math.min(y, window.innerHeight - height))
@@ -499,6 +518,13 @@ function openMenu(entry: NotesEntry, x: number, y: number): void {
 
 function onTreeContext(entry: NotesEntry, x: number, y: number): void {
   openMenu(entry, x, y)
+}
+
+function copyMenuLink(): void {
+  const entry = menu.entry
+  menu.open = false
+  if (!entry || entry.kind !== 'file') return
+  void copyDittoLink({ module: 'notes', kind: 'file', id: entry.path })
 }
 
 function startResize(event: PointerEvent): void {
@@ -900,6 +926,8 @@ onMounted(() => {
       void handleAiEditRequest(request)
     }) ?? null
   publishAiContext()
+  refreshThemeBaseLightness()
+  stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
   window.addEventListener('keydown', onKeydown)
   bindSurfaceCommands('notes', {
     'notes.save': { run: () => void saveNow() },
@@ -930,6 +958,8 @@ onBeforeUnmount(() => {
   stopResize?.()
   stopAiEditRequest?.()
   stopAiEditRequest = null
+  stopAppearanceApplied?.()
+  stopAppearanceApplied = null
   if (aiContextTimer) clearTimeout(aiContextTimer)
   aiContextTimer = null
   clearAiContext()
@@ -1250,6 +1280,15 @@ onBeforeUnmount(() => {
         <button type="button" class="notes-menu__item" @click="openNewCanvas(menuParent)">
           <LayoutDashboard :size="14" :stroke-width="1.7" />
           NEW CANVAS HERE
+        </button>
+        <button
+          v-if="menuEntry.kind === 'file'"
+          type="button"
+          class="notes-menu__item"
+          @click="copyMenuLink"
+        >
+          <Link2 :size="14" :stroke-width="1.7" />
+          COPY DITTO LINK
         </button>
         <button type="button" class="notes-menu__item" @click="renameMenuEntry">
           <Pencil :size="14" :stroke-width="1.7" />

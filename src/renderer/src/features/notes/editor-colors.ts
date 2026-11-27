@@ -61,11 +61,23 @@ export function themeTextLightness(isLight: boolean): number {
  * HSL lightness delta applied to every Notes text token. The base text token
  * lands on the configured endpoint; the other text tokens move by the same
  * amount, so their original contrast hierarchy is preserved.
+ *
+ * `baseLightness` lets callers pass a value read at a safe moment (after the
+ * theme actually painted) instead of re-reading `document.body` during the
+ * render that follows a theme change, which can still show the old theme.
  */
-export function textLightnessShift(percent: number, isLight: boolean): number {
+export function textLightnessShift(
+  percent: number,
+  isLight: boolean,
+  baseLightness?: number
+): number {
   const clamped = Math.min(100, Math.max(0, Math.round(percent)))
   const target = isLight
     ? LIGHT_MAX_LIGHTNESS - ((LIGHT_MAX_LIGHTNESS - LIGHT_MIN_LIGHTNESS) * clamped) / 100
     : DARK_MIN_LIGHTNESS + ((DARK_MAX_LIGHTNESS - DARK_MIN_LIGHTNESS) * clamped) / 100
-  return Math.round((target - themeTextLightness(isLight)) * 100) / 100
+  const base =
+    typeof baseLightness === 'number' && Number.isFinite(baseLightness)
+      ? baseLightness
+      : themeTextLightness(isLight)
+  return Math.round((target - base) * 100) / 100
 }

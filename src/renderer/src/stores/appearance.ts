@@ -78,6 +78,31 @@ function commit(next: Partial<AppSettings>): void {
   persist()
 }
 
+/**
+ * Fires once the new theme is actually painted. Consumers that need to read
+ * resolved theme colours (Notes text brightness) must wait for this instead of
+ * reading `getComputedStyle` during the render triggered by the store update:
+ * with a view transition the DOM still shows the previous theme at that point.
+ */
+const appliedListeners = new Set<() => void>()
+
+export function onAppearanceApplied(listener: () => void): () => void {
+  appliedListeners.add(listener)
+  return () => {
+    appliedListeners.delete(listener)
+  }
+}
+
+function notifyApplied(): void {
+  for (const listener of appliedListeners) {
+    try {
+      listener()
+    } catch (error) {
+      console.warn('[ditto] appearance listener failed', error)
+    }
+  }
+}
+
 function withThemeTransition(
   update: () => void,
   origin?: { x: number; y: number }
@@ -85,6 +110,7 @@ function withThemeTransition(
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!document.startViewTransition || reduced) {
     update()
+    notifyApplied()
     return
   }
 
@@ -96,7 +122,10 @@ function withThemeTransition(
     '--theme-y',
     `${origin?.y ?? 28}px`
   )
-  document.startViewTransition(update)
+  const transition = document.startViewTransition(update)
+  void transition.finished
+    .catch(() => undefined)
+    .then(() => notifyApplied())
 }
 
 export async function hydrateAppearance(): Promise<void> {
@@ -126,6 +155,7 @@ export async function hydrateAppearance(): Promise<void> {
   state.uiFonts = initial.uiFonts
   paint()
   mirrorLocally()
+  notifyApplied()
 }
 
 export function setUiFontFamily(role: UiFontRole, font: string): void {

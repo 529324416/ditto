@@ -61,6 +61,10 @@ node node_modules/electron/install.js
 | **Commands** | 已实现 | 工具层命令注册表：内置命令由模块声明、不可删除；`Ctrl+K` 面板、导航 / 主题 / 模块命令统一列表；Settings → Commands 支持按标题 / id / 关键词过滤，录制 / 清除 / 恢复默认键位、`APP` / `SYSTEM` 范围切换；系统级快捷键经 `globalShortcut` 在隐藏到托盘时仍生效。脚本命令由 Scripts 模块部署后动态出现，可绑定 App / System 范围。 |
 | **Workspace** | 已实现 | `LOCAL` / `GIT CLOUD` 两种模式；Folder cloud、模块导入导出、备份恢复、`.ditto` ZIP v2；Git cloud 云端覆盖 + 本地备份。 |
 
+- **Ditto Link（内部链接）**：任务 / Project / 笔记 / 文件 / 文件夹 / 脚本都有内部地址 `ditto://<module>/<kind>/<id>`；上述位置都能 `COPY LINK`，粘进 Notes 后是带下划线的内部链接——点任务切到 EDIT 并选中，点笔记直接打开，点文件打开所属文件夹并选中，点脚本切到该脚本。`/` → `Ditto 内容` 可按目标插入**块级卡片**（独占一行，任务卡可直接勾选完成；笔记卡在头部下方展示正文前 200 字，Project 卡展示任务列表，超出 200px 滚动并可在卡片上折叠），卡片与行内链接可互转，卡片可用 `↑` / `↓` 或抓手拖动排序；源码里卡片是 `ditto-card` 围栏 + 一行链接。细节见 [docs/tools/ditto-links.md](docs/tools/ditto-links.md)。
+
+- **跳转栈**：标题栏 `←` / `→`（或 `Alt+←` / `Alt+→`，可在 Settings → Commands 改）在模块、Tasks 的 Project / 浏览视图、Notes 文档之间后退 / 前进；和浏览器一样，后退后再跳转会丢弃前进历史，历史只在本次会话内保存。细节见 [docs/desktop/navigation.md](docs/desktop/navigation.md)。
+
 数据契约、IPC、同步状态机与各模块完整行为按层拆分，从 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 索引入口进入 `docs/desktop/`、`docs/tools/`、`docs/modules/`、`docs/workers/`。
 
 ## 截图
@@ -159,6 +163,7 @@ node node_modules/electron/install.js
 | `Ctrl + Alt + Shift + N` | 新建草稿并打开 Notes 草稿浮窗（系统级） |
 | `Ctrl + Alt + D` | 显示 / 关闭 Ditto（系统级；窗口已聚焦时再次按下隐藏到托盘；可在 Settings → Commands 修改） |
 | `Ctrl + Shift + F` | Notes 全局搜索（仅 Notes 模块内） |
+| `Alt + ←` / `Alt + →` | 后退 / 前进（跳转栈；可在 Settings → Commands 修改） |
 | `F11` | Notes Zen 沉浸模式（`Esc` 退出） |
 | `Ctrl + Shift + L` | 在支持双模式的皮肤中切换明暗 |
 | `Ctrl/Cmd + Z` | 撤销当前模块 / 视图的最近一次操作（焦点在输入框或编辑器内时交给编辑器自身） |

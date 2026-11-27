@@ -668,6 +668,7 @@
   gap: 6px;
   align-items: center;
   height: 32px;
+  min-width: 0;
   padding-right: 5px;
   border-radius: var(--radius-control);
   color: var(--text-soft);
@@ -688,10 +689,6 @@
 .notes-tree-row.is-selected:not(.is-active) {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.notes-tree-row.is-selected .notes-tree-row__actions {
-  opacity: 1;
 }
 
 .notes-tree-row.is-folder .notes-tree-row__name {
@@ -740,25 +737,45 @@
 }
 
 .notes-tree-row__name {
-  flex: 1;
+  /* A flex item's automatic minimum size is its min-content width, so a wider
+     App font made long names refuse to shrink and clip at the pane edge
+     instead of ellipsizing. `min-width: 0` lets the ellipsis work again.
+     `line-height: normal` + vertical padding: the span clips horizontally for
+     the ellipsis, so a 1.0 line box cropped glyph tops/bottoms with taller
+     fonts — the padding keeps the full glyph height inside the clip box. */
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 0;
   overflow: hidden;
   font-size: 13.5px;
-  line-height: 1;
+  line-height: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .notes-tree-row__actions {
+  /* Hover actions overlay the row instead of reserving width: a wide App font
+     used to eat ~90px of every row, truncating names far too early. The
+     inherited background matches whatever state the row is in. */
+  position: absolute;
+  top: 50%;
+  right: 5px;
   display: flex;
-  flex: 0 0 auto;
   gap: 1px;
   align-items: center;
+  padding-left: 10px;
+  border-radius: var(--radius-control);
+  background-color: inherit;
   opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .notes-tree-row:hover .notes-tree-row__actions,
-.notes-tree-row.is-active .notes-tree-row__actions {
+.notes-tree-row.is-active .notes-tree-row__actions,
+.notes-tree-row.is-selected .notes-tree-row__actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .notes-tree-row__action {
@@ -2924,6 +2941,383 @@ section.notes-modal--icon {
   display: none;
 }
 
+/* Ditto Link card: one block per target, token-only so every theme follows. */
+.notes-ditto-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  width: 100%;
+  margin: 10px 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  /* Cards are navigation chrome, not prose: they keep the theme's own text
+     colours and ignore TEXT OPACITY / TEXT BRIGHTNESS, like images and media.
+     The `--notes-theme-*` snapshots are the un-dimmed theme tokens. */
+  color: var(--notes-theme-text, var(--text));
+  font-family: var(--font-body);
+  text-align: left;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.notes-ditto-card__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Drag handle: pointer-drag to reorder; clicking it does nothing. */
+.notes-ditto-card__grip {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 12px;
+  margin-right: -4px;
+  color: var(--notes-theme-text-faint, var(--text-faint));
+  opacity: 0.55;
+  cursor: grab;
+  transition: opacity 120ms ease;
+}
+
+.notes-ditto-card:hover .notes-ditto-card__grip {
+  opacity: 1;
+}
+
+.notes-ditto-card.is-dragging {
+  border-color: var(--accent);
+  opacity: 0.55;
+}
+
+/* Drop marker while a card is dragged; positioned in viewport coordinates. */
+.notes-ditto-drop-line {
+  position: fixed;
+  z-index: 9999;
+  display: none;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+
+body.notes-ditto-card-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.notes-ditto-card:hover {
+  border-color: var(--line-strong);
+}
+
+.notes-ditto-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.notes-ditto-card.is-missing {
+  border-style: dashed;
+}
+
+.notes-ditto-card__check {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.notes-ditto-card__check:hover {
+  border-color: var(--accent);
+}
+
+.notes-ditto-card__check[data-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+}
+
+.notes-ditto-card__thumb {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  object-fit: cover;
+}
+
+.notes-ditto-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-ditto-card__body:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.notes-ditto-card__line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.notes-ditto-card__badge {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--notes-theme-text-faint, var(--text-faint));
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.notes-ditto-card__title {
+  overflow: hidden;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-ditto-card.is-missing .notes-ditto-card__title {
+  opacity: 0.7;
+}
+
+.notes-ditto-card__meta {
+  overflow: hidden;
+  color: var(--notes-theme-text-faint, var(--text-faint));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Card body: a note preview or a Project's task list. Hidden when collapsed. */
+.notes-ditto-card__detail {
+  max-height: 200px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notes-ditto-card__preview {
+  margin: 0;
+  color: var(--notes-theme-text-soft, var(--text-soft));
+  font-size: 11.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes-ditto-card__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-ditto-card__task {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  min-width: 0;
+  color: var(--notes-theme-text-soft, var(--text-soft));
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.notes-ditto-card__task-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--notes-theme-text-faint, var(--text-faint));
+  border-radius: 2px;
+}
+
+.notes-ditto-card__task[data-done='true'] .notes-ditto-card__task-label {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.notes-ditto-card__task-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-ditto-card__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.notes-ditto-card:hover .notes-ditto-card__actions,
+.notes-ditto-card:focus-within .notes-ditto-card__actions,
+.notes-ditto-card.is-selected .notes-ditto-card__actions {
+  opacity: 1;
+}
+
+.notes-ditto-card__action {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--notes-theme-text-faint, var(--text-faint));
+  cursor: pointer;
+}
+
+.notes-ditto-card__action:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--notes-theme-text, var(--text));
+  opacity: 1;
+}
+
+.notes-ditto-card__action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Insert picker: built from UiModal / UiInput, so only the list needs rules. */
+.notes-ditto-picker {
+  width: min(560px, 100%);
+}
+
+.notes-ditto-picker__bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.notes-ditto-picker__search {
+  flex: 1 1 auto;
+}
+
+.notes-ditto-picker__modes {
+  display: flex;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}
+
+.notes-ditto-picker__mode {
+  padding: 5px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.notes-ditto-picker__mode[data-active='true'] {
+  background: var(--accent-soft, var(--surface-raised));
+  color: var(--text);
+}
+
+.notes-ditto-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.notes-ditto-picker__row {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-soft);
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-ditto-picker__row.is-active,
+.notes-ditto-picker__row:hover {
+  background: var(--surface-hover, var(--surface-raised));
+  color: var(--text);
+}
+
+.notes-ditto-picker__badge {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.notes-ditto-picker__title {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-ditto-picker__subtitle {
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-ditto-picker__empty {
+  margin: 20px 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-align: center;
+}
+
 /**
  * printToPDF renders the live DOM through Chromium's print media. Flatten the
  * app shell and editor height chain into a paginated document, then force a
@@ -3263,6 +3657,49 @@ section.notes-modal--icon {
 
   .notes-prose .ProseMirror-selectednode {
     outline: none !important;
+  }
+
+  .notes-ditto-card {
+    padding: 6pt 8pt !important;
+    border: 1px solid #d5d5d5 !important;
+    border-radius: 3pt !important;
+    background: #fff !important;
+    color: #111 !important;
+    break-inside: avoid;
+  }
+
+  .notes-ditto-card__actions {
+    display: none !important;
+  }
+
+  .notes-ditto-card__check {
+    border-color: #bbb !important;
+    color: #111 !important;
+  }
+
+  .notes-ditto-card__thumb {
+    border-color: #ddd !important;
+  }
+
+  .notes-ditto-card__badge {
+    border-color: #ccc !important;
+    color: #666 !important;
+  }
+
+  .notes-ditto-card__meta {
+    color: #666 !important;
+  }
+
+  .notes-ditto-card__detail {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .notes-ditto-card__preview,
+  .notes-ditto-card__task,
+  .notes-ditto-card__task-label {
+    color: #333 !important;
+    white-space: normal !important;
   }
 
   .notes-loading,

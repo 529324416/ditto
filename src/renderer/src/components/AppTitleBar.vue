@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Copy, Minus, Search, Square, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Copy, Minus, Search, Square, X } from '@lucide/vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 import WorkspaceSwitcher from './WorkspaceSwitcher.vue'
 import { useClock } from '@renderer/composables/useClock'
 import { useTodoStore } from '@renderer/features/todo/store'
 import { useAppearance } from '@renderer/stores/appearance'
 import { openCommandPalette } from '@renderer/stores/ui'
+import {
+  canGoBack,
+  canGoForward,
+  goBackNavigation,
+  goForwardNavigation
+} from '@renderer/stores/navigation'
 
 const { clock } = useClock()
 const { isLight, activeTheme } = useAppearance()
@@ -85,6 +91,29 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="titlebar-actions">
+      <div class="history-controls">
+        <button
+          class="history-control"
+          type="button"
+          title="Back (Alt+Left)"
+          aria-label="Back"
+          :disabled="!canGoBack"
+          @click="goBackNavigation"
+        >
+          <ChevronLeft :size="14" :stroke-width="1.7" />
+        </button>
+        <button
+          class="history-control"
+          type="button"
+          title="Forward (Alt+Right)"
+          aria-label="Forward"
+          :disabled="!canGoForward"
+          @click="goForwardNavigation"
+        >
+          <ChevronRight :size="14" :stroke-width="1.7" />
+        </button>
+      </div>
+
       <button class="command-trigger" type="button" @click="openCommandPalette">
         <Search :size="12" :stroke-width="1.7" />
         <span class="command-trigger__label">COMMAND</span>
@@ -276,6 +305,37 @@ onBeforeUnmount(() => {
     color 160ms var(--ease-out),
     background-color 160ms var(--ease-out),
     border-color 160ms var(--ease-out);
+}
+
+.history-controls {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.history-control {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  place-items: center;
+  transition:
+    color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
+}
+
+.history-control:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.history-control:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .command-trigger:hover {

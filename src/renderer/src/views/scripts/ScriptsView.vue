@@ -7,6 +7,7 @@ import UiInput from '@renderer/ui/UiInput.vue'
 import UiPanel from '@renderer/ui/UiPanel.vue'
 import UiTextarea from '@renderer/ui/UiTextarea.vue'
 import { notify } from '@renderer/stores/notices'
+import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import ScriptCodeEditor from './ScriptCodeEditor.vue'
 import {
   approveScript,
@@ -262,6 +263,12 @@ async function reveal(): Promise<void> {
   await window.ditto?.scripts.reveal(id)
 }
 
+function copyLink(): void {
+  const id = selectedEntry.value?.script.id
+  if (!id) return
+  void copyDittoLink({ module: 'scripts', kind: 'script', id })
+}
+
 async function checkImports(): Promise<void> {
   const id = selectedEntry.value?.script.id
   if (!id) return
@@ -353,6 +360,7 @@ onMounted(() => {
             </UiButton>
             <UiButton size="sm" @click="checkImports">CHECK IMPORTS</UiButton>
             <UiButton size="sm" @click="reveal">REVEAL</UiButton>
+            <UiButton size="sm" @click="copyLink">COPY LINK</UiButton>
             <UiButton size="sm" @click="relink">
               {{ isLinked ? 'RELINK' : 'LINK FILE' }}
             </UiButton>

@@ -8,6 +8,7 @@ import {
   FolderOpen,
   FolderPlus,
   FolderTree,
+  Link2,
   Pencil,
   Play,
   Plus,
@@ -29,6 +30,7 @@ import {
 import { useTodoStore } from '@renderer/features/todo/store'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
+import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import TodoModal from './TodoModal.vue'
 import TodoConfirmModal from './TodoConfirmModal.vue'
 import TodoProjectModal from './TodoProjectModal.vue'
@@ -229,6 +231,13 @@ watch(
 function closeMenu(): void {
   menu.open = false
   menu.target = null
+}
+
+function contextCopyLink(): void {
+  const project = contextProject()
+  closeMenu()
+  if (!project) return
+  void copyDittoLink({ module: 'tasks', kind: 'project', id: project.id })
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
@@ -885,6 +894,9 @@ function projectPathLabel(): string {
         <template v-else-if="menu.target?.kind === 'project'">
           <button type="button" @click="contextOpen">
             <Play :size="12" :stroke-width="1.6" /> OPEN TASKS
+          </button>
+          <button type="button" @click="contextCopyLink">
+            <Link2 :size="12" :stroke-width="1.6" /> COPY DITTO LINK
           </button>
           <button v-if="contextProject()?.repositoryFolderId" type="button" @click="contextMoveRoot">
             <FolderTree :size="12" :stroke-width="1.6" /> MOVE TO ROOT

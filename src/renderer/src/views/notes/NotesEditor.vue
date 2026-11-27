@@ -39,6 +39,9 @@ import {
   X
 } from '@lucide/vue'
 import { sanitizeExternalUrl } from '@shared/links'
+import { isDittoLink, parseDittoLink } from '@shared/ditto-link'
+import { openDittoLinkEverywhere } from '@renderer/tools/ditto-links/open'
+import { resolveDittoLink } from '@renderer/tools/ditto-links/registry'
 import {
   filesExtension,
   filesRefPath,
@@ -54,6 +57,8 @@ import { pauseInlineVideos } from '@renderer/tools/video-playback'
 import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
+import { DittoCard } from './extensions/DittoCard'
+import NotesDittoPicker from './NotesDittoPicker.vue'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
 import { CompactClipboardText } from './extensions/CompactClipboardText'
@@ -98,6 +103,8 @@ const linkOpen = ref(false)
 const linkValue = ref('')
 const linkError = ref<string | null>(null)
 const linkInput = ref<InstanceType<typeof UiInput> | null>(null)
+/** The popover offers "turn into card" only for internal addresses. */
+const linkValueIsDitto = computed(() => isDittoLink(linkValue.value.trim()))
 type PickerPurpose = 'file' | 'image' | 'video'
 const picker = reactive<{
   open: boolean
@@ -146,6 +153,8 @@ const slash = reactive({
   top: 0
 })
 const slashItems = computed(() => filterNotesSlashItems(slash.query))
+/** Opened by the slash menu; inserts a card or an inline link from the index. */
+const dittoPickerOpen = ref(false)
 const slashMenuOpen = computed(() => props.slashMenu && slash.open)
 
 const EMPTY_EDITOR_DOC = {
@@ -183,8 +192,10 @@ const editor = useEditor({
       markdownLinks: true,
       HTMLAttributes: { rel: 'noopener noreferrer nofollow' },
       isAllowedUri: (url, ctx) =>
-        (/^https?:\/\//i.test(url) || url.startsWith('files/ref/')) &&
-        (url.startsWith('files/ref/') || ctx.defaultValidate(url))
+        (/^https?:\/\//i.test(url) ||
+          url.startsWith('files/ref/') ||
+          isDittoLink(url)) &&
+        (url.startsWith('files/ref/') || isDittoLink(url) || ctx.defaultValidate(url))
     }),
     CodeBlockLowlight.configure({
       lowlight,
@@ -207,6 +218,7 @@ const editor = useEditor({
     }),
     FileImage,
     FileVideo,
+    DittoCard,
     FilesLink,
     CompactClipboardText
   ],
@@ -275,6 +287,13 @@ const editor = useEditor({
         return true
       },
       paste: (_view, event) => {
+        // A bare Ditto Link pastes as a titled link, not as raw text.
+        const pastedLink = event.clipboardData?.getData('text/plain')?.trim() ?? ''
+        if (isDittoLink(pastedLink)) {
+          event.preventDefault()
+          insertDittoLink(pastedLink)
+          return true
+        }
         if (!hasMediaTransfer(event.clipboardData)) return false
         event.preventDefault()
         event.stopPropagation()
@@ -298,6 +317,10 @@ const editor = useEditor({
         } else {
           void window.ditto?.files?.open(fileId)
         }
+        return true
+      }
+      if (isDittoLink(href)) {
+        void openDittoLinkEverywhere(href)
         return true
       }
       if (!/^https?:\/\//i.test(href)) return false
@@ -444,6 +467,59 @@ const editor = useEditor({
   }
 })
 
+/**
+ * Display text for a Ditto Link: the live title of the target, falling back to
+ * the id so a stale link still pastes as something readable.
+ */
+function dittoLinkLabel(href: string): string {
+  const target = parseDittoLink(href)
+  if (!target) return href
+  const resolved = resolveDittoLink(href)
+  if (resolved) {
+    try {
+      const title = resolved.provider.title(resolved.target)
+      if (title) return title
+    } catch {
+      // Fall back to the id below.
+    }
+  }
+  // A panel window (draft) has no providers registered; its label still has to
+  // read better than a full address.
+  const segments = target.id.split('/')
+  return segments[segments.length - 1] || target.id
+}
+
+/** Inserts the link at the caret as a normal Markdown link with the live title. */
+function insertDittoLink(href: string): void {
+  const instance = editor.value
+  if (!instance) return
+  instance
+    .chain()
+    .focus()
+    .insertContent({
+      type: 'text',
+      text: dittoLinkLabel(href),
+      marks: [{ type: 'link', attrs: { href } }]
+    })
+    .run()
+}
+
+/** Picker result: a block card or an inline link at the caret. */
+function insertDittoEntry(payload: { href: string; asCard: boolean }): void {
+  dittoPickerOpen.value = false
+  const instance = editor.value
+  if (!instance) return
+  if (payload.asCard) {
+    instance
+      .chain()
+      .focus()
+      .insertContent({ type: 'dittoCard', attrs: { href: payload.href } })
+      .run()
+    return
+  }
+  insertDittoLink(payload.href)
+}
+
 watch(
   () => props.tabSize,
   (size) => {
@@ -554,6 +630,25 @@ function removeLink(): void {
   const instance = editor.value
   if (!instance) return
   instance.chain().focus().extendMarkRange('link').unsetLink().run()
+  closeLink()
+}
+
+/**
+ * Turns the link under the popover into a block card. The link text is removed
+ * and the card is inserted at its place.
+ */
+function linkToCard(): void {
+  const instance = editor.value
+  if (!instance) return
+  const href = linkValue.value.trim()
+  if (!isDittoLink(href)) return
+  instance
+    .chain()
+    .focus()
+    .extendMarkRange('link')
+    .deleteSelection()
+    .insertContent({ type: 'dittoCard', attrs: { href } })
+    .run()
   closeLink()
 }
 
@@ -718,6 +813,8 @@ function applySlashItem(item: NotesSlashItem): void {
     insertEmptyMath('inline')
   } else if (item.id === 'math-block') {
     insertEmptyMath('block')
+  } else if (item.id === 'ditto') {
+    dittoPickerOpen.value = true
   }
 }
 
@@ -1200,6 +1297,14 @@ defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
       <p v-if="linkError" class="notes-link-popover__error">{{ linkError }}</p>
       <div class="notes-link-popover__actions">
         <button
+          v-if="editor?.isActive('link') && linkValueIsDitto"
+          type="button"
+          class="notes-link-popover__button"
+          @click="linkToCard"
+        >
+          TO CARD
+        </button>
+        <button
           v-if="editor?.isActive('link')"
           type="button"
           class="notes-link-popover__button"
@@ -1277,6 +1382,12 @@ defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
       @select="applySlashItem"
       @hover="slash.active = $event"
       @close="closeSlash(true)"
+    />
+
+    <NotesDittoPicker
+      :open="dittoPickerOpen"
+      @close="dittoPickerOpen = false"
+      @insert="insertDittoEntry"
     />
   </div>
 </template>

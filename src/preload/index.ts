@@ -233,7 +233,9 @@ const bridge: DittoBridge = {
     writeImage: (png) =>
       ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteImage, png) as Promise<boolean>,
     writeFiles: (fileIds) =>
-      ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteFiles, fileIds) as Promise<boolean>
+      ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteFiles, fileIds) as Promise<boolean>,
+    writeText: (text) =>
+      ipcRenderer.invoke(IPC_CHANNELS.clipboardWriteText, text) as Promise<boolean>
   },
   commands: {
     get: () =>
@@ -667,6 +669,17 @@ const bridge: DittoBridge = {
   shell: {
     openExternal: (url: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url) as Promise<boolean>
+  },
+  links: {
+    open: (href: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.dittoLinkOpen, href) as Promise<boolean>,
+    onOpen: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, href: string): void => {
+        callback(href)
+      }
+      ipcRenderer.on(IPC_CHANNELS.dittoLinkOpenEvent, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.dittoLinkOpenEvent, listener)
+    }
   }
 }
 

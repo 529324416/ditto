@@ -1,4 +1,4 @@
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { normalizeExternalUrl } from '@shared/links'
 import {
   isTodoGroup,
@@ -16,6 +16,12 @@ import {
 } from './model'
 import { findTag } from './tag-templates'
 import { useTodoStore } from './store'
+import { useTodoBrowseMode } from './browse-mode'
+import {
+  clearTodoRevealHandler,
+  setTodoRevealHandler,
+  type TodoRevealRequest
+} from './reveal'
 import { useTodoUndo } from './undo'
 import { useTodoModeShortcuts } from './mode-shortcuts'
 import { todoRangeSelection } from './batch'
@@ -55,6 +61,7 @@ function cssEscape(value: string): string {
 export function useTodoView() {
   const store = useTodoStore()
   const { state } = store
+  const { setMode } = useTodoBrowseMode()
   // Registers the per-browse-mode stacks and the Ctrl/Cmd+Z binding. Called by
   // the Tasks page, so the shortcut disappears when another module is open.
   useTodoUndo()
@@ -791,6 +798,20 @@ export function useTodoView() {
     const project = store.activeProject.value
     return project ? store.restoreProject(project.id) : false
   }
+
+  /**
+   * Cross-module jump target. A Ditto Link provider cannot call `focusTask` /
+   * `focusProject` itself, because those only exist inside the mounted view, so
+   * the request arrives through the reveal queue and always lands in the EDIT
+   * view where the Task row is visible.
+   */
+  const handleTodoReveal = async (request: TodoRevealRequest): Promise<boolean> => {
+    const ok = request.kind === 'project' ? focusProject(request.id) : await focusTask(request.id)
+    if (ok) setMode(request.mode ?? 'edit')
+    return ok
+  }
+  onMounted(() => setTodoRevealHandler(handleTodoReveal))
+  onBeforeUnmount(() => clearTodoRevealHandler(handleTodoReveal))
 
   return {
     state,

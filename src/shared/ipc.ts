@@ -82,6 +82,7 @@ export const IPC_CHANNELS = {
   filesRefs: 'ditto:files:refs',
   clipboardWriteImage: 'ditto:clipboard:write-image',
   clipboardWriteFiles: 'ditto:clipboard:write-files',
+  clipboardWriteText: 'ditto:clipboard:write-text',
   commandsGet: 'ditto:commands:get',
   commandsUpdate: 'ditto:commands:update',
   commandsSyncGlobal: 'ditto:commands:sync-global',
@@ -226,7 +227,9 @@ export const IPC_CHANNELS = {
   windowIsMaximized: 'ditto:window:is-maximized',
   windowClose: 'ditto:window:close',
   windowMaximizedChanged: 'ditto:window:maximized-changed',
-  shellOpenExternal: 'ditto:shell:open-external'
+  shellOpenExternal: 'ditto:shell:open-external',
+  dittoLinkOpen: 'ditto:link:open',
+  dittoLinkOpenEvent: 'ditto:link:open-event'
 } as const
 
 export interface WallpaperState {
@@ -253,6 +256,12 @@ export interface DittoBridge {
     writeImage(png: Uint8Array): Promise<boolean>
     /** Puts Files entries on the clipboard as an OS file list. */
     writeFiles(fileIds: string[]): Promise<boolean>
+    /**
+     * Writes plain text through Electron's clipboard. The renderer's async
+     * Clipboard API can be denied by Chromium's permission model, which broke
+     * `COPY LINK`; this path is always available.
+     */
+    writeText(text: string): Promise<boolean>
   }
   commands: {
     get(): Promise<CommandConfigDocument>
@@ -337,5 +346,15 @@ export interface DittoBridge {
   }
   shell: {
     openExternal(url: string): Promise<boolean>
+  }
+  links: {
+    /**
+     * Asks the main window to open a Ditto Link (`ditto://…`). Used by panels,
+     * whose own router cannot navigate the main window. Returns false when the
+     * address is not a valid link.
+     */
+    open(href: string): Promise<boolean>
+    /** Main window: receives link requests from panels (and from itself). */
+    onOpen(callback: (href: string) => void): () => void
   }
 }

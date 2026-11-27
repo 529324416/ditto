@@ -79,7 +79,10 @@ const slash = reactive({
   left: 0,
   top: 0
 })
-const slashItems = computed(() => filterNotesSlashItems(slash.query))
+const slashItems = computed(() =>
+  // Canvas cards are too small for a block card; links are inserted from Notes.
+  filterNotesSlashItems(slash.query).filter((item) => item.id !== 'ditto')
+)
 
 type PickerPurpose = 'file' | 'image' | 'video'
 const picker = reactive<{

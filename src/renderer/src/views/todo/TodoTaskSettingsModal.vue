@@ -9,6 +9,7 @@ import {
   type TodoTask
 } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
+import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import AppIcon from '@renderer/components/AppIcon.vue'
 import TodoModal from './TodoModal.vue'
 import TodoDatePicker from './TodoDatePicker.vue'
@@ -215,6 +216,11 @@ function requestClose(): void {
   if (!commitTitle() || !commitLink()) return
   commitNotes()
   emit('close')
+}
+
+function copyLink(): void {
+  if (!props.taskId) return
+  void copyDittoLink({ module: 'tasks', kind: 'task', id: props.taskId })
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
@@ -437,6 +443,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
 
     <template #footer>
       <span>AUTO-SAVE · TITLE / NOTES / LINK ON BLUR · DATES AND TAGS IMMEDIATE</span>
+      <button type="button" class="task-settings__done" @click="copyLink">COPY LINK</button>
       <button type="button" class="task-settings__done" @click="requestClose">CLOSE</button>
     </template>
   </TodoModal>

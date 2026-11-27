@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { Cloud, Copy, FileKey, KeyRound, ShieldCheck, X } from '@lucide/vue'
+import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
 import {
   gitAuthOptionLabel,
   gitProviderById,
@@ -250,15 +251,14 @@ async function chooseKey(): Promise<void> {
 async function copyPublicKey(): Promise<void> {
   const key = generatedKey.value?.publicKey
   if (!key) return
-  try {
-    await navigator.clipboard.writeText(key)
-    copiedKey.value = true
-    window.setTimeout(() => {
-      copiedKey.value = false
-    }, 1200)
-  } catch {
+  if (!(await copyTextToClipboard(key))) {
     localError.value = 'Clipboard access was denied; select and copy the key manually.'
+    return
   }
+  copiedKey.value = true
+  window.setTimeout(() => {
+    copiedKey.value = false
+  }, 1200)
 }
 
 async function checkHostKey(): Promise<void> {

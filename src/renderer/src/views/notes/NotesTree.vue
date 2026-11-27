@@ -304,7 +304,9 @@ function isCanvasEntry(entry: NotesEntry): boolean {
           :icon-id="row.entry.iconId"
           :canvas="isCanvasEntry(row.entry)"
         />
-        <span class="notes-tree-row__name">{{ notesEntryLabel(row.entry) }}</span>
+        <span class="notes-tree-row__name" :title="notesEntryLabel(row.entry)">{{
+          notesEntryLabel(row.entry)
+        }}</span>
         <span class="notes-tree-row__actions">
           <button
             type="button"

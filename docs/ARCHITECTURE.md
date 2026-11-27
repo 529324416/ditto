@@ -71,6 +71,7 @@ then open **only** the documents the task needs.
 | Document | Covers |
 | --- | --- |
 | [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, Zen / immersive layout, QA display placement |
+| [navigation.md](desktop/navigation.md) | In-app jump stack: recorded locations, coalescing, restore semantics, back / forward entry points |
 | [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
 | [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, interface font overrides, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
@@ -104,6 +105,7 @@ then open **only** the documents the task needs.
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
 | [media-viewer.md](tools/media-viewer.md) | Tool-layer image / video / audio viewer, per-window one-video playback and its entry points |
 | [external-links.md](tools/external-links.md) | URL allow-list and the `openExternal` bridge |
+| [ditto-links.md](tools/ditto-links.md) | Internal `ditto://` addresses: grammar, module providers, target index, Notes card rendering and reordering, asset-protocol split |
 | [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
 | [python-env.md](tools/python-env.md) | Owned Python base + explicitly initialized venv, pip package management, tool page and IPC; spawn / timeout / kill-tree run contract used by Scripts |
 | [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, dynamic Scripts provider |

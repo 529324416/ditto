@@ -28,6 +28,7 @@ import { APP_ID, APP_NAME } from '../shared/app'
 import { IPC_CHANNELS } from '../shared/ipc'
 import { isInlineSafeFilesMime, filesProtocolUrl, parseFilesProtocolId, parseFilesThumbnailProtocolId, FILES_THUMBNAIL_MAX_SIZE, type FilesFile, type FilesThumbnailKind } from '../shared/files'
 import { sanitizeExternalUrl } from '../shared/links'
+import { DITTO_LINK_ASSET_HOST, formatDittoLink, parseDittoLink } from '../shared/ditto-link'
 import type { AppMeta, AppSettings } from '../shared/settings'
 import {
   MODULE_EXPORT_FORMAT,
@@ -248,6 +249,12 @@ function registerRendererProtocol(): void {
   protocol.handle('ditto', async (request) => {
     try {
       const url = new URL(request.url)
+      // `ditto://` doubles as the Ditto Link scheme
+      // (`ditto://tasks/task/<id>` …). Only the asset host serves files; every
+      // other host is an item address and must never reach the filesystem.
+      if (url.host !== DITTO_LINK_ASSET_HOST) {
+        return new Response('Not found', { status: 404 })
+      }
       const decodedPath = decodeURIComponent(url.pathname)
       const relativePath =
         decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '')
@@ -531,6 +538,8 @@ function writeFilesToClipboard(paths: readonly string[]): Promise<boolean> {
 }
 
 const CLIPBOARD_IMAGE_MAX_BYTES = 256 * 1024 * 1024
+/** Sanity bound for `COPY` actions; the longest Ditto Link is 1 KB. */
+const CLIPBOARD_TEXT_MAX_LENGTH = 1024 * 1024
 
 function registerIpc(
   workspace: WorkspaceRepository & CloudSyncAdapter,
@@ -823,6 +832,14 @@ function registerIpc(
     const paths: string[] = []
     for (const id of list) paths.push(await files.materializeForClipboard(id))
     return writeFilesToClipboard(paths)
+  })
+
+  ipcMain.handle(IPC_CHANNELS.clipboardWriteText, (_event, text: unknown) => {
+    if (typeof text !== 'string' || !text || text.length > CLIPBOARD_TEXT_MAX_LENGTH) {
+      return false
+    }
+    clipboard.writeText(text)
+    return true
   })
 
   ipcMain.handle(IPC_CHANNELS.commandsGet, () => commands.getConfig())
@@ -1738,6 +1755,31 @@ function registerIpc(
     } catch {
       return false
     }
+  })
+
+  /**
+   * Ditto Link bridge: a panel cannot navigate the main window, so it forwards
+   * the address here. The main process validates it and hands the canonical
+   * form to the main renderer, which owns module routing and reveal.
+   */
+  ipcMain.handle(IPC_CHANNELS.dittoLinkOpen, (_event, href: unknown) => {
+    const target = parseDittoLink(href)
+    const link = target ? formatDittoLink(target) : null
+    if (!link) return false
+
+    showMainWindow()
+    const contents = mainWindow?.webContents
+    if (!contents || contents.isDestroyed()) return false
+
+    if (contents.isLoadingMainFrame()) {
+      // A window created by showMainWindow() has no renderer listener yet.
+      contents.once('did-finish-load', () => {
+        if (!contents.isDestroyed()) contents.send(IPC_CHANNELS.dittoLinkOpenEvent, link)
+      })
+    } else {
+      contents.send(IPC_CHANNELS.dittoLinkOpenEvent, link)
+    }
+    return true
   })
 }
 

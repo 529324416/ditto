@@ -127,6 +127,35 @@
 
 ---
 
+## Ditto Link — 内部跳转与 Notes 链接 / 卡片（Phase 0–2 已落地，Phase 3 待确认）
+
+> 地址：`ditto://<module>/<kind>/<id>`。工具层拥有语法、注册表、索引与跳转路由，模块只提供识别 / 定位 / 元数据 / 可写动作。Notes 里同一条目有两种形态：**行内链接**（与普通网址无异、带下划线、占一行内）和**块级卡片**（独占一行，类似图片），两者可互转；卡片按目标类型渲染，只有 Tasks 的目标能在卡片里直接改完成状态。
+>
+> Phase 0–2 已落地：地址契约、provider 注册表、目标索引、四模块 provider + 跨窗口 `ditto:link:open`、五处 `COPY LINK`、Notes 行内链接 / 块级卡片 / 插入选择器 / 链接⇄卡片转换、卡片内 TASK 勾选、卡片 `↑` / `↓` 与拖拽排序。契约、渲染格式与入口见 `docs/tools/ditto-links.md`；已落地的细节不再留在本文件。
+
+### Phase 3 — 增强（可选）
+
+- 把 Task / File 拖进笔记直接生成卡片。
+- 反向链接面板（复用 `extractDittoLinks`）；AI 会话浮窗里的 ditto 链接可点击。
+- Project 卡片支持 active / idle / archived 切换。
+
+### v1 明确不做
+
+- 不注册系统级协议，不处理外部浏览器 / 其他 App 打开 `ditto://`。
+- 不跨 Workspace 跳转；链接只在当前 Workspace 有意义，目标不存在时显示 MISSING。
+- 不做整篇笔记 / Canvas 节点的块级内嵌（transclusion），不做卡片里的重命名或正文编辑。
+- 不做重命名 / 移动时的链接重写（路径寻址，后续再升级 docId）。
+- 卡片勾选不进 Notes 的撤销栈（写的是 Tasks 数据）。
+
+### 下轮开工顺序（Phase 3，待确认）
+
+1. 把 Task / File 拖进笔记生成卡片
+2. 反向链接面板（复用 `extractDittoLinks`）与 `REVEAL IN FILES`
+3. AI 会话浮窗里的 ditto 链接可点击
+4. Project 卡片 active / idle / archived 切换；`qa:notes` 补卡片 fixture 与六主题/1120 截图
+
+---
+
 ## 后续实现顺序
 
 1. Git LFS 配额 UI / Folder cloud 并发冲突细化

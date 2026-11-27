@@ -26,8 +26,8 @@ import {
   NOTES_TEXT_BRIGHTNESS_DEFAULT,
   type NotesTabSize
 } from '@renderer/features/notes/editor-fonts'
-import { textLightnessShift } from '@renderer/features/notes/editor-colors'
-import { state as appearanceState } from '@renderer/stores/appearance'
+import { textLightnessShift, themeTextLightness } from '@renderer/features/notes/editor-colors'
+import { onAppearanceApplied, state as appearanceState } from '@renderer/stores/appearance'
 import {
   draftState,
   draftWordCount,
@@ -103,12 +103,20 @@ const content = computed({
   set: (value: string) => setDraftContent(value)
 })
 
+/** Base text lightness, refreshed only after the theme has painted. */
+const themeBaseLightness = ref(themeTextLightness(appearanceState.mode === 'light'))
+function refreshThemeBaseLightness(): void {
+  themeBaseLightness.value = themeTextLightness(appearanceState.mode === 'light')
+}
+let stopAppearanceApplied: (() => void) | null = null
+
 const colorLightnessShift = computed(() => {
   void appearanceState.themeId
   void appearanceState.mode
   return textLightnessShift(
     typography.value.colorBrightness,
-    appearanceState.mode === 'light'
+    appearanceState.mode === 'light',
+    themeBaseLightness.value
   )
 })
 
@@ -327,6 +335,8 @@ onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   window.addEventListener('storage', onStorage)
   window.addEventListener('focus', onWindowFocus)
+  refreshThemeBaseLightness()
+  stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
 
   void (async () => {
     await hydrateDraftPanel()
@@ -344,6 +354,8 @@ onBeforeUnmount(() => {
   disposeAction = null
   stopAiEditRequest?.()
   stopAiEditRequest = null
+  stopAppearanceApplied?.()
+  stopAppearanceApplied = null
   if (aiContextTimer) clearTimeout(aiContextTimer)
   aiContextTimer = null
   clearDraftAiContext()

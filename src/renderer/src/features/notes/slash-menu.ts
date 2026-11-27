@@ -7,7 +7,7 @@
  * covered by tests.
  */
 
-export type NotesSlashGroup = 'basic' | 'media' | 'math'
+export type NotesSlashGroup = 'basic' | 'media' | 'link' | 'math'
 
 export interface NotesSlashItem {
   id: string
@@ -130,6 +130,13 @@ export const NOTES_SLASH_ITEMS: readonly NotesSlashItem[] = [
     keywords: ['file', 'attachment', 'attach']
   },
   {
+    id: 'ditto',
+    label: 'Ditto 内容',
+    description: '插入任务 / 笔记 / 文件 / 脚本的链接或卡片',
+    group: 'link',
+    keywords: ['ditto', 'link', 'card', 'reference', 'embed', 'mention']
+  },
+  {
     id: 'math-inline',
     label: '行内公式',
     description: 'KaTeX 行内公式',
@@ -148,10 +155,11 @@ export const NOTES_SLASH_ITEMS: readonly NotesSlashItem[] = [
 const GROUP_LABELS: Record<NotesSlashGroup, string> = {
   basic: '基本区块',
   media: '媒体',
+  link: '内部链接',
   math: '公式'
 }
 
-const GROUP_ORDER: readonly NotesSlashGroup[] = ['basic', 'media', 'math']
+const GROUP_ORDER: readonly NotesSlashGroup[] = ['basic', 'media', 'link', 'math']
 
 /** Filter by English id / keyword only; the Chinese label is display-only. */
 export function filterNotesSlashItems(query: string): NotesSlashItem[] {
