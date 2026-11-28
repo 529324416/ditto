@@ -13,6 +13,7 @@ import {
   ListTree,
   Loader2,
   Menu,
+  PanelRightOpen,
   Pencil,
   Plus,
   RotateCcw,
@@ -27,8 +28,8 @@ import {
 import type { AiModelInfo, AiProviderId } from '@shared/ai'
 import type { AiSessionSummary } from '@shared/ai-session'
 import { PANEL_IDS } from '@shared/panels'
-import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import { aiChatAppearanceStyle, useAiChatAppearance } from './appearance'
+import AiChatShell from './AiChatShell.vue'
 import {
   abortRun,
   activeConfigureName,
@@ -52,18 +53,23 @@ import {
   setThinking,
   supportsThinking,
   switchModel,
+  syncChatState,
   thinkingLevelsFor,
   toggleFavorite,
   toggleFavoritesOnly,
   tokenLabel,
-  type ChatAttachmentView
+  type ChatAttachmentView,
+  type ChatToolView
 } from './store'
 import { renderAssistantMarkdown } from './markdown'
 
-const props = defineProps<{ panelId: string }>()
+const props = defineProps<{ panelId?: string; embedded?: boolean }>()
+const emit = defineEmits<{ close: [] }>()
 
-const { appearance } = useAiChatAppearance()
+const { appearance, update } = useAiChatAppearance()
 const messageStyle = computed(() => aiChatAppearanceStyle(appearance.value))
+const webSearchEnabled = computed(() => appearance.value.webSearchEnabled)
+const mirrorLocked = computed(() => chatState.sending && !chatState.isController)
 
 watch(
   () => [appearance.value.glassEnabled, appearance.value.panelAlpha] as const,
@@ -407,6 +413,41 @@ const displayMessages = computed(() => {
   return messages
 })
 
+const TOOL_ARG_COUNT_LIMIT = 3
+const TOOL_ARG_VALUE_LIMIT = 60
+
+function toolArgValue(value: unknown): string {
+  let text: string
+  if (typeof value === 'string') text = value
+  else if (typeof value === 'number' || typeof value === 'boolean' || value == null) {
+    text = String(value)
+  } else {
+    try {
+      text = JSON.stringify(value) ?? String(value)
+    } catch {
+      text = String(value)
+    }
+  }
+  text = text.replace(/\s+/g, ' ').trim()
+  if (!text) return '""'
+  return text.length > TOOL_ARG_VALUE_LIMIT
+    ? `${text.slice(0, TOOL_ARG_VALUE_LIMIT - 1)}…`
+    : text
+}
+
+function toolArgPreview(tool: ChatToolView | undefined): string {
+  if (!tool) return ''
+  const entries = Object.entries(tool.params ?? {})
+  if (!entries.length) return ''
+  const parts = entries
+    .slice(0, TOOL_ARG_COUNT_LIMIT)
+    .map(([key, value]) => `${key}: ${toolArgValue(value)}`)
+  if (entries.length > TOOL_ARG_COUNT_LIMIT) {
+    parts.push(`+${entries.length - TOOL_ARG_COUNT_LIMIT}`)
+  }
+  return parts.join(' · ')
+}
+
 function isImageAttachment(attachment: ChatAttachmentView): boolean {
   const mime =
     attachment.mimeType ?? attachmentMeta.value[attachment.contentHash]?.mimeType ?? ''
@@ -476,6 +517,7 @@ const canSend = computed(
   () =>
     Boolean(chatState.active) &&
     !chatState.sending &&
+    chatState.isController &&
     draft.value.trim().length > 0
 )
 
@@ -491,8 +533,20 @@ function modelLabel(model: AiModelInfo): string {
   return model.id
 }
 
+function setWebSearch(enabled: boolean): void {
+  update({ webSearchEnabled: enabled })
+}
+
 function hidePanel(): void {
-  void window.ditto?.panels?.hide(props.panelId)
+  if (props.embedded) {
+    emit('close')
+    return
+  }
+  if (props.panelId) void window.ditto?.panels?.hide(props.panelId)
+}
+
+function openInNotesSidebar(): void {
+  void window.ditto?.notes?.openSidebar?.('ai')
 }
 
 async function openFromList(path: string): Promise<void> {
@@ -710,15 +764,19 @@ watch(
 let disposeAction: (() => void) | null = null
 
 onMounted(() => {
-  disposeAction =
-    window.ditto?.panels?.onAction((message) => {
-      if (message.panelId !== props.panelId) return
-      if (message.action === 'focus') textarea.value?.focus()
-    }) ?? null
+  if (!props.embedded && props.panelId) {
+    disposeAction =
+      window.ditto?.panels?.onAction((message) => {
+        if (message.panelId !== props.panelId) return
+        if (message.action === 'focus') textarea.value?.focus()
+      }) ?? null
+  }
   document.addEventListener('pointerdown', onDocumentPointerDown, true)
   document.addEventListener('keydown', onDocumentKeydown, true)
   window.addEventListener('blur', closeMenus)
-  void initChat()
+  void initChat().then(() => {
+    if (props.embedded) void syncChatState()
+  })
 })
 
 onBeforeUnmount(() => {
@@ -727,12 +785,15 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true)
   document.removeEventListener('keydown', onDocumentKeydown, true)
   window.removeEventListener('blur', closeMenus)
-  disposeChatEvents()
+  // The embedded store is owned by the main window; keeping its subscription
+  // alive lets the sidebar hide/reopen without losing the live mirror.
+  if (!props.embedded) disposeChatEvents()
 })
 </script>
 
 <template>
-  <PanelShell
+  <AiChatShell
+    :embedded="embedded"
     :panel-id="panelId"
     title="AI CHAT"
     :subtitle="chatState.active ? activeProviderLabel : 'NO SESSION'"
@@ -754,6 +815,16 @@ onBeforeUnmount(() => {
 
     <template #actions>
       <button
+        v-if="!embedded"
+        type="button"
+        class="panel-icon-button"
+        title="Open in Notes sidebar"
+        aria-label="Open in Notes sidebar"
+        @click="openInNotesSidebar"
+      >
+        <PanelRightOpen :size="14" :stroke-width="1.7" />
+      </button>
+      <button
         type="button"
         class="panel-icon-button"
         :class="{ 'is-active': menuOpen }"
@@ -766,6 +837,9 @@ onBeforeUnmount(() => {
     </template>
 
     <div class="ai-chat__body" @click="closeOverlays">
+      <div v-if="mirrorLocked" class="ai-chat__mirror">
+        MIRROR · CONTROLLED BY ANOTHER WINDOW
+      </div>
       <div
         v-if="sessionsOpen"
         ref="drawer"
@@ -1026,7 +1100,11 @@ onBeforeUnmount(() => {
               <details class="ai-tool" :class="{ 'is-error': message.tool?.isSuccess === false }">
                 <summary>
                   <Wrench :size="12" :stroke-width="1.8" />
-                  <span>{{ message.tool?.name }}</span>
+                  <span class="ai-tool__name">{{ message.tool?.name }}</span>
+                  <span
+                    v-if="message.tool && toolArgPreview(message.tool)"
+                    class="ai-tool__args"
+                  >{{ toolArgPreview(message.tool) }}</span>
                   <small v-if="message.tool?.isSuccess === true">OK</small>
                   <small v-else-if="message.tool?.isSuccess === false">FAILED</small>
                   <small v-else>RUNNING</small>
@@ -1109,10 +1187,21 @@ onBeforeUnmount(() => {
             </p>
             <pre>{{ JSON.stringify(chatState.pendingApproval.params, null, 2) }}</pre>
             <div class="ai-approval__actions">
-              <button type="button" class="is-primary" @click="approveTool('approve')">
+              <button
+                type="button"
+                class="is-primary"
+                :disabled="!chatState.isController"
+                @click="approveTool('approve')"
+              >
                 APPROVE
               </button>
-              <button type="button" @click="approveTool('deny')">DENY</button>
+              <button
+                type="button"
+                :disabled="!chatState.isController"
+                @click="approveTool('deny')"
+              >
+                DENY
+              </button>
             </div>
           </div>
         </template>
@@ -1143,11 +1232,11 @@ onBeforeUnmount(() => {
           v-model="draft"
           rows="1"
           placeholder="输入提示词… / 告诉AI如何帮助你"
-          :disabled="!chatState.active"
+          :disabled="!chatState.active || mirrorLocked"
           @input="resizeInput"
           @keydown="onInputKeydown"
         ></textarea>
-        <div class="ai-chat__input-bar">
+        <div class="ai-chat__input-bar" :class="{ 'is-embedded': embedded }">
           <div class="ai-chat__selectors" @click.stop @keydown.esc.stop="closeMenus">
             <div class="ai-chat__selector">
               <span>PROVIDER</span>
@@ -1293,13 +1382,31 @@ onBeforeUnmount(() => {
                 </div>
               </div>
             </div>
+            <div class="ai-chat__selector">
+              <span>WEB</span>
+              <div class="ai-chat__select">
+                <button
+                  type="button"
+                  class="ai-chat__select-trigger ai-chat__web-toggle"
+                  :class="{ 'is-off': !webSearchEnabled }"
+                  :disabled="!chatState.active || chatState.sending"
+                  :aria-pressed="webSearchEnabled"
+                  aria-label="Allow web search"
+                  title="Allow web search tools"
+                  @click="setWebSearch(!webSearchEnabled)"
+                >
+                  <span class="ai-chat__select-value">{{ webSearchEnabled ? 'ON' : 'OFF' }}</span>
+                </button>
+              </div>
+            </div>
           </div>
           <span class="ai-chat__tokens">TOKENS {{ tokenLabel }}</span>
           <button
             v-if="chatState.sending"
             type="button"
             class="ai-chat__send is-stop"
-            title="Stop"
+            :disabled="!chatState.isController"
+            :title="chatState.isController ? 'Stop' : 'Controlled by another window'"
             @click="abortRun"
           >
             <Square :size="12" />
@@ -1317,7 +1424,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-  </PanelShell>
+  </AiChatShell>
 </template>
 
 <style scoped>
@@ -1328,6 +1435,17 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-height: 0;
   background: var(--surface);
+}
+
+.ai-chat__mirror {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-hover);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
 }
 
 .ai-chat__session-trigger {
@@ -1913,7 +2031,22 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
 }
 
+.ai-tool__name {
+  flex: 0 0 auto;
+  color: var(--text-soft);
+}
+
+.ai-tool__args {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ai-tool summary small {
+  flex: 0 0 auto;
   margin-left: auto;
   color: var(--text-faint);
   font-size: 9px;
@@ -2092,6 +2225,21 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+.ai-chat__input-bar.is-embedded {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.ai-chat__input-bar.is-embedded .ai-chat__selectors {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.ai-chat__input-bar.is-embedded .ai-chat__tokens {
+  margin-left: auto;
+}
+
 .ai-chat__selectors {
   display: flex;
   gap: 8px;
@@ -2151,6 +2299,15 @@ onBeforeUnmount(() => {
 .ai-chat__select-trigger:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.ai-chat__web-toggle {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.ai-chat__web-toggle.is-off {
+  color: var(--text-faint);
 }
 
 .ai-chat__select-value {

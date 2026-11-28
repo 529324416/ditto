@@ -55,6 +55,11 @@ The gate renders twenty-seven surfaces per theme:
 - the list card row editor
 - canvas settings
 
+Not yet in this gate: the Notes sidebar and its embedded AI chat. The sidebar has
+ad-hoc six-theme empty-state captures plus 1440×920 / 1120×720 mount and
+same-session mirror smokes; it still needs a committed `qa:notes` surface for
+Zen, Canvas and a running mirror conversation. See [sidebar](sidebar.md).
+
 ## End-to-end flows
 
 - autosave / conflict

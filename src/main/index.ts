@@ -702,6 +702,13 @@ function registerIpc(
       mainWindow?.webContents.send(IPC_CHANNELS.notesOpenInMainEvent, relative)
     }, 80)
   })
+  ipcMain.handle(IPC_CHANNELS.notesOpenSidebar, async (_event, view: unknown) => {
+    if (view !== 'ai') throw new Error('Unknown Notes sidebar view.')
+    showMainWindow()
+    setTimeout(() => {
+      mainWindow?.webContents.send(IPC_CHANNELS.notesOpenSidebarEvent, view)
+    }, 80)
+  })
   ipcMain.handle(IPC_CHANNELS.notesReveal, async (_event, path: unknown) => {
     const absolute = await notes.resolvePath(path)
     shell.showItemInFolder(absolute)
@@ -767,6 +774,34 @@ function registerIpc(
       ? paths.filter((value): value is string => typeof value === 'string').slice(0, 200)
       : []
     return files.importPaths(list, typeof folderId === 'string' ? folderId : null)
+  })
+  ipcMain.handle(IPC_CHANNELS.filesImportClipboardImage, async () => {
+    const items = await clipboard.read()
+    const item = items.find((entry) =>
+      entry.types.some((type) => type.toLowerCase().startsWith('image/'))
+    )
+    const mime = item?.types.find((type) => type.toLowerCase().startsWith('image/'))
+    if (!item || !mime) {
+      return {
+        imported: 0,
+        files: [],
+        skipped: ['Clipboard does not contain an image'],
+        canceled: false
+      }
+    }
+    const blob = (await item.getType(mime)) as Blob
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    const extension =
+      mime === 'image/jpeg'
+        ? 'jpg'
+        : mime === 'image/svg+xml'
+          ? 'svg'
+          : mime.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png'
+    const name = `pasted-image-${new Date()
+      .toISOString()
+      .replace(/[:.]/g, '-')
+      .replace(/Z$/, '')}.${extension}`
+    return files.importBytes(bytes, name, mime)
   })
   ipcMain.handle(IPC_CHANNELS.filesCreateFolder, (_event, parentId: unknown, name: unknown) =>
     files.createFolder(typeof parentId === 'string' ? parentId : null, name)
@@ -1666,8 +1701,15 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.aiChatOpen, (event, path: unknown) =>
     aiChat.open(typeof path === 'string' ? path : '', event.sender)
   )
-  ipcMain.handle(IPC_CHANNELS.aiChatSend, (event, sessionId: unknown, text: unknown) =>
-    aiChat.send(typeof sessionId === 'string' ? sessionId : '', text, event.sender)
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatSend,
+    (event, sessionId: unknown, text: unknown, options: unknown) =>
+      aiChat.send(
+        typeof sessionId === 'string' ? sessionId : '',
+        text,
+        options,
+        event.sender
+      )
   )
   ipcMain.handle(IPC_CHANNELS.aiChatAbort, (event, sessionId: unknown) =>
     aiChat.abort(typeof sessionId === 'string' ? sessionId : '', event.sender)
@@ -1719,8 +1761,16 @@ function registerIpc(
         event.sender
       )
   )
-  ipcMain.handle(IPC_CHANNELS.aiChatClose, (event, sessionId: unknown) =>
-    aiChat.close(typeof sessionId === 'string' ? sessionId : '')
+  ipcMain.handle(
+    IPC_CHANNELS.aiChatClose,
+    (event, sessionId: unknown, options: unknown) =>
+      aiChat.close(
+        typeof sessionId === 'string' ? sessionId : '',
+        event.sender,
+        options && typeof options === 'object'
+          ? (options as { force?: boolean })
+          : undefined
+      )
   )
   ipcMain.handle(IPC_CHANNELS.workersGetSnapshot, () => workers.getSnapshot())
   ipcMain.handle(

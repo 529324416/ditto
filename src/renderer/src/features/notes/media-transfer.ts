@@ -159,8 +159,8 @@ export function hasMediaTransfer(data: DataTransfer | null): boolean {
   if (!data) return false
   const types = Array.from(data.types ?? [])
   if (types.some((type) => type.toLowerCase() === 'files')) {
-    // Clipboard bitmaps (screenshots) have a File entry but no host path; leave
-    // those to the browser default instead of swallowing the paste.
+    // Clipboard bitmaps (screenshots) have a File entry but no host path; they
+    // use the dedicated clipboard-image import instead of this path-based path.
     const files = Array.from(data.files ?? [])
     return files.some((file) => {
       try {
@@ -175,6 +175,75 @@ export function hasMediaTransfer(data: DataTransfer | null): boolean {
     return true
   }
   return false
+}
+
+/** Clipboard bitmaps / copied web images have an image File but no host path. */
+export function hasClipboardImage(data: DataTransfer | null): boolean {
+  if (!data) return false
+  return Array.from(data.files ?? []).some((file) => {
+    if (!file.type.toLowerCase().startsWith('image/')) return false
+    try {
+      return !window.ditto?.files?.pathForFile(file)
+    } catch {
+      return true
+    }
+  })
+}
+
+/**
+ * The system clipboard bitmap is imported into Files first, then inserted as a
+ * normal `files/ref` image. This keeps Notes content-addressable and avoids
+ * embedding base64 data URLs in Markdown.
+ */
+export async function importClipboardImageFiles(): Promise<MediaFile[]> {
+  let result
+  try {
+    result = await window.ditto?.files?.importClipboardImage?.()
+  } catch (error) {
+    notify({
+      level: 'error',
+      title: 'CLIPBOARD IMAGE IMPORT FAILED',
+      message:
+        error instanceof Error ? error.message : 'Could not import the clipboard image.',
+      source: 'NOTES'
+    })
+    return []
+  }
+  if (!result) {
+    notify({
+      level: 'error',
+      title: 'CLIPBOARD IMAGE IMPORT FAILED',
+      message: 'Clipboard image import is unavailable.',
+      source: 'NOTES'
+    })
+    return []
+  }
+  const files = result.files
+    .map((file) => ({
+      id: file.id,
+      name: file.name,
+      ext: file.ext,
+      mime: file.mime
+    }))
+    .filter((file): file is MediaFile => Boolean(file.id && file.name))
+  if (files.length === 0) {
+    notify({
+      level: 'error',
+      title: 'CLIPBOARD IMAGE IMPORT FAILED',
+      message: result.skipped.join('; ') || 'Clipboard does not contain an image.',
+      source: 'NOTES'
+    })
+  }
+  return files
+}
+
+export async function insertClipboardImage(editor: Editor): Promise<boolean> {
+  const files = await importClipboardImageFiles()
+  if (files.length === 0) return false
+  for (const file of files) {
+    editor.chain().focus().insertContent(mediaNodeContent(file)).run()
+  }
+  return true
 }
 
 export async function resolveMediaFiles(data: DataTransfer | null): Promise<MediaFile[]> {

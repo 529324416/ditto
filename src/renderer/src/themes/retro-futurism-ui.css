@@ -1494,7 +1494,9 @@
 /* Notes canvas -------------------------------------------------------------- */
 :root[data-theme='retro-futurism'] .notes-canvas { background: var(--rtf-paper); }
 :root[data-theme='retro-futurism'] .notes-canvas__grid {
-  background-image: radial-gradient(var(--rtf-hair-strong) 1px, transparent 1px);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--rtf-hair) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--rtf-hair) 60%, transparent) 1px, transparent 1px);
 }
 :root[data-theme='retro-futurism'] .notes-canvas__node {
   border: 1px solid var(--rtf-ink);
@@ -1620,11 +1622,11 @@
 }
 
 /* AI chat panel ----------------------------------------------------------- */
-:root[data-theme='retro-futurism'] .ai-chat__session-trigger {
+:root[data-theme='retro-futurism'] .panel-shell .ai-chat__session-trigger {
   color: var(--rtf-paper);
 }
-:root[data-theme='retro-futurism'] .ai-chat__session-trigger:hover,
-:root[data-theme='retro-futurism'] .ai-chat__session-trigger.is-open {
+:root[data-theme='retro-futurism'] .panel-shell .ai-chat__session-trigger:hover,
+:root[data-theme='retro-futurism'] .panel-shell .ai-chat__session-trigger.is-open {
   border-color: var(--rtf-paper);
   background: transparent;
 }

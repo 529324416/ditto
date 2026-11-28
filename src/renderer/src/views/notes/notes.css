@@ -913,6 +913,11 @@ body.notes-resizing {
   background: var(--surface);
 }
 
+.notes-surface.is-sidebar-open .notes-doc {
+  border-right: 0;
+  border-radius: 0;
+}
+
 .notes-doc-head {
   min-height: 48px;
 }
@@ -3355,6 +3360,7 @@ body.notes-ditto-card-dragging {
   .notes-topbar,
   .notes-zen-bar,
   .notes-tree-pane,
+  .notes-sidebar,
   .notes-doc-head,
   .notes-doc-foot,
   .notes-toolbar,

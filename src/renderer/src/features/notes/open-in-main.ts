@@ -1,8 +1,10 @@
 import { nextTick } from 'vue'
 import router from '@renderer/router'
 import { hydrateNotesStore, openNote } from './store'
+import { openNotesSidebar, type NotesSidebarView } from './sidebar/store'
 
 let installed = false
+let sidebarInstalled = false
 
 /**
  * The external draft panel asks the main window to open one of its notes.
@@ -25,4 +27,21 @@ async function openFromPanel(path: string): Promise<void> {
     await nextTick()
   }
   await openNote(path)
+}
+
+export function installNotesSidebarHandler(): void {
+  if (sidebarInstalled) return
+  sidebarInstalled = true
+  window.ditto?.notes?.onOpenSidebar((view) => {
+    void openSidebarFromPanel(view)
+  })
+}
+
+async function openSidebarFromPanel(view: NotesSidebarView): Promise<void> {
+  await hydrateNotesStore()
+  if (router.currentRoute.value.path !== '/module/notes') {
+    await router.push('/module/notes')
+    await nextTick()
+  }
+  openNotesSidebar(view)
 }

@@ -146,6 +146,8 @@ export interface FilesBridge {
   pathForFile(file: unknown): string
   importFiles(folderId: string | null): Promise<FilesImportResult>
   importPaths(paths: string[], folderId: string | null): Promise<FilesImportResult>
+  /** Imports the system clipboard bitmap as a PNG asset (clipboard images have no host path). */
+  importClipboardImage(): Promise<FilesImportResult>
   createFolder(parentId: string | null, name: string): Promise<FilesFolder>
   renameFile(id: string, name: string): Promise<FilesFile>
   renameFolder(id: string, name: string): Promise<FilesFolder>

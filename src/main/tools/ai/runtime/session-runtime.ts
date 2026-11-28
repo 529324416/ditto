@@ -14,13 +14,16 @@ import {
 } from 'wireclaw'
 import type {
   AiChatEvent,
+  AiChatPendingApproval,
   AiChatSessionInfo,
+  AiChatSnapshot,
   AiChatState,
   AiChatUsage,
   AiUserInputResult
 } from '../../../../shared/ai-chat'
 import type { AiSessionEnvelope } from '../../../../shared/ai-session'
 import type { AiConfigureSnapshot } from '../../../../shared/ai-configure'
+import type { AiToolScope } from '../../../../shared/ai-tools'
 import type { AiSessionStore } from '../sessions/store'
 import type { AiService } from '../service'
 import type { DittoAiToolService } from '../tools/service'
@@ -100,6 +103,12 @@ export class AiSessionRuntime {
   private mtimeMs = 0
   private unsubscribe: (() => void) | null = null
   private sending = false
+  private streamingContent = ''
+  private streamingThinking = ''
+  private runToolCalls = new Map<
+    string,
+    { callId: string; name: string; params: Record<string, unknown> }
+  >()
 
   constructor(options: AiSessionRuntimeOptions) {
     this.options = options
@@ -181,6 +190,46 @@ export class AiSessionRuntime {
     }
   }
 
+  /**
+   * A complete live view for a newly attached subscriber. Committed history is
+   * combined with the pending messages and streaming buffers of the current run
+   * so the mirror starts at the same point instead of at the next token.
+   */
+  snapshot(controller: boolean): AiChatSnapshot {
+    const session = this.requireSession()
+    const history = session.history
+    const pending = session.activeRun?.pendingMessages ?? []
+    const serialized = SessionSerializer.serialize(
+      new SessionHistory(
+        history?.id ?? this.id,
+        [...(history?.messages ?? []), ...pending],
+        history?.isArchived ?? false
+      )
+    )
+    return {
+      sessionId: this.id,
+      info: this.info(),
+      title: this.envelope?.title ?? '',
+      session: serialized,
+      streamingContent: this.streamingContent,
+      streamingThinking: this.streamingThinking,
+      toolCalls: [...this.runToolCalls.values()],
+      pendingApproval: this.pendingApprovalView(),
+      controller
+    }
+  }
+
+  private pendingApprovalView(): AiChatPendingApproval | null {
+    const approval = this.session?.pendingApproval
+    if (!approval) return null
+    return {
+      callId: approval.call.id,
+      name: approval.call.name,
+      params: approval.call.params,
+      ...(approval.tool?.description ? { description: approval.tool.description } : {})
+    }
+  }
+
   usage(): AiChatUsage {
     const usage = this.session?.history?.usage
     return usage
@@ -199,17 +248,22 @@ export class AiSessionRuntime {
     )
   }
 
-  async send(text: string): Promise<void> {
+  async send(text: string, options?: { webSearch?: boolean }): Promise<void> {
     const session = this.requireSession()
     if (!text.trim()) throw new Error('The message is empty.')
     if (this.isBusy()) throw new Error('The AI session is busy.')
 
     this.sending = true
+    this.streamingContent = ''
+    this.streamingThinking = ''
+    this.runToolCalls.clear()
     this.emitState()
     let status: 'success' | 'error' | 'aborted' = 'success'
     try {
       const run = await session.run(text, {
-        tools: this.options.tools.scopedSource(this.configure.toolScope),
+        tools: this.options.tools.scopedSource(
+          this.runToolScope(options?.webSearch !== false)
+        ),
         permission: this.options.permission ?? this.configure.permission,
         maxSteps: 16,
         toolConcurrency: 1,
@@ -223,6 +277,9 @@ export class AiSessionRuntime {
       this.emit({ type: 'error', message })
     } finally {
       this.sending = false
+      this.streamingContent = ''
+      this.streamingThinking = ''
+      this.runToolCalls.clear()
       // Persist before `complete`: the chat store reloads the session history on
       // completion and must see the committed messages.
       await this.persist().catch((error) => this.emitError(error))
@@ -335,6 +392,20 @@ export class AiSessionRuntime {
     return this.session
   }
 
+  /**
+   * The web switch is a chat-level preference, not a saved Configure field.
+   * Intersect it with the Configure scope by adding a deny pattern so the
+   * persisted tool scope stays untouched.
+   */
+  private runToolScope(webSearchAllowed: boolean): AiToolScope | null {
+    if (webSearchAllowed) return this.configure.toolScope
+    const scope = this.configure.toolScope
+    return {
+      ...(scope ?? {}),
+      deny: [...(scope?.deny ?? []), 'ditto__web_*']
+    }
+  }
+
   private runtimeOptions(): { model: string; think?: boolean; thinkingLv?: string | number } {
     const options: { model: string; think?: boolean; thinkingLv?: string | number } = {
       model: this.model
@@ -397,12 +468,20 @@ export class AiSessionRuntime {
   private handleEvent(event: SessionEvent): void {
     switch (event.type) {
       case SessionEventType.ASSISTANT_TOKEN:
+        if (event.isThinking) this.streamingThinking += event.token
+        else this.streamingContent += event.token
         this.emit({ type: 'token', token: event.token, thinking: event.isThinking })
         return
       case SessionEventType.ASSISTANT_THINKING_OVER:
+        this.streamingThinking = event.thinking
         this.emit({ type: 'thinking-over', thinking: event.thinking })
         return
       case SessionEventType.TOOL_CALL_START:
+        this.runToolCalls.set(event.call.id, {
+          callId: event.call.id,
+          name: event.call.name,
+          params: event.call.params
+        })
         this.emit({
           type: 'tool-start',
           callId: event.call.id,

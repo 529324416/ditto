@@ -22,6 +22,7 @@ import {
   Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRight,
   Pencil,
   RefreshCw,
   Search,
@@ -88,6 +89,11 @@ import NotesEditor from './NotesEditor.vue'
 import NotesSourceEditor from './NotesSourceEditor.vue'
 import NotesCanvasView from './NotesCanvasView.vue'
 import NotesOutlinePanel from './NotesOutlinePanel.vue'
+import NotesSidebar from '@renderer/features/notes/sidebar/NotesSidebar.vue'
+import {
+  sidebarState,
+  toggleNotesSidebar
+} from '@renderer/features/notes/sidebar/store'
 import NotesSettingsModal from './NotesSettingsModal.vue'
 import NotesIconModal from './NotesIconModal.vue'
 import NotesPromptModal from './NotesPromptModal.vue'
@@ -162,6 +168,11 @@ const sourceEditor = ref<{
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
 } | null>(null)
 const workspaceStore = useWorkspaceStore()
+const notesScrollKey = computed(() => {
+  const workspaceId = workspaceStore.current.value?.id ?? ''
+  const path = notesState.activePath ?? ''
+  return workspaceId && path ? `${workspaceId}:${path}` : ''
+})
 const outlineVisible = ref(false)
 let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -1047,6 +1058,16 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="notes-icon-button"
+          :class="{ 'is-active': sidebarState.open }"
+          :title="sidebarState.open ? 'Close side panel' : 'Open side panel'"
+          :aria-pressed="sidebarState.open"
+          @click="toggleNotesSidebar"
+        >
+          <PanelRight :size="16" :stroke-width="1.7" />
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
           title="Notes settings"
           @click="openNotesSettings"
         >
@@ -1062,6 +1083,15 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="notes-zen-bar__exit"
+        :title="sidebarState.open ? 'Close side panel' : 'Open side panel'"
+        :aria-pressed="sidebarState.open"
+        @click="toggleNotesSidebar"
+      >
+        <PanelRight :size="13" :stroke-width="1.7" />
+      </button>
+      <button
+        type="button"
+        class="notes-zen-bar__exit"
         title="Exit Zen mode (Esc)"
         @click="exitZen"
       >
@@ -1070,7 +1100,13 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <div class="notes-surface" :class="{ 'is-tree-collapsed': notesState.treeCollapsed }">
+    <div
+      class="notes-surface"
+      :class="{
+        'is-tree-collapsed': notesState.treeCollapsed,
+        'is-sidebar-open': sidebarState.open
+      }"
+    >
       <aside
         v-if="!zenMode && !notesState.treeCollapsed"
         class="notes-tree-pane"
@@ -1190,6 +1226,7 @@ onBeforeUnmount(() => {
               :tab-size="notesState.editor.tabSize"
               :show-toolbar="notesState.editor.showToolbar"
               :slash-menu="notesState.editor.slashMenu"
+              :scroll-key="notesScrollKey"
               @update:model-value="updateDraft"
             />
             <NotesSourceEditor
@@ -1197,6 +1234,7 @@ onBeforeUnmount(() => {
               ref="sourceEditor"
               :key="notesState.activePath ?? 'source'"
               :model-value="notesState.draft"
+              :scroll-key="notesScrollKey"
               @update:model-value="updateDraft"
             />
           </template>
@@ -1249,6 +1287,8 @@ onBeforeUnmount(() => {
           <span>{{ saveLabel }}</span>
         </footer>
       </section>
+
+      <NotesSidebar v-if="sidebarState.open" />
     </div>
 
     <Teleport to="body">

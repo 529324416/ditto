@@ -11,13 +11,71 @@ import {
   type ViewUpdate
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import {
+  applyNotesScroll,
+  notesScrollRatio,
+  readNotesScroll,
+  writeNotesScroll
+} from '@renderer/features/notes/scroll-memory'
+import {
+  hasClipboardImage,
+  importClipboardImageFiles,
+  mediaMarkdown
+} from '@renderer/features/notes/media-transfer'
 
-const props = defineProps<{ modelValue: string }>()
+const props = defineProps<{ modelValue: string; scrollKey?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 const root = ref<HTMLDivElement | null>(null)
 let view: EditorView | null = null
 let lastValue = props.modelValue
+let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null
+let scrollRestoreFrame = 0
+
+function saveScrollPosition(): void {
+  if (!props.scrollKey || !view) return
+  const ratio = notesScrollRatio(view.scrollDOM)
+  if (ratio !== null) writeNotesScroll(props.scrollKey, ratio)
+}
+
+function scheduleScrollSave(): void {
+  if (scrollSaveTimer) clearTimeout(scrollSaveTimer)
+  scrollSaveTimer = setTimeout(saveScrollPosition, 120)
+}
+
+function restoreScrollPosition(): void {
+  if (!props.scrollKey || !view) return
+  const ratio = readNotesScroll(props.scrollKey)
+  if (ratio === null) return
+  cancelAnimationFrame(scrollRestoreFrame)
+  scrollRestoreFrame = requestAnimationFrame(() => {
+    if (!view) return
+    scrollRestoreFrame = requestAnimationFrame(() => {
+      applyNotesScroll(view?.scrollDOM ?? null, ratio)
+    })
+  })
+}
+
+function onPaste(event: ClipboardEvent): void {
+  if (!hasClipboardImage(event.clipboardData)) return
+  event.preventDefault()
+  event.stopPropagation()
+  void insertClipboardImageMarkdown()
+}
+
+async function insertClipboardImageMarkdown(): Promise<void> {
+  if (!view) return
+  const files = await importClipboardImageFiles()
+  if (!view || files.length === 0) return
+  const text = mediaMarkdown(files)
+  const { from, to } = view.state.selection.main
+  view.dispatch({
+    changes: { from, to, insert: text },
+    selection: { anchor: from + text.length },
+    scrollIntoView: true
+  })
+  view.focus()
+}
 
 /**
  * SOURCE is the same Markdown document, so prose keeps the body font. Only
@@ -115,9 +173,16 @@ onMounted(() => {
       })
     ]
   })
+  view.scrollDOM.addEventListener('scroll', scheduleScrollSave, { passive: true })
+  restoreScrollPosition()
 })
 
 onBeforeUnmount(() => {
+  saveScrollPosition()
+  if (scrollSaveTimer) clearTimeout(scrollSaveTimer)
+  scrollSaveTimer = null
+  cancelAnimationFrame(scrollRestoreFrame)
+  view?.scrollDOM.removeEventListener('scroll', scheduleScrollSave)
   view?.destroy()
   view = null
 })
@@ -204,5 +269,5 @@ watch(
 </script>
 
 <template>
-  <div ref="root" class="notes-source" />
+  <div ref="root" class="notes-source" @paste.capture="onPaste" />
 </template>

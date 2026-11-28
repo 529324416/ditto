@@ -45,7 +45,10 @@ import { hydrateStudioColors } from './stores/studio-colors'
 import { registerBuiltinCommands } from './features/commands/register-builtin'
 import { startScriptCommands } from './features/scripts/commands'
 import { reloadScripts } from './features/scripts/store'
-import { installNotesOpenHandler } from './features/notes/open-in-main'
+import {
+  installNotesOpenHandler,
+  installNotesSidebarHandler
+} from './features/notes/open-in-main'
 import './tools/ditto-links/providers'
 import { openDittoLinkEverywhere } from './tools/ditto-links/open'
 import {
@@ -166,6 +169,7 @@ async function bootstrap(): Promise<void> {
   await router.isReady()
   app.mount('#app')
   installNotesOpenHandler()
+  installNotesSidebarHandler()
   // Providers must be registered before a panel can forward a link; the
   // listener only exists in the main window, which owns module routing.
   window.ditto?.links?.onOpen((href) => {

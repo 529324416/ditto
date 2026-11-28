@@ -51,6 +51,21 @@ Markdown text is the single persisted form. The editor serializes on every trans
 - Techwear focus ring: the theme's global `:focus-visible` uses `--tw-neon`; the Notes contenteditable host is a text surface, so `techwear-ui.css` explicitly clears `.notes-prose:focus` / `.notes-prose:focus-visible` outlines. QA asserts the computed outline style is `none` while editing a table
 - block media / formula Enter: when a `fileImage`, `fileVideo` or `blockMath` atom is selected as a NodeSelection, Enter creates or reuses an empty paragraph at the selection's `to` position and places the caret inside it. This prevents ProseMirror's default split from inserting the paragraph above the atom; typed text always starts below the selected block
 
+## Scroll memory
+
+- `features/notes/scroll-memory.ts` stores one scroll ratio (0–1) per note under
+  `ditto:notes:scroll:<workspaceId>:<path>` in `localStorage`.
+- WYSIWYG (`.notes-editor__scroll`) and SOURCE (`view.scrollDOM`) each save on
+  scroll (120 ms throttle) and on unmount, and restore after mount with two
+  animation frames so the editor has laid out before `scrollTop` is applied.
+- the same ratio covers both modes: switching WYSIWYG / SOURCE, switching notes,
+  leaving the Notes route and reopening the app keeps the relative position
+  instead of jumping to the top. It is a ratio, not an exact line anchor, so a
+  layout with different image heights can land on a nearby paragraph.
+- the key is machine-local UI state and never enters the Workspace, `.ditto` or
+  cloud sync. The draft panel does not pass a key, so its compact editor keeps
+  its existing behavior.
+
 ## Typography
 
 - `editor-fonts.ts` stores arbitrary family names (empty = theme default), resolves them to a quoted CSS stack with a theme fallback, clamps font size to 12–24px, text opacity to 30–100%, and text-colour brightness to 0–100%

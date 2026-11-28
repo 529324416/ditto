@@ -80,6 +80,10 @@ function setGlass(enabled: boolean): void {
   update({ glassEnabled: enabled })
 }
 
+function setWebSearch(enabled: boolean): void {
+  update({ webSearchEnabled: enabled })
+}
+
 function resetAll(): void {
   reset()
 }
@@ -98,15 +102,15 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   <PanelShell
     :panel-id="panelId"
     title="AI CHAT SETTINGS"
-    subtitle="APPEARANCE"
+    subtitle="PREFERENCES"
     @close="hide"
   >
     <div class="ai-settings">
       <header class="ai-settings__intro">
         <span class="ai-settings__kicker">AI CHAT / CONFIGURATION</span>
-        <h1>Appearance</h1>
+        <h1>Preferences</h1>
         <p>
-          调整对话消息的字体与字号、磨砂玻璃开关与 Panel 背景透明度。关闭磨砂玻璃时恢复不透明面板。
+          调整对话消息的字体与字号、磨砂玻璃与 Panel 背景，以及模型在对话中可用的联网工具。
         </p>
       </header>
 
@@ -240,7 +244,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <div class="ai-settings__group">
           <header class="ai-settings__group-head">
             <div>
-              <strong>THINKING &amp; TOOLS</strong>
+              <strong>THINKING &amp; TOOL LOGS</strong>
               <small>折叠的思考内容与工具调用日志，保持主题等宽字体。</small>
             </div>
             <button type="button" class="ai-settings__link" @click="resetMeta">RESET</button>
@@ -269,6 +273,64 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       <section class="ai-settings__section">
         <header class="ai-settings__section-head">
           <span class="ai-settings__index">02</span>
+          <div>
+            <h2>AI tools</h2>
+            <p>
+              控制模型在 AI 会话中可以调用的本地工具；对所有会话后续发送的消息生效。
+            </p>
+          </div>
+        </header>
+
+        <div class="ai-settings__group">
+          <header class="ai-settings__group-head">
+            <div>
+              <strong>WEB SEARCH</strong>
+              <small>允许模型调用 web_search / web_fetch 获取实时网页信息。</small>
+            </div>
+            <button
+              type="button"
+              class="ai-settings__link"
+              @click="setWebSearch(AI_CHAT_APPEARANCE_DEFAULTS.webSearchEnabled)"
+            >
+              RESET
+            </button>
+          </header>
+
+          <div class="ai-settings__row ai-settings__row--last">
+            <div class="ai-settings__copy">
+              <strong>ALLOW WEB SEARCH</strong>
+              <small>
+                关闭后联网工具不会出现在工具列表中，模型也不会发起搜索；对所有 AI
+                会话生效，并与 Footer 的 WEB 开关共享同一份设置。
+              </small>
+            </div>
+            <div class="ai-settings__control ai-settings__toggle">
+              <UiSegmented variant="separated" role="group" aria-label="Allow web search">
+                <button
+                  type="button"
+                  :class="{ 'is-active': !appearance.webSearchEnabled }"
+                  :aria-pressed="!appearance.webSearchEnabled"
+                  @click="setWebSearch(false)"
+                >
+                  OFF
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': appearance.webSearchEnabled }"
+                  :aria-pressed="appearance.webSearchEnabled"
+                  @click="setWebSearch(true)"
+                >
+                  ON
+                </button>
+              </UiSegmented>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ai-settings__section">
+        <header class="ai-settings__section-head">
+          <span class="ai-settings__index">03</span>
           <div>
             <h2>Panel background</h2>
             <p>

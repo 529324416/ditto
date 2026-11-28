@@ -32,6 +32,42 @@ export interface AiUserInputResult {
   cancelled?: boolean
 }
 
+export interface AiChatPendingApproval {
+  callId: string
+  name: string
+  params: Record<string, unknown>
+  description?: string
+}
+
+/** Per-run chat options supplied by the panel; they are not persisted. */
+export interface AiChatSendOptions {
+  /**
+   * When false, the `web_search` / `web_fetch` tools are hidden from the model
+   * and direct invocations are rejected for this run.
+   */
+  webSearch?: boolean
+}
+
+/**
+ * Full live state for one subscriber. `open` returns this so a second window can
+ * attach to an already-running session without missing the current turn.
+ */
+export interface AiChatSnapshot {
+  /** Backward-compatible alias for `info.sessionId` (QA / bridge callers). */
+  sessionId: string
+  info: AiChatSessionInfo
+  title: string
+  /** Serialized wireclaw SessionData (committed history + current run messages). */
+  session: unknown
+  streamingContent: string
+  streamingThinking: string
+  /** Tool calls already announced in the current run (replayed into mirrors). */
+  toolCalls: Array<{ callId: string; name: string; params: Record<string, unknown> }>
+  pendingApproval: AiChatPendingApproval | null
+  /** True when this subscriber may send / stop / approve right now. */
+  controller: boolean
+}
+
 export type AiChatEvent =
   | { type: 'state'; state: AiChatState }
   | { type: 'token'; token: string; thinking: boolean }
@@ -67,6 +103,12 @@ export type AiChatEvent =
       callId?: string
       toolName?: string
     }
+  | { type: 'user'; id: string; content: string }
+  | { type: 'control'; controller: boolean }
+  | { type: 'approval-resolved' }
+  | { type: 'session-closed' }
+  | { type: 'session-updated'; info: AiChatSessionInfo }
+  | { type: 'session-replaced'; snapshot: AiChatSnapshot }
   | { type: 'usage'; usage: AiChatUsage }
   | { type: 'error'; message: string }
   | {
@@ -76,8 +118,8 @@ export type AiChatEvent =
     }
 
 export interface AiChatBridge {
-  open(path: string): Promise<AiChatSessionInfo>
-  send(sessionId: string, text: string): Promise<void>
+  open(path: string): Promise<AiChatSnapshot>
+  send(sessionId: string, text: string, options?: AiChatSendOptions): Promise<void>
   abort(sessionId: string): Promise<boolean>
   approve(sessionId: string, decision: 'approve' | 'deny'): Promise<boolean>
   respondUserInput(sessionId: string, result: AiUserInputResult): Promise<boolean>
@@ -94,6 +136,7 @@ export interface AiChatBridge {
   ): Promise<AiChatSessionInfo>
   /** Applies a saved configure to an idle session (provider / model / thinking). */
   applyConfigure(sessionId: string, configureId: string): Promise<AiChatSessionInfo>
-  close(sessionId: string): Promise<void>
+  /** Detaches this window; force closes and notifies every host (deleted session). */
+  close(sessionId: string, options?: { force?: boolean }): Promise<void>
   onEvent(callback: (event: AiChatEvent & { sessionId: string }) => void): () => void
 }

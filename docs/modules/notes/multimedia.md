@@ -68,6 +68,8 @@ files/ref/<id>.<ext>
 - videos are not representable as clipboard bitmaps: the Files entry is materialized as a real file with its display name (hard link, copy fallback) and put on the clipboard as a Windows file-drop list via `Set-Clipboard -LiteralPath`; Explorer and chat clients then receive the video file itself
 - the renderer only sends file ids / PNG bytes; the main process resolves the Files manifest and validates the payload, so the renderer never holds a host path
 - text copy is untouched: the handler only intercepts a `NodeSelection` of `fileImage` / `fileVideo`. Success and failure are reported through the shared notice bus
+- **pasting an image** (a copied web image / screenshot with no host path) goes through `clipboard` → `FilesStore.importBytes`: the main process reads the current clipboard bitmap, writes it as a normal content-addressed PNG (or the clipboard's image MIME), creates a `pasted-image-<timestamp>.<ext>` Files entry with `origin: 'paste'`, and returns the `files/ref` node. WYSIWYG / Canvas card paste inserts the image atom; SOURCE paste inserts the equivalent `![alt](files/ref/...)` Markdown
+- the image is never embedded as a base64 data URL, so Markdown stays content-addressed, the Files library sees the asset, thumbnails / references work, and deletion still goes through the Files trash. Clipboard images with a real host path keep the existing path-import route
 
 ## Drag, drop and paste
 

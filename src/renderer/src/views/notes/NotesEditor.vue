@@ -73,9 +73,17 @@ import UiInput from '@renderer/ui/UiInput.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
 import { copyNotesMedia } from '@renderer/features/notes/media-clipboard'
 import {
+  hasClipboardImage,
   hasMediaTransfer,
+  insertClipboardImage,
   insertTransferredMedia
 } from '@renderer/features/notes/media-transfer'
+import {
+  applyNotesScroll,
+  notesScrollRatio,
+  readNotesScroll,
+  writeNotesScroll
+} from '@renderer/features/notes/scroll-memory'
 
 const props = withDefaults(
   defineProps<{
@@ -85,11 +93,14 @@ const props = withDefaults(
     slashMenu?: boolean
     /** Panel hosts focus the editor as soon as a draft is ready. */
     autofocus?: boolean
+    /** Workspace-scoped note key used for per-note scroll memory. */
+    scrollKey?: string
   }>(),
   {
     showToolbar: true,
     slashMenu: true,
-    autofocus: false
+    autofocus: false,
+    scrollKey: ''
   }
 )
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -292,6 +303,13 @@ const editor = useEditor({
         if (isDittoLink(pastedLink)) {
           event.preventDefault()
           insertDittoLink(pastedLink)
+          return true
+        }
+        if (hasClipboardImage(event.clipboardData)) {
+          event.preventDefault()
+          event.stopPropagation()
+          const instance = editor.value
+          if (instance) void insertClipboardImage(instance)
           return true
         }
         if (!hasMediaTransfer(event.clipboardData)) return false
@@ -825,6 +843,33 @@ function onDocumentMousedown(event: MouseEvent): void {
   closeSlash(true)
 }
 
+const scrollEl = ref<HTMLElement | null>(null)
+let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null
+let scrollRestoreFrame = 0
+
+function saveScrollPosition(): void {
+  if (!props.scrollKey) return
+  const ratio = notesScrollRatio(scrollEl.value)
+  if (ratio !== null) writeNotesScroll(props.scrollKey, ratio)
+}
+
+function scheduleScrollSave(): void {
+  if (scrollSaveTimer) clearTimeout(scrollSaveTimer)
+  scrollSaveTimer = setTimeout(saveScrollPosition, 120)
+}
+
+function restoreScrollPosition(): void {
+  if (!props.scrollKey) return
+  const ratio = readNotesScroll(props.scrollKey)
+  if (ratio === null) return
+  cancelAnimationFrame(scrollRestoreFrame)
+  scrollRestoreFrame = requestAnimationFrame(() => {
+    scrollRestoreFrame = requestAnimationFrame(() => {
+      applyNotesScroll(scrollEl.value, ratio)
+    })
+  })
+}
+
 function onWindowScroll(): void {
   if (slash.open) positionSlashMenu()
 }
@@ -840,9 +885,16 @@ onMounted(() => {
   document.addEventListener('mousedown', onDocumentMousedown)
   window.addEventListener('resize', positionSlashMenu)
   window.addEventListener('scroll', onWindowScroll, true)
+  scrollEl.value?.addEventListener('scroll', scheduleScrollSave, { passive: true })
+  void nextTick(() => restoreScrollPosition())
 })
 
 onBeforeUnmount(() => {
+  saveScrollPosition()
+  if (scrollSaveTimer) clearTimeout(scrollSaveTimer)
+  scrollSaveTimer = null
+  cancelAnimationFrame(scrollRestoreFrame)
+  scrollEl.value?.removeEventListener('scroll', scheduleScrollSave)
   document.removeEventListener('mousedown', onDocumentMousedown)
   window.removeEventListener('resize', positionSlashMenu)
   window.removeEventListener('scroll', onWindowScroll, true)
@@ -1318,7 +1370,7 @@ defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
       </div>
     </div>
 
-    <div class="notes-editor__scroll">
+    <div ref="scrollEl" class="notes-editor__scroll">
       <EditorContent class="notes-editor__content" :editor="editor" />
     </div>
 

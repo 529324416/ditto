@@ -85,7 +85,10 @@ Successful handlers return:
 
 The [DittoAIConfigure](ai-configure.md) stores this scope and the Session runtime
 passes `scopedSource(configure.toolScope)` to `Session.run({ tools })`. A missing
-configure scope means no restriction, matching the contract below.
+configure scope means no restriction, matching the contract below. The chat
+panel's `WEB` switch is a separate machine-local preference: when it is off, the
+runtime appends `ditto__web_*` to `deny` for that run only, so the saved Configure
+and the session envelope stay unchanged.
 
 ## Lifecycle
 

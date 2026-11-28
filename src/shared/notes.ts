@@ -85,6 +85,9 @@ export interface NotesBridge {
   /** Opens a note in the main window (used by the external draft panel). */
   openInMain(path: string): Promise<void>
   onOpenInMain(callback: (path: string) => void): () => void
+  /** Opens a Notes sidebar view in the main window (used by the AI chat panel). */
+  openSidebar(view: 'ai'): Promise<void>
+  onOpenSidebar(callback: (view: 'ai') => void): () => void
   reveal(path: string): Promise<void>
   remove(path: string): Promise<void>
   /** Export the currently rendered page as an A4 PDF (Markdown notes only). */

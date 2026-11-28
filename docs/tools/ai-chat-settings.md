@@ -1,8 +1,8 @@
-# AI chat appearance settings
+# AI chat preferences
 
 The AI chat panel has its own settings dialog, separate from the main Settings
-center. This first version covers appearance only; an AI section is expected to
-follow in the same surface.
+center. It covers chat appearance and whether the model may use the web tools;
+more AI preferences can follow in the same surface.
 
 ## Surface
 
@@ -11,16 +11,16 @@ follow in the same surface.
   itself, so it keeps its own bounds and theme while the chat panel stays usable
   next to it
 - layout: `PanelShell` Header / scrolling Body / 30px Footer; large numbered
-  sections (`Messages`, `Panel background`) with grouped rows
+  sections (`Messages`, `AI tools`, `Panel background`) with grouped rows
 - controls: `UiFontPicker` for family / fallback, `UiRange` for sizes and the
-  panel background alpha, `UiSegmented` for the frosted-glass switch, `UiButton`
-  for reset / done
+  panel background alpha, `UiSegmented` for the frosted-glass switch and the web
+  search switch, `UiButton` for reset / done
 - files: `features/ai/chat/AiChatSettingsPanel.vue`, `features/ai/chat/appearance.ts`,
   `features/ai/chat/definition.ts`, `src/renderer/src/panel/register-panels.ts`
 
 ## Storage
 
-Appearance is machine-local UI state and does not enter the Workspace, `.ditto`,
+Preferences are machine-local UI state and do not enter the Workspace, `.ditto`,
 cloud sync or `ditto-config`:
 
 - localStorage key `ditto:ai-chat:appearance`
@@ -35,6 +35,7 @@ cloud sync or `ditto-config`:
   "userFontSize": 14,
   "assistantFontSize": 14,
   "metaFontSize": 11,
+  "webSearchEnabled": true,
   "glassEnabled": true,
   "panelAlpha": 1
 }
@@ -44,6 +45,11 @@ cloud sync or `ditto-config`:
   capped at 80 characters
 - sizes are clamped to the control ranges: user / assistant 12–20 px and
   thinking / tools 9–16 px
+- `webSearchEnabled` defaults to `true`; when `false`, the chat runtime hides
+  `web_search` / `web_fetch` from the model and rejects direct invocations for
+  that run. It is a chat-level switch, not a saved Configure tool scope, so the
+  Configure document is never rewritten. `true` does not override a Configure
+  deny; the switch can only narrow what the Configure already allows.
 - `panelAlpha` is clamped to 0.4–1; `1` means a fully opaque panel background
 - `glassEnabled` is the master switch: `false` forces the panel surface opaque
   and hides / disables the background-opacity control; the saved alpha is kept
@@ -91,7 +97,8 @@ The chat window is the only glass panel:
 
 - both windows load `useAiChatAppearance()`; the settings window writes
   localStorage, and the chat window receives the cross-window `storage` event and
-  repaints without a reload
+  repaints without a reload. The footer `WEB` switch and the settings dialog write
+  the same `webSearchEnabled` field, so changing either updates the other live
 - `aiChatAppearanceStyle()` writes CSS variables on `.ai-chat__messages`:
   `--ai-chat-user-font`, `--ai-chat-assistant-font`, `--ai-chat-user-size`,
   `--ai-chat-assistant-size`, `--ai-chat-meta-size`
@@ -101,7 +108,9 @@ The chat window is the only glass panel:
   family / size, with headings and inline code scaled from the same base
 - thinking and tool logs keep the theme mono family and use the meta size
 - `RESET` per group restores its defaults; `RESET ALL` also restores 100% panel
-  background opacity
+  background opacity and re-enables web search
+- the web switch is sent with the next `aiChat.send` call; it does not interrupt a
+  run that is already in flight
 
 ## Notes
 
@@ -116,6 +125,9 @@ The chat window is the only glass panel:
 - acrylic windows keep native rounded corners and shadow on Windows 11; the
   old transparent fallback still depends on the platform / compositor for those
   window decorations
+- the web switch is intentionally machine-local: it is not written into a
+  Configure, a session envelope or the Workspace, so it cannot be overridden by a
+  saved preset
 
 Not implemented: exporting these preferences through `ditto-config`, per-workspace
-or per-session appearance, and the future `AI` section.
+or per-session appearance, a per-session web switch, and a broader AI section.

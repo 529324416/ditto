@@ -7,7 +7,9 @@ import type {
 } from '../shared/ai-context'
 import type {
   AiChatEvent,
+  AiChatSendOptions,
   AiChatSessionInfo,
+  AiChatSnapshot,
   AiUserInputResult
 } from '../shared/ai-chat'
 import type {
@@ -188,6 +190,15 @@ const bridge: DittoBridge = {
       ipcRenderer.on(IPC_CHANNELS.notesOpenInMainEvent, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.notesOpenInMainEvent, listener)
     },
+    openSidebar: (view: 'ai') =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesOpenSidebar, view) as Promise<void>,
+    onOpenSidebar: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, view: 'ai'): void => {
+        callback(view)
+      }
+      ipcRenderer.on(IPC_CHANNELS.notesOpenSidebarEvent, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.notesOpenSidebarEvent, listener)
+    },
     reveal: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesReveal, path) as Promise<void>,
     remove: (path: string) =>
@@ -209,6 +220,10 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.filesImport, folderId) as Promise<FilesImportResult>,
     importPaths: (paths: string[], folderId: string | null) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesImportPaths, paths, folderId) as Promise<FilesImportResult>,
+    importClipboardImage: () =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.filesImportClipboardImage
+      ) as Promise<FilesImportResult>,
     createFolder: (parentId: string | null, name: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesCreateFolder, parentId, name) as Promise<FilesFolder>,
     renameFile: (id: string, name: string) =>
@@ -509,9 +524,14 @@ const bridge: DittoBridge = {
   },
   aiChat: {
     open: (path: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.aiChatOpen, path) as Promise<AiChatSessionInfo>,
-    send: (sessionId: string, text: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.aiChatSend, sessionId, text) as Promise<void>,
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatOpen, path) as Promise<AiChatSnapshot>,
+    send: (sessionId: string, text: string, options?: AiChatSendOptions) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatSend,
+        sessionId,
+        text,
+        options
+      ) as Promise<void>,
     abort: (sessionId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiChatAbort, sessionId) as Promise<boolean>,
     approve: (sessionId: string, decision: 'approve' | 'deny') =>
@@ -546,8 +566,8 @@ const bridge: DittoBridge = {
         sessionId,
         configureId
       ) as Promise<AiChatSessionInfo>,
-    close: (sessionId: string) =>
-      ipcRenderer.invoke(IPC_CHANNELS.aiChatClose, sessionId) as Promise<void>,
+    close: (sessionId: string, options?: { force?: boolean }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiChatClose, sessionId, options) as Promise<void>,
     onEvent: (callback: (event: AiChatEvent & { sessionId: string }) => void) => {
       const listener = (
         _event: Electron.IpcRendererEvent,

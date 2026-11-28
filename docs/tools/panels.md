@@ -6,7 +6,10 @@ while Ditto is hidden in the tray, it keeps its own bounds, and it receives them
 updates without the full application shell.
 
 The Notes draft window, the AI chat window and the AI chat settings window are the
-current consumers. The generic panel tool knows nothing about Notes or AI.
+current consumers. The generic panel tool knows nothing about Notes or AI. The AI
+chat panel is a single `ai-chat` window; its `OPEN IN NOTES SIDEBAR` action asks
+the main window to open the Notes sidebar, which attaches to the same live
+Session instead of creating another panel window.
 
 ## Layers
 

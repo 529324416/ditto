@@ -1,10 +1,11 @@
 /**
- * AI chat appearance preferences.
+ * AI chat preferences.
  *
  * Machine-local UI state, like the Notes typography settings: it is shared by
  * the chat panel and the AI chat settings panel through localStorage, and never
  * enters the Workspace, `.ditto` or cloud sync. `panelAlpha` only changes the
- * glass panel background; message text stays opaque.
+ * glass panel background; message text stays opaque. `webSearchEnabled` gates
+ * the web tools for the next run.
  */
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 
@@ -18,6 +19,8 @@ export interface AiChatAppearance {
   userFontSize: number
   assistantFontSize: number
   metaFontSize: number
+  /** Expose the web_search / web_fetch tools to the model. */
+  webSearchEnabled: boolean
   /** Master switch for the transparent acrylic panel surface. */
   glassEnabled: boolean
   /** Alpha of the panel background only; message text stays fully opaque. */
@@ -32,6 +35,7 @@ export const AI_CHAT_APPEARANCE_DEFAULTS: AiChatAppearance = {
   userFontSize: 14,
   assistantFontSize: 14,
   metaFontSize: 11,
+  webSearchEnabled: true,
   glassEnabled: true,
   panelAlpha: 1
 }
@@ -97,6 +101,10 @@ export function sanitizeAiChatAppearance(value: unknown): AiChatAppearance {
       AI_CHAT_APPEARANCE_DEFAULTS.metaFontSize,
       AI_CHAT_FONT_SIZE_LIMITS.meta
     ),
+    webSearchEnabled:
+      typeof raw.webSearchEnabled === 'boolean'
+        ? raw.webSearchEnabled
+        : AI_CHAT_APPEARANCE_DEFAULTS.webSearchEnabled,
     glassEnabled:
       typeof raw.glassEnabled === 'boolean'
         ? raw.glassEnabled

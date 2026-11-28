@@ -1680,7 +1680,9 @@
 /* Notes canvas -------------------------------------------------------------- */
 :root[data-theme='techwear'] .notes-canvas { background: var(--tw-paper); }
 :root[data-theme='techwear'] .notes-canvas__grid {
-  background-image: radial-gradient(rgb(255 255 255 / 8%) 1px, transparent 1px);
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 3.5%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 3.5%) 1px, transparent 1px);
 }
 :root[data-theme='techwear'] .notes-canvas__node {
   border: 1px solid var(--tw-hair-strong);

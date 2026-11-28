@@ -35,16 +35,32 @@ them; the run permission and tool scope come from the configure, so
 
 ## Run lifecycle
 
-- `send(sessionId, text)` calls `Session.run(text, { tools, permission: 'approval', maxSteps: 16, toolConcurrency: 1, enableUserInput: false })`
-- events are forwarded as `AiChatEvent` through `ditto:ai:chat-event`
-- `abort` calls `Session.cancel()`; an aborted run does not commit the pending
-  user turn
-- `approve` resumes a paused tool call with `approve` / `deny`
-- `respondUserInput` is wired for future host tools
-- `setModel(provider, model)` is only allowed while idle; it calls
-  `Session.setProvider` + `Session.switchModel`
-- `close` cancels, persists, releases the attachment manager and closes the
-  per-session tool registry
+- one live `AiSessionRuntime` per stored session can have several renderer
+  subscribers (the floating panel and the Notes sidebar are the current hosts).
+  Both receive every event; only one is the run **controller**.
+- `send(sessionId, text, options?)` calls `Session.run(text, { tools, permission: 'approval', maxSteps: 16, toolConcurrency: 1, enableUserInput: false })`;
+  the caller becomes the controller for that run. `options.webSearch: false` adds
+  a `ditto__web_*` deny pattern to the active Configure scope for this run only,
+  so `web_search` / `web_fetch` are neither listed nor callable.
+- a `user` event is broadcast before the first token so every mirror shows the
+  new turn immediately; the sender no longer pushes an optimistic message.
+- events are forwarded as `AiChatEvent` through `ditto:ai:chat-event` to every
+  subscriber.
+- `abort` calls `Session.cancel()`; only the controller may abort, and an
+  aborted run does not commit the pending user turn.
+- `approve` / `respondUserInput` resume a paused run; only the controller may
+  answer. A successful approval broadcasts `approval-resolved`.
+- `setModel(provider, model)`, `setThinking` and `applyConfigure` are only
+  allowed while idle; their new `AiChatSessionInfo` is broadcast to all hosts.
+- opening another session while idle moves every current subscriber to the new
+  runtime and sends `session-replaced` snapshots to the windows that were not
+  driving the switch.
+- attaching to a live session returns `AiChatSnapshot` (committed history +
+  current run messages + streaming buffers + current-run tool calls + pending
+  approval + controller flag), so a mirror opened mid-run starts from the
+  current point.
+- `close` detaches the caller. The last subscriber detaching persists and closes
+  the runtime; a destroyed controller promotes another subscriber.
 
 Successful runs commit messages inside wireclaw. Ditto then serializes
 `SessionHistory` back into the Session envelope, updates `providerId` / `model` /
@@ -66,24 +82,64 @@ instead of silently overwriting.
 | `state_change` | `state` |
 | `error` | `error` |
 | run completion | `complete` (`success` / `error` / `aborted`) |
+| host send accepted | `user` (`id` / `content`) |
+| controller change | `control` (`controller` per subscriber) |
+| approval accepted | `approval-resolved` |
+| active session deleted | `session-closed` |
+| model / thinking / configure applied | `session-updated` (`info`) |
+| stable session switch | `session-replaced` (`snapshot` per subscriber) |
 
 `usage` in the Session envelope and the `complete` event is the cumulative
 `SessionHistory.usage` (`promptTokens`, `completionTokens`, `totalTokens`).
 
+## Multiple hosts
+
+The floating panel and the [Notes sidebar](../modules/notes/sidebar.md) can show
+the same Session at the same time:
+
+- both mount `AiChatPanel`; the panel uses `PanelShell`, the sidebar passes
+  `embedded` and uses `AiChatShell` inside the Notes frame.
+- opening the second host attaches it to the live runtime and returns a snapshot;
+  it does not close or migrate the first host. If no runtime exists yet, the
+  last-opened session is loaded.
+- the sender of the current run is the controller. The mirror has a
+  `MIRROR · CONTROLLED BY ANOTHER WINDOW` banner and its composer, stop,
+  approval, model, configure and session controls are disabled. After the run
+  completes the controller is released and both hosts may send again.
+- the panel titlebar has `OPEN IN NOTES SIDEBAR`; the sidebar has
+  `OPEN IN FLOATING PANEL`. Both actions only show / focus the other host and
+  attach it as a mirror; they never create a second panel window or a new chat.
+- `Ctrl/Cmd+Alt+A` keeps toggling the single `ai-chat` panel. When the sidebar is
+  already open, showing the panel attaches it as the mirror; the shortcut still
+  toggles the panel's visibility and never creates a new instance.
+- closing / hiding one host leaves the other running; closing the Notes sidebar
+  does not abort a run because the main-window store stays subscribed. The
+  runtime is persisted and closed when the final subscriber window is destroyed,
+  the session is deleted, or the session is explicitly closed.
+
 ## Chat surface
 
-The first chat surface is the floating `ai-chat` panel:
+The floating `ai-chat` panel is one of two hosts; the other is the
+[Notes sidebar](../modules/notes/sidebar.md).
 
-- command: `ai.chat.toggle`, default `Ctrl/Cmd+Alt+A`; also in the command palette
+- command: `ai.chat.toggle`, default `Ctrl/Cmd+Alt+A`; also in the command palette.
+  If the Notes sidebar is already open this shows / focuses the single panel as a
+  mirror; it never creates a second panel window.
 - preferred size 620×820, `PanelShell` Header / Body / Input layout
-- Header: session list trigger on the left; menu with HISTORY / COMPRESS placeholders and a working SETTINGS entry on the right
+- Header: session list trigger on the left; `OPEN IN NOTES SIDEBAR`, the session
+  menu (HISTORY / COMPRESS placeholders and SETTINGS) and the standard pin / close
+  actions on the right. The sidebar action attaches / shows the Notes host
+  without closing this panel.
 - Session drawer: a collapsible folder tree, title search, star-only filter,
   open/create session, and a `CONFIGURE` row that applies another saved
   configure to the running session; right-click a session for rename / delete /
   favorite
 - Body: user bubbles, assistant Markdown, collapsed thinking, tool cards,
   approval cards, inline image attachments / attachment chips, error banner,
-  empty state. Tool result attachments (including `notes_view_image`) and
+  empty state. A tool card header shows the tool name, a compact preview of its
+  first arguments (path / query / url and so on; long values and extra
+  arguments are truncated) and its status; expanding it shows the full JSON
+  parameters. Tool result attachments (including `notes_view_image`) and
   historical message attachments both render through the same attachment IPC.
 - Floating message toolbar: resend last user message, scroll to top (stops
   auto-scroll), scroll to bottom (restarts auto-scroll). The toolbar is
@@ -91,15 +147,17 @@ The first chat surface is the floating `ai-chat` panel:
 - Message actions: copy and insert into the active Markdown note (the insert uses
   the editor bridge and is undoable)
 - Input area: auto-growing textarea, Provider / Model popovers, a `THINKING`
-  popover for models that declare thinking support, cumulative token count,
-  send / stop button. The popovers reuse the session context-menu material
-  (`.ai-chat__context`) instead of native `<select>` chrome, stay disabled while
-  a switch is in flight, close on an outside click, window blur or Escape, and
-  the composer deliberately has no focus ring.
+  popover for models that declare thinking support, a `WEB` ON / OFF switch for
+  the web tools, cumulative token count, send / stop button. The popovers reuse
+  the session context-menu material (`.ai-chat__context`) instead of native
+  `<select>` chrome, stay disabled while a switch is in flight, close on an
+  outside click, window blur or Escape, and the composer deliberately has no
+  focus ring. The `WEB` switch shares `webSearchEnabled` with the
+  [preferences dialog](ai-chat-settings.md) and applies to the next message.
 - Provider / model / thinking changes rewrite the session and the default
   configure, so a new session starts from the last selection.
 - Message font / size and the translucent acrylic panel background come from the
-  [appearance settings](ai-chat-settings.md); the chat panel repaints from the
+  [preferences dialog](ai-chat-settings.md); the chat panel repaints from the
   cross-window storage event and the CSS variables on `.ai-chat__messages`, while
   `--ai-chat-panel-alpha` only affects the panel background layers.
 - Markdown is rendered with `marked`; raw HTML is escaped and external links are
@@ -113,24 +171,28 @@ delete; delete asks for confirmation and trashes the session file, its last-open
 pointer and the machine-local diff cache.
 
 The top-right menu keeps HISTORY and COMPRESS as disabled placeholders.
-`SETTINGS` opens the separate [AI chat appearance settings](ai-chat-settings.md)
+`SETTINGS` opens the separate [AI chat preferences](ai-chat-settings.md)
 panel; session-management actions are still not implemented there.
 
 ## Bridge
 
 `window.ditto.aiChat`:
 
-- `open(path) -> AiChatSessionInfo`
-- `send(sessionId, text)`
+- `open(path) -> AiChatSnapshot` (attaches the calling window; returns live state)
+- `send(sessionId, text, options?)`
 - `abort(sessionId)`
 - `approve(sessionId, 'approve' | 'deny')`
 - `respondUserInput(sessionId, result)`
 - `setModel(sessionId, providerId, model)`
-- `close(sessionId)`
+- `setThinking(sessionId, thinking, level)`
+- `applyConfigure(sessionId, configureId)`
+- `close(sessionId, options?)` (detaches this window; `{ force: true }` closes and
+  broadcasts `session-closed` for a deleted session; the last window otherwise
+  closes the runtime)
 - `onEvent(callback)` (event includes `sessionId`)
 
-A Session is owned by the window that opened it; another window cannot send into
-it. Every transition that changes the current workspace — `workspace.switch`,
+The main process enforces the controller rules; the renderer only reflects them.
+Every transition that changes the current workspace — `workspace.switch`,
 opening another folder, importing a workspace and a folder-cloud pull — first
 closes all live sessions, clears editor contexts, cancels pending edit requests,
 releases attachment managers and hides the external panels.
@@ -188,6 +250,12 @@ composer and the Provider popover in Business dark / light, Sci-Fi dark / light,
 Hangar, Retro-Futurism, Techwear and Studio dark / light without provider calls,
 so a material change to the panel does not need a full conversation run.
 
+The Notes sidebar / dual-host mirror currently has mount, same-session and
+running-mirror smoke checks (Notes sidebar + embedded `AiChatPanel` +
+`panels.show('ai-chat')` on 1440×920 and 1120×720) but no committed theme or
+conversation gate. A full `qa:ai` mirror run and a `qa:notes` sidebar surface are
+follow-ups; the notes-only theme gate does not yet render this surface.
+
 `scripts/qa/ai-configure-smoke.mjs` (`npm run qa:ai:configure`) covers
 [DittoAIConfigure](ai-configure.md): seeded default, remembered provider / model,
 thinking visibility and persistence, drawer apply, CRUD and the new-session
@@ -205,4 +273,7 @@ captures the console section and the drawer row in every theme.
   placeholder for text-only models, and the gate verifies the attachment
   plumbing rather than the answer
 - multiple simultaneous runs inside one session
-- side-by-side Notes + chat editing acceptance beyond the single-note gate
+- multiple AI panel windows / dynamic panel ids (the single `ai-chat` panel is the
+  only floating host)
+- full dual-host conversation / theme acceptance; the Notes sidebar and mirror
+  are currently covered by a mount smoke only

@@ -100,8 +100,8 @@ then open **only** the documents the task needs.
 | [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
 | [mcp-server.md](tools/mcp-server.md) | Loopback Streamable HTTP MCP server for external AI clients: token, read-only tool surface, workspace scope and client config |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
-| [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, events, approval, persistence, attachments and chat IPC |
-| [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat appearance panel: message fonts / sizes, frosted-glass switch, acrylic panel background alpha, live cross-window updates |
+| [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, approval, persistence, attachments and chat IPC |
+| [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat preferences panel: message fonts / sizes, frosted-glass switch, acrylic background alpha, web search tool switch, live cross-window updates |
 | [ai-configure.md](tools/ai-configure.md) | DittoAIConfigure: saved provider / prompt / tool scope / permission / thinking, session snapshots, chat memory |
 | [wireclaw-gaps.md](tools/wireclaw-gaps.md) | Known wireclaw limits that force Ditto-side workarounds |
 | [icon-pool.md](tools/icon-pool.md) | Icon library storage, SVG sanitizer, `AppIcon`, `IconPicker` |
@@ -143,6 +143,7 @@ then open **only** the documents the task needs.
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
+| [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 

@@ -47,6 +47,9 @@ through [file picker](file-picker.md).
 - the manifest is written after the blob, so a crash leaves at most an orphan
   blob
 - limits: 2 GB per file, 50 GB per workspace, 50,000 entries, depth 32
+- `importBytes(buffer, name, mime)` imports an in-memory bitmap (Notes clipboard
+  image paste): it hashes the buffer, reuses / writes the blob and creates a
+  normal manifest entry with `origin: 'paste'`; no source path is involved
 
 ## Trash
 
@@ -71,6 +74,9 @@ through [file picker](file-picker.md).
   `importPaths(paths, folderId)` imports OS-dropped files; both are
   main-process validated, and drag-drop never hands an unvalidated path to the
   renderer
+- `importClipboardImage()` reads the system clipboard's first image
+  `ClipboardItem`, calls `importBytes`, and returns the normal `FilesImportResult`
+  used by Notes paste
 
 ## Rendering protocol
 

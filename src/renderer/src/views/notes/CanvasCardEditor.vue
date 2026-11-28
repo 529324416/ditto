@@ -37,7 +37,9 @@ import { CompactClipboardText } from './extensions/CompactClipboardText'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 import NotesSlashMenu from './NotesSlashMenu.vue'
 import {
+  hasClipboardImage,
   hasMediaTransfer,
+  insertClipboardImage,
   insertTransferredMedia
 } from '@renderer/features/notes/media-transfer'
 
@@ -376,6 +378,13 @@ const editor = useEditor({
         return true
       },
       paste: (_view, event) => {
+        if (hasClipboardImage(event.clipboardData)) {
+          event.preventDefault()
+          event.stopPropagation()
+          const instance = editor.value
+          if (instance) void insertClipboardImage(instance)
+          return true
+        }
         if (!hasMediaTransfer(event.clipboardData)) return false
         event.preventDefault()
         event.stopPropagation()

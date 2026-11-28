@@ -1,5 +1,10 @@
 import type { WebContents } from 'electron'
-import type { AiChatEvent, AiChatSessionInfo, AiUserInputResult } from '../../../../shared/ai-chat'
+import type {
+  AiChatEvent,
+  AiChatSessionInfo,
+  AiChatSnapshot,
+  AiUserInputResult
+} from '../../../../shared/ai-chat'
 import {
   configureSnapshot,
   sanitizeThinkingLevel,
@@ -21,8 +26,12 @@ import type { WebSearchService } from '../../web-search/service'
 import { AiSessionRuntime } from './session-runtime'
 
 interface LiveSession {
+  sessionId: string
   runtime: AiSessionRuntime
-  webContentsId: number
+  subscribers: Map<number, WebContents>
+  /** The subscriber allowed to send / stop / approve during the current run. */
+  controllerId: number | null
+  runActive: boolean
 }
 
 export interface AiSessionRuntimeServiceOptions {
@@ -46,29 +55,45 @@ function eventChannelPayload(sessionId: string, event: AiChatEvent): {
   return { sessionId, event }
 }
 
+let userMessageSeq = 0
+
 /**
  * Owns live wireclaw Sessions keyed by their workspace session id.
  *
  * A Session is lazy: opening a stored session constructs provider/history/
- * tools/attachments; closing it persists and releases resources. Only one live
- * runtime exists per session id.
+ * tools/attachments; closing it persists and releases resources. Multiple
+ * renderer windows may attach to the same Session: every subscriber receives
+ * the same events, while only one controller may write during a run.
  */
 export class AiSessionRuntimeService {
   private readonly options: AiSessionRuntimeServiceOptions
   private readonly live = new Map<string, LiveSession>()
+  private activeSessionId: string | null = null
 
   constructor(options: AiSessionRuntimeServiceOptions) {
     this.options = options
   }
 
-  async open(path: string, webContents: WebContents): Promise<AiChatSessionInfo> {
+  async open(path: string, webContents: WebContents): Promise<AiChatSnapshot> {
     const workspaceId = this.options.getWorkspaceId()
     if (!workspaceId) throw new Error('No workspace is open.')
 
     const file = await this.options.sessions.read(path)
     const sessionId = file.envelope.id
     const existing = this.live.get(sessionId)
-    if (existing) await this.close(sessionId)
+    if (existing) {
+      this.attach(existing, webContents)
+      this.activeSessionId = sessionId
+      return existing.runtime.snapshot(this.isController(existing, webContents))
+    }
+
+    const previous =
+      this.activeSessionId && this.activeSessionId !== sessionId
+        ? this.live.get(this.activeSessionId)
+        : null
+    if (previous?.runActive) {
+      throw new Error('Stop the current AI run before switching sessions.')
+    }
 
     const resolved = file.envelope.configureSnapshot
       ? null
@@ -103,6 +128,14 @@ export class AiSessionRuntimeService {
     )
     tools.registerModule(createWebToolModule({ search: this.options.webSearch }))
 
+    const live: LiveSession = {
+      sessionId,
+      runtime: null as unknown as AiSessionRuntime,
+      subscribers: new Map(),
+      controllerId: null,
+      runActive: false
+    }
+
     const runtime = new AiSessionRuntime({
       sessionPath: file.path,
       store: this.options.sessions,
@@ -111,50 +144,155 @@ export class AiSessionRuntimeService {
       attachments: this.options.attachments,
       configure,
       configureId,
-      onEvent: (event) => {
-        if (webContents.isDestroyed()) return
-        webContents.send(
-          IPC_CHANNELS.aiChatEvent,
-          eventChannelPayload(sessionId, event)
-        )
-      }
+      onEvent: (event) => this.broadcast(live, event)
     })
+    live.runtime = runtime
 
     try {
-      const info = await runtime.open()
-      this.live.set(sessionId, { runtime, webContentsId: webContents.id })
-      webContents.once('destroyed', () => {
-        if (this.live.get(sessionId)?.runtime !== runtime) return
-        void this.close(sessionId)
-      })
-      return info
+      await runtime.open()
+      this.live.set(sessionId, live)
+      const moved = previous
+        ? [...previous.subscribers.values()].filter((subscriber) => !subscriber.isDestroyed())
+        : []
+      this.attach(live, webContents)
+      for (const subscriber of moved) {
+        if (subscriber.id === webContents.id) continue
+        this.attach(live, subscriber)
+      }
+      this.activeSessionId = sessionId
+      if (previous) {
+        this.live.delete(previous.sessionId)
+        await previous.runtime.close().catch(() => undefined)
+      }
+      const snapshot = runtime.snapshot(this.isController(live, webContents))
+      const mirrorSnapshot = previous
+        ? runtime.snapshot(true)
+        : null
+      if (mirrorSnapshot) {
+        for (const subscriber of moved) {
+          if (subscriber.id === webContents.id || subscriber.isDestroyed()) continue
+          subscriber.send(
+            IPC_CHANNELS.aiChatEvent,
+            eventChannelPayload(sessionId, {
+              type: 'session-replaced',
+              snapshot: mirrorSnapshot
+            })
+          )
+        }
+      }
+      return snapshot
     } catch (error) {
+      this.live.delete(sessionId)
+      if (this.activeSessionId === sessionId) this.activeSessionId = null
       await runtime.close().catch(() => undefined)
       throw error
     }
   }
 
-  private require(sessionId: string, sender?: WebContents): AiSessionRuntime {
-    const live = this.live.get(sessionId)
-    if (!live) throw new Error('The AI session is not open.')
-    if (sender && live.webContentsId !== sender.id) {
-      throw new Error('The AI session belongs to another window.')
-    }
-    return live.runtime
+  private attach(live: LiveSession, webContents: WebContents): void {
+    if (webContents.isDestroyed()) throw new Error('The AI chat window is no longer available.')
+    const id = webContents.id
+    if (live.subscribers.has(id)) return
+    live.subscribers.set(id, webContents)
+    webContents.once('destroyed', () => {
+      void this.detach(live.sessionId, id)
+    })
   }
 
-  async send(sessionId: string, text: unknown, sender?: WebContents): Promise<void> {
-    const runtime = this.require(sessionId, sender)
-    await runtime.send(typeof text === 'string' ? text : '')
+  private isController(live: LiveSession, webContents: WebContents): boolean {
+    return live.controllerId === null || live.controllerId === webContents.id
+  }
+
+  private broadcast(live: LiveSession, event: AiChatEvent): void {
+    for (const [id, webContents] of live.subscribers) {
+      if (webContents.isDestroyed()) {
+        live.subscribers.delete(id)
+        continue
+      }
+      webContents.send(
+        IPC_CHANNELS.aiChatEvent,
+        eventChannelPayload(live.sessionId, event)
+      )
+    }
+  }
+
+  private broadcastControl(live: LiveSession): void {
+    for (const [id, webContents] of live.subscribers) {
+      if (webContents.isDestroyed()) {
+        live.subscribers.delete(id)
+        continue
+      }
+      webContents.send(
+        IPC_CHANNELS.aiChatEvent,
+        eventChannelPayload(live.sessionId, {
+          type: 'control',
+          controller: live.controllerId === null || live.controllerId === id
+        })
+      )
+    }
+  }
+
+  private requireLive(sessionId: string, sender?: WebContents): LiveSession {
+    const live = this.live.get(sessionId)
+    if (!live) throw new Error('The AI session is not open.')
+    if (sender && !live.subscribers.has(sender.id)) {
+      throw new Error('This window is not attached to the AI session.')
+    }
+    return live
+  }
+
+  async send(
+    sessionId: string,
+    text: unknown,
+    options: unknown,
+    sender?: WebContents
+  ): Promise<void> {
+    const content = typeof text === 'string' ? text : ''
+    if (!content.trim()) throw new Error('The message is empty.')
+    if (!sender) throw new Error('The AI chat sender is missing.')
+    const live = this.requireLive(sessionId, sender)
+    if (live.runActive || live.runtime.isBusy()) {
+      throw new Error('The AI session is busy in another chat window.')
+    }
+
+    live.runActive = true
+    live.controllerId = sender.id
+    this.broadcastControl(live)
+    userMessageSeq += 1
+    this.broadcast(live, {
+      type: 'user',
+      id: `user-${Date.now()}-${userMessageSeq}`,
+      content
+    })
+
+    const webSearch =
+      options && typeof options === 'object' && !Array.isArray(options)
+        ? (options as Record<string, unknown>).webSearch
+        : undefined
+    try {
+      await live.runtime.send(content, {
+        webSearch: typeof webSearch === 'boolean' ? webSearch : true
+      })
+    } finally {
+      live.runActive = false
+      live.controllerId = null
+      this.broadcastControl(live)
+    }
   }
 
   abort(sessionId: string, sender?: WebContents): boolean {
-    return this.require(sessionId, sender).abort()
+    const live = this.requireLive(sessionId, sender)
+    if (!live.runActive || live.controllerId !== sender?.id) return false
+    return live.runtime.abort()
   }
 
   approve(sessionId: string, decision: unknown, sender?: WebContents): boolean {
     if (decision !== 'approve' && decision !== 'deny') return false
-    return this.require(sessionId, sender).approve(decision)
+    const live = this.requireLive(sessionId, sender)
+    if (live.controllerId !== sender?.id) return false
+    const ok = live.runtime.approve(decision)
+    if (ok) this.broadcast(live, { type: 'approval-resolved' })
+    return ok
   }
 
   respondUserInput(
@@ -163,7 +301,9 @@ export class AiSessionRuntimeService {
     sender?: WebContents
   ): boolean {
     if (!input || typeof input !== 'object') return false
-    return this.require(sessionId, sender).respondUserInput(input as AiUserInputResult)
+    const live = this.requireLive(sessionId, sender)
+    if (live.controllerId !== sender?.id) return false
+    return live.runtime.respondUserInput(input as AiUserInputResult)
   }
 
   async setModel(
@@ -172,12 +312,14 @@ export class AiSessionRuntimeService {
     model: unknown,
     sender?: WebContents
   ): Promise<AiChatSessionInfo> {
-    const runtime = this.require(sessionId, sender)
-    const info = await runtime.setModel(
+    const live = this.requireLive(sessionId, sender)
+    if (live.runActive) throw new Error('The AI session is busy.')
+    const info = await live.runtime.setModel(
       typeof providerId === 'string' ? providerId : '',
       typeof model === 'string' ? model : ''
     )
     this.remember(info)
+    this.broadcast(live, { type: 'session-updated', info })
     return info
   }
 
@@ -187,11 +329,13 @@ export class AiSessionRuntimeService {
     thinkingLevel: unknown,
     sender?: WebContents
   ): Promise<AiChatSessionInfo> {
-    const runtime = this.require(sessionId, sender)
+    const live = this.requireLive(sessionId, sender)
+    if (live.runActive) throw new Error('The AI session is busy.')
     const value = thinking === true ? true : thinking === false ? false : null
     const level = value === true ? sanitizeThinkingLevel(thinkingLevel) : null
-    const info = await runtime.setThinking(value, level)
+    const info = await live.runtime.setThinking(value, level)
     this.remember(info)
+    this.broadcast(live, { type: 'session-updated', info })
     return info
   }
 
@@ -200,14 +344,18 @@ export class AiSessionRuntimeService {
     configureId: unknown,
     sender?: WebContents
   ): Promise<AiChatSessionInfo> {
+    const live = this.requireLive(sessionId, sender)
+    if (live.runActive) throw new Error('The AI session is busy.')
     const configure = this.options.configures.get(
       typeof configureId === 'string' ? configureId : ''
     )
     if (!configure) throw new Error('AI configure does not exist.')
-    return await this.require(sessionId, sender).applyConfigure(
+    const info = await live.runtime.applyConfigure(
       configureSnapshot(configure),
       configure.id
     )
+    this.broadcast(live, { type: 'session-updated', info })
+    return info
   }
 
   private remember(info: AiChatSessionInfo): void {
@@ -219,11 +367,41 @@ export class AiSessionRuntimeService {
     })
   }
 
-  async close(sessionId: string): Promise<void> {
+  async close(
+    sessionId: string,
+    sender?: WebContents,
+    options?: { force?: boolean }
+  ): Promise<void> {
     const live = this.live.get(sessionId)
     if (!live) return
+    if (options?.force) {
+      this.live.delete(sessionId)
+      if (this.activeSessionId === sessionId) this.activeSessionId = null
+      this.broadcast(live, { type: 'session-closed' })
+      await live.runtime.close()
+      return
+    }
+    if (sender) {
+      await this.detach(sessionId, sender.id)
+      return
+    }
     this.live.delete(sessionId)
+    if (this.activeSessionId === sessionId) this.activeSessionId = null
     await live.runtime.close()
+  }
+
+  private async detach(sessionId: string, webContentsId: number): Promise<void> {
+    const live = this.live.get(sessionId)
+    if (!live) return
+    if (!live.subscribers.delete(webContentsId)) return
+    if (live.controllerId === webContentsId) {
+      live.controllerId = live.subscribers.keys().next().value ?? null
+      this.broadcastControl(live)
+    }
+    if (live.subscribers.size > 0) return
+    this.live.delete(sessionId)
+    if (this.activeSessionId === sessionId) this.activeSessionId = null
+    await live.runtime.close().catch(() => undefined)
   }
 
   async closeAll(): Promise<void> {
@@ -232,9 +410,8 @@ export class AiSessionRuntimeService {
   }
 
   closeForWindow(webContentsId: number): void {
-    for (const [sessionId, live] of this.live) {
-      if (live.webContentsId !== webContentsId) continue
-      void this.close(sessionId)
+    for (const [sessionId, live] of [...this.live]) {
+      if (live.subscribers.has(webContentsId)) void this.detach(sessionId, webContentsId)
     }
   }
 }

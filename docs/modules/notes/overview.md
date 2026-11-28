@@ -5,7 +5,8 @@ edited in a WYSIWYG or SOURCE editor, and JSON Canvas boards edited on a pannabl
 canvas. There is no JSON module document. This page is the module entry point:
 the file map, the module position and the full-page surface. Detail lives in
 [storage](storage.md), [editor](editor.md), [multimedia](multimedia.md),
-[canvas](canvas.md), the [draft panel](draft-panel.md) and the [QA gate](qa.md).
+[canvas](canvas.md), the [sidebar](sidebar.md), the [draft panel](draft-panel.md)
+and the [QA gate](qa.md).
 
 ## Module position
 
@@ -39,6 +40,7 @@ Page and components:
 
 - `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
+- `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
 QA:
 
@@ -48,6 +50,18 @@ QA:
 ## Surface
 
 `NotesView` is a full module page: top bar, resizable/collapsible file tree, document header (breadcrumb, save state, Wide mode toggle, per-note outline toggle, WYSIWYG/SOURCE switch), editor body, word/character/line footer. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px; the editor body is independently controlled by the user's Markdown font size (15px default) so UI readability and document density can be tuned separately. The font controls themselves are documented in [editor](editor.md).
+
+The right edge can host the [sidebar](sidebar.md): a resizable, persisted third
+column with the AI chat as its first view. It stays available in Zen and Canvas,
+is hidden from PDF output, and never auto-collapses the file tree. The AI panel's
+dock button and the sidebar's pop-out button open the other host as a live mirror;
+see [AI chat](../../tools/ai-chat.md#multiple-hosts).
+
+The editor remembers a per-note scroll ratio, so switching WYSIWYG / SOURCE,
+changing notes or leaving the Notes route does not jump back to the top; pasting
+a clipboard image imports it into Files and inserts a `files/ref` image. Details
+are in [editor](editor.md#scroll-memory) and
+[multimedia](multimedia.md#clipboard).
 
 The top-bar actions hold a **search** button immediately before refresh; together
 with the internal `Ctrl`/`Cmd`+`Shift`+`F` shortcut it opens the
@@ -78,7 +92,10 @@ Zen mode:
 
 - `F11` or `notes.zen` toggles Zen for the active **Markdown** note; the `.canvas` editor is intentionally excluded
 - the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the Notes topbar, file tree, document header, outline handle, formatting toolbar and word-count footer are not rendered
-- the only chrome is a 30px top strip: `ZEN`, the note title, save state, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag and receives focus on exit
+- the only chrome is a 30px top strip: `ZEN`, the note title, save state, a
+  sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the
+  frameless window stays movable. The exit button is no-drag and receives focus
+  on exit; the Notes sidebar stays visible when it is open
 - WYSIWYG uses a centered 960px reading column with 40px side padding; SOURCE uses 1000px / 40px. These widths are independent of the persisted Wide mode flag
 - entering Zen focuses the editor at the end; `Esc` exits only when no modal, search, slash / math editor, media viewer, command palette or other Notes surface consumed the key. The state is session-only and is cleared on unmount / route change
 - switching to a canvas, closing the active note or leaving Notes exits Zen automatically; tree width / collapsed state and Wide mode survive the round-trip

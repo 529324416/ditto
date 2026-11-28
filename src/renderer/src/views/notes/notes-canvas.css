@@ -45,10 +45,17 @@
 
 .notes-canvas__grid {
   position: absolute;
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--text) 14%, transparent) 1px,
-    transparent 1px
-  );
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--text) 4%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--text) 4%, transparent) 1px,
+      transparent 1px
+    );
   background-size: 24px 24px;
   inset: 0;
   pointer-events: none;

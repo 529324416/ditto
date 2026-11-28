@@ -14,7 +14,7 @@ export const aiChatPanel: PanelDefinition = {
   minHeight: 520
 }
 
-/** Independent appearance settings dialog for the AI chat panel. */
+/** Independent preferences dialog for the AI chat panel. */
 export const aiChatSettingsPanel: PanelDefinition = {
   id: PANEL_IDS.aiChatSettings,
   title: 'AI CHAT SETTINGS',

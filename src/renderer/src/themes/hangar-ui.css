@@ -3355,6 +3355,66 @@
   color: var(--hg-paper);
 }
 
+/* The Notes sidebar is its own armor panel, not an attached flat column. */
+:root[data-theme='hangar'] .notes-sidebar {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .notes-sidebar__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-sidebar__body {
+  border-radius: 0 0 6px 6px;
+  overflow: hidden;
+}
+
+:root[data-theme='hangar'] .notes-sidebar .ai-chat-shell__head {
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  border-bottom: 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-sidebar .ai-chat-shell__head .ai-chat__session-trigger {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-sidebar .ai-chat-shell__head .ai-chat__session-trigger:hover,
+:root[data-theme='hangar'] .notes-sidebar .ai-chat-shell__head .panel-icon-button:hover {
+  border-color: transparent;
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='hangar'] .notes-sidebar .ai-chat-shell__head .panel-icon-button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-sidebar__title {
+  color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-sidebar__head .notes-icon-button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-sidebar__head .notes-icon-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='hangar'] .notes-surface.is-sidebar-open .notes-doc {
+  border-radius: 6px;
+}
+
 :root[data-theme='hangar'] .notes-outline {
   border: 0;
   border-radius: 6px;
@@ -3706,7 +3766,9 @@
 /* Notes canvas -------------------------------------------------------------- */
 :root[data-theme='hangar'] .notes-canvas { background: var(--hg-soft-fill); }
 :root[data-theme='hangar'] .notes-canvas__grid {
-  background-image: radial-gradient(var(--hg-hair-strong) 1px, transparent 1px);
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--hg-hair) 60%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--hg-hair) 60%, transparent) 1px, transparent 1px);
 }
 :root[data-theme='hangar'] .notes-canvas__node {
   border: 0;
@@ -4068,11 +4130,11 @@
   border-top: 0;
   background: var(--hg-paper);
 }
-:root[data-theme='hangar'] .ai-chat__session-trigger {
+:root[data-theme='hangar'] .panel-shell .ai-chat__session-trigger {
   color: var(--hg-paper);
 }
-:root[data-theme='hangar'] .ai-chat__session-trigger:hover,
-:root[data-theme='hangar'] .ai-chat__session-trigger.is-open {
+:root[data-theme='hangar'] .panel-shell .ai-chat__session-trigger:hover,
+:root[data-theme='hangar'] .panel-shell .ai-chat__session-trigger.is-open {
   border-color: transparent;
   background: color-mix(in srgb, var(--hg-paper) 12%, transparent);
 }

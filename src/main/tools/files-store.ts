@@ -509,8 +509,7 @@ export class FilesStore {
     return this.importPaths(paths, folderId)
   }
 
-  async importPaths(paths: string[], folderId: string | null): Promise<FilesImportResult> {
-    const document = await this.load()
+  async importPaths(paths: string[], folderId: string | null): Promise<FilesImportResult> {    const document = await this.load()
     const folder = folderId ? this.requireFolder(document, folderId) : null
     const targetId = folder?.id ?? null
     const used = this.usedNames(document, targetId)
@@ -585,6 +584,70 @@ export class FilesStore {
       await this.save(document)
       await this.scanThumbnails().catch((error) => {
         console.warn('[ditto] files thumbnails could not be generated after import', error)
+      })
+    }
+    return { imported: imported.length, files: imported, skipped, canceled: false }
+  }
+
+  /**
+   * Imports an in-memory buffer (the system clipboard bitmap has no host path).
+   * Reuses the normal content-addressed blob / tier / manifest path.
+   */
+  async importBytes(
+    bytes: Buffer,
+    name: string,
+    mime: string,
+    folderId: string | null = null
+  ): Promise<FilesImportResult> {
+    const document = await this.load()
+    const folder = folderId ? this.requireFolder(document, folderId) : null
+    const targetId = folder?.id ?? null
+    const used = this.usedNames(document, targetId)
+    let total = totalFilesBytes(document)
+    const imported: FilesFile[] = []
+    const skipped: string[] = []
+    const label = normalizeFilesName(name) ?? `pasted-image-${Date.now()}.png`
+
+    if (bytes.length === 0) {
+      skipped.push(`${label}: empty clipboard image`)
+    } else if (bytes.length > FILES_MAX_FILE_BYTES) {
+      skipped.push(`${label}: exceeds the 2 GB limit`)
+    } else if (total + bytes.length > FILES_MAX_WORKSPACE_BYTES) {
+      skipped.push(`${label}: workspace storage limit reached`)
+    } else {
+      const hash = createHash('sha256').update(bytes).digest('hex')
+      const tier = bytes.length > FILES_NORMAL_MAX_BYTES ? 'lfs' : 'blob'
+      const target = this.blobPath(hash, tier)
+      await mkdir(dirname(target), { recursive: true })
+      if (!(await pathExists(target))) await writeFile(target, bytes)
+
+      const unique = uniqueFilesName(used, label, 'file')
+      used.add(unique.toLowerCase())
+      const ext = filesExtension(unique)
+      const timestamp = nowISO()
+      const file: FilesFile = {
+        id: randomUUID(),
+        folderId: targetId,
+        name: unique,
+        ext,
+        mime: mime || guessFilesMime(ext),
+        size: bytes.length,
+        hash,
+        tier,
+        origin: 'paste',
+        uploadedAt: Math.floor(Date.now() / 1000),
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }
+      document.files.push(file)
+      imported.push(file)
+      total += bytes.length
+    }
+
+    if (imported.length > 0) {
+      await this.save(document)
+      await this.scanThumbnails().catch((error) => {
+        console.warn('[ditto] files thumbnails could not be generated after paste', error)
       })
     }
     return { imported: imported.length, files: imported, skipped, canceled: false }
