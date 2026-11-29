@@ -21,9 +21,12 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
   图片 / 视频 / 文件附件，以及 Obsidian 兼容的 `.canvas` 画布。
 - **文件** — 内容寻址的资产库，带缩略图、共享 FilePicker、稳定的 `files/ref`
   引用和回收站。
-- **脚本** — 存放在 Workspace 里的 Python 脚本，可部署为带全局快捷键的命令。
-- **AI 工具** — 本地 / 远程模型对话、联网搜索、面向外部客户端的 MCP Server，
+- **脚本** — 存放在 Workspace 里的 Python 脚本，可部署为带全局快捷键的命令；
+  已批准的脚本可调用本地 MessageBox API。
+- **AI 工具** — 本地 / 远程模型对话、联网搜索、面向外部客户端的 MCP 路由，
   以及媒体查看器。
+- **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
+- **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
 - **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio。
 
 ## 截图

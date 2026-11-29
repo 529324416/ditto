@@ -1,5 +1,10 @@
 # Global notice / MessageBox
 
+> The tool-layer **Message Box** is a different system: it creates standalone,
+> multi-window popups from the LocalServer route and is configured on
+> `#/tools/message-box`. This document is the in-app 5-second notice queue only;
+> see [Message Box](../tools/message-box.md) for the standalone windows.
+
 Ditto has one app-level notice path shared by main-process and renderer callers:
 a single renderer queue and one teleported MessageBox. The theme changes its
 material, never its behaviour.

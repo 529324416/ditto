@@ -121,8 +121,16 @@ script entry, checks its trust fingerprint, spawns, and streams the result.
   `TEMP`, `TMP`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `COMSPEC`, `PATHEXT`,
   `PROCESSOR_ARCHITECTURE`, `PATH` prefixed with the env's `Scripts` directory),
   plus `PYTHONUTF8=1`, `PYTHONUNBUFFERED=1`, `PYTHONIOENCODING=utf-8`,
-  `DITTO_SCRIPT_ID`, `DITTO_SCRIPT_NAME`, `DITTO_WORKSPACE`, `DITTO_APP_VERSION`
-  and the script's own env entries. `DITTO_*` and `PYTHON*` names are reserved.
+  `PYTHONDONTWRITEBYTECODE=1`, `DITTO_SCRIPT_ID`, `DITTO_SCRIPT_NAME`,
+  `DITTO_WORKSPACE`, `DITTO_APP_VERSION`, and — while the LocalServer is running —
+  `DITTO_LOCAL_SERVER_URL`, `DITTO_LOCAL_SERVER_TOKEN`, `DITTO_MESSAGE_BOX_URL`.
+  The script's own env entries are added last; `DITTO_*` and `PYTHON*` names are
+  reserved. `PYTHONDONTWRITEBYTECODE` keeps generated `.pyc` caches out of a
+  managed script directory, because the trust fingerprint covers every file
+  there.
+- **Temp directory**: `TEMP` and `TMP` are forced to `<userData>/scripts/tmp`
+  after the script's env entries. The directory is created before spawn, so a
+  missing or unusable host temp directory cannot break `tempfile` in a script.
 - **Timeout**: 1 s – 1 h, default 60 s. On timeout the whole process tree is killed
   (`taskkill /PID <pid> /T /F` on Windows, because `kill()` leaves grandchildren
   behind).

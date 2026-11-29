@@ -73,10 +73,11 @@ command catalog at all, so it has no palette entry and no global shortcut.
 
 ## What v1 does not do
 
-- no Ditto context for scripts (current task / note / selection). A local HTTP
-  server that exposes read-only context is a future item in
-  [TODO.md](../../../TODO.md); the run contract already passes `DITTO_WORKSPACE`
-  and `DITTO_SCRIPT_ID` so the server can be added without changing argv.
+- no Ditto context for scripts (current task / note / selection). Scripts do
+  receive `DITTO_LOCAL_SERVER_URL` / `DITTO_LOCAL_SERVER_TOKEN` /
+  `DITTO_MESSAGE_BOX_URL` while the LocalServer is running and can call the
+  MessageBox API; a read-only `/api/v1/context` route remains a future item in
+  [TODO.md](../../../TODO.md).
 - no engines other than Python (the adapter boundary is `engine` + entry, but no
   JS / Lua runner is built)
 - no scheduling / cron, no background daemons, no stdin prompting

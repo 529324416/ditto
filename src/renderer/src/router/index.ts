@@ -6,6 +6,8 @@ import SettingsView from '@renderer/views/SettingsView.vue'
 import IconPoolView from '@renderer/views/IconPoolView.vue'
 import PythonEnvView from '@renderer/views/PythonEnvView.vue'
 import AiToolView from '@renderer/views/AiToolView.vue'
+import LocalServerView from '@renderer/views/LocalServerView.vue'
+import MessageBoxView from '@renderer/views/MessageBoxView.vue'
 import WebSearchView from '@renderer/views/WebSearchView.vue'
 import WorkersView from '@renderer/views/WorkersView.vue'
 
@@ -46,6 +48,16 @@ const router = createRouter({
       path: '/tools/ai',
       name: 'tools-ai',
       component: AiToolView
+    },
+    {
+      path: '/tools/local-server',
+      name: 'tools-local-server',
+      component: LocalServerView
+    },
+    {
+      path: '/tools/message-box',
+      name: 'tools-message-box',
+      component: MessageBoxView
     },
     {
       path: '/tools/web-search',

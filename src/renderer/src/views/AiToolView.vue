@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   Check,
   Cpu,
@@ -39,6 +40,7 @@ interface Status {
 }
 
 const draft = reactive<AiConfig>(sanitizeAiConfig(null))
+const router = useRouter()
 const models = reactive<Record<AiProviderId, AiModelInfo[]>>({
   ollama: [],
   deepseek: [],
@@ -79,6 +81,11 @@ const mcpBusy = ref(false)
 const mcpError = ref('')
 const mcpNotice = ref('')
 const mcpShowToken = ref(false)
+const mcpStateLabel = computed(() => {
+  if (!mcpStatus.value) return '—'
+  if (!mcpStatus.value.serverRunning) return 'SERVER OFF'
+  return mcpStatus.value.enabled ? 'RUNNING' : 'DISABLED'
+})
 
 const prompt = ref('用一句中文确认 Ditto 的 AI 工具层已经连接成功。')
 const running = ref(false)
@@ -251,6 +258,10 @@ async function copyMcpEndpoint(): Promise<void> {
   if (!endpoint) return
   const ok = await window.ditto!.clipboard.writeText(endpoint)
   mcpNotice.value = ok ? 'Endpoint copied.' : 'Could not copy the endpoint.'
+}
+
+function openLocalServer(): void {
+  void router.push('/tools/local-server')
 }
 
 function describeError(error: AiErrorInfo): string {
@@ -1143,7 +1154,7 @@ onBeforeUnmount(() => {
             <header class="ai-panel__head">
               <span>MCP SERVER</span>
               <span class="ai-panel__head-meta">
-                {{ mcpStatus?.running ? 'RUNNING' : mcpStatus?.enabled ? 'ERROR' : 'STOPPED' }}
+                {{ mcpStateLabel }}
                 · READ ONLY
               </span>
             </header>
@@ -1199,7 +1210,15 @@ onBeforeUnmount(() => {
                 >
                   <Loader2 v-if="mcpBusy" :size="13" class="is-spinning" />
                   <Play v-else :size="13" />
-                  {{ mcpStatus?.enabled ? 'STOP SERVER' : 'START SERVER' }}
+                  {{ mcpStatus?.enabled ? 'DISABLE ROUTE' : 'ENABLE ROUTE' }}
+                </button>
+                <button
+                  type="button"
+                  class="ai-button"
+                  :disabled="mcpBusy"
+                  @click="openLocalServer"
+                >
+                  LOCAL SERVER
                 </button>
                 <button
                   type="button"
@@ -1237,8 +1256,9 @@ onBeforeUnmount(() => {
                 local AI Session until the in-app confirmation flow lands.
               </p>
               <p class="ai-field__hint">
-                The token is stored in <code>userData/mcp.json</code>, outside the
-                Workspace, `.ditto` archives and the App `ditto-config` export.
+                The token is stored in <code>userData/local-server.json</code> and shared by
+                every route. The Local Server page owns the listener; this card only enables
+                the MCP route.
               </p>
             </div>
           </section>

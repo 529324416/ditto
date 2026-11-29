@@ -96,6 +96,13 @@ import type {
   WebSearchOutcome
 } from '../shared/web-search'
 import type { McpStatus } from '../shared/mcp'
+import type { LocalServerRouteId, LocalServerStatus } from '../shared/local-server'
+import type {
+  MessageBoxActionResult,
+  MessageBoxConfig,
+  MessageBoxRecord,
+  MessageBoxSummary
+} from '../shared/message-box'
 import type { PanelActionMessage, PanelState } from '../shared/panels'
 import type { ConfigExportResult, ConfigImportPickResult } from '../shared/config'
 import type {
@@ -521,6 +528,64 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.mcpSetEnabled, enabled) as Promise<McpStatus>,
     rotateToken: () =>
       ipcRenderer.invoke(IPC_CHANNELS.mcpRotateToken) as Promise<McpStatus>
+  },
+  localServer: {
+    status: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.localServerGetStatus) as Promise<LocalServerStatus>,
+    setEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.localServerSetEnabled,
+        enabled
+      ) as Promise<LocalServerStatus>,
+    rotateToken: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.localServerRotateToken) as Promise<LocalServerStatus>,
+    setPort: (port: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.localServerSetPort, port) as Promise<LocalServerStatus>,
+    setRouteEnabled: (id: LocalServerRouteId, enabled: boolean) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.localServerSetRouteEnabled,
+        id,
+        enabled
+      ) as Promise<LocalServerStatus>,
+    clearLog: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.localServerClearLog) as Promise<LocalServerStatus>
+  },
+  messageBox: {
+    getConfig: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.messageBoxGetConfig) as Promise<MessageBoxConfig>,
+    updateConfig: (config: MessageBoxConfig) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.messageBoxUpdateConfig,
+        config
+      ) as Promise<MessageBoxConfig>,
+    test: (profileId: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.messageBoxTest,
+        profileId
+      ) as Promise<MessageBoxSummary | null>,
+    recent: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.messageBoxRecent) as Promise<MessageBoxSummary[]>,
+    dismiss: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.messageBoxDismiss, id) as Promise<boolean>,
+    get: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.messageBoxGet, id) as Promise<MessageBoxRecord | null>,
+    action: (id: string, actionId: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.messageBoxAction,
+        id,
+        actionId
+      ) as Promise<MessageBoxActionResult>,
+    ready: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.messageBoxReady, id) as Promise<boolean>,
+    onClosing: (callback: (id: string) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, id: string): void => {
+        callback(id)
+      }
+      ipcRenderer.on(IPC_CHANNELS.messageBoxClosing, listener)
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.messageBoxClosing, listener)
+      }
+    }
   },
   aiChat: {
     open: (path: string) =>

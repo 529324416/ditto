@@ -48,6 +48,8 @@ then open **only** the documents the task needs.
 | Renderer / main boundary, IPC, security | `docs/desktop/boundaries.md` |
 | Unit tests, screenshots, behaviour flows | `docs/desktop/testing.md`, `docs/desktop/qa-harness.md` |
 | AI provider, Icon Pool, Media Viewer | `docs/tools/` |
+| Local Server, local HTTP API, MCP route | `docs/tools/local-server.md`, `docs/tools/mcp-server.md` |
+| Message Box windows and appearance profiles | `docs/tools/message-box.md` |
 | Python interpreter, venv, pip, script execution | `docs/tools/python-env.md` |
 | User scripts, trust approval, script shortcuts | `docs/modules/scripts/` |
 | Tasks / Notes / Files behaviour | `docs/modules/` |
@@ -57,9 +59,10 @@ then open **only** the documents the task needs.
 
 - The desktop carrier owns the window, the theme experience, the Workspace data
   layer, cloud adapters and the typed preload IPC. It owns no feature schema.
-- Tool layer surfaces (AI Console, Icon Pool, Media Viewer, external links) know
-  nothing about a module's domain state. Modules call them through narrow
-  contracts and never reach into their internals.
+- Tool layer surfaces (AI Console, Icon Pool, Media Viewer, LocalServer,
+  Message Box, external links) know nothing about a module's domain state.
+  Modules call them through narrow contracts and never reach into their
+  internals.
 - Modules own their schemas, commands, validation and view state. They use tools
   through interfaces and never call `fs` or Electron APIs directly.
 - The Worker layer schedules and executes background services. Main owns time,
@@ -72,7 +75,7 @@ then open **only** the documents the task needs.
 | --- | --- |
 | [shell.md](desktop/shell.md) | Main window, tray, hide-to-tray, quit paths, window-state persistence, Zen / immersive layout, QA display placement |
 | [navigation.md](desktop/navigation.md) | In-app jump stack: recorded locations, coalescing, restore semantics, back / forward entry points |
-| [notices.md](desktop/notices.md) | Global notice bus and the MessageBox surface |
+| [notices.md](desktop/notices.md) | Global notice bus and the in-app 5-second notice surface; the tool-layer MessageBox is a separate system |
 | [theme-system.md](desktop/theme-system.md) | `ThemeExperience` contract, page ownership, shared UI primitives, wallpapers / backdrops, interface font overrides, per-theme engineering notes, adding a theme |
 | [settings-center.md](desktop/settings-center.md) | `/settings` sections, nav registry, shells, type scale |
 | [config-export.md](desktop/config-export.md) | Machine-level App / WorkerHub / module configuration export and import |
@@ -98,7 +101,9 @@ then open **only** the documents the task needs.
 | [ai-sessions.md](tools/ai-sessions.md) | Workspace `ai/sessions/` tree, envelope, store and sync |
 | [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
 | [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
-| [mcp-server.md](tools/mcp-server.md) | Loopback Streamable HTTP MCP server for external AI clients: token, read-only tool surface, workspace scope and client config |
+| [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
+| [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
+| [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, approval, persistence, attachments and chat IPC |
 | [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat preferences panel: message fonts / sizes, frosted-glass switch, acrylic background alpha, web search tool switch, live cross-window updates |

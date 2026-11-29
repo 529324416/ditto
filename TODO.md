@@ -48,10 +48,10 @@
 
 ## Scripts — v1 之后
 
-> Phase 1–3 已落地（PythonEnv 工具层、Scripts 模块、`script.*` 命令与全局热键）；契约与实现见 `docs/modules/scripts/`、`docs/tools/python-env.md` 与 `devlog/`。以下只保留尚未完成的增强项。
+> Phase 1–4 已落地（PythonEnv 工具层、Scripts 模块、`script.*` 命令与全局热键、LocalServer / MessageBox 脚本桥）；契约与实现见 `docs/modules/scripts/`、`docs/tools/python-env.md`、`docs/tools/local-server.md`、`docs/tools/message-box.md` 与 `devlog/`。以下只保留尚未完成的增强项。
 
 - [ ] 常驻 Python worker 预热，把热键到执行的延迟从 ~100ms 降到 ~10ms
-- [ ] 以本地 HTTP server 向脚本开放 Ditto 上下文（当前 Workspace / 选中 task / note）；v1 只预留 `DITTO_*` 环境变量，不实现
+- [ ] 在 LocalServer 上增加 `/api/v1/context`，向脚本开放 Ditto 上下文（当前 Workspace / 选中 task / note）
 - [ ] 非 Python 引擎（JS / Lua）与 `engine` adapter
 - [ ] 脚本 stdin、定时执行、依赖锁文件
 - [ ] Scripts / PythonEnv 接入单测与六主题截图门禁（`qa:module -- scripts` + fixture）
@@ -72,7 +72,7 @@
 ## 已确认 / 仍需确认
 
 - 已确认：Files 独立模块；内容寻址 + 清单虚拟树；`files/ref/<fileId>.<ext>`；`.ditto` ZIP v2 + Folder cloud 增量目录；Git LFS 分层；单文件 2 GB / 工作区 50 GB；回收站 30 天 / 200 条。
-- 已确认（Scripts）：venv 走内置 base；脚本进 Workspace 并支持托管 / 链接外部文件两种模式；未知脚本必须人工确认；v1 不做 Ditto 上下文注入与非 Python 引擎；热键走 `runtime: 'main'` + `reveal: 'silent'`。
+- 已确认（Scripts）：venv 走内置 base；脚本进 Workspace 并支持托管 / 链接外部文件两种模式；未知脚本必须人工确认；v1 不做 `/api/v1/context` 的 Ditto 上下文注入与非 Python 引擎；LocalServer URL / token / MessageBox endpoint 已注入；热键走 `runtime: 'main'` + `reveal: 'silent'`。
 - 仍需确认：图片是否默认压缩 / 裁剪 EXIF，是否保留原始文件；动图、SVG、HEIC 的支持边界。
 - 仍需确认：Git LFS 配额不足时是阻止同步并保留本地，还是允许“仅本地资产”；Files 删除时引用占用的确认策略。
 - 未使用资产的清理宽限期、回收站保留时间与跨云删除策略。

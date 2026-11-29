@@ -42,6 +42,8 @@ Tool layer
   Command registry (implemented; palette + keybinding + global shortcut dispatch)
   Python env (implemented; bundled base + `<userData>` venv + pip package management)
   External panel manager (implemented; frameless windows + bounds + theme sync)
+  LocalServer (implemented; loopback HTTP listener + MCP route + `/api/v1/message-box`)
+  Message Box (implemented; multi-window transient BrowserWindows + appearance profiles)
   File / Notifier / Timer (later)
         ↓ implemented by
 Main process adapters + typed preload IPC
@@ -69,6 +71,8 @@ The health, AI provider and Worker flow diagrams belong to their owning document
 - External panels are separate BrowserWindows with the same preload / isolation as the main window, but no main-window shell. Panel ids and actions are validated in main; bounds are sanitized and clamped; navigation / `window.open` are denied. Panel content only reaches data through the existing typed bridges (`notes`, `files`, `settings`).
 - Theme changes are broadcast as `settings:changed` to every window; panels repaint from that event instead of owning theme state.
 - External links go through one shared allow-list: `src/shared/links.ts` sanitizes the URL in the renderer, and the main adapter validates again with `sanitizeExternalUrl` before calling Electron `shell.openExternal`. The renderer cannot launch arbitrary protocols, executables or files; a new URL kind must extend the shared allow-list explicitly.
+- LocalServer binds `127.0.0.1`, requires a bearer token on every route, rejects non-loopback `Host` / `Origin`, caps request bodies at 1 MB and keeps its token / port / route toggles in `<userData>/local-server.json`. MCP is a route on the same listener, not a second server.
+- Message Box windows are separate sandboxed `BrowserWindow`s with the same preload / isolation as the main window; navigation and `window.open` are denied. `copy` action values stay in main and `open-url` reuses the shared `http(s)` allow-list. The window content is profile-driven, not raw CSS.
 - Deletions go to the OS trash where available: Notes delegates to `shell.trashItem`, falling back to `rm` only when no trash callback was injected (tests). Files writes an in-workspace trash snapshot first (30 days, 200 entries); blobs are collected only after a permanent delete, with a 24 hour grace period.
 - User-provided SVG is sanitized on import and on read, `AppIcon` injects only sanitized output, and `v-html` is limited to sanitized output. The page CSP remains the second line of defense.
 - The packaged build loads the renderer through the custom `ditto://app/` protocol, which resolves `../renderer` relative to `__dirname`, so the same renderer path works from `out/` and from `resources/app.asar/out/`. The packaged entry point is described in [distribution](distribution.md).

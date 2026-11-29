@@ -20,6 +20,13 @@ import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
 import type { McpStatus } from './mcp'
+import type { LocalServerRouteId, LocalServerStatus } from './local-server'
+import type {
+  MessageBoxActionResult,
+  MessageBoxConfig,
+  MessageBoxRecord,
+  MessageBoxSummary
+} from './message-box'
 import type { NotesBridge } from './notes'
 import type {
   PythonEnvOperationResult,
@@ -222,6 +229,21 @@ export const IPC_CHANNELS = {
   mcpGetStatus: 'ditto:mcp:get-status',
   mcpSetEnabled: 'ditto:mcp:set-enabled',
   mcpRotateToken: 'ditto:mcp:rotate-token',
+  localServerGetStatus: 'ditto:local-server:get-status',
+  localServerSetEnabled: 'ditto:local-server:set-enabled',
+  localServerRotateToken: 'ditto:local-server:rotate-token',
+  localServerSetPort: 'ditto:local-server:set-port',
+  localServerSetRouteEnabled: 'ditto:local-server:set-route-enabled',
+  localServerClearLog: 'ditto:local-server:clear-log',
+  messageBoxGetConfig: 'ditto:message-box:get-config',
+  messageBoxUpdateConfig: 'ditto:message-box:update-config',
+  messageBoxTest: 'ditto:message-box:test',
+  messageBoxRecent: 'ditto:message-box:recent',
+  messageBoxDismiss: 'ditto:message-box:dismiss',
+  messageBoxGet: 'ditto:message-box:get',
+  messageBoxAction: 'ditto:message-box:action',
+  messageBoxReady: 'ditto:message-box:ready',
+  messageBoxClosing: 'ditto:message-box:closing',
   workersGetSnapshot: 'ditto:workers:get-snapshot',
   workersUpdateConfig: 'ditto:workers:update-config',
   workersAttach: 'ditto:workers:attach',
@@ -351,6 +373,25 @@ export interface DittoBridge {
     status(): Promise<McpStatus>
     setEnabled(enabled: boolean): Promise<McpStatus>
     rotateToken(): Promise<McpStatus>
+  }
+  localServer: {
+    status(): Promise<LocalServerStatus>
+    setEnabled(enabled: boolean): Promise<LocalServerStatus>
+    rotateToken(): Promise<LocalServerStatus>
+    setPort(port: number): Promise<LocalServerStatus>
+    setRouteEnabled(id: LocalServerRouteId, enabled: boolean): Promise<LocalServerStatus>
+    clearLog(): Promise<LocalServerStatus>
+  }
+  messageBox: {
+    getConfig(): Promise<MessageBoxConfig>
+    updateConfig(config: MessageBoxConfig): Promise<MessageBoxConfig>
+    test(profileId: string): Promise<MessageBoxSummary | null>
+    recent(): Promise<MessageBoxSummary[]>
+    dismiss(id: string): Promise<boolean>
+    get(id: string): Promise<MessageBoxRecord | null>
+    action(id: string, actionId: string): Promise<MessageBoxActionResult>
+    ready(id: string): Promise<boolean>
+    onClosing(callback: (id: string) => void): () => void
   }
   workers: WorkerBridge
   notices: NoticeBridge

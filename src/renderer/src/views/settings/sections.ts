@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, Palette, Search, Settings2, Sparkles, Terminal } from '@lucide/vue'
+import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, MessageSquare, Palette, Search, Server, Settings2, Sparkles, Terminal } from '@lucide/vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import CommandsSettings from './CommandsSettings.vue'
 import ConfigureSettings from './ConfigureSettings.vue'
@@ -88,6 +88,20 @@ export const SETTINGS_TOOLS: readonly SettingsToolDefinition[] = [
     description: 'Provider、模型与流式测试',
     path: '/tools/ai',
     icon: Sparkles
+  },
+  {
+    label: 'Local Server',
+    zh: '本地服务',
+    description: '统一 HTTP API、token 与路由',
+    path: '/tools/local-server',
+    icon: Server
+  },
+  {
+    label: 'Message Box',
+    zh: '消息盒',
+    description: '弹窗外观、位置与行为',
+    path: '/tools/message-box',
+    icon: MessageSquare
   },
   {
     label: 'Web Search',

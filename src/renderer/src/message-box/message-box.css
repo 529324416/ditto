@@ -1,0 +1,40 @@
+:root {
+  --mb-gutter: 24px;
+}
+
+html,
+body,
+#message-box {
+  background: transparent !important;
+}
+
+body {
+  margin: 0;
+  padding: var(--mb-gutter);
+  overflow: hidden;
+  background: transparent !important;
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  display: none !important;
+}
+
+#message-box {
+  width: 100%;
+  height: 100%;
+}
+
+#message-box:empty {
+  display: none;
+}
+
+#message-box:not(:empty) {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}

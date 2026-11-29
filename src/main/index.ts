@@ -65,7 +65,11 @@ import { AiNotesEditBroker } from './tools/ai/context/edit-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
 import { WebSearchService } from './tools/web-search/service'
 import { WebSearchConfigStore } from './tools/web-search/config-store'
-import { McpServerService } from './tools/mcp/service'
+import { LocalServerService } from './tools/local-server/service'
+import { McpRoute } from './tools/local-server/routes/mcp'
+import { MessageBoxManager } from './tools/message-box/manager'
+import { MessageBoxRoute } from './tools/message-box/route'
+import { isLocalServerRouteId } from '../shared/local-server'
 import { isAiProviderId } from '../shared/ai'
 import { aiSessionIdFromPath, type AiSessionEnvelope } from '../shared/ai-session'
 import { NoticeBus } from './notices'
@@ -143,7 +147,8 @@ let gitSyncService: GitSyncService | null = null
 let commandService: CommandService | null = null
 let panelManager: PanelManager | null = null
 let webSearchService: WebSearchService | null = null
-let mcpService: McpServerService | null = null
+let localServerService: LocalServerService | null = null
+let messageBoxManager: MessageBoxManager | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -560,7 +565,8 @@ function registerIpc(
   aiConfigures: AiConfigureStore,
   webSearch: WebSearchService,
   webSearchConfig: WebSearchConfigStore,
-  mcp: McpServerService,
+  localServer: LocalServerService,
+  messageBox: MessageBoxManager,
   workers: WorkerService,
   gitSync: GitSyncService,
   gitProxy: GitProxyStore,
@@ -1582,11 +1588,57 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.webSearchFetch, (_event, url: unknown) =>
     webSearch.fetch(url)
   )
-  ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => mcp.getStatus())
-  ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, (_event, enabled: unknown) =>
-    mcp.setEnabled(enabled === true)
+  ipcMain.handle(IPC_CHANNELS.localServerGetStatus, () => localServer.getStatus())
+  ipcMain.handle(IPC_CHANNELS.localServerSetEnabled, (_event, enabled: unknown) =>
+    localServer.setEnabled(enabled === true)
   )
-  ipcMain.handle(IPC_CHANNELS.mcpRotateToken, () => mcp.rotateToken())
+  ipcMain.handle(IPC_CHANNELS.localServerRotateToken, () => localServer.rotateToken())
+  ipcMain.handle(IPC_CHANNELS.localServerSetPort, (_event, port: unknown) =>
+    localServer.setPort(typeof port === 'number' ? port : Number.NaN)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.localServerSetRouteEnabled,
+    (_event, id: unknown, enabled: unknown) => {
+      if (!isLocalServerRouteId(id)) throw new Error('Unknown LocalServer route.')
+      return localServer.setRouteEnabled(id, enabled === true)
+    }
+  )
+  ipcMain.handle(IPC_CHANNELS.localServerClearLog, () => localServer.clearLog())
+  ipcMain.handle(IPC_CHANNELS.messageBoxGetConfig, () => messageBox.getConfig())
+  ipcMain.handle(IPC_CHANNELS.messageBoxUpdateConfig, (_event, config: unknown) =>
+    messageBox.updateConfig(config)
+  )
+  ipcMain.handle(IPC_CHANNELS.messageBoxTest, (_event, profileId: unknown) =>
+    messageBox.test(typeof profileId === 'string' ? profileId : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.messageBoxRecent, () => messageBox.list())
+  ipcMain.handle(IPC_CHANNELS.messageBoxDismiss, (_event, id: unknown) =>
+    messageBox.dismiss(typeof id === 'string' ? id : '')
+  )
+  ipcMain.handle(IPC_CHANNELS.messageBoxGet, (event, id: unknown) =>
+    messageBox.getForSender(typeof id === 'string' ? id : '', event.sender.id)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.messageBoxAction,
+    (event, id: unknown, actionId: unknown) =>
+      messageBox.action(
+        typeof id === 'string' ? id : '',
+        typeof actionId === 'string' ? actionId : '',
+        event.sender.id
+      )
+  )
+  ipcMain.handle(IPC_CHANNELS.messageBoxReady, (event, id: unknown) =>
+    messageBox.ready(typeof id === 'string' ? id : '', event.sender.id)
+  )
+  ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => localServer.getMcpStatus())
+  ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, async (_event, enabled: unknown) => {
+    await localServer.setRouteEnabled('mcp', enabled === true)
+    return localServer.getMcpStatus()
+  })
+  ipcMain.handle(IPC_CHANNELS.mcpRotateToken, async () => {
+    localServer.rotateToken()
+    return localServer.getMcpStatus()
+  })
 
   ipcMain.handle(IPC_CHANNELS.aiSessionsList, () => aiSessions.list())
   ipcMain.handle(IPC_CHANNELS.aiSessionsRead, (_event, path: unknown) =>
@@ -1985,8 +2037,10 @@ if (!singleInstance) {
     panelManager = null
     webSearchService?.dispose()
     webSearchService = null
-    mcpService?.dispose()
-    mcpService = null
+    localServerService?.dispose()
+    localServerService = null
+    messageBoxManager?.dispose()
+    messageBoxManager = null
     flushWindowState()
   })
 
@@ -2087,6 +2141,12 @@ if (!singleInstance) {
       },
       getInterpreter: () => pythonEnv.interpreter(),
       getAppVersion: () => app.getVersion(),
+      getLocalServerEnv: () => {
+        const status = localServerService?.getStatus()
+        return status?.running
+          ? { url: status.endpoint, token: status.token }
+          : { url: '', token: '' }
+      },
       onScriptsChanged: () => workspace.touchCurrent()
     })
     await scripts.load()
@@ -2180,7 +2240,7 @@ if (!singleInstance) {
       edit: aiNotesEdit,
       webSearch
     })
-    const mcp = new McpServerService({
+    const mcpRoute = new McpRoute({
       userDataPath,
       getWorkspaceId: () => workspace.getState().current?.id ?? null,
       notes,
@@ -2190,7 +2250,20 @@ if (!singleInstance) {
       webSearch,
       getAppVersion: () => app.getVersion()
     })
-    mcpService = mcp
+    const messageBox = new MessageBoxManager({
+      userDataPath,
+      preloadPath: join(__dirname, '../preload/index.js'),
+      rendererUrl: process.env['ELECTRON_RENDERER_URL'] ?? null,
+      isQuitting: () => isQuitting
+    })
+    messageBoxManager = messageBox
+    const messageBoxRoute = new MessageBoxRoute(messageBox)
+    const localServer = new LocalServerService({
+      userDataPath,
+      getAppVersion: () => app.getVersion(),
+      routes: [mcpRoute, messageBoxRoute]
+    })
+    localServerService = localServer
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
     commandRuntime.registerMainFallback(SCRIPT_COMMAND_PREFIX, async (commandId) => {
       const scriptId = scriptIdFromCommandId(commandId)
@@ -2245,7 +2318,8 @@ if (!singleInstance) {
       aiConfigures,
       webSearch,
       webSearchConfig,
-      mcp,
+      localServer,
+      messageBox,
       workers,
       gitSync,
       gitProxyStore,
@@ -2254,7 +2328,7 @@ if (!singleInstance) {
       pythonEnv,
       scripts
     )
-    await mcp.initialize()
+    await localServer.initialize()
     powerMonitor.on('resume', () => {
       workerService?.handlePowerResume()
       gitSyncService?.handlePowerResume()

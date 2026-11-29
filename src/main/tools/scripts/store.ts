@@ -55,6 +55,8 @@ export interface ScriptsStoreOptions {
   getWorkspaceRoot: () => string | null
   getInterpreter: () => string | null
   getAppVersion: () => string
+  /** LocalServer endpoint + token while the listener is running; empty otherwise. */
+  getLocalServerEnv: () => { url: string; token: string }
   onScriptsChanged?: () => void
 }
 
@@ -551,7 +553,10 @@ export class ScriptsStore {
       return { ok: false, error: 'unknown', message: 'Approve this script before running it.' }
     }
     const cwd = script.cwd === 'workspace' ? root : dirname(entry)
+    const localServer = this.options.getLocalServerEnv()
     try {
+      const scriptTempDir = join(this.options.userDataPath, 'scripts', 'tmp')
+      await mkdir(scriptTempDir, { recursive: true })
       const record = await this.runner.run({
         scriptId: script.id,
         scriptName: script.name,
@@ -561,7 +566,13 @@ export class ScriptsStore {
         cwd,
         env: script.env,
         timeoutMs: script.timeoutMs,
-        context: { workspaceRoot: root, appVersion: this.options.getAppVersion() }
+        context: {
+          workspaceRoot: root,
+          appVersion: this.options.getAppVersion(),
+          scriptTempDir,
+          localServerUrl: localServer.url,
+          localServerToken: localServer.token
+        }
       })
       this.runs.push(record)
       await this.persistRuns()

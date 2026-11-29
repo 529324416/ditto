@@ -32,6 +32,11 @@ const ENV_ALLOWLIST = [
 export interface ScriptRunContext {
   workspaceRoot: string
   appVersion: string
+  /** Ditto-owned writable temp directory for the script process. */
+  scriptTempDir: string
+  /** Empty when the LocalServer is stopped; the script must fail visibly. */
+  localServerUrl: string
+  localServerToken: string
 }
 
 export interface ScriptRunOptions {
@@ -87,13 +92,26 @@ export function buildScriptEnv(
   env.PYTHONUTF8 = '1'
   env.PYTHONUNBUFFERED = '1'
   env.PYTHONIOENCODING = 'utf-8'
+  // A managed script's fingerprint covers every file in its directory; generated
+  // .pyc files must not make an approved script appear changed.
+  env.PYTHONDONTWRITEBYTECODE = '1'
   env.DITTO_SCRIPT_ID = options.scriptId
   env.DITTO_SCRIPT_NAME = options.scriptName
   env.DITTO_WORKSPACE = options.context.workspaceRoot
   env.DITTO_APP_VERSION = options.context.appVersion
+  const localServerUrl = options.context.localServerUrl.trim().replace(/\/$/, '')
+  if (localServerUrl) {
+    env.DITTO_LOCAL_SERVER_URL = localServerUrl
+    env.DITTO_LOCAL_SERVER_TOKEN = options.context.localServerToken
+    env.DITTO_MESSAGE_BOX_URL = `${localServerUrl}/api/v1/message-box`
+  }
   for (const [name, value] of Object.entries(options.env)) {
     env[name] = value
   }
+  // The host temp directory can be missing, redirected or unwritable for the
+  // spawned process. Give every script a Ditto-owned scratch directory.
+  env.TEMP = options.context.scriptTempDir
+  env.TMP = options.context.scriptTempDir
   return env
 }
 

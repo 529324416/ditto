@@ -8,8 +8,9 @@ uses the local `ToolProvider` directly; MCP is only the external-access path.
 
 - Streamable HTTP, stateless (`sessionIdGenerator: undefined`), one SDK
   `Server` + `StreamableHTTPServerTransport` per POST.
-- Binds `127.0.0.1` only. Default port `43110`; if it is busy Ditto tries the next
-  9 ports and persists the port it actually bound.
+- Served as the `/mcp` route on the [LocalServer](local-server.md). The listener
+  binds `127.0.0.1`, defaults to port `43110` and falls back through the next 9
+  ports; the bound port is shared with every other route.
 - Endpoint: `http://127.0.0.1:<port>/mcp`.
 - Authentication: static bearer token generated with 32 random bytes. The token
   is compared with `timingSafeEqual`.
@@ -21,24 +22,18 @@ uses the local `ToolProvider` directly; MCP is only the external-access path.
 
 ## Configuration
 
-`<userData>/mcp.json`:
+The listener and token live in `<userData>/local-server.json`; the MCP route
+enabled flag is `routes.mcp.enabled` in the same file. See
+[LocalServer](local-server.md) for the full schema and `mcp.json` migration.
 
-```json
-{
-  "schemaVersion": 1,
-  "enabled": false,
-  "port": 43110,
-  "token": "…",
-  "createdAt": "…"
-}
-```
-
-- Kept outside `settings.json`, the Workspace, `.ditto` archives and the App
-  `ditto-config` export because of the token.
-- `ROTATE TOKEN` replaces it immediately; the server reads the token per request,
-  so no restart is needed.
-- Disabled by default. `START SERVER` in AI Console enables and starts it;
-  `STOP SERVER` closes the listener.
+- The token is shared by every LocalServer route and kept outside `settings.json`,
+  the Workspace, `.ditto` archives and the App `ditto-config` export.
+- `ROTATE TOKEN` replaces it immediately; every route reads the token per
+  request, so no restart is needed.
+- The listener is enabled by default. The MCP route is disabled by default;
+  `ENABLE ROUTE` in AI Console turns it on, `DISABLE ROUTE` turns it off.
+- The Local Server page owns start / stop, port and token; the AI Console card
+  only owns the MCP route toggle.
 
 ## Tool surface
 
@@ -104,29 +99,31 @@ would stay open until the user approves or denies it. Until then, keep
 
 ## Lifecycle and failures
 
-- Started from `app.whenReady()` when `enabled` is true; stopped on disable and
-  on `before-quit`.
-- A failed bind leaves `enabled: true`, `running: false` and reports `lastError`
-  in AI Console.
-- `McpToolHost` disposes the old tool service on workspace change / stop. Tool
-  calls that already started finish against the old service.
-- The server has no resources, prompts, sampling or server-initiated SSE; those
-  are deliberate v1 limits.
+- The LocalServer starts from `app.whenReady()` when `enabled` is true; the MCP
+  route is reachable only while `routes.mcp.enabled` is true.
+- A failed bind leaves the listener stopped, reports `lastError` on the Local
+  Server page and in AI Console, and keeps the route toggle unchanged.
+- `McpToolHost` disposes the old tool service on workspace change / listener
+  stop. Tool calls that already started finish against the old service.
+- The MCP route has no resources, prompts, sampling or server-initiated SSE;
+  those are deliberate v1 limits.
 
 ## File map
 
-- shared contract: `src/shared/mcp.ts`
-- config: `src/main/tools/mcp/config-store.ts`
+- shared route status: `src/shared/mcp.ts`
+- listener, auth, port, token, route toggles: `src/main/tools/local-server/service.ts`
+- MCP route: `src/main/tools/local-server/routes/mcp.ts`
 - workspace tool registry + read-only filter: `src/main/tools/mcp/tool-host.ts`
-- HTTP / MCP transport and auth: `src/main/tools/mcp/service.ts`
-- IPC: `mcpGetStatus` / `mcpSetEnabled` / `mcpRotateToken`
-- surface: AI Console → `MCP SERVER`
+- IPC: `mcpGetStatus` / `mcpSetEnabled` / `mcpRotateToken` wrappers over the
+  LocalServer route controls
+- surfaces: AI Console → `MCP SERVER`, plus `#/tools/local-server`
 
 ## Verification
 
 - `npm run typecheck` and `npm run build`.
-- Enable the server, then from the client call `tools/list`; the six read tools
-  above must appear and `notes_replace` must not.
+- Confirm the LocalServer is running on `#/tools/local-server`, enable the MCP
+  route, then from the client call `tools/list`; the six read tools above must
+  appear and `notes_replace` must not.
 - `tools/call` with `notes_read` for a real note path, and `web_search` for a
   query; confirm the JSON envelope and citations.
 - Verify an unauthenticated request gets `401`, a non-loopback `Host` / `Origin`

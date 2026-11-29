@@ -24,9 +24,14 @@ the same app, dressed in six switchable themes.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
-  commands with global shortcuts.
-- **AI tools** — chat with local or remote providers, web search, an MCP server
+  commands with global shortcuts; approved scripts can call the local
+  MessageBox API.
+- **AI tools** — chat with local or remote providers, web search, an MCP route
   for external clients, and a media viewer.
+- **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
+  Message Box are the first routes.
+- **Message Box** — configurable, multi-window popups over the Local Server API;
+  translation cards, alarms and other tools can coexist.
 - **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio.
 
 ## Screenshots

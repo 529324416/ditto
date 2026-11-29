@@ -16,8 +16,11 @@ TypeScript. It puts the tools one person uses every day into a single window:
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace, trusted per content
-  fingerprint and deployable as global commands.
-- **Tools** — AI chat and providers, Web Search, an MCP server, Media Viewer,
+  fingerprint and deployable as global commands. While the LocalServer runs,
+  approved scripts receive `DITTO_LOCAL_SERVER_URL` /
+  `DITTO_LOCAL_SERVER_TOKEN` / `DITTO_MESSAGE_BOX_URL`.
+- **Tools** — AI chat and providers, Web Search, a loopback Local Server (MCP
+  route plus `/api/v1/message-box`), the Message Box popup tool, Media Viewer,
   the Python environment, the command palette and external panels.
 - **Six themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio.
 
@@ -181,10 +184,10 @@ Rules:
   before writing. Folder cloud is an incremental directory snapshot; Git cloud
   is cloud-wins with a local backup and uses Git LFS for large file blobs.
 - Machine-level state lives in `<userData>/`: AI provider keys, Web Search
-  config, `mcp.json`, the Python environment, window state, interface fonts,
-  panel bounds, the script trust ledger and similar. Secrets must not enter the
-  Workspace, `.ditto` or `ditto-config` exports except where the export
-  explicitly says otherwise.
+  config, `local-server.json`, `message-box.json`, the Python environment,
+  window state, interface fonts, panel bounds, the script trust ledger and
+  similar. Secrets must not enter the Workspace, `.ditto` or `ditto-config`
+  exports except where the export explicitly says otherwise.
 - AI attachments default to `<workspace>/.wireclaw/`; they are intentionally
   excluded from Git cloud, Folder cloud and `.ditto` exports.
 
@@ -196,8 +199,14 @@ Rules:
   rename, delete through the OS recycle bin; never expose host absolute paths
   to the renderer.
 - External URLs are http(s) only and go through `shell.openExternal`.
-- The MCP server binds `127.0.0.1`, requires a bearer token and exposes only
+- The Local Server binds `127.0.0.1`, requires a bearer token for every route
+  and exposes the MCP route only while it is enabled; MCP exposes only
   `readOnlyHint` tools until an in-app approval flow exists.
+- Message Box windows are separate sandboxed BrowserWindows; navigation and
+  `window.open` are denied, copy values stay in the main process, and `open-url`
+  actions use the shared external-link allow-list.
+- Approved scripts are trusted code and receive the LocalServer token while the
+  listener runs; per-script scopes are not implemented yet.
 - Git credentials and generated SSH keys use `safeStorage`.
 
 ## Packaging

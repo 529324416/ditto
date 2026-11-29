@@ -123,6 +123,38 @@ const navigation: CommandDefinition[] = [
     run: navigate('/tools/ai')
   },
   {
+    id: 'nav.local-server',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Local Server',
+    titleZh: '本地服务',
+    source: 'tools',
+    group: 'TOOLS',
+    meta: 'TOOL LAYER / LOCAL SERVER',
+    icon: 'server',
+    keywords: ['local', 'server', 'http', 'api', 'token', 'mcp', '本地', '服务', '接口'],
+    defaultBinding: null,
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: navigate('/tools/local-server')
+  },
+  {
+    id: 'nav.message-box',
+    origin: 'builtin',
+    runtime: 'renderer',
+    title: 'Message Box',
+    titleZh: '消息盒',
+    source: 'tools',
+    group: 'TOOLS',
+    meta: 'TOOL LAYER / MESSAGE BOX',
+    icon: 'message',
+    keywords: ['message', 'box', 'popup', 'toast', 'alarm', '弹窗', '消息', '闹钟'],
+    defaultBinding: null,
+    defaultScope: 'app',
+    scopes: ['app'],
+    run: navigate('/tools/message-box')
+  },
+  {
     id: 'nav.web-search',
     origin: 'builtin',
     runtime: 'renderer',
