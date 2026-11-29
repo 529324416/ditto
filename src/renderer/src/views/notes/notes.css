@@ -327,12 +327,26 @@
   --notes-code-font: var(--font-theme-mono);
   --notes-editor-size: 15px;
   --notes-editor-line-height: 1.78;
+  /*
+   * Empty scroll room below the last line. It lets the caret at the end of a
+   * note sit in the middle of the viewport instead of being pinned to the
+   * bottom edge. The spacer is a sibling of the contenteditable, not a
+   * pseudo-element inside it, so dragging a selection never extends into the
+   * generated tail and the scrollbar does not chase empty space.
+   */
+  --notes-editor-tail-space: 50vh;
   display: flex;
   flex-direction: column;
   gap: 14px;
   height: 100%;
   min-height: 0;
   padding: 16px var(--page-pad) var(--page-pad);
+}
+
+.notes-view.is-selecting-text {
+  /* A pointer drag selects text; the tail would otherwise let selection
+     autoscroll run through empty space and make the scrollbar drift. */
+  --notes-editor-tail-space: 0px;
 }
 
 /*
@@ -349,7 +363,8 @@
   --notes-theme-text-faint: var(--text-faint);
 }
 
-.notes-view {
+.notes-view,
+.draft-panel {
   --notes-code-text-base: var(--notes-code-text);
   --notes-code-keyword-base: var(--notes-code-keyword);
   --notes-code-control-base: var(--notes-code-control);
@@ -358,7 +373,14 @@
   --notes-code-number-base: var(--notes-code-number);
   --notes-code-function-base: var(--notes-code-function);
   --notes-code-type-base: var(--notes-code-type);
+  --notes-code-class-base: var(--notes-code-class);
   --notes-code-variable-base: var(--notes-code-variable);
+  --notes-code-property-base: var(--notes-code-property);
+  --notes-code-constant-base: var(--notes-code-constant);
+  --notes-code-escape-base: var(--notes-code-escape);
+  --notes-code-selector-base: var(--notes-code-selector);
+  --notes-code-regexp-base: var(--notes-code-regexp);
+  --notes-code-addition-base: var(--notes-code-addition);
   --notes-code-meta-base: var(--notes-code-meta);
 }
 
@@ -404,7 +426,9 @@
   );
 }
 
-.notes-view .notes-prose pre {
+.notes-view .notes-prose pre,
+.draft-panel .notes-prose pre,
+.notes-view .notes-canvas__node-body.is-rich pre {
   --notes-code-text: color-mix(
     in srgb,
     hsl(
@@ -477,10 +501,73 @@
       var(--notes-text-brightness, 100%),
     transparent
   );
+  --notes-code-class: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-class-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
   --notes-code-variable: color-mix(
     in srgb,
     hsl(
       from var(--notes-code-variable-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-property: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-property-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-constant: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-constant-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-escape: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-escape-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-selector: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-selector-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-regexp: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-regexp-base) h s
+        calc(l + (var(--notes-lightness-shift, 0))) / alpha
+    )
+      var(--notes-text-brightness, 100%),
+    transparent
+  );
+  --notes-code-addition: color-mix(
+    in srgb,
+    hsl(
+      from var(--notes-code-addition-base) h s
         calc(l + (var(--notes-lightness-shift, 0))) / alpha
     )
       var(--notes-text-brightness, 100%),
@@ -1359,11 +1446,6 @@ body.notes-resizing {
   letter-spacing: 0.1em;
 }
 
-.notes-code-language {
-  max-width: 132px;
-  text-transform: uppercase;
-}
-
 .notes-tool {
   display: grid;
   width: 30px;
@@ -1488,6 +1570,19 @@ body.notes-resizing {
   line-height: var(--notes-editor-line-height);
   outline: none;
   caret-color: var(--accent);
+}
+
+/*
+ * Half a screen of scroll room after the editor. It is a real sibling of the
+ * contenteditable so it contributes to scrollHeight without becoming part of
+ * the document selection. The old `::after` inside `.notes-prose` let a mouse
+ * drag select/auto-scroll into the generated block, which made the scrollbar
+ * drift while selecting text.
+ */
+.notes-editor__tail {
+  flex: 0 0 auto;
+  height: var(--notes-editor-tail-space, 0);
+  pointer-events: none;
 }
 
 .notes-prose > * {
@@ -1739,7 +1834,7 @@ body.notes-resizing {
 }
 
 .notes-source .cm-scroller {
-  padding: 18px 0 50px;
+  padding: 18px 0 var(--notes-editor-tail-space, 50px);
   font-family: inherit;
   line-height: 1.72;
   overflow: auto;
@@ -2922,7 +3017,7 @@ section.notes-modal--icon {
 }
 
 :root .notes-view.is-zen .notes-source .cm-scroller {
-  padding: 32px 0 60px;
+  padding: 32px 0 var(--notes-editor-tail-space, 60px);
 }
 
 :root .notes-view.is-zen .notes-source .cm-content {
@@ -3451,6 +3546,10 @@ body.notes-ditto-card-dragging {
     line-height: 1.68 !important;
     orphans: 3;
     widows: 3;
+  }
+
+  .notes-editor__tail {
+    display: none !important;
   }
 
   .notes-prose > * {

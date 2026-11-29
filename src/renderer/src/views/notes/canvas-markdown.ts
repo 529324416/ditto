@@ -22,7 +22,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Markdown } from '@tiptap/markdown'
 import StarterKit from '@tiptap/starter-kit'
 import katex from 'katex'
-import { common, createLowlight } from 'lowlight'
+import { notesHighlightLowlight } from '@renderer/features/notes/code-highlight'
 import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
@@ -31,7 +31,6 @@ import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 const CACHE_LIMIT = 400
 
 const cache = new Map<string, string>()
-const lowlight = createLowlight(common)
 
 let renderer: Editor | null = null
 
@@ -60,7 +59,7 @@ function createRenderer(): Editor | null {
           (/^https?:\/\//i.test(url) || url.startsWith('files/ref/')) &&
           (url.startsWith('files/ref/') || ctx.defaultValidate(url))
       }),
-      CodeBlockLowlight.configure({ lowlight }),
+      CodeBlockLowlight.configure({ lowlight: notesHighlightLowlight }),
       Markdown.configure({ indentation: { style: 'space', size: 2 } }),
       TaskList,
       TaskItem.configure({ nested: true }),
@@ -123,6 +122,46 @@ function renderMath(html: string): string {
   return container.innerHTML
 }
 
+function hastToHtml(nodes: readonly any[]): string {
+  return nodes
+    .map((node) => {
+      if (node.type === 'text') return escapeHtml(String(node.value ?? ''))
+      const classNames = node.properties?.className
+      const className = Array.isArray(classNames) ? classNames.join(' ') : ''
+      const children = node.children ? hastToHtml(node.children) : ''
+      return `<span${className ? ` class="${escapeHtml(className)}"` : ''}>${children}</span>`
+    })
+    .join('')
+}
+
+/**
+ * Fenced code blocks in a card are serialized as plain `<pre><code>` (the
+ * editor's lowlight decorations are view-only). Re-highlight them here so a
+ * committed card keeps the same palette as the live Canvas editor.
+ */
+function renderCodeBlocks(html: string): string {
+  if (!html.includes('<pre') || typeof document === 'undefined') return html
+  const container = document.createElement('div')
+  container.innerHTML = html
+  for (const code of container.querySelectorAll<HTMLElement>('pre > code')) {
+    const language = [...code.classList]
+      .find((name) => name.startsWith('language-'))
+      ?.slice('language-'.length)
+    const text = code.textContent ?? ''
+    if (!text.trim()) continue
+    try {
+      const result = language
+        ? notesHighlightLowlight.highlight(language, text)
+        : notesHighlightLowlight.highlightAuto(text)
+      code.innerHTML = hastToHtml(result.children)
+      code.classList.add('hljs')
+    } catch {
+      // Unknown grammar: keep the serializer's plain text.
+    }
+  }
+  return container.innerHTML
+}
+
 /**
  * Render one card's Markdown to HTML. Empty text returns an empty string; any
  * serializer failure falls back to escaped plain text so a card never goes
@@ -139,7 +178,7 @@ export function renderCanvasMarkdown(markdown: string): string {
     const parsed = editor?.markdown?.parse(normalized)
     if (editor && parsed) {
       editor.commands.setContent(parsed, { emitUpdate: false })
-      html = renderMath(editor.getHTML())
+      html = renderCodeBlocks(renderMath(editor.getHTML()))
     } else {
       html = `<p>${escapeHtml(normalized)}</p>`
     }

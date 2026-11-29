@@ -75,12 +75,20 @@ It is the only place that creates, repairs or deletes the environment.
 The env's own `pip` is the only installer; Ditto never runs `pip` from the system
 interpreter.
 
-- **Installed list**: `python -m pip list --format=json --disable-pip-version-check`.
-- **Install**: `python -m pip install --disable-pip-version-check --no-input
+- **Installed list**: `python -m pip --isolated list --format=json --disable-pip-version-check`.
+- **Install**: `python -m pip --isolated install --disable-pip-version-check --no-input
   <spec>...` plus `--index-url` when configured. On success the spec is recorded
   in `packages.json` (one entry per distribution, newest wins).
-- **Uninstall**: `python -m pip uninstall -y <name>`; the matching recorded spec
+- **Uninstall**: `python -m pip --isolated uninstall -y <name>`; the matching recorded spec
   is removed.
+- `--isolated` is deliberate: the machine's user / global `pip.ini` and `PIP_*`
+  environment variables are ignored, so a stale or unreachable mirror cannot
+  override the app's index. An empty `pipIndexUrl` therefore really means PyPI;
+  a configured URL is passed as `--index-url` and remains authoritative.
+- The failure notification shows pip's `ERROR:` lines plus the effective index
+  (`PyPI (default)` or the configured URL); the operation log keeps the full
+  command, index and output, including pip's own "No matching distribution"
+  message when the index is unreachable.
 - Every pip operation is serialized through one queue; a second request waits
   instead of racing. Output is capped like a script run and the operation times
   out after 10 minutes (`PYTHON_ENV_PIP_TIMEOUT_MS`).
@@ -129,7 +137,7 @@ script entry, checks its trust fingerprint, spawns, and streams the result.
 
 | Key | Meaning |
 | --- | --- |
-| `pipIndexUrl` | pip `--index-url`; empty means PyPI. Must be `http(s)`. |
+| `pipIndexUrl` | pip `--index-url`; empty means PyPI. Must be `http(s)`. Passed explicitly because pip runs with `--isolated`. |
 | `defaultTimeoutMs` | default timeout for new script definitions, 1 s – 1 h |
 
 A `system` interpreter mode is deliberately **not** implemented yet: the bundled

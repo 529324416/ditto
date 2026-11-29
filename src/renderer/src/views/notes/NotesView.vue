@@ -175,6 +175,58 @@ const notesScrollKey = computed(() => {
 })
 const outlineVisible = ref(false)
 let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
+const selectingText = ref(false)
+let selectionDragStart: { x: number; y: number } | null = null
+let selectionScroll: HTMLElement | null = null
+
+/**
+ * While the pointer is dragging a text selection, collapse the generated tail
+ * space. The tail gives the caret room at the end of a note, but if it stays
+ * in the scroll height the browser's selection autoscroll keeps moving the
+ * scrollbar through empty space long after the last character. The tail is
+ * restored on release. A click (no movement) never collapses it.
+ */
+function stopPointerSelection(): void {
+  selectionDragStart = null
+  selectionScroll = null
+  selectingText.value = false
+  window.removeEventListener('mousemove', onPointerSelectionMove, true)
+  window.removeEventListener('mouseup', stopPointerSelection, true)
+  window.removeEventListener('blur', stopPointerSelection)
+  window.removeEventListener('mouseleave', stopPointerSelection)
+}
+
+function onPointerSelectionMove(event: MouseEvent): void {
+  if (!selectionDragStart) return
+  if ((event.buttons & 1) === 0) {
+    stopPointerSelection()
+    return
+  }
+  if (selectingText.value) return
+  const moved =
+    Math.hypot(
+      event.clientX - selectionDragStart.x,
+      event.clientY - selectionDragStart.y
+    ) > 3
+  if (!moved) return
+  const nearBottom =
+    selectionScroll !== null &&
+    event.clientY >= selectionScroll.getBoundingClientRect().bottom - 64
+  if (nearBottom) selectingText.value = true
+}
+
+function onPointerSelectionDown(event: MouseEvent): void {
+  if (event.button !== 0) return
+  const target = event.target as HTMLElement | null
+  if (!target?.closest('.notes-prose, .cm-content')) return
+  stopPointerSelection()
+  selectionDragStart = { x: event.clientX, y: event.clientY }
+  selectionScroll = target.closest<HTMLElement>('.notes-editor__scroll, .cm-scroller')
+  window.addEventListener('mousemove', onPointerSelectionMove, true)
+  window.addEventListener('mouseup', stopPointerSelection, true)
+  window.addEventListener('blur', stopPointerSelection)
+  window.addEventListener('mouseleave', stopPointerSelection)
+}
 
 function showOutline(): void {
   if (outlineHideTimer) {
@@ -940,6 +992,7 @@ onMounted(() => {
   refreshThemeBaseLightness()
   stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('mousedown', onPointerSelectionDown, true)
   bindSurfaceCommands('notes', {
     'notes.save': { run: () => void saveNow() },
     'notes.new-note': { run: () => openNewNote(), when: () => !modalOpen() },
@@ -977,6 +1030,8 @@ onBeforeUnmount(() => {
   if (outlineHideTimer) clearTimeout(outlineHideTimer)
   outlineHideTimer = null
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('mousedown', onPointerSelectionDown, true)
+  stopPointerSelection()
   unbindSurfaceCommands('notes')
   exitZenMode()
   closeNotesSettings()
@@ -991,7 +1046,11 @@ onBeforeUnmount(() => {
 <template>
   <section
     class="notes-view"
-    :class="{ 'is-wide': notesState.wideMode, 'is-zen': zenMode }"
+    :class="{
+      'is-wide': notesState.wideMode,
+      'is-zen': zenMode,
+      'is-selecting-text': selectingText
+    }"
     :style="editorStyle"
   >
     <header v-if="!zenMode" class="notes-topbar">

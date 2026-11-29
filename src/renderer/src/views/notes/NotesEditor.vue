@@ -4,12 +4,10 @@ import { EditorContent, useEditor } from '@tiptap/vue-3'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state'
-import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from '@tiptap/markdown'
 import { Placeholder } from '@tiptap/extensions'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
-import { common, createLowlight } from 'lowlight'
 import 'katex/dist/katex.min.css'
 import {
   Bold,
@@ -58,6 +56,7 @@ import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
 import { DittoCard } from './extensions/DittoCard'
+import { NotesCodeBlock } from './extensions/CodeBlock'
 import NotesDittoPicker from './NotesDittoPicker.vue'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
@@ -72,6 +71,7 @@ import NotesSlashMenu from './NotesSlashMenu.vue'
 import UiInput from '@renderer/ui/UiInput.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
 import { copyNotesMedia } from '@renderer/features/notes/media-clipboard'
+import { handleCodeBlockKeyDown } from '@renderer/features/notes/code-block-keys'
 import {
   hasClipboardImage,
   hasMediaTransfer,
@@ -104,8 +104,6 @@ const props = withDefaults(
   }
 )
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
-
-const lowlight = createLowlight(common)
 
 type MathMode = 'inline' | 'block'
 
@@ -208,8 +206,7 @@ const editor = useEditor({
           isDittoLink(url)) &&
         (url.startsWith('files/ref/') || isDittoLink(url) || ctx.defaultValidate(url))
     }),
-    CodeBlockLowlight.configure({
-      lowlight,
+    NotesCodeBlock.configure({
       enableTabIndentation: true,
       tabSize: props.tabSize
     }),
@@ -444,27 +441,7 @@ const editor = useEditor({
         return true
       }
 
-      if (
-        event.key !== 'Enter' ||
-        event.shiftKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey ||
-        event.isComposing
-      ) {
-        return false
-      }
-      const { selection } = view.state
-      if (!selection.empty) return false
-      const { $from } = selection
-      if ($from.parent.type.name !== 'codeBlock') return false
-      const text = $from.parent.textContent
-      const lineStart = text.lastIndexOf('\n', Math.max(0, $from.parentOffset - 1)) + 1
-      const indent = text.slice(lineStart).match(/^[ \t]*/)?.[0] ?? ''
-      if (!indent) return false
-      event.preventDefault()
-      view.dispatch(view.state.tr.insertText(`\n${indent}`).scrollIntoView())
-      return true
+      return handleCodeBlockKeyDown(view, event, props.tabSize)
     }
   },
   onCreate: ({ editor: instance }) => {
@@ -557,33 +534,6 @@ const headingValue = computed(() => {  const instance = editor.value
 })
 
 const inTable = computed(() => Boolean(editor.value?.isActive('table')))
-const inCodeBlock = computed(() => Boolean(editor.value?.isActive('codeBlock')))
-const codeLanguage = computed(() => {
-  const instance = editor.value
-  if (!instance?.isActive('codeBlock')) return ''
-  return (instance.getAttributes('codeBlock').language as string | undefined) ?? ''
-})
-const codeLanguageOptions = computed(() => {
-  const languages = new Set(lowlight.listLanguages())
-  if (codeLanguage.value) languages.add(codeLanguage.value)
-  return [
-    { id: '', label: 'PLAIN' },
-    ...[...languages]
-      .sort((a, b) => a.localeCompare(b))
-      .map((id) => ({ id, label: id.toUpperCase() }))
-  ]
-})
-
-function setCodeLanguage(event: Event): void {
-  const instance = editor.value
-  if (!instance) return
-  const language = (event.target as HTMLSelectElement).value
-  instance
-    .chain()
-    .focus()
-    .updateAttributes('codeBlock', { language: language || null })
-    .run()
-}
 
 function run(command: (chain: ReturnType<NonNullable<typeof editor.value>['chain']>) => unknown): void {
   const instance = editor.value
@@ -1268,24 +1218,6 @@ defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
         </button>
       </div>
 
-      <div v-if="inCodeBlock" class="notes-toolbar__group notes-toolbar__group--language">
-        <span class="notes-toolbar__label">LANG</span>
-        <select
-          class="notes-code-language"
-          :value="codeLanguage"
-          aria-label="Code block language"
-          @change="setCodeLanguage"
-        >
-          <option
-            v-for="language in codeLanguageOptions"
-            :key="language.id"
-            :value="language.id"
-          >
-            {{ language.label }}
-          </option>
-        </select>
-      </div>
-
       <div v-if="inTable" class="notes-toolbar__group notes-toolbar__group--table">
         <button type="button" class="notes-tool notes-tool--text" @click="run((chain) => chain.addRowAfter().run())">
           +ROW
@@ -1372,6 +1304,7 @@ defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
 
     <div ref="scrollEl" class="notes-editor__scroll">
       <EditorContent class="notes-editor__content" :editor="editor" />
+      <div class="notes-editor__tail" aria-hidden="true"></div>
     </div>
 
     <FilePicker

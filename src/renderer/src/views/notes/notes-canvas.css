@@ -283,7 +283,7 @@
   overflow-x: auto;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: transparent;
 }
 
 .notes-canvas__node-body.is-rich pre code {

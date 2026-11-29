@@ -12,16 +12,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'v
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import type { Editor } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
-import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight'
 import { Markdown } from '@tiptap/markdown'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
-import { common, createLowlight } from 'lowlight'
 import 'katex/dist/katex.min.css'
 import { filesExtension, filesRefPath, parseFilesRefPath, type FilesEntry } from '@shared/files'
 import type { FilesPickerType } from '@renderer/features/files/picker'
 import FilePicker from '@renderer/components/FilePicker.vue'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
+import { handleCodeBlockKeyDown } from '@renderer/features/notes/code-block-keys'
+import { NotesCodeBlock } from './extensions/CodeBlock'
 import { pauseInlineVideos } from '@renderer/tools/video-playback'
 import {
   filterNotesSlashItems,
@@ -56,8 +56,6 @@ const emit = defineEmits<{
   commit: []
   cancel: []
 }>()
-
-const lowlight = createLowlight(common)
 
 const EMPTY_EDITOR_DOC = {
   type: 'doc',
@@ -333,8 +331,7 @@ const editor = useEditor({
         (/^https?:\/\//i.test(url) || url.startsWith('files/ref/')) &&
         (url.startsWith('files/ref/') || ctx.defaultValidate(url))
     }),
-    CodeBlockLowlight.configure({
-      lowlight,
+    NotesCodeBlock.configure({
       enableTabIndentation: true,
       tabSize: props.tabSize
     }),
@@ -455,7 +452,7 @@ const editor = useEditor({
         return true
       }
 
-      return false
+      return handleCodeBlockKeyDown(view, event, props.tabSize)
     }
   },
   onCreate: ({ editor: instance }) => {

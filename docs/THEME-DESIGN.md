@@ -144,6 +144,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
   - `--st-accent`：珊瑚红，映射 `--danger` / `--health-low`，用于超期、删除与需要被注意的信号；
   - `--st-secondary`：薄荷绿，映射 `--success` / `--health-high`，用于完成、健康与第二数据序列。
 - 材质：三级圆角 —— 卡片 12px、控件 6px、内部小按钮 / 标签 2px；平面底色、1px 柔和分隔线、没有背景网格、没有大面积渐变和重投影。`--warm` 映射到 secondary，但页面底色不允许任何暖色偏移。
+- 文本色：Studio chrome 保持原有蓝白文本；只有 Studio Dark 的 Notes 内容使用无 hue 的中性快照：`--notes-theme-text #f5f5f5`（标题）、`--notes-theme-text-soft #dddddd`（正文）、`--notes-theme-text-muted #b3b3b3`、`--notes-theme-text-faint #8c8c8c`。这些快照仍经过 Notes TEXT BRIGHTNESS，默认 100% 下正文约 70%、标题约 80%；Light 不变。
 - 选中态：柔和的 primary 底色 / primary 边框，不使用 Business 的 inset 左边线，也不使用 Hangar 的蓝黑反白；危险语义只使用 accent。
 - Dashboard：`StudioDashboard.vue` 使用 Business 式紧凑 view bar + 12 列网格。Tasks 只保留一个 4×2 tile（open / overdue / completion + 到期排序的 6 条任务）；右侧 8×2 区域上半是左右两个独立 Notes panel：左侧是 Markdown workspace 主入口，右侧是最近编辑的 5 个 `.md` / `.canvas` 文档；下半是 3×2 的 Module Matrix（Tasks / Files / AI Console / Icon Pool / Worker Hub / Module Library）。下一行是 Settings / Files / AI / Workers 四个模块说明卡；底部为 Library 条。1120×720 下两个 Notes panel 与 Module Matrix 都保留双栏 / 3×2 结构，只压缩次要文案。
 - 覆盖位置：`themes/studio.css`（token / chrome / body）、`themes/ui/studio.css`（UI 原语）、`themes/studio-ui.css`（Tasks / Notes / Files）、`themes/studio-pages.css`（Module Library / Settings）。
@@ -154,7 +155,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
   - 把 accent 当主按钮底色铺开；主操作必须是 primary，accent 只承担异常 / 危险 / 强调数据。
   - 浅色主题用米白、暖灰或带黄的环境光；Studio Light 必须从纯白开始。
   - 给卡片加大面积渐变 / 彩色阴影；Studio 是扁平材质，靠留白、圆角和 1px 分隔线分层。
-  - 在 Notes / Canvas 里给代码块或媒体舞台套主题色；它们仍使用既定 VS 经典配色和黑底媒体舞台。
+  - 在 Notes / Canvas 里给代码块或媒体舞台套主题色；代码块仍使用独立的 Light VS 经典 / Dark RefinedVS 配色（背景随主题），媒体舞台保持黑底。
 
 ## 新页面 / 新视图检查表（强制）
 
@@ -188,7 +189,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 编辑器字体 / 字号 / 文字透明度与颜色亮度在 Notes 设置 Modal 中：TYPOGRAPHY 分为 `BODY` / `CODE` 两个子组，每组一个 `FONT` 与一个 `FALLBACK`，四项都用主题化字体选择器；另有两个滑块：`TEXT OPACITY`（30–100%，正文文字透明度）与 `TEXT BRIGHTNESS`（0–100%，真正改 HSL 亮度，暗色主题 100% = 80% / 0% = 20%，亮色主题反向；保留色相 / 饱和度与文字层级）。两者独立叠加，作用于 WYSIWYG / SOURCE / Canvas 节点与代码块文字；图片 / 媒体 / 文件树 / 文档头 / Notes chrome 不变。代码 Tab 长度 2 / 4 / 6，大纲左右位置，12–24px 全局 Markdown 字号，实时生效并写入 `localStorage`。FALLBACK 只补主字体缺的字形，之后才回落到主题字体快照（`--font-theme-body` / `--font-theme-mono`）；正文字体作用于正文，标题保留 `--notes-editor-display-font`；代码字体作用于行内代码、代码块与 SOURCE；字号由 `--notes-editor-size` 统一缩放。不要在组件里写死具体字体或 px。INSERTION 组用两个独立 OFF / ON 控制格式工具栏与 `/` 插入菜单，两者可以同时开启，也可以只留一个。OUTLINE SIDE / OFF / ON 使用 `UiSegmented` 的 `separated` 变体（51×27、4px 间距、独立边框），Tab 尺寸用同变体的 `size="sm"`（32×27），字号与 Canvas TENSION 用 `UiRange`。
 - Wide mode 是文档头 toggle，正文 780 → 1180px、SOURCE 920 → 1400px，同时收窄左右 padding；以 token 材质为准，不引入新颜色。
 - 大纲是文档内的浮动覆盖层：固定 300px 宽、正文 13.5px、内容自适应高度并限制到 `min(60vh, 520px)`，使用 `surface-raised` / `line-strong` / `shadow-popover` / `radius-card`；垂直居中，源侧边缘有细虚线 handle，hover 显示、移出隐藏。文档头的 outline 按钮按笔记启停这套 hover 交互（默认开启），关闭时 handle 和面板都移除；可在 Settings 切到左侧或右侧。H1–H6 用缩进与字重区分，不使用额外色相。
-- 代码块使用 Visual Studio 经典 Light / Dark 配色（`views/notes/notes-code.css`），这是**唯一**刻意独立于 Ditto 主题 token 的正文表面；代码块背景、边框和 token 颜色固定，圆角 / 外部形状仍由主题决定。不要为了“统一主题”把代码块重新染成主题色。代码块语言 / 块样式选择器复用 `UiSelect` 的 `size="sm"` / `tone="sunken"` 变体与主题材质；Tab / Enter 缩进是行为层，不引入新材质。
+- 代码块使用独立的代码配色（`views/notes/notes-code.css`）：浅色保持 Visual Studio 经典 Light，主编辑器保留白色代码块表面（Canvas 卡片与草稿浮窗用自身主题表面）；深色使用 RefinedVS OLED 的语法 token（来源 `src/tokens.json`），但代码块背景与边框交还当前 Ditto 主题（Business / Sci-Fi / Studio 的 `surface-sunken`、Hangar 的 `hg-soft`、Retro-Futurism 的 `paper-lo`、Techwear 的半透明黑），Canvas 卡片与 Notes 草稿浮窗共用同一套 token。这是**唯一**刻意独立于 Ditto 主题 token 的正文配色；深色不要再加固定编辑器背景。代码块右上角工具条（`COPY` / `LANGUAGE`）使用 `UiButton`，语言搜索菜单使用 `UiInput` + `surface-raised` / `line` / `shadow-popover` 语义表面；块样式选择器继续复用 `UiSelect`；`Ctrl+A` / Enter 自动缩进是行为层，不引入新材质。
 - 链接弹层输入与数学就地编辑输入复用 `UiInput`（`size="sm"` / `tone="sunken"` / `mono` / 无 focus ring）。数学编辑器由 Tiptap Extension 直接创建 DOM，必须同步加 `ui-input` 类和 `data-size` / `data-tone` / `data-focus-ring` / `data-mono`；行内与块级的尺寸覆盖仍留在 Notes CSS。
 - KaTeX 公式使用主题文本色；块级公式无边框、无背景、无 hover 底色，直接融入正文。行内公式保持正文节奏并保留 hover 高亮；块级公式容器与公式本身居中，超宽时容器横向滚动。行内公式点击后在原位置换成小型输入框；块级公式点击后在块内展开 textarea + 实时预览；提交 / 取消 / REMOVE 复用 popover 输入与按钮材质，不再弹右侧面板。图标 Modal、图标池面板、公式编辑控件与排版设置控件都要检查六主题。
 - 可读性基线：文件树行名 13.5px，模式切换 / 工具栏 / 菜单 / Modal 标签约 9–9.5px，底栏 9px；编辑器正文由用户字号控制（默认 15px，范围 12–24px），不要用 UI chrome 的字号去反向限制正文。
@@ -253,7 +254,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - Zen 不是新主题，也不是新页面：它只保留 30px 顶部条（`ZEN` / 标题 / 保存态 / `EXIT ZEN`）和正文；AppTitleBar、AppStatusBar、ThemeAtmosphere、Notes topbar、文件树、文档头、大纲把手、格式工具栏和页脚全部不渲染。
 - 顶部条本身是无边框窗口的拖拽区（`-webkit-app-region: drag`），`EXIT ZEN` 按钮是唯一 `no-drag` 控件；按钮复用 `--surface` / `--line` / `--radius-control`，因此六主题继承各自控件材质，没有为 Zen 复制一套页面。Hangar 在 `hangar-ui.css` 里把退出按钮改成白纸面、无边框、软阴影与蓝色 hover，内部 `kbd` 也去边框。
 - 正文背景使用 `--bg`，`notes-doc` 的边框 / 圆角 / 主题面板阴影在 Zen 下清零；WYSIWYG 固定 960px 居中阅读栏（40px 页边），SOURCE 1000px，不与持久化的 Wide mode 联动。
-- Hangar / Retro-Futurism / Techwear / Studio 的差异只来自现有 token 与 `-ui.css` 里的 Notes 基础材质；Hangar 只额外覆盖了 Zen 退出控件的无边框 / 软阴影，没有新增页面分支。正文仍使用 VS 经典代码块配色。
+- Hangar / Retro-Futurism / Techwear / Studio 的差异只来自现有 token 与 `-ui.css` 里的 Notes 基础材质；Hangar 只额外覆盖了 Zen 退出控件的无边框 / 软阴影，没有新增页面分支。代码块 Light VS 经典 / Dark RefinedVS，背景随主题。
 - 状态检查：进入 / 退出、Esc 退出、长标题、保存中 / 未保存 / 冲突、1120×720、1440×920、六主题；不运行 `qa:notes` 时必须在开发日志中注明未做主题截图验证。
 - PDF 导出不是主题表面：`notes.css` 的 `@media print` 强制 A4 浅色、白底黑字、固定打印字体栈，不读取当前主题的底色 / 强调色 / 装饰层；因此不需要为六主题分别维护 PDF 材质。
 
@@ -286,7 +287,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Tasks Batch Selection（多选行 / 批量面板 / 属性 / tags / dependencies / delete） | 共享 | 专属 | `hangar-ui.css`（黑头条 / 白纸面 / 蓝色选中 / 墨色删除） | `retro-futurism-ui.css`（黑头条 / 纸面 / ink 选中 / 红删除） | `techwear-ui.css`（玻璃 / 中性选中 / 红色删除） |
 | Tasks LOOP | 共享 | 共享 | `hangar-ui.css`（白板 / 黑头条 / 蓝选中） | `retro-futurism-ui.css`（纸面 / 黑头条 / 红选中） | `techwear-ui.css`（玻璃 / 中性选中） |
 | Project Repository Modal（标题 / 文件夹树 / Project 属性 / 状态切换 / 右键菜单） | 共享 token；base 在 `TodoRepositoryView.vue` | 专属 | `hangar-ui.css`：黑标题条 + 纸色说明 / 统计；无外边框、14px 圆角、软阴影；树 / 属性为圆角软阴影白板，按钮与状态 chip 去边框 | `retro-futurism-ui.css`：ink 结构头 + 纸色文字、ink 选中行 / 红左线 | `techwear-ui.css`：玻璃结构头、clipped 按钮、中性选中行 |
-| Notes（文件树 / WYSIWYG / 代码块 / 代码语言选择器 / KaTeX / SOURCE / 图标池 / 设置 Modal / 系统字体输入 / Tab 长度 / 插入开关 / Wide mode / 浮动大纲 / 菜单 / 冲突提示） | 共享 token + `views/notes/notes.css`；代码块 `notes-code.css` VS 经典配色 | 共享 token（方角 / 红信号 / Light 反色 / SOURCE 高亮走 token）；代码块 VS 经典配色 | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中；SOURCE 语法色走 token；字体输入 / select 白纸阴影；大纲面板无边框 + 软阴影 + 黑标题栏）；代码块 VS 经典配色 | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中；SOURCE 不引入第四色；字体输入 / select 方角墨线）；代码块 VS 经典配色 | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`；SOURCE 中性高亮；字体输入 / select 玻璃）；代码块 VS 经典配色 |
+| Notes（文件树 / WYSIWYG / 代码块 / 代码块工具条 / 代码语言搜索菜单 / KaTeX / SOURCE / 图标池 / 设置 Modal / 系统字体输入 / Tab 长度 / 插入开关 / Wide mode / 浮动大纲 / 菜单 / 冲突提示） | 共享 token + `views/notes/notes.css`；代码块 `notes-code.css` Light VS 经典 / Dark RefinedVS（深色背景随主题）；工具条 `UiButton` / `UiInput` + 语义表面 | 共享 token（方角 / 红信号 / Light 反色 / SOURCE 高亮走 token）；代码块 Light VS 经典 / Dark RefinedVS（深色背景随主题） | `hangar-ui.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色选中；SOURCE 语法色走 token；字体输入 / select 白纸阴影；大纲面板无边框 + 软阴影 + 黑标题栏）；代码块 Light VS 经典 / Dark RefinedVS（深色背景随主题） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红选中；SOURCE 不引入第四色；字体输入 / select 方角墨线）；代码块 Light VS 经典 / Dark RefinedVS（深色背景随主题） | `techwear-ui.css`（玻璃 / bevel / 中性选中；仅主操作 `--tw-neon`；SOURCE 中性高亮；字体输入 / select 玻璃）；代码块 Light VS 经典 / Dark RefinedVS（深色背景随主题） |
 | Notes Zen（隐藏 App 外壳 / 文件树 / 页头 / 页脚 / 格式栏；30px 拖拽条 + EXIT ZEN + 960px 阅读栏） | 共享 token + `views/notes/notes.css` 的 `.notes-view.is-zen` | 共享 token（方角 / 红信号 / Light 反色；App 外壳隐藏） | 共享 token + `.notes-zen-bar` 白纸底 / 1px hairline / 无边框软阴影退出控件（`hangar-ui.css`）；`.notes-doc` 去掉 Hangar 面板阴影与黑头条 | 共享 token + 纸面底 / 1px 墨线 / 方角退出控件；不使用黑结构条 | 共享 token + hairline / 中性退出控件；无 neon 填充，正文保留中性排版 |
 | Notes `/` 插入菜单（搜索 / 分组 / 键盘 active / 空结果 / 关闭项） | 共享 token + `views/notes/notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 + 黑搜索条 + 6px + 软阴影 / 蓝选中） | `retro-futurism-ui.css`（纸面 + 1px 墨线 + 方角 + 硬偏移阴影 / ink 选中） | `techwear-ui.css`（玻璃 + hairline + 不对称 bevel / 中性 9% 选中；无 neon 填充） |
 | Notes 全局搜索（搜索输入 / 状态行 / 文件分组 / 匹配行 / 高亮 / 空状态） | 共享 token + `views/notes/notes.css`（`notes-search*`） | 共享 token（方角 / 红信号 / Light 反色） | 共享 `ui-modal` 白板 + 黑标题条；结果行使用 token，高亮为蓝色 accent 混合 | 共享 `ui-modal` 纸面 + 墨线；高亮为红色 accent 混合 | 共享 `ui-modal` 玻璃 + hairline；高亮为中性 accent 混合，不使用 neon |
@@ -320,7 +321,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Dashboard | 专属 `StudioDashboard.vue`：紧凑 Tasks tile / Notes 左入口 + 右最近文档 / 6 模块 Matrix / Settings / Files / AI / Workers 说明卡 / Library 条 |
 | Header / Status / Command Palette / Theme popover | `studio.css` + token；近黑 / 纯白 chrome，扁平、无背景网格 |
 | Tasks EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW + 全部 Modal | 共享 Business 页面 + `studio-ui.css`；12px 卡片 / 6px 控件 / 2px 小按钮、soft primary 选中、accent 危险态、secondary 完成态 |
-| Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Zen / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块保留 VS 经典配色；Zen 只保留 token 化拖拽条与阅读栏 |
+| Notes（文件树 / WYSIWYG / SOURCE / 搜索 / 多媒体 / Canvas / Zen / Modal） | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；代码块 Light VS 经典 / Dark RefinedVS（背景随主题）；Zen 只保留 token 化拖拽条与阅读栏 |
 | Notes 侧边栏 + 嵌入 AI Chat（第三列 / 会话 drawer / 镜像横幅 / Footer） | 共享 `notes.css` / `AiChatShell.vue` / `AiChatPanel.vue` token；12px 卡片 / 6px 控件 / 2px 小按钮，无模块专用覆盖 |
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker） | 共享原语 + `themes/ui/studio.css` + `studio-ui.css` |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `studio-pages.css`；设置导航、卡片、按钮与主题槽使用 Studio 材质 |

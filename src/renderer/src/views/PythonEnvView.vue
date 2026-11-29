@@ -38,6 +38,21 @@ function fail(title: string, error: unknown): void {
   notify({ level: 'error', title, message: errorMessage(error), source: 'PYTHON ENV' })
 }
 
+/** Surface pip's ERROR lines and the index instead of only its final line. */
+function failureMessage(log: string): string {
+  const lines = log
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const errors = lines.filter((line) => /^ERROR:/i.test(line))
+  const detail = errors.slice(-2).join(' · ') || lines.slice(-1)[0] || 'Operation failed.'
+  const index = status.value?.settings.pipIndexUrl || 'PyPI (default)'
+  const hint = /No matching distribution|Could not find a version/i.test(detail)
+    ? ` · index: ${index}`
+    : ''
+  return `${detail}${hint}`.slice(0, 600)
+}
+
 async function refresh(): Promise<void> {
   const bridge = window.ditto?.pythonEnv
   if (!bridge) return
@@ -64,7 +79,7 @@ async function runOperation(
       notify({
         level: 'error',
         title: label,
-        message: result.log.split('\n').filter(Boolean).slice(-1)[0] ?? 'Operation failed.',
+        message: failureMessage(result.log),
         source: 'PYTHON ENV'
       })
     }
@@ -119,6 +134,9 @@ async function saveSettings(): Promise<void> {
     })
     indexUrl.value = next.pipIndexUrl
     timeoutSeconds.value = Math.round(next.defaultTimeoutMs / 1000)
+    if (status.value) {
+      status.value = { ...status.value, settings: next }
+    }
     notify({ level: 'success', title: 'PYTHON SETTINGS SAVED', source: 'PYTHON ENV' })
   } catch (error) {
     fail('SAVE SETTINGS', error)

@@ -185,6 +185,21 @@
 
 /* Notes ------------------------------------------------------------------ */
 
+/*
+ * Studio Dark Notes content only: the ProseMirror text columns use a neutral
+ * grey scale, while the rest of the Studio chrome keeps the theme's blue-white
+ * text. These are the base snapshots for the Notes TEXT OPACITY / TEXT
+ * BRIGHTNESS layer, so the sliders still work. At the default brightness the
+ * body lands around 70% and headings around 80%.
+ */
+:root[data-theme='studio'][data-mode='dark'] .notes-view,
+:root[data-theme='studio'][data-mode='dark'] .draft-panel {
+  --notes-theme-text: #f5f5f5;
+  --notes-theme-text-soft: #dddddd;
+  --notes-theme-text-muted: #b3b3b3;
+  --notes-theme-text-faint: #8c8c8c;
+}
+
 :root[data-theme='studio'] .notes-tree-row {
   border-radius: 6px;
 }

@@ -1,11 +1,18 @@
 /*
- * Notes code-block theme — Visual Studio classic light / dark.
+ * Notes fenced-code palette.
  *
- * This file is imported after every theme stylesheet so fenced code blocks keep
- * a consistent editor palette regardless of the surrounding Ditto theme.
+ * Light mode keeps the existing Visual Studio classic Light palette and its
+ * white code-block surface. Dark mode uses the RefinedVS OLED syntax palette
+ * (the author's VS Code theme, `src/tokens.json`): the block is still a Ditto
+ * surface, so its background and border come from the active theme instead of a
+ * fixed editor colour. This is the one deliberate exception to "code is always
+ * VS classic": light is unchanged, dark follows RefinedVS.
+ *
+ * The same token rules cover WYSIWYG, Canvas cards and the Notes draft panel.
  */
 
-.notes-view {
+.notes-view,
+.draft-panel {
   --notes-code-bg: #ffffff;
   --notes-code-text: #000000;
   --notes-code-keyword: #0000ff;
@@ -15,117 +22,331 @@
   --notes-code-number: #098658;
   --notes-code-function: #795e26;
   --notes-code-type: #267f99;
+  --notes-code-class: #267f99;
   --notes-code-variable: #001080;
+  --notes-code-property: #001080;
+  --notes-code-constant: #0000ff;
+  --notes-code-escape: #a31515;
+  --notes-code-selector: #795e26;
+  --notes-code-regexp: #a31515;
+  --notes-code-addition: #a31515;
   --notes-code-meta: #808080;
   --notes-code-border: #d4d4d4;
   --notes-code-selection: #add6ff;
 }
 
-:root[data-mode='dark'] .notes-view {
-  --notes-code-bg: #1e1e1e;
-  --notes-code-text: #d4d4d4;
+:root[data-mode='dark'] .notes-view,
+:root[data-mode='dark'] .draft-panel {
+  --notes-code-text: #8c92a7;
   --notes-code-keyword: #569cd6;
-  --notes-code-control: #c586c0;
-  --notes-code-string: #ce9178;
-  --notes-code-comment: #6a9955;
-  --notes-code-number: #b5cea8;
-  --notes-code-function: #dcdcaa;
+  --notes-code-control: #569cd6;
+  --notes-code-string: #d69d85;
+  --notes-code-comment: #57a64a;
+  --notes-code-number: #b8d7a3;
+  --notes-code-function: #dcdcdc;
   --notes-code-type: #4ec9b0;
-  --notes-code-variable: #9cdcfe;
-  --notes-code-meta: #c586c0;
-  --notes-code-border: #3c3c3c;
-  --notes-code-selection: #264f78;
+  --notes-code-class: #dcdcdc;
+  --notes-code-variable: #8c92a7;
+  --notes-code-property: #9cdcfe;
+  --notes-code-constant: #4fc1ff;
+  --notes-code-escape: #d7ba7d;
+  --notes-code-selector: #d7ba7d;
+  --notes-code-regexp: #9a5334;
+  --notes-code-addition: #b8d7a3;
+  --notes-code-meta: #9b9b9b;
+  --notes-code-selection: #8f95ac33;
 }
 
-:root .notes-view .notes-prose pre {
-  border-color: var(--notes-code-border);
-  background: var(--notes-code-bg);
+:root :is(.notes-view, .draft-panel) :is(.notes-prose, .notes-canvas__node-body.is-rich) pre {
   color: var(--notes-code-text);
   tab-size: 2;
 }
 
-:root .notes-view .notes-prose pre code {
+/* Light keeps the VS white block; dark lets the theme's own `pre` material show. */
+:root[data-mode='light'] .notes-view .notes-prose pre {
+  border-color: var(--notes-code-border);
+  background: var(--notes-code-bg);
+}
+
+:root :is(.notes-view, .draft-panel) :is(.notes-prose, .notes-canvas__node-body.is-rich) pre code {
   border: 0;
   background: transparent;
   color: var(--notes-code-text);
   font-size: 0.92em;
 }
 
-:root .notes-view .notes-prose pre code.hljs {
+:root :is(.notes-view, .draft-panel) :is(.notes-prose, .notes-canvas__node-body.is-rich) pre code.hljs {
   display: block;
   padding: 0;
   overflow-x: visible;
   background: transparent;
 }
 
-.notes-view .notes-prose pre .hljs-comment,
-.notes-view .notes-prose pre .hljs-quote {
+:root :is(.notes-view, .draft-panel) pre .hljs-comment,
+:root :is(.notes-view, .draft-panel) pre .hljs-quote,
+:root :is(.notes-view, .draft-panel) pre .hljs-doctag {
   color: var(--notes-code-comment);
 }
 
-.notes-view .notes-prose pre .hljs-keyword,
-.notes-view .notes-prose pre .hljs-selector-tag,
-.notes-view .notes-prose pre .hljs-literal,
-.notes-view .notes-prose pre .hljs-doctag,
-.notes-view .notes-prose pre .hljs-meta .hljs-keyword {
+:root :is(.notes-view, .draft-panel) pre .hljs-keyword,
+:root :is(.notes-view, .draft-panel) pre .hljs-selector-tag,
+:root :is(.notes-view, .draft-panel) pre .hljs-literal,
+:root :is(.notes-view, .draft-panel) pre .hljs-template-tag,
+:root :is(.notes-view, .draft-panel) pre .hljs-meta .hljs-keyword {
   color: var(--notes-code-keyword);
 }
 
-.notes-view .notes-prose pre .hljs-string,
-.notes-view .notes-prose pre .hljs-regexp,
-.notes-view .notes-prose pre .hljs-addition,
-.notes-view .notes-prose pre .hljs-attribute,
-.notes-view .notes-prose pre .hljs-meta .hljs-string {
-  color: var(--notes-code-string);
-}
-
-.notes-view .notes-prose pre .hljs-number,
-.notes-view .notes-prose pre .hljs-symbol,
-.notes-view .notes-prose pre .hljs-bullet,
-.notes-view .notes-prose pre .hljs-link {
-  color: var(--notes-code-number);
-}
-
-.notes-view .notes-prose pre .hljs-title,
-.notes-view .notes-prose pre .hljs-section,
-.notes-view .notes-prose pre .hljs-name,
-.notes-view .notes-prose pre .hljs-selector-id,
-.notes-view .notes-prose pre .hljs-selector-class,
-.notes-view .notes-prose pre .hljs-function {
-  color: var(--notes-code-function);
-}
-
-.notes-view .notes-prose pre .hljs-type,
-.notes-view .notes-prose pre .hljs-class .hljs-title,
-.notes-view .notes-prose pre .hljs-built_in {
-  color: var(--notes-code-type);
-}
-
-.notes-view .notes-prose pre .hljs-variable,
-.notes-view .notes-prose pre .hljs-template-variable,
-.notes-view .notes-prose pre .hljs-params,
-.notes-view .notes-prose pre .hljs-attr {
-  color: var(--notes-code-variable);
-}
-
-.notes-view .notes-prose pre .hljs-meta,
-.notes-view .notes-prose pre .hljs-tag {
+:root :is(.notes-view, .draft-panel) pre .hljs-tag,
+:root :is(.notes-view, .draft-panel) pre .hljs-name,
+:root :is(.notes-view, .draft-panel) pre .hljs-variable.language_ {
   color: var(--notes-code-control);
 }
 
-.notes-view .notes-prose pre .hljs-deletion {
+:root :is(.notes-view, .draft-panel) pre .hljs-string,
+:root :is(.notes-view, .draft-panel) pre .hljs-meta .hljs-string {
+  color: var(--notes-code-string);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-regexp {
+  color: var(--notes-code-regexp);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-number,
+:root :is(.notes-view, .draft-panel) pre .hljs-symbol,
+:root :is(.notes-view, .draft-panel) pre .hljs-bullet,
+:root :is(.notes-view, .draft-panel) pre .hljs-link {
+  color: var(--notes-code-number);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-title,
+:root :is(.notes-view, .draft-panel) pre .hljs-section,
+:root :is(.notes-view, .draft-panel) pre .hljs-function {
+  color: var(--notes-code-function);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-title.class_,
+:root :is(.notes-view, .draft-panel) pre .hljs-class .hljs-title {
+  color: var(--notes-code-class);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-type,
+:root :is(.notes-view, .draft-panel) pre .hljs-built_in {
+  color: var(--notes-code-type);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-variable,
+:root :is(.notes-view, .draft-panel) pre .hljs-template-variable,
+:root :is(.notes-view, .draft-panel) pre .hljs-params {
+  color: var(--notes-code-variable);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-attr,
+:root :is(.notes-view, .draft-panel) pre .hljs-attribute,
+:root :is(.notes-view, .draft-panel) pre .hljs-property,
+:root :is(.notes-view, .draft-panel) pre .hljs-builtin-name {
+  color: var(--notes-code-property);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-meta,
+:root :is(.notes-view, .draft-panel) pre .hljs-meta-keyword {
+  color: var(--notes-code-meta);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-operator,
+:root :is(.notes-view, .draft-panel) pre .hljs-punctuation,
+:root :is(.notes-view, .draft-panel) pre .hljs-subst,
+:root :is(.notes-view, .draft-panel) pre .hljs-formula {
+  color: var(--notes-code-text);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-constant,
+:root :is(.notes-view, .draft-panel) pre .hljs-variable.constant_ {
+  color: var(--notes-code-constant);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-escape {
+  color: var(--notes-code-escape);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-selector-id,
+:root :is(.notes-view, .draft-panel) pre .hljs-selector-class,
+:root :is(.notes-view, .draft-panel) pre .hljs-selector-attr,
+:root :is(.notes-view, .draft-panel) pre .hljs-selector-pseudo {
+  color: var(--notes-code-selector);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-addition {
+  color: var(--notes-code-addition);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-deletion {
   color: var(--danger);
 }
 
-.notes-view .notes-prose pre .hljs-strong {
+/*
+ * Light keeps the pre-RefinedVS mapping for classes whose VS scope does not
+ * line up with the dark palette. This is what makes "light is unchanged" true
+ * even though the rule table itself now targets more hljs classes.
+ */
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-doctag {
+  color: var(--notes-code-keyword);
+}
+
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-meta {
+  color: var(--notes-code-control);
+}
+
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-name {
+  color: var(--notes-code-function);
+}
+
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-attribute {
+  color: var(--notes-code-string);
+}
+
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-title.class_ {
+  color: var(--notes-code-function);
+}
+
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-variable.language_,
+:root[data-mode='light'] :is(.notes-view, .draft-panel) pre .hljs-variable.constant_ {
+  color: var(--notes-code-variable);
+}
+
+:root :is(.notes-view, .draft-panel) pre .hljs-strong {
   font-weight: 700;
 }
 
-.notes-view .notes-prose pre .hljs-emphasis {
+:root :is(.notes-view, .draft-panel) pre .hljs-emphasis {
   font-style: italic;
 }
 
-.notes-view .notes-prose pre ::selection {
+:root :is(.notes-view, .draft-panel) pre ::selection {
   background: var(--notes-code-selection);
   color: var(--notes-code-text);
+}
+
+/*
+ * Code-block chrome: copy button + searchable language menu.
+ *
+ * Layout only. The buttons / search input use the shared UI primitives and the
+ * menu uses semantic surfaces, so the six themes keep their material without a
+ * code-block-specific theme rule.
+ */
+.notes-code-block__inner {
+  position: relative;
+}
+
+.notes-code-block__tools {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.55;
+  transition: opacity 140ms var(--ease-out);
+}
+
+.notes-code-block__inner:hover .notes-code-block__tools,
+.notes-code-block__inner:focus-within .notes-code-block__tools {
+  opacity: 1;
+}
+
+.notes-code-block__tool.ui-button {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 8px;
+}
+
+.notes-code-block__language-label {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-code-block__menu {
+  position: absolute;
+  top: 32px;
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  width: 220px;
+  max-width: calc(100% - 16px);
+  max-height: 300px;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--notes-theme-text-muted, var(--text-muted));
+}
+
+.notes-code-block__search.ui-input {
+  width: 100%;
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+}
+
+.notes-code-block__language-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.notes-code-block__language-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--notes-theme-text-muted, var(--text-muted));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notes-code-block__language-item:hover {
+  background: var(--surface-hover);
+  color: var(--notes-theme-text, var(--text));
+}
+
+.notes-code-block__language-item[data-active='true'] {
+  color: var(--accent);
+}
+
+.notes-code-block__empty {
+  padding: 8px 4px;
+  margin: 0;
+  color: var(--notes-theme-text-faint, var(--text-faint));
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+
+/* The node view's NodeViewContent carries an inline pre-wrap; the main editor
+ * still scrolls long code lines, while Canvas cards keep their soft wrapping.
+ * Print/PDF keeps the wrapping from the print stylesheet. */
+@media screen {
+  .notes-prose .notes-code-block__code {
+    white-space: pre !important;
+  }
+}
+
+@media print {
+  .notes-code-block__tools,
+  .notes-code-block__menu {
+    display: none !important;
+  }
 }

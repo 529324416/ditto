@@ -363,7 +363,18 @@ export class PythonEnvService {
   }
 
   private async runPip(args: string[]): Promise<{ ok: boolean; log: string }> {
-    const pipArgs = ['-m', 'pip', args[0] ?? '', '--disable-pip-version-check', '--no-input']
+    // `--isolated` keeps the machine's user / global pip.ini out of the bundled
+    // environment. Without it a machine-level index (for example a mirror that
+    // now returns 403) silently overrides the app's "empty index = PyPI"
+    // contract and every install ends as "No matching distribution found".
+    const pipArgs = [
+      '-m',
+      'pip',
+      '--isolated',
+      args[0] ?? '',
+      '--disable-pip-version-check',
+      '--no-input'
+    ]
     if (args[0] === 'install' && this.settings.pipIndexUrl) {
       pipArgs.push('--index-url', this.settings.pipIndexUrl)
     }
@@ -372,7 +383,10 @@ export class PythonEnvService {
       timeoutMs: PYTHON_ENV_PIP_TIMEOUT_MS
     })
     const ok = !result.error && !result.timedOut && result.code === 0
-    return { ok, log: describe(result, `python -m pip ${args.join(' ')}`) }
+    const index =
+      args[0] === 'install' ? this.settings.pipIndexUrl || 'PyPI (default)' : ''
+    const label = `python -m pip --isolated ${args.join(' ')}${index ? ` [index: ${index}]` : ''}`
+    return { ok, log: describe(result, label) }
   }
 
   initialize(): Promise<PythonEnvOperationResult> {
@@ -422,7 +436,7 @@ export class PythonEnvService {
       if (this.requireReady()) return []
       const result = await runProcess(
         this.envPython(),
-        ['-m', 'pip', 'list', '--format=json', '--disable-pip-version-check'],
+        ['-m', 'pip', '--isolated', 'list', '--format=json', '--disable-pip-version-check'],
         { timeoutMs: PYTHON_ENV_PIP_TIMEOUT_MS }
       )
       const packages = parsePipList(result.output)
