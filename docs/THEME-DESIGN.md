@@ -5,10 +5,9 @@
 
 ## 先看哪里
 
-1. `README.md` — 当前主题能力与入口。
-2. `docs/desktop/theme-system.md` — `Theme` / `ThemeExperience` 契约与页面归属。
-3. 本文件 — 每个主题的材质、边界、排版与覆盖位置。
-4. `src/renderer/src/themes/README.md` — token 清单与主题注册步骤。
+1. `docs/desktop/theme-system.md` — `Theme` / `ThemeExperience` 契约与页面归属。
+2. 本文件 — 每个主题的材质、边界、排版与覆盖位置。
+3. `src/renderer/src/themes/README.md` — token 清单与主题注册步骤。
 
 ## 分层：先 token，再覆盖
 

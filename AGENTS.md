@@ -1,18 +1,89 @@
 # Agent Instructions
 
-This file is the entry contract for any AI coding agent working on Ditto.
+This file is the entry contract for any AI coding agent working on Ditto. It is
+the engineering contract; `README.md` is the human-facing project overview.
+
+## What Ditto is
+
+Ditto is a local-first personal desktop app built with Electron, Vue 3 and
+TypeScript. It puts the tools one person uses every day into a single window:
+
+- **Tasks / TODO** — projects, collections, tags, dependencies, milestones,
+  recurring tasks, a recycle bin and seven browse modes: EDIT, KANBAN, STATS,
+  GANTT, CALENDAR, LOOP and FLOW.
+- **Notes** — a native Markdown tree with WYSIWYG and source editors, KaTeX,
+  syntax-highlighted code blocks, media attachments and `.canvas` boards.
+- **Files** — a content-addressed asset library with thumbnails, a shared file
+  picker, stable `files/ref` links and a recycle bin.
+- **Scripts** — Python scripts stored in the Workspace, trusted per content
+  fingerprint and deployable as global commands.
+- **Tools** — AI chat and providers, Web Search, an MCP server, Media Viewer,
+  the Python environment, the command palette and external panels.
+- **Six themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio.
+
+There is no account and no hosted service. User content lives in a Workspace
+folder the user chooses; machine-level state lives under Electron's `userData`.
 
 ## Read before changing code
 
-1. `README.md` — current product surface and feature status.
-2. `docs/ARCHITECTURE.md` — the index only. It routes into one folder per layer
+1. `docs/ARCHITECTURE.md` — the index only. It routes into one folder per layer
    (`docs/desktop/`, `docs/tools/`, `docs/modules/`, `docs/workers/`); open only
    the layer documents the task actually needs, not the whole tree.
+2. The owning module / tool document — behaviour, data contract and known limits
+   for the surface you are about to touch.
 3. `docs/THEME-DESIGN.md` — **mandatory for every UI change**.
 4. `devlog/` — the three most recent session logs, for current conventions.
+5. `README.md` — project overview, setup and build commands.
 
+`TODO.md` is a backlog; do not implement an item without confirming the request.
 Do not start from a single file guess. Read the relevant section first, then the
-code it names.
+code it names. The code wins if a document disagrees; fix the document in the
+same change.
+
+## Repository map
+
+```text
+src/main/          Electron main process: windows, IPC, services, Workspace,
+                   cloud, filesystem and packaging hooks
+src/preload/       Typed `window.ditto` bridge (contextBridge)
+src/renderer/      Vue 3 app: views/, features/, ui/, themes/, stores/
+src/shared/        Types and pure logic shared across processes
+scripts/qa/        Screenshot and behaviour QA harness (git-ignored)
+tests/             Pure-logic unit tests and fixtures (git-ignored)
+docs/              Architecture by layer, theme and QA documents
+devlog/            One session log per session (git-ignored)
+build/             Packaging assets and the Python base fetch script
+vendor/python-env  Bundled Python base, fetched by `npm run python:fetch`
+```
+
+## Setup and commands
+
+```bash
+npm install
+npm run dev        # electron-vite dev server; dev profile in .ditto-data/
+```
+
+If the Electron binary is missing after install:
+`node node_modules/electron/install.js`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run typecheck` | Type-check main + renderer |
+| `npm test` | Full pure-logic unit suite |
+| `npm run test:module -- tasks` | One module's unit tests (`tasks` / `notes` / `files`) |
+| `npm run test:studio` | Studio theme unit tests |
+| `npm run qa:module -- tasks` | Six themes × one module (`dashboard` / `tasks` / `settings` / `files`) |
+| `npm run qa:notes` | Notes-only theme gate |
+| `npm run qa:themes` | Full six-theme matrix (shared layers / release only) |
+| `npm run qa:flows` | Real-UI behaviour regression |
+| `npm run build` | Production bundle |
+| `npm run start` | Preview the production bundle |
+| `npm run python:fetch` | Download / verify the bundled Python base |
+| `npm run dist:win` | Windows NSIS installer (`build.bat` is equivalent) |
+
+`scripts/` and `tests/` are intentionally git-ignored. A fresh clone can install,
+build and run the app, but the local QA and unit-test harness ships with the
+development checkout only.
 
 ## UI / theme gate (mandatory)
 
@@ -46,8 +117,8 @@ For any new or changed UI:
    for the full gate. Inspect the relevant theme screenshots in
    `devlog/screenshots/`; do not report a theme as handled without seeing it.
 6. If a new surface was added, update the coverage matrix in
-   `docs/THEME-DESIGN.md`. Record only final, meaningful work in the session
-   devlog.
+   `docs/THEME-DESIGN.md` and the owning module document. Record only final,
+   meaningful work in the session devlog.
 
 ## Module-scoped verification (preferred)
 
@@ -72,20 +143,71 @@ Rules:
   data contracts, or when the user asks for it. A full UI run still needs the
   user's explicit permission and must run on display index `1`.
 - `scripts/qa/capture.mjs` registers module groups in `MODULE_GROUPS`
-  (`dashboard`, `tasks`, `settings`, `files`). A new module adds its capture block under
-  `if (include('<module>')) { ... }`, lists the group there, and documents the
-  command in `README.md`. An unknown group is a hard error, never a silent
-  no-op.
+  (`dashboard`, `tasks`, `settings`, `files`). A new module adds its capture
+  block under `if (include('<module>')) { ... }`, lists the group there, and adds
+  the command to the table in this file. An unknown group is a hard error, never
+  a silent no-op.
 - **Notes is the exception**: it has its own `scripts/qa/notes.mjs` +
   `notes-matrix.mjs` and a notes-only fixture that does not seed TODO data.
   Keep Notes out of the shared TODO fixture; use `npm run qa:notes` for its
-  theme gate and document any new Notes surface in `README.md` /
-  `docs/THEME-DESIGN.md`. The Notes fixture also seeds a minimal Files library
+  theme gate and document any new Notes surface in `docs/THEME-DESIGN.md` and
+  `docs/modules/notes/`. The Notes fixture also seeds a minimal Files library
   (including a tiny WebM) for the `file-picker` and `multimedia` surfaces; do
   not add Files data to the shared TODO fixture just for Notes.
 - A module without a capture group can still run unit tests with
   `npm run test:module -- <module>` (files are matched by name); add the capture
   group when its UI lands.
+- Scripts and Python Environment are not part of the automated screenshot matrix
+  yet; cover them with `npm run typecheck`, `npm run build` and manual
+  verification until a capture group exists.
+
+## Workspace data and compatibility
+
+```text
+<Workspace>/
+  workspace.json
+  modules/           todos.json, todo-health.json, todo-brief.json
+  notes/             native Markdown tree + .ditto/notes.json
+  ai/sessions/       wireclaw session tree + .ditto/sessions.json
+  scripts/           script definitions + .ditto/scripts.json
+  files/             .ditto/files.json + blobs/ + lfs/
+  .wireclaw/         AI attachments (not synced or exported)
+  backups/
+```
+
+- Workspace documents are versioned. Migrations, backups, sanitize and merge
+  paths must move together; never change a schema without them.
+- `.ditto` export is ZIP v2; module import supports Merge / Replace and backs up
+  before writing. Folder cloud is an incremental directory snapshot; Git cloud
+  is cloud-wins with a local backup and uses Git LFS for large file blobs.
+- Machine-level state lives in `<userData>/`: AI provider keys, Web Search
+  config, `mcp.json`, the Python environment, window state, interface fonts,
+  panel bounds, the script trust ledger and similar. Secrets must not enter the
+  Workspace, `.ditto` or `ditto-config` exports except where the export
+  explicitly says otherwise.
+- AI attachments default to `<workspace>/.wireclaw/`; they are intentionally
+  excluded from Git cloud, Folder cloud and `.ditto` exports.
+
+## Security invariants
+
+- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; the
+  renderer reaches the main process only through the typed preload bridge.
+- Validate paths and names segment by segment, write through a temporary file +
+  rename, delete through the OS recycle bin; never expose host absolute paths
+  to the renderer.
+- External URLs are http(s) only and go through `shell.openExternal`.
+- The MCP server binds `127.0.0.1`, requires a bearer token and exposes only
+  `readOnlyHint` tools until an in-app approval flow exists.
+- Git credentials and generated SSH keys use `safeStorage`.
+
+## Packaging
+
+- Windows x64, per-user NSIS, `appId = dev.ditto.desktop`; the installer is
+  unsigned, so SmartScreen warns on first launch.
+- `build.bat` / `npm run dist:win` run `python:fetch` → `typecheck` → build →
+  `electron-builder`. Output: `release/Ditto-<version>-Setup.exe`.
+- The Python base is shipped through `extraResources`; runtime does not download
+  it.
 
 ## Project conventions
 
@@ -102,3 +224,7 @@ Rules:
 - Prefer targeted QA for small non-theme tasks; a UI / theme change requires the
   theme matrix for the module you touched (`npm run qa:module -- <module>`) and
   the full `qa:themes` only under the conditions above.
+- Keep `README.md` and `README.zh-CN.md` in sync. README is the public overview;
+  engineering rules belong in this file or the owning document under `docs/`.
+- Update the document that owns a surface in the same change. Keep
+  `docs/ARCHITECTURE.md` free of contracts and behaviour detail.

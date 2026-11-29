@@ -3,8 +3,8 @@
   "productName": "Ditto",
   "version": "0.1.1",
   "private": true,
-  "description": "Ditto — a personal desktop command center for extensible modules.",
-  "author": "Biscuit",
+  "description": "Ditto — a personal desktop workspace for tasks, notes, files and scripts.",
+  "author": "PrinceBiscuit",
   "license": "MIT",
   "main": "./out/main/index.js",
   "build": {
