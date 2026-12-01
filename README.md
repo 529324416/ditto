@@ -7,7 +7,7 @@
 Ditto is a local-first desktop app that puts the small tools I use every day into
 one window. It is built for personal use — no account, no hosted service. Tasks,
 Markdown notes, a file library, Python scripts and an AI assistant all live in
-the same app, dressed in six switchable themes.
+the same app, dressed in seven switchable themes.
 
 > Ditto is a personal project under active development. Interfaces and data
 > formats may change between versions.
