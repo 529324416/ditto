@@ -6,8 +6,8 @@ undone from EDIT or KANBAN, and switching views keeps each sequence intact.
 
 ## Routing
 
-- keys: `todo:edit`, `todo:kanban`, `todo:calendar`, `todo:loop`, `todo:flow`,
-  `todo:gantt`, `todo:stats`
+- keys: `todo:edit`, `todo:kanban`, `todo:calendar`, `todo:version`, `todo:loop`,
+  `todo:flow`, `todo:gantt`, `todo:stats`
 - `features/todo/undo.ts` sets the active view from `browse-mode.ts`; every store
   mutation records into the stack that was active at that moment
 - commands only run while that view is mounted on the Tasks page; the shortcut
@@ -25,8 +25,10 @@ undone from EDIT or KANBAN, and switching views keeps each sequence intact.
 The store records an inverse command after a successful user mutation:
 
 - `updateNode`: task fields (title, notes, priority, link, tags, `dueStartDate`,
-  `dueDate`, milestone, Calendar flag, plus `updatedAt` / `dateChangeCount`) and
-  TaskGroup title / notes
+  `dueDate`, `versionId`, milestone, Calendar flag, plus `updatedAt` /
+  `dateChangeCount`) and TaskGroup title / notes
+- `clearTaskVersion`: removing a Task from a version (VERSION detail drawer);
+  works for completed Tasks because version membership is planning metadata
 - `setTaskTags`, `setTaskDependencies`
 - `setTaskFlowPosition` (one command per completed FLOW node drag),
   `setTaskFixed`
@@ -45,6 +47,10 @@ The store records an inverse command after a successful user mutation:
 ## Not undoable
 
 - Project, Collection and tag-template create / edit / delete / archive
+- version create / rename / due-date move / description / delete
+  (`createVersion` / `updateVersion` / `deleteVersion`); assigning a Task to a
+  version still goes through `updateNode`, so that step is undoable from the
+  VERSION stack
 - permanent Trash deletion and `empty trash` (the UI already warns that these
   cannot be undone)
 - Workspace import, merge, cloud pull and the initial hydration

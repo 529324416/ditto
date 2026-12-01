@@ -56,6 +56,7 @@ import TodoStatsView from './TodoStatsView.vue'
 import TodoTagFilter from './TodoTagFilter.vue'
 import TodoTaskModal from './TodoTaskModal.vue'
 import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
+import TodoVersionView from './TodoVersionView.vue'
 import TodoTrashModal from './TodoTrashModal.vue'
 import TodoUndoToast from './TodoUndoToast.vue'
 
@@ -161,6 +162,7 @@ const modalParentTitle = ref<string | null>(null)
 const modalInitialProjectId = ref<string | null>(null)
 const modalInitialGroupId = ref<string | null>(null)
 const modalInitialDueDate = ref<string | null>(null)
+const modalInitialVersionId = ref<string | null>(null)
 const modalLockProject = ref(false)
 const modalLockGroup = ref(false)
 const modalTaskOnly = ref(false)
@@ -178,6 +180,7 @@ function openRootModal(): void {
   modalInitialProjectId.value = activeProject.value.id
   modalInitialGroupId.value = null
   modalInitialDueDate.value = null
+  modalInitialVersionId.value = null
   modalLockProject.value = true
   modalLockGroup.value = false
   modalTaskOnly.value = false
@@ -194,6 +197,7 @@ function openSubtaskModal(): void {
   modalInitialProjectId.value = activeProject.value?.id ?? null
   modalInitialGroupId.value = node.id
   modalInitialDueDate.value = null
+  modalInitialVersionId.value = null
   modalLockProject.value = true
   modalLockGroup.value = true
   modalTaskOnly.value = false
@@ -209,6 +213,7 @@ function openKanbanAdd(columnId: TodoFocusBucket): void {
   modalInitialProjectId.value = activeProject.value?.id ?? null
   modalInitialGroupId.value = null
   modalInitialDueDate.value = dueDate
+  modalInitialVersionId.value = null
   modalLockProject.value = false
   modalLockGroup.value = false
   modalTaskOnly.value = true
@@ -227,10 +232,27 @@ function openCalendarAdd(date: string): void {
   modalInitialProjectId.value = activeProject.value?.id ?? null
   modalInitialGroupId.value = null
   modalInitialDueDate.value = date
+  modalInitialVersionId.value = null
   modalLockProject.value = false
   modalLockGroup.value = false
   modalTaskOnly.value = true
   modalMarkCalendar.value = true
+  modalOpen.value = true
+}
+
+/** VERSION "NEW TASK": reuse the shared task modal, locked to the roadmap's Project. */
+function openVersionTask(projectId: string, versionId: string | null): void {
+  if (!projectId) return
+  modalParentId.value = null
+  modalParentTitle.value = null
+  modalInitialProjectId.value = projectId
+  modalInitialGroupId.value = null
+  modalInitialDueDate.value = null
+  modalInitialVersionId.value = versionId
+  modalLockProject.value = true
+  modalLockGroup.value = false
+  modalTaskOnly.value = true
+  modalMarkCalendar.value = false
   modalOpen.value = true
 }
 
@@ -935,6 +957,11 @@ function openCompletedDay(date: string): void {
       @open-task="openTaskFromMode"
       @add-task="openKanbanAdd"
     />
+    <TodoVersionView
+      v-else-if="mode === 'version'"
+      variant="scifi"
+      @add-task="openVersionTask"
+    />
     <TodoLoopView v-else-if="mode === 'loop'" variant="scifi" />
 
     <TodoTaskModal
@@ -945,6 +972,7 @@ function openCompletedDay(date: string): void {
       :initial-project-id="modalInitialProjectId"
       :initial-group-id="modalInitialGroupId"
       :initial-due-date="modalInitialDueDate"
+      :initial-version-id="modalInitialVersionId"
       :lock-project="modalLockProject"
       :lock-group="modalLockGroup"
       :task-only="modalTaskOnly"

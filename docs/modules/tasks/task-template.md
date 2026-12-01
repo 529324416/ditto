@@ -2,7 +2,7 @@
 
 A Project can preset the values that most of its new Tasks share. The template is
 saved on the Project (`taskTemplate`, introduced in Tasks schema 27; current
-document schema 30) and prefills the shared
+document schema 33) and prefills the shared
 new-Task modal; programmatic creation paths fall back to it only when a caller
 omits the field.
 

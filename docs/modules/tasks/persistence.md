@@ -5,21 +5,22 @@ The Tasks state is one Workspace-scoped document plus a separate Worker output. 
 ## The document
 
 - document key `todos` via `window.ditto.documents`, scoped to the current Workspace (see [workspace data](../../desktop/workspace.md))
-- schema version 30: `{ projects, collections, repositoryFolders, items, filter, lastBrowseMode, tagTemplates, lastTagTemplateId, trash, loops }`
-- items carry `projectId`; Tasks carry `softDone`, `tagIds`, `link`, `dueStartDate`, `createdDate`, `completedDate`, `dateChangeCount` and `loopTemplateId`; Projects carry `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle`, `activity`, `repositoryFolderId`, `repositoryOrder` and `taskTemplate`; `repositoryFolders` carries the flat repository tree; `trash` carries soft-deleted subtree snapshots; `loops` carries recurring-task templates (`enabled`, `completedCount`)
+- schema version 33: `{ projects, collections, repositoryFolders, items, filter, lastBrowseMode, tagTemplates, lastTagTemplateId, trash, loops, versions }`
+- items carry `projectId`; Tasks carry `softDone`, `tagIds`, `link`, `dueStartDate`, `createdDate`, `completedDate`, `dateChangeCount`, `loopTemplateId` and `versionId`; Projects carry `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle`, `activity`, `repositoryFolderId`, `repositoryOrder` and `taskTemplate`; `repositoryFolders` carries the flat repository tree; `trash` carries soft-deleted subtree snapshots; `loops` carries recurring-task templates (`enabled`, `allowMulti`, `completedCount`); `versions` carries Project release series (`projectId`, `title`, `description`, `dueDate`)
 - completed Tasks with a `loopTemplateId` are retired, never kept as DONE rows
 - the schema 21–26 Task fields (`dependsOn`, `isMilestone`, `flowX` / `flowY`, `fixed`, `markCalendar`, `dateChangeCount`) are described in [data model](data-model.md)
 - writes serialize the whole document to plain JSON before crossing IPC: nested Vue reactive proxies (such as `tagIds`) are not structured-cloneable, and an unnormalized payload makes the debounced save fail silently in the status bar
 - mutations trigger a short debounced write; the UI stays optimistic
 - filter mutations use the same debounced persist path as task changes, so closing the app preserves the current TODO view
-- `lastBrowseMode` uses that same path: switching EDIT / KANBAN / STATS / GANTT / CALENDAR / LOOP / FLOW writes the view into the document, so the next entry into Tasks on this Workspace restores it and the value travels with `.ditto`, Folder cloud and Git cloud
+- `lastBrowseMode` uses that same path: switching EDIT / KANBAN / STATS / GANTT / CALENDAR / VERSION / LOOP / FLOW writes the view into the document, so the next entry into Tasks on this Workspace restores it and the value travels with `.ditto`, Folder cloud and Git cloud
 - a schema-29 workspace without the field is seeded once from the legacy machine-local `ditto:tasks:browse-mode` key; the key is no longer read or written afterwards
 - switching Workspace flushes pending writes before the main process changes scope
 - migration writes create a versioned backup in the Workspace `backups/` directory
+- a machine-level high-water mark (`ditto:tasks:doc-guard:<workspaceId>` in the renderer profile) stores the last successfully loaded/saved Task count. If the document later reads as empty while the mark expects items, hydration throws and the store blocks every write until a backup is restored; this catches a downgrade save from an older build and prevents that empty file from being normalized and re-saved. The mark is best-effort and per machine profile
 
 ## Today brief (separate document)
 
-- separate document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not part of `todos.json` and does not change schema 30
+- separate document `modules/todo-brief.json`, key `todo-brief`, schema 2. It is TODO-owned data, not part of `todos.json` and does not change schema 33
 - a regenerable Worker output, intentionally outside the TODO migration chain: its own sanitizer validates timestamps, arrays, task refs, due dates and lengths, and a corrupt or schema-1 document falls back to empty output without ever affecting `todos.json`
 - refresh settings and provider binding live in the app-level Worker config, not here
 - Workspace export/import includes `todo-brief.json` because it lives under `modules/`; module import of `todos` does not touch it, and the next Worker fingerprint check regenerates a now-stale brief
@@ -29,6 +30,9 @@ The Tasks state is one Workspace-scoped document plus a separate Worker output. 
 
 Per-version summary, newest first:
 
+- v32 data receives `description: ''` on every version
+- v31 data receives `versions: []` and `versionId: null` on every Task
+- v30 data receives `allowMulti: false` on every template
 - v29 data receives `lastBrowseMode: 'edit'`; the loader may then seed a legacy machine-local view before the migrated document is written
 - v28 data receives the Project repository: `activity: 'active'`, `repositoryFolderId: null`, `repositoryOrder` from rail order, and `repositoryFolders: []`
 - v27 data receives `softDone: false` on every Task
@@ -51,6 +55,9 @@ Chain:
 - v20 → v27 adds the dependency, milestone, FLOW position, `fixed`, Calendar-mark, date-change counter and Project template fields; each step is recorded under [dependencies](dependencies.md#schema-additions), and v25 → v26 adds `dateChangeCount: 0` to every Task; v26 → v27 adds the neutral `taskTemplate` (no group, normal priority, no tags, no due offset) to every Project
 - v27 → v28 adds `softDone: false` to every Task; v28 → v29 adds the repository folder list and the three Project repository fields
 - v29 → v30 adds `lastBrowseMode: 'edit'`; a legacy localStorage value may be seeded before that write, and invalid stored values fall back to `edit` during sanitize
+- v30 → v31 adds `allowMulti: false` to every LOOP template; existing templates keep the single-open-instance behaviour
+- v31 → v32 adds the empty `versions` list and `versionId: null` on every Task; old Tasks read as "no version"
+- v32 → v33 adds `description: ''` to every version
 
 ## Sanitize on load
 
@@ -61,7 +68,8 @@ Chain:
 - trash sanitize drops entries whose Project is gone, entries without their subtree root, duplicate entry ids, and snapshot nodes that collide with live ids; `pruneTodoTrash` applies the 30-day window on hydrate
 - Task `link` is validated through `sanitizeExternalUrl`; a value that is not absolute http(s), contains credentials, or exceeds 2048 characters becomes `null`
 - filter tag ids are deduplicated, capped and validated against the Workspace's known tags; `tagMatch` falls back to `any` for unknown values
-- `lastBrowseMode` must be one of the seven browse modes; an unknown or missing value falls back to `edit`
+- versions are sanitized to unique ids, a live Project and a 40-character title; duplicate titles inside one Project are dropped (first wins), descriptions are capped at 2000 characters, and a Task `versionId` that does not resolve to a version of its own Project becomes `null`
+- `lastBrowseMode` must be one of the eight browse modes; an unknown or missing value falls back to `edit`
 - custom tag templates are sanitized (80-character names, 60-character tag titles, hex colours, icon ids) and Project bindings to unknown templates are cleared; task `tagIds` are deduplicated and filtered against the Workspace's known tag ids (max 12 per task); template `singleTag` and project `tagSingle` are booleans that default to `false` when absent
 - invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
 

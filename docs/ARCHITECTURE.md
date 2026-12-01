@@ -133,8 +133,9 @@ then open **only** the documents the task needs.
 | [lists.md](modules/tasks/lists.md) | Drag ordering, cross-Project moves, recycle bin, group rows and visibility |
 | [dependencies.md](modules/tasks/dependencies.md) | Dependency graph, completion gate, reopen cascade |
 | [loop.md](modules/tasks/loop.md) | Recurring task templates and generation rules |
+| [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion and the VERSION roadmap |
 | [health.md](modules/tasks/health.md) | Completion history, project health dimensions, completion heatmap |
-| [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus |
+| [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus and the VERSION roadmap |
 | [flow.md](modules/tasks/flow.md) | FLOW dependency canvas |
 | [undo.md](modules/tasks/undo.md) | Per-browse-mode undo stacks, recorded commands and exclusions |
 

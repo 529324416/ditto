@@ -71,6 +71,22 @@ export function mergeTodoDocuments(
   const loopIdMap = new Map<string, string>()
   for (const loop of incomingDoc.loops) loopIdMap.set(loop.id, createTodoId())
 
+  // Versions are Project-scoped; their ids are remapped like everything else.
+  const versionIdMap = new Map<string, string>()
+  for (const version of incomingDoc.versions) versionIdMap.set(version.id, createTodoId())
+
+  const importedVersions = incomingDoc.versions.flatMap((version) => {
+    const projectId = projectIdMap.get(version.projectId)
+    if (!projectId) return []
+    return [
+      {
+        ...version,
+        id: versionIdMap.get(version.id) ?? createTodoId(),
+        projectId
+      }
+    ]
+  })
+
   const imported = incomingDoc.items.flatMap((node) => {
     const projectId = projectIdMap.get(node.projectId)
     if (!projectId) return []
@@ -86,6 +102,7 @@ export function mergeTodoDocuments(
               loopTemplateId: node.loopTemplateId
                 ? (loopIdMap.get(node.loopTemplateId) ?? null)
                 : null,
+              versionId: node.versionId ? (versionIdMap.get(node.versionId) ?? null) : null,
               dependsOn: node.dependsOn.flatMap((dependencyId) => {
                 const mapped = idMap.get(dependencyId)
                 return mapped ? [mapped] : []
@@ -123,7 +140,8 @@ export function mergeTodoDocuments(
     // The recycle bin is local history, not module content: a merge keeps the
     // current workspace's trash and never imports another workspace's deletes.
     trash: currentDoc.trash,
-    loops: [...currentDoc.loops, ...importedLoops]
+    loops: [...currentDoc.loops, ...importedLoops],
+    versions: [...currentDoc.versions, ...importedVersions]
   })
 }
 

@@ -26,6 +26,7 @@ const props = defineProps<{
   initialProjectId?: string | null
   initialGroupId?: string | null
   initialDueDate?: string | null
+  initialVersionId?: string | null
   lockProject?: boolean
   lockGroup?: boolean
   taskOnly?: boolean
@@ -40,6 +41,7 @@ const store = useTodoStore()
 
 const selectedProjectId = ref<string | null>(null)
 const selectedGroupId = ref<string | null>(null)
+const selectedVersionId = ref<string | null>(null)
 
 const projectOptions = computed(() => store.activeProjects.value)
 const selectedProject = computed(() =>
@@ -52,6 +54,11 @@ const groupOptions = computed(() =>
 )
 const selectedGroup = computed(
   () => groupOptions.value.find((option) => option.id === selectedGroupId.value) ?? null
+)
+const versionOptions = computed(() =>
+  selectedProjectId.value
+    ? store.state.versions.filter((version) => version.projectId === selectedProjectId.value)
+    : []
 )
 const selectedGroupLabel = computed(
   () => selectedGroup.value?.path || props.parentTitle || 'NO GROUP'
@@ -131,6 +138,11 @@ function reset(): void {
   selectedTagIds.value = []
   selectedDependencyIds.value = []
   selectedProjectId.value = resolveInitialProject()
+  const initialVersionId = props.initialVersionId ?? null
+  selectedVersionId.value =
+    initialVersionId && versionOptions.value.some((version) => version.id === initialVersionId)
+      ? initialVersionId
+      : null
   const project = selectedProject.value
   const template = project?.taskTemplate
   priority.value = template?.priority ?? 'normal'
@@ -165,6 +177,7 @@ watch(selectedProjectId, () => {
   const template = project?.taskTemplate
   selectedTagIds.value = templateTags(project)
   selectedDependencyIds.value = []
+  selectedVersionId.value = null
   priority.value = template?.priority ?? 'normal'
   if (!props.initialDueDate) dueDate.value = templateDueDate(project)
   if (
@@ -227,6 +240,7 @@ function submit(): void {
     input.priority = priority.value
     input.link = normalizedLink
     input.dueDate = dueDate.value || null
+    input.versionId = selectedVersionId.value
     input.tagIds = [...selectedTagIds.value]
     input.dependsOn = [...selectedDependencyIds.value]
   }
@@ -281,7 +295,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="todo-modal__pair">
+          <div class="todo-modal__pair" :class="{ 'has-version': nodeType === 'task' }">
             <div class="todo-modal__field">
               <span>PROJECT</span>
               <div v-if="lockProject" class="todo-modal__readonly">
@@ -294,6 +308,18 @@ onBeforeUnmount(() => {
               >
                 <option v-for="project in projectOptions" :key="project.id" :value="project.id">
                   {{ project.title }}
+                </option>
+              </UiSelect>
+            </div>
+            <div v-if="nodeType === 'task'" class="todo-modal__field">
+              <span>VERSION <em>OPTIONAL</em></span>
+              <UiSelect
+                :value="selectedVersionId ?? ''"
+                @change="selectedVersionId = ($event.target as HTMLSelectElement).value || null"
+              >
+                <option value="">NO VERSION</option>
+                <option v-for="version in versionOptions" :key="version.id" :value="version.id">
+                  {{ version.title }}
                 </option>
               </UiSelect>
             </div>
@@ -483,6 +509,10 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
+.todo-modal__pair.has-version {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .todo-modal__error {
   margin: 0;
   color: var(--danger);
@@ -565,7 +595,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 560px) {
-  .todo-modal__pair {
+  .todo-modal__pair,
+  .todo-modal__pair.has-version {
     grid-template-columns: 1fr;
   }
 

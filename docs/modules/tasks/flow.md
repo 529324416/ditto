@@ -5,7 +5,7 @@ edges, and lets you create, link and reposition Tasks in place.
 
 ## Entry and data scope
 
-- entry: the seventh Tasks browse mode `flow`; `TodoFlowView.vue` replaces the entire Tasks surface
+- entry: the last Tasks browse mode `flow`; `TodoFlowView.vue` replaces the entire Tasks surface
 - the Tasks top bar, page header, Project rail and side panel are intentionally not rendered; only
   the global app HeaderBar / StatusBar remain
 - the floating panel owns Project selection and `BACK TO EDIT`

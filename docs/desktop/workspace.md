@@ -59,7 +59,7 @@ paths under `<userData>/workspaces/` are owned by the
 <any user-selected folder>/
   workspace.json
   modules/
-    todos.json             # TODO domain document (schema 30)
+    todos.json             # TODO domain document (schema 33)
     todo-health.json       # completion history + 7-day overall scores + weights / last date
     todo-brief.json        # Worker output for todo-ai-helper (schema 2)
   notes/                   # native Notes tree; not a module document and not in workspace.json
@@ -189,6 +189,24 @@ See [Scripts storage](../modules/scripts/storage.md) and
 Module migrations are registered in the renderer
 (`src/renderer/src/features/data/module-migrations.ts`) and run before the main
 process writes, as described in [import / export](import-export.md).
+
+## Build compatibility
+
+- documents are forward-migrated only: a newer build reads an older document, but
+  a build whose module schema support is lower rejects the newer document with
+  `... was created by a newer version of Ditto`
+- never open one Workspace with two builds that support different module schemas.
+  The older build cannot adopt the newer document; if it saves after the failed
+  load, it rewrites the document at its own schema (empty when the module never
+  hydrated). That write does **not** create an upgrade backup because the version
+  decreases, so it can destroy data
+- keep one build per Workspace: upgrade the installed build before opening the
+  Workspace, or keep separate Workspace copies for old and new builds
+- the 2026-12-01 data-loss incident followed exactly this path: the installed
+  0.1.1 build (TODO schema 30) and the development build (schema 33) pointed at
+  the same Workspace; the older build saved an empty schema-30 document after
+  failing to load, and the next new-build load migrated that empty file before
+  the user noticed
 
 ## Module storage layout
 

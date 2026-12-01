@@ -2,7 +2,10 @@ import { computed, reactive } from 'vue'
 import { sanitizeExternalUrl } from '@shared/links'
 import { notify } from '@renderer/stores/notices'
 import {
+  TODO_SCHEMA_VERSION,
   TODO_TRASH_MAX_ENTRIES,
+  TODO_VERSION_DESCRIPTION_MAX,
+  TODO_VERSION_TITLE_MAX,
   createTodoId,
   createTodoLoop,
   defaultTodoFilterState,
@@ -36,7 +39,9 @@ import {
   type TodoTagTemplate,
   type TodoTask,
   type TodoTaskTemplate,
-  type TodoTrashEntry
+  type TodoTrashEntry,
+  type TodoVersion,
+  type TodoVersionPatch
 } from './model'
 import { planTodoLoopRefresh, todoLoopToday } from './loop'
 import {
@@ -58,7 +63,8 @@ import {
   createTagTemplateId,
   inferTagIdFromTitle
 } from './tag-templates'
-import { loadTodos, saveTodos } from './repository'
+import { loadTodos, saveTodos, writeTodoDocumentGuard } from './repository'
+import { useWorkspaceStore } from '@renderer/stores/workspace'
 import {
   flushTodoHealth,
   hydrateTodoHealth,
@@ -84,11 +90,14 @@ export interface TodoState {
   lastTagTemplateId: string
   trash: TodoTrashEntry[]
   loops: TodoLoop[]
+  versions: TodoVersion[]
   activeProjectId: string | null
   showArchivedProjects: boolean
   loaded: boolean
   loading: boolean
   saving: boolean
+  /** Hydration failed or the document looked downgraded; never write over it. */
+  blocked: boolean
   error: string | null
   lastSavedAt: string | null
 }
@@ -126,11 +135,13 @@ const state = reactive<TodoState>({
   lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
   trash: [],
   loops: [],
+  versions: [],
   activeProjectId: null,
   showArchivedProjects: false,
   loaded: false,
   loading: false,
   saving: false,
+  blocked: false,
   error: null,
   lastSavedAt: null
 })
@@ -206,6 +217,9 @@ function stripTagReferences(tagIds: ReadonlySet<string>): void {
 }
 
 const projectById = computed(() => new Map(state.projects.map((project) => [project.id, project])))
+const versionById = computed(
+  () => new Map(state.versions.map((version) => [version.id, version]))
+)
 const collections = computed(() => state.collections)
 const collectionById = computed(
   () => new Map(state.collections.map((collection) => [collection.id, collection]))
@@ -361,7 +375,7 @@ function errorMessage(error: unknown): string {
 }
 
 function scheduleSave(updateHealth = true, announce = true): void {
-  if (!state.loaded) return
+  if (!state.loaded || state.blocked) return
   // View-only preferences never change task data, so they skip the health
   // snapshot pass and only schedule the debounced document write.
   if (updateHealth) notifyTodoHealthDataChanged(state.projects, state.items)
@@ -378,6 +392,8 @@ function scheduleSave(updateHealth = true, announce = true): void {
 }
 
 async function persist(showSaving = true): Promise<void> {
+  // A failed or downgraded hydration must never be normalized into a save.
+  if (state.blocked) return
   if (saving) {
     saveQueued = true
     queuedAnnounceSave = queuedAnnounceSave || showSaving
@@ -397,10 +413,15 @@ async function persist(showSaving = true): Promise<void> {
       state.tagTemplates,
       state.lastTagTemplateId,
       state.trash,
-      state.loops
+      state.loops,
+      state.versions
     )
     state.lastSavedAt = updatedAt
     state.error = null
+    const guardWorkspaceId = useWorkspaceStore().current.value?.id ?? ''
+    if (guardWorkspaceId) {
+      writeTodoDocumentGuard(guardWorkspaceId, TODO_SCHEMA_VERSION, state.items.length)
+    }
   } catch (error) {
     state.error = errorMessage(error)
   } finally {
@@ -421,8 +442,9 @@ export function hydrateTodoStore(): Promise<void> {
   hydration = (async () => {
     state.loading = true
     let trashPruned = false
+    const guardWorkspaceId = useWorkspaceStore().current.value?.id ?? ''
     try {
-      const document = await loadTodos()
+      const document = await loadTodos(guardWorkspaceId)
       state.projects = document.projects
       state.collections = document.collections
       state.repositoryFolders = document.repositoryFolders
@@ -435,6 +457,7 @@ export function hydrateTodoStore(): Promise<void> {
       trashPruned = nextTrash.length !== document.trash.length
       state.trash = nextTrash
       state.loops = document.loops
+      state.versions = document.versions
       undoState.value = null
       const hasActiveProject = document.projects.some(
         (project) => !project.archivedAt && project.activity === 'active'
@@ -446,6 +469,10 @@ export function hydrateTodoStore(): Promise<void> {
       // in the Project Repository.
       state.showArchivedProjects = false
       state.error = null
+      state.blocked = false
+      if (guardWorkspaceId) {
+        writeTodoDocumentGuard(guardWorkspaceId, TODO_SCHEMA_VERSION, state.items.length)
+      }
       await hydrateTodoHealth(state.projects, state.items)
     } catch (error) {
       state.projects = []
@@ -458,10 +485,18 @@ export function hydrateTodoStore(): Promise<void> {
       state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
       state.trash = []
       state.loops = []
+      state.versions = []
       undoState.value = null
       state.activeProjectId = null
       state.showArchivedProjects = false
+      state.blocked = true
       state.error = errorMessage(error)
+      notify({
+        level: 'error',
+        title: 'TASKS DATA BLOCKED',
+        message: state.error,
+        source: 'tasks'
+      })
     } finally {
       state.loading = false
       state.loaded = true
@@ -478,6 +513,12 @@ export async function flushTodoStore(): Promise<void> {
     saveTimer = null
   }
   if (!state.loaded) return
+  // A blocked store has no valid document to save; switching Workspace must
+  // still be possible so the user can escape a damaged Workspace.
+  if (state.blocked) {
+    await flushTodoHealth()
+    return
+  }
   await persist()
   while (saving) {
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -511,12 +552,14 @@ export async function reloadTodoStore(): Promise<void> {
   state.lastTagTemplateId = BUILTIN_TAG_TEMPLATE_ID
   state.trash = []
   state.loops = []
+  state.versions = []
   undoState.value = null
   state.activeProjectId = null
   state.showArchivedProjects = false
   state.loaded = false
   state.loading = false
   state.saving = false
+  state.blocked = false
   state.error = null
   state.lastSavedAt = null
   await hydrateTodoStore()
@@ -794,6 +837,121 @@ export function collectionUsage(id: string): number {
   return state.projects.filter((project) => project.collectionId === id).length
 }
 
+/* ---- project versions ---- */
+
+export function versionTitleTaken(
+  projectId: string,
+  title: string,
+  exceptId?: string
+): boolean {
+  const key = title.trim().toLocaleLowerCase()
+  return state.versions.some(
+    (version) =>
+      version.projectId === projectId &&
+      version.id !== exceptId &&
+      version.title.toLocaleLowerCase() === key
+  )
+}
+
+export function createVersion(
+  projectId: string,
+  title: string,
+  dueDate: string | null = null
+): TodoVersion | null {
+  if (!state.loaded || !projectById.value.has(projectId)) return null
+  const trimmed = title.trim().slice(0, TODO_VERSION_TITLE_MAX)
+  if (!trimmed || versionTitleTaken(projectId, trimmed)) return null
+  const now = new Date().toISOString()
+  const version: TodoVersion = {
+    id: createTodoId(),
+    projectId,
+    title: trimmed,
+    description: '',
+    dueDate: isValidDueDate(dueDate) ? dueDate : null,
+    createdAt: now,
+    updatedAt: now
+  }
+  state.versions.push(version)
+  scheduleSave()
+  return version
+}
+
+export function updateVersion(id: string, patch: TodoVersionPatch): boolean {
+  const version = versionById.value.get(id)
+  if (!version) return false
+  if (patch.title !== undefined) {
+    const next = patch.title.trim().slice(0, TODO_VERSION_TITLE_MAX)
+    if (!next || versionTitleTaken(version.projectId, next, id)) return false
+    version.title = next
+  }
+  if (patch.dueDate !== undefined) {
+    version.dueDate = isValidDueDate(patch.dueDate) ? patch.dueDate : null
+  }
+  if (patch.description !== undefined) {
+    version.description = patch.description.slice(0, TODO_VERSION_DESCRIPTION_MAX)
+  }
+  version.updatedAt = new Date().toISOString()
+  scheduleSave()
+  return true
+}
+
+export function deleteVersion(id: string): boolean {
+  const index = state.versions.findIndex((version) => version.id === id)
+  if (index < 0) return false
+  state.versions.splice(index, 1)
+  // A Task pointing at a removed version becomes "no version" instead of
+  // keeping a dangling reference that sanitize would drop on reload.
+  const now = new Date().toISOString()
+  for (const node of state.items) {
+    if (!isTodoTask(node) || node.versionId !== id) continue
+    node.versionId = null
+    node.updatedAt = now
+  }
+  scheduleSave()
+  return true
+}
+
+export function versionTaskCount(id: string): number {
+  return state.items.reduce(
+    (count, node) => (isTodoTask(node) && node.versionId === id ? count + 1 : count),
+    0
+  )
+}
+
+/**
+ * Removes a Task from its version without editing Task content. Completed Tasks
+ * are normally read-only, but version membership is planning metadata, so this
+ * action deliberately bypasses the done lock while still recording undo.
+ */
+export function clearTaskVersion(id: string): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node) || isProjectArchived(node.projectId)) return false
+  const previousVersionId = node.versionId
+  if (!previousVersionId) return true
+  const previousUpdatedAt = node.updatedAt
+  node.versionId = null
+  node.updatedAt = new Date().toISOString()
+  scheduleSave()
+  recordTodoUndo(
+    'Remove from version',
+    () => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.versionId = previousVersionId
+      target.updatedAt = previousUpdatedAt
+      scheduleSave()
+    },
+    () => {
+      const target = nodeById.value.get(id)
+      if (!target || !isTodoTask(target)) return
+      target.versionId = null
+      target.updatedAt = previousUpdatedAt
+      scheduleSave()
+    }
+  )
+  return true
+}
+
 /* ---- tag templates ---- */
 
 export function createTagTemplate(name = 'New template'): TodoTagTemplate | null {
@@ -1032,6 +1190,9 @@ export function removeProject(id: string): boolean {
   // A LOOP must always point at a live Project; its generated Tasks are removed
   // with the Project, but the template itself cannot survive without a target.
   state.loops = state.loops.filter((loop) => loop.projectId !== id)
+  // Versions are Project-owned, so they disappear with it. Their Tasks are
+  // already removed above, so no reference can dangle.
+  state.versions = state.versions.filter((version) => version.projectId !== id)
   if (
     undoState.value &&
     undoState.value.entryIds.some((entryId) => !state.trash.some((entry) => entry.id === entryId))
@@ -1140,6 +1301,10 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       completedDate: null,
       completedAt: null,
       loopTemplateId: input.loopTemplateId ? input.loopTemplateId.slice(0, 120) : null,
+      versionId:
+        input.versionId && versionById.value.get(input.versionId)?.projectId === project.id
+          ? input.versionId
+          : null,
       dependsOn: sanitizeTodoDependencySelection(
         input.dependsOn,
         null,
@@ -1230,6 +1395,10 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     }
     if (patch.softDone !== undefined) {
       node.softDone = patch.softDone === true
+    }
+    if (patch.versionId !== undefined) {
+      const version = patch.versionId ? versionById.value.get(patch.versionId) : null
+      node.versionId = version && version.projectId === node.projectId ? version.id : null
     }
   }
   // An untagged Task picks its title-derived tag up on a title edit; a Task that
@@ -1398,8 +1567,9 @@ export function loopOpenTaskCount(loopId: string): number {
 
 /**
  * Evaluates every LOOP template once per logical day (06:00 boundary). At most
- * one Task is generated per template: it is skipped while an open generated
- * instance exists, and a multi-day gap only backfills the latest occurrence.
+ * one Task is generated per template and logical day: it is skipped while an
+ * open generated instance exists unless the template has `allowMulti`, and a
+ * multi-day gap only backfills the latest occurrence.
  */
 export function refreshTodoLoops(today = todoLoopToday()): number {
   if (!state.loaded) return 0
@@ -1517,9 +1687,11 @@ export function updateLoop(id: string, patch: TodoLoopPatch): boolean {
     return true
   }
 
-  // Re-enabling forces one fresh evaluation. lastGeneratedOn is preserved, so
-  // an occurrence that was already generated (or completed) is not repeated.
-  if (!wasEnabled) next.lastCheckedOn = null
+  // Re-enabling, or turning on allow-multi, forces one fresh evaluation.
+  // lastGeneratedOn is preserved, so an occurrence that was already generated
+  // (or completed) is not repeated, while a date that was skipped because an
+  // older instance stayed open can still be created now.
+  if (!wasEnabled || (next.allowMulti && !previous.allowMulti)) next.lastCheckedOn = null
   state.loops[index] = next
   refreshTodoLoops()
   scheduleSave()
@@ -1707,6 +1879,7 @@ interface TaskFieldSnapshot {
   isMilestone: boolean
   markCalendar: boolean
   softDone: boolean
+  versionId: string | null
   dateChangeCount: number
   updatedAt: string
 }
@@ -1723,6 +1896,7 @@ function snapshotTaskFields(node: TodoTask): TaskFieldSnapshot {
     isMilestone: node.isMilestone,
     markCalendar: node.markCalendar,
     softDone: node.softDone,
+    versionId: node.versionId,
     dateChangeCount: node.dateChangeCount,
     updatedAt: node.updatedAt
   }
@@ -1741,6 +1915,7 @@ function applyTaskFields(id: string, snapshot: TaskFieldSnapshot): boolean {
   node.isMilestone = snapshot.isMilestone
   node.markCalendar = snapshot.markCalendar
   node.softDone = snapshot.softDone
+  node.versionId = snapshot.versionId
   node.dateChangeCount = snapshot.dateChangeCount
   node.updatedAt = snapshot.updatedAt
   scheduleSave()
@@ -1996,6 +2171,13 @@ function restoreTrashEntries(ids: readonly string[]): number {
         const parent = copies.get(parentId) ?? nodeById.value.get(parentId)
         parentId = parent?.parentId ?? null
       }
+    }
+
+    // A version may have been deleted while the Task sat in the trash.
+    for (const node of copies.values()) {
+      if (!isTodoTask(node) || !node.versionId) continue
+      const version = versionById.value.get(node.versionId)
+      if (!version || version.projectId !== node.projectId) node.versionId = null
     }
 
     state.items.push(...Array.from(copies.values()))
@@ -2323,6 +2505,8 @@ export function moveNodeToProject(nodeId: string, projectId: string): boolean {
   for (const item of state.items) {
     if (!subtree.has(item.id)) continue
     item.projectId = projectId
+    // Versions are Project-scoped: a moved Task cannot keep its old version.
+    if (isTodoTask(item)) item.versionId = null
     item.updatedAt = now
   }
   node.parentId = null
@@ -2429,6 +2613,12 @@ export function useTodoStore(): {
   renameCollection: typeof renameCollection
   deleteCollection: typeof deleteCollection
   collectionUsage: typeof collectionUsage
+  versionById: typeof versionById
+  createVersion: typeof createVersion
+  updateVersion: typeof updateVersion
+  deleteVersion: typeof deleteVersion
+  versionTaskCount: typeof versionTaskCount
+  clearTaskVersion: typeof clearTaskVersion
   createTagTemplate: typeof createTagTemplate
   saveTagTemplate: typeof saveTagTemplate
   duplicateTagTemplate: typeof duplicateTagTemplate
@@ -2472,6 +2662,12 @@ export function useTodoStore(): {
     renameCollection,
     deleteCollection,
     collectionUsage,
+    versionById,
+    createVersion,
+    updateVersion,
+    deleteVersion,
+    versionTaskCount,
+    clearTaskVersion,
     trashCount,
     lastUndo,
     taskNodes,

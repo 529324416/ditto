@@ -9,8 +9,8 @@ Ditto is a local-first personal desktop app built with Electron, Vue 3 and
 TypeScript. It puts the tools one person uses every day into a single window:
 
 - **Tasks / TODO** — projects, collections, tags, dependencies, milestones,
-  recurring tasks, a recycle bin and seven browse modes: EDIT, KANBAN, STATS,
-  GANTT, CALENDAR, LOOP and FLOW.
+  project release versions, recurring tasks, a recycle bin and eight browse
+  modes: EDIT, KANBAN, VERSION, STATS, GANTT, CALENDAR, LOOP and FLOW.
 - **Notes** — a native Markdown tree with WYSIWYG and source editors, KaTeX,
   syntax-highlighted code blocks, media attachments and `.canvas` boards.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
@@ -140,8 +140,9 @@ Rules:
 
 - Do not run `npm test` or `npm run qa:themes` just because you changed one
   module. They execute and capture every other module (the TODO feature alone
-  owns 15 test files, and the theme matrix renders Dashboard + seven Tasks
-  modes + Files four surfaces + Settings for each theme).
+  owns 15 test files, and the theme matrix renders Dashboard + seven captured
+  Tasks modes + Files four surfaces + Settings for each theme; VERSION is not in
+  the capture matrix yet).
 - The full gate is required only when the change touches shared layers or the
   data contracts, or when the user asks for it. A full UI run still needs the
   user's explicit permission and must run on display index `1`.
@@ -180,6 +181,11 @@ Rules:
 
 - Workspace documents are versioned. Migrations, backups, sanitize and merge
   paths must move together; never change a schema without them.
+- Compatibility is forward-only. Never open one Workspace with builds whose
+  module schema support differs: the older build rejects the newer document, and
+  a save after that failed load can rewrite the document at the older schema
+  without an upgrade backup, destroying data. One build per Workspace; upgrade
+  the installed build before opening an upgraded Workspace.
 - `.ditto` export is ZIP v2; module import supports Merge / Replace and backs up
   before writing. Folder cloud is an incremental directory snapshot; Git cloud
   is cloud-wins with a local backup and uses Git LFS for large file blobs.
@@ -215,6 +221,9 @@ Rules:
   unsigned, so SmartScreen warns on first launch.
 - `build.bat` / `npm run dist:win` run `python:fetch` → `typecheck` → build →
   `electron-builder`. Output: `release/Ditto-<version>-Setup.exe`.
+  `build.bat -v <version>` (or `--version`) first validates the semver and
+  writes it to `package.json` / `package-lock.json`; without the flag the
+  current `package.json` version is used.
 - The Python base is shipped through `extraResources`; runtime does not download
   it.
 

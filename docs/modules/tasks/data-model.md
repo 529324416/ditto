@@ -5,7 +5,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 ## Containers
 
 - outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `activity`, `repositoryFolderId`, `repositoryOrder`, `archivedAt`, `lastActivityAt`, timestamps
-- `taskTemplate` (introduced in schema 27; current document schema 30) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
+- `taskTemplate` (introduced in schema 27; current document schema 33) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
 - `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores `collections` in display order and each Project has an optional `collectionId`
 - a Collection is a classification, not a container: no tasks, no nesting, no completion state and no independent archive state
 - Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order. The repository tree is a separate hierarchy: `repositoryFolders` is a flat list of `{ id, title, parentId, order, timestamps }`, and each Project carries `repositoryFolderId` / `repositoryOrder`. See [repository](repository.md)
@@ -14,13 +14,14 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 - `TodoTagTemplate` groups `TodoTag` items (`id`, `title`, `iconId`, `color`) and carries `singleTag`; built-in templates live in code, custom templates persist in the document
 - the document carries `tagTemplates` (custom templates only) and `lastTagTemplateId`, the default for the next new Project
 - the document carries `trash`: a bounded list of soft-deleted subtree snapshots (schema 14), and `loops`: recurring-task templates (schema 18) — see [lists](lists.md) and [recurring tasks](loop.md)
+- the document carries `versions`: Project release series (schema 32; `description` added in schema 33) — see [versions](versions.md)
 - a `TodoTrashEntry` stores `id`, `projectId`, the `projectTitle` at deletion time, `kind` (`node` / `clear-completed`), `title`, the deleted subtree `rootId`, `deletedAt` and a flat `nodes` snapshot with the original ids and parent links
 
 ## Node tree
 
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`, implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
-- `Task` adds `status`, `softDone`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt` and `loopTemplateId`
+- `Task` adds `status`, `softDone`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`, `loopTemplateId` and `versionId`
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root), and the renderer builds `childrenByParent` and group progress maps from that list
 - the current Project scopes the visible roots, stats and task mutations
 
@@ -43,11 +44,19 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 - `link` is an optional absolute http(s) URL; it is Task-only and renders as a host chip in the row — presentation in [editing](editing.md)
 - `dependsOn` is a bounded list of same-project prerequisite Task ids (schema 21); TaskGroups never carry it — rules in [dependencies](dependencies.md)
 - `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. It has no completion semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)
-- `markCalendar` is a Task-only boolean (schema 25, default `false`). It has no completion or dependency semantics; `TASK SETTINGS` toggles it, and the Calendar uses `dueDate ?? dueStartDate` to show a tinted cell with up to three marked titles. TaskGroups never carry it
+- `markCalendar` is a Task-only boolean (schema 25, default `false`). It has no completion or dependency semantics; `TASK SETTINGS` toggles it, and the Calendar uses `dueDate ?? dueStartDate` to show a tinted cell with up to three marked titles. A marked Task cannot change its date by dragging in KANBAN: the card returns to its column and a notice explains the lock. TaskGroups never carry it
 - `dateChangeCount` is a Task-only non-negative integer (schema 26, default `0`). `updateNode` increments it once whenever a patch actually changes `dueStartDate` or `dueDate` (both changing together still counts once); creation, reopen and completion do not touch it. Project health uses the Project average as the `dateChurn` dimension — see [health](health.md)
 - `flowX` / `flowY` are optional FLOW canvas coordinates (schema 23). `null` means the view auto-lays the node out from dependency depth; dragging a node writes both values without touching `updatedAt` or project activity. TaskGroups never carry positions
 - `fixed` is a Task-only FLOW lock (schema 24, default `false`). Fixed nodes can still be selected and edited, but `startNodeDrag` refuses to move them. The flag is only exposed in the FLOW inspector; it never changes completion, dependencies or Project health
 - dependency presentation: `TodoDependencySummary.vue` (property-panel entry), `TodoDependencyModal.vue` (manager), `TodoDependencyPicker.vue` (shared checklist in the manager and NEW TASK modal)
+
+### Versions
+
+- a `TodoVersion` belongs to one Project: `{ id, projectId, title, description, dueDate, createdAt, updatedAt }`; `title` is the user-facing code (for example `0.1.1`), `description` is the release notes shown on the roadmap, and `dueDate` is optional
+- `title` is unique inside its Project (case-insensitive, trimmed); versions are stored in the document's `versions` array in creation order
+- a Task points at a version through `versionId: string | null`; `null` is the default and means "no version planning", so documents written before schema 32 stay valid
+- stale or cross-project references sanitize to `null`; moving a Task to another Project and deleting its version both clear `versionId`
+- `completeDate` is derived, not stored: a version is complete only when every Task carrying it is done, and its completion date is the latest `completedDate` among them — pure helpers live in `features/todo/version.ts`; editing rules are in [versions](versions.md)
 
 ### TaskGroup
 

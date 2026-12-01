@@ -67,6 +67,12 @@ const groupSelectOptions = computed(() => [
   { value: '', label: 'NO GROUP / PROJECT ROOT' },
   ...groupOptions.value.map((group) => ({ value: group.id, label: group.path }))
 ])
+const versionSelectOptions = computed(() => [
+  { value: '', label: 'NO VERSION' },
+  ...store.state.versions
+    .filter((version) => version.projectId === task.value?.projectId)
+    .map((version) => ({ value: version.id, label: version.title }))
+])
 const prioritySelectOptions = [
   { value: 'low', label: 'LOW' },
   { value: 'normal', label: 'NORMAL' },
@@ -189,6 +195,14 @@ function commitGroupValue(value: string): void {
   const parentId = value || null
   if (parentId === taskValue.parentId) return
   store.moveNode(taskValue.id, parentId)
+}
+
+function commitVersionValue(value: string): void {
+  const taskValue = task.value
+  if (!taskValue || readOnly.value) return
+  const versionId = value || null
+  if (versionId === taskValue.versionId) return
+  store.updateNode(taskValue.id, { versionId })
 }
 
 function commitDueStartDate(value: string): void {
@@ -344,6 +358,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
                 label="Task group"
                 :disabled="readOnly"
                 @update:model-value="commitGroupValue"
+              />
+            </div>
+            <div class="task-settings__field">
+              <span>VERSION <em>OPTIONAL · RELEASE SERIES</em></span>
+              <TodoSelect
+                :model-value="task.versionId ?? ''"
+                :options="versionSelectOptions"
+                :variant="variant"
+                label="Task version"
+                :disabled="readOnly"
+                @update:model-value="commitVersionValue"
               />
             </div>
           </section>

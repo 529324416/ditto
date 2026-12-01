@@ -2022,6 +2022,8 @@
 :root[data-theme='hangar'] .todo-project-modal__template-manage,
 :root[data-theme='hangar'] .todo-project-modal__collection-create input,
 :root[data-theme='hangar'] .todo-project-modal__collection-create button,
+:root[data-theme='hangar'] .todo-project-modal__version-create button,
+:root[data-theme='hangar'] .todo-project-modal__version-remove,
 :root[data-theme='hangar'] .collection-modal__create button,
 :root[data-theme='hangar'] .collection-list__actions button,
 :root[data-theme='hangar'] .collection-modal__foot button,
@@ -2045,6 +2047,8 @@
 :root[data-theme='hangar'] .todo-project-modal__danger button:hover,
 :root[data-theme='hangar'] .todo-project-modal__template-manage:hover,
 :root[data-theme='hangar'] .todo-project-modal__collection-create button:hover,
+:root[data-theme='hangar'] .todo-project-modal__version-create button:hover,
+:root[data-theme='hangar'] .todo-project-modal__version-remove:hover,
 :root[data-theme='hangar'] .collection-modal__create button:hover,
 :root[data-theme='hangar'] .collection-list__actions button:hover,
 :root[data-theme='hangar'] .collection-modal__foot button:hover,
@@ -2734,20 +2738,6 @@
 
 :root[data-theme='hangar'] .loop-editor__foot {
   border-top: 1px solid var(--hg-hair);
-}
-
-:root[data-theme='hangar'] .loop-save {
-  border: 0;
-  border-radius: 6px;
-  background: var(--hg-accent);
-  color: var(--hg-paper);
-  box-shadow: var(--hg-shadow-control);
-}
-
-:root[data-theme='hangar'] .loop-save:hover {
-  background: var(--hg-accent-hover);
-  color: var(--hg-paper);
-  box-shadow: var(--hg-shadow-panel);
 }
 
 :root[data-theme='hangar'] .loop-delete,
@@ -4257,4 +4247,187 @@
   border-radius: 6px;
   background: var(--hg-soft);
   box-shadow: var(--hg-shadow-control);
+}
+
+/* VERSION roadmap ---------------------------------------------------------- */
+
+:root[data-theme='hangar'] .version-head {
+  border-bottom: 1px solid var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .version-rail,
+:root[data-theme='hangar'] .version-stage {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .version-rail__project,
+:root[data-theme='hangar'] .version-rail__head,
+:root[data-theme='hangar'] .version-stage__bar,
+:root[data-theme='hangar'] .version-unscheduled {
+  border-color: var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .version-task,
+:root[data-theme='hangar'] .version-chip,
+:root[data-theme='hangar'] .version-block {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .version-block.is-active {
+  border-left: 3px solid var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .version-block.is-done {
+  border-left: 3px solid var(--success);
+}
+
+:root[data-theme='hangar'] .version-block.is-unknown {
+  border-left: 3px solid var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .version-axis {
+  background: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .version-tick {
+  border-top-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .version-tick.is-major {
+  border-top-color: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .version-tick span,
+:root[data-theme='hangar'] .version-today em {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .version-anchor {
+  border-color: var(--hg-soft-2);
+  background: var(--hg-accent);
+}
+
+:root[data-theme='hangar'] .version-scale button {
+  border-radius: 4px;
+}
+
+:root[data-theme='hangar'] .version-scale button {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .version-scale button:hover {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .version-scale button.is-active {
+  border-color: var(--hg-accent);
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-drawmode button {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .version-drawmode button.is-active {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-detail {
+  border-left: 0;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .version-detail__head {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__head span {
+  color: rgb(var(--hg-plate-rgb) / 56%);
+}
+
+:root[data-theme='hangar'] .version-detail__head strong,
+:root[data-theme='hangar'] .version-detail__close {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-detail__close {
+  border: 0;
+  background: transparent;
+}
+
+:root[data-theme='hangar'] .version-detail__field input,
+:root[data-theme='hangar'] .version-detail__field textarea,
+:root[data-theme='hangar'] .version-create input {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .version-create {
+  border-bottom: 1px solid var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .version-action,
+:root[data-theme='hangar'] .version-create__submit,
+:root[data-theme='hangar'] .version-create__cancel {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-action:hover:not(:disabled) {
+  background: var(--hg-soft-hover);
+}
+
+:root[data-theme='hangar'] .version-create__submit {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-detail__add {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-detail__remove {
+  border: 0;
+  background: transparent;
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-rail__edit {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__copy {
+  border: 0;
+  background: transparent;
+  color: var(--hg-ink);
 }

@@ -46,6 +46,8 @@ export interface TodoFocusItem {
   bucket: TodoFocusBucket
   score: number
   startedToday: boolean
+  /** Calendar-marked Tasks keep their date: KANBAN rejects dropping them. */
+  markCalendar: boolean
 }
 
 export interface TodoFocusSummary {
@@ -125,7 +127,8 @@ export function buildTodoFocusQueue(
         createdDate: task.createdDate,
         bucket: todoFocusBucket(task.dueDate, today),
         score: todoFocusScore(task, today),
-        startedToday: effectiveStart === today
+        startedToday: effectiveStart === today,
+        markCalendar: task.markCalendar
       }
     })
     .sort(compareTodoFocus)

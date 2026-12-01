@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Plus, Trash2 } from '@lucide/vue'
 import {
   TODO_LOOP_WEEKDAY_LABELS,
@@ -87,6 +87,7 @@ const parentId = ref<string | null>(null)
 const priority = ref<TodoPriority>('normal')
 const selectedTagIds = ref<string[]>([])
 const draftEnabled = ref(true)
+const allowMulti = ref(false)
 const frequency = ref<TodoLoopFrequency>('daily')
 const interval = ref(1)
 const weekdays = ref<number[]>([])
@@ -95,6 +96,12 @@ const startDate = ref(localDateISO())
 const error = ref<string | null>(null)
 const status = ref<string | null>(null)
 const deleteArmed = ref(false)
+
+// Autosave: every editor change is persisted after a short pause, without a
+// SAVE button. `hydrating` suppresses the watcher while an existing template
+// (or a fresh draft) is being loaded into the form.
+let persistTimer: ReturnType<typeof setTimeout> | null = null
+let hydrating = false
 
 const maxInterval = computed(() =>
   frequency.value === 'daily' ? 365 : frequency.value === 'weekly' ? 52 : 24
@@ -177,6 +184,7 @@ function completedLabel(count: number): string {
 }
 
 function loadLoop(loop: TodoLoop): void {
+  hydrating = true
   editingId.value = loop.id
   editorOpen.value = true
   title.value = loop.title
@@ -186,6 +194,7 @@ function loadLoop(loop: TodoLoop): void {
   priority.value = loop.priority
   selectedTagIds.value = [...loop.tagIds]
   draftEnabled.value = loop.enabled
+  allowMulti.value = loop.allowMulti
   frequency.value = loop.frequency
   interval.value = loop.interval
   weekdays.value = [...loop.weekdays]
@@ -194,9 +203,13 @@ function loadLoop(loop: TodoLoop): void {
   error.value = null
   status.value = null
   deleteArmed.value = false
+  void nextTick(() => {
+    hydrating = false
+  })
 }
 
-function startNew(): void {
+function resetEditor(): void {
+  hydrating = true
   editingId.value = null
   editorOpen.value = true
   title.value = ''
@@ -207,6 +220,7 @@ function startNew(): void {
   priority.value = 'normal'
   selectedTagIds.value = []
   draftEnabled.value = true
+  allowMulti.value = false
   frequency.value = 'daily'
   interval.value = 1
   weekdays.value = []
@@ -215,6 +229,15 @@ function startNew(): void {
   error.value = null
   status.value = null
   deleteArmed.value = false
+  void nextTick(() => {
+    hydrating = false
+  })
+}
+
+/** NEW LOOP: keep any pending edit, then start a blank draft. */
+function startNew(): void {
+  flushPersist()
+  resetEditor()
 }
 
 function onProjectChange(): void {
@@ -281,53 +304,78 @@ function onStartDateChange(): void {
   status.value = null
 }
 
-function save(): void {
-  error.value = null
-  status.value = null
-  const trimmed = title.value.trim()
-  if (!trimmed) {
-    error.value = 'A LOOP TITLE IS REQUIRED.'
-    return
-  }
-  if (!projectId.value || !projectById.value.has(projectId.value)) {
-    error.value = 'SELECT A PROJECT FOR THE GENERATED TASK.'
-    return
-  }
-
-  const input: NewTodoLoopInput = {
-    title: trimmed,
+function buildLoopInput(): NewTodoLoopInput {
+  return {
+    title: title.value.trim(),
     notes: notes.value,
     priority: priority.value,
     tagIds: [...selectedTagIds.value],
     projectId: projectId.value,
     parentId: parentId.value,
     enabled: draftEnabled.value,
+    allowMulti: allowMulti.value,
     frequency: frequency.value,
     interval: interval.value,
     weekdays: frequency.value === 'weekly' ? [...weekdays.value] : [],
     monthDay: frequency.value === 'monthly' ? monthDay.value : null,
     startDate: startDate.value
   }
+}
 
+/**
+ * Persist the editor without a SAVE button. A new draft becomes a template as
+ * soon as it has a title and a Project; every later edit updates that template.
+ */
+function persistNow(): void {
+  if (hydrating) return
+  const trimmed = title.value.trim()
+  // An empty title is an in-progress edit, not a reason to destroy the stored
+  // template: keep the last persisted title until the field is filled again.
+  if (!trimmed) return
+  if (!projectId.value || !projectById.value.has(projectId.value)) return
+
+  const input = buildLoopInput()
+  status.value = null
   if (editingId.value) {
     if (!store.updateLoop(editingId.value, input)) {
       error.value = 'COULD NOT UPDATE THIS LOOP.'
       return
     }
-    status.value = draftEnabled.value ? 'SAVED.' : 'SAVED · PAUSED · NO GENERATION.'
-  } else {
-    const created = store.createLoop(input)
-    if (!created) {
-      error.value = 'COULD NOT CREATE THIS LOOP.'
-      return
-    }
-    editingId.value = created.id
-    status.value = !created.enabled
-      ? 'CREATED · PAUSED · NO TASK WILL BE GENERATED.'
-      : created.lastGeneratedOn
-        ? `CREATED · FIRST TASK DUE ${formatTodoDue(created.lastGeneratedOn)}`
-        : 'CREATED · WAITING FOR THE NEXT DUE DATE.'
+    error.value = null
+    return
   }
+
+  const created = store.createLoop(input)
+  if (!created) {
+    error.value = 'COULD NOT CREATE THIS LOOP.'
+    return
+  }
+  error.value = null
+  editingId.value = created.id
+  status.value = !created.enabled
+    ? 'CREATED · PAUSED · NO TASK WILL BE GENERATED.'
+    : created.lastGeneratedOn
+      ? `CREATED · FIRST TASK DUE ${formatTodoDue(created.lastGeneratedOn)}`
+      : 'CREATED · WAITING FOR THE NEXT DUE DATE.'
+}
+
+function schedulePersist(): void {
+  if (hydrating) return
+  if (persistTimer) clearTimeout(persistTimer)
+  persistTimer = setTimeout(() => {
+    persistTimer = null
+    persistNow()
+  }, 450)
+}
+
+function cancelPersist(): void {
+  if (persistTimer) clearTimeout(persistTimer)
+  persistTimer = null
+}
+
+function flushPersist(): void {
+  cancelPersist()
+  persistNow()
 }
 
 function requestDelete(): void {
@@ -336,24 +384,52 @@ function requestDelete(): void {
     deleteArmed.value = true
     return
   }
+  // Drop the pending autosave before the template disappears.
+  cancelPersist()
   if (!store.deleteLoop(editingId.value)) {
     error.value = 'COULD NOT DELETE THIS LOOP.'
     return
   }
   const next = loops.value[0] ?? null
   if (next) loadLoop(next)
-  else startNew()
+  else resetEditor()
 }
 
 function selectLoop(loop: TodoLoop): void {
+  if (editingId.value === loop.id) {
+    flushPersist()
+    return
+  }
+  flushPersist()
   loadLoop(loop)
 }
+
+watch(
+  [
+    title,
+    notes,
+    projectId,
+    parentId,
+    priority,
+    selectedTagIds,
+    draftEnabled,
+    allowMulti,
+    frequency,
+    interval,
+    weekdays,
+    monthDay,
+    startDate
+  ],
+  () => schedulePersist(),
+  { deep: true }
+)
 
 watch(loops, (next) => {
   // A workspace reload or a remote removal can invalidate the selected row.
   if (editingId.value && !next.some((loop) => loop.id === editingId.value)) {
+    cancelPersist()
     if (next[0]) loadLoop(next[0])
-    else startNew()
+    else resetEditor()
   }
 })
 
@@ -363,10 +439,11 @@ onMounted(() => {
   }, 60_000)
   const first = loops.value[0]
   if (first) loadLoop(first)
-  else startNew()
+  else resetEditor()
 })
 
 onBeforeUnmount(() => {
+  flushPersist()
   if (timer) clearInterval(timer)
   timer = null
 })
@@ -382,7 +459,7 @@ onBeforeUnmount(() => {
         </div>
         <h1>Loop<em>周期任务</em></h1>
         <p>
-          为重复工作保存模板，到达周期后自动在指定 Project / TaskGroup 生成一条任务；同一模板只保留一个未完成实例。
+          为重复工作保存模板，到达周期后自动在指定 Project / TaskGroup 生成一条任务；默认同一模板只保留一个未完成实例，ALLOW MULTI 会让每个到期日各生成一条并持续累积；编辑会自动保存。
         </p>
       </div>
       <div class="loop-summary">
@@ -441,6 +518,7 @@ onBeforeUnmount(() => {
             <span class="loop-card__schedule">{{ schedulePreviewFor(loop) }}</span>
             <span class="loop-card__meta">
               {{ projectName(loop) }} / {{ groupName(loop) }}
+              <em v-if="loop.allowMulti" class="is-multi">MULTI</em>
               <em v-if="!loop.enabled">OFF</em>
               <em v-else-if="isLoopPaused(loop)">PAUSED</em>
             </span>
@@ -492,6 +570,35 @@ onBeforeUnmount(() => {
               <p class="loop-hint">
                 {{ completedLabel(editorCompletedCount) }} · COMPLETING A GENERATED TASK RETIRES IT
                 AND INCREMENTS THIS COUNTER.
+              </p>
+            </div>
+            <div class="loop-field">
+              <span>
+                ALLOW MULTI
+                <em>{{ allowMulti ? 'NEW TASK ON EVERY DUE DATE' : 'ONE OPEN TASK AT A TIME' }}</em>
+              </span>
+              <div class="loop-frequency" role="group" aria-label="Allow multi">
+                <button
+                  type="button"
+                  :class="{ 'is-active': !allowMulti }"
+                  :aria-pressed="!allowMulti"
+                  @click="allowMulti = false"
+                >
+                  OFF
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': allowMulti }"
+                  :aria-pressed="allowMulti"
+                  @click="allowMulti = true"
+                >
+                  ON
+                </button>
+              </div>
+              <p class="loop-hint">
+                OFF: a due date is skipped while an earlier generated task is still open. ON: every
+                due date gets its own task even when older ones are unfinished, so daily increments
+                stack up.
               </p>
             </div>
             <label class="loop-field">
@@ -669,13 +776,14 @@ onBeforeUnmount(() => {
             {{ deleteArmed ? 'CONFIRM DELETE' : 'DELETE' }}
           </button>
           <span class="loop-editor__note">
-            {{ editingId ? 'DELETING A TEMPLATE NEVER DELETES ITS TASKS' : 'THE TEMPLATE IS STORED IN todos.json' }}
+            {{
+              editingId
+                ? 'CHANGES SAVE AUTOMATICALLY · DELETING A TEMPLATE NEVER DELETES ITS TASKS'
+                : 'A NEW LOOP IS CREATED AS SOON AS A TITLE IS ENTERED'
+            }}
           </span>
           <button v-if="deleteArmed" type="button" class="loop-cancel" @click="deleteArmed = false">
             CANCEL
-          </button>
-          <button type="button" class="loop-save" @click="save">
-            {{ editingId ? 'SAVE LOOP' : 'CREATE LOOP' }}
           </button>
         </footer>
       </section>
@@ -924,6 +1032,10 @@ onBeforeUnmount(() => {
   margin-left: 5px;
   color: var(--danger);
   font-style: normal;
+}
+
+.loop-card__meta em.is-multi {
+  color: var(--accent);
 }
 
 .loop-card__next {
@@ -1229,7 +1341,6 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
 }
 
-.loop-save,
 .loop-delete,
 .loop-cancel {
   display: inline-flex;
@@ -1240,18 +1351,6 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.05em;
-}
-
-.loop-save {
-  border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.loop-save:hover {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
 }
 
 .loop-delete,

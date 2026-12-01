@@ -538,6 +538,49 @@ function migrateV29ToV30(data: unknown): unknown {
   }
 }
 
+// Schema 31 adds the LOOP allow-multi generation switch. Existing templates
+// keep the single-open-instance behaviour they had before the flag existed.
+function migrateV30ToV31(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const loops = Array.isArray(source.loops)
+    ? source.loops.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), allowMulti: false }
+          : raw
+      )
+    : []
+  return { ...source, loops }
+}
+
+// Schema 32 adds Project versions. Existing documents start with no versions,
+// and every Task starts unassigned so old data reads as "no version".
+function migrateV31ToV32(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  return {
+    ...(data as Record<string, unknown>),
+    versions: [],
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, versionId: null }
+    )
+  }
+}
+
+// Schema 33 adds the version description shown in the VERSION roadmap. Existing
+// versions start with an empty description.
+function migrateV32ToV33(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const versions = Array.isArray(source.versions)
+    ? source.versions.map((raw) =>
+        raw && typeof raw === 'object'
+          ? { ...(raw as Record<string, unknown>), description: '' }
+          : raw
+      )
+    : []
+  return { ...source, versions }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -570,7 +613,10 @@ registerModuleMigration({
     { from: 26, to: 27, migrate: migrateV26ToV27 },
     { from: 27, to: 28, migrate: migrateV27ToV28 },
     { from: 28, to: 29, migrate: migrateV28ToV29 },
-    { from: 29, to: 30, migrate: migrateV29ToV30 }
+    { from: 29, to: 30, migrate: migrateV29ToV30 },
+    { from: 30, to: 31, migrate: migrateV30ToV31 },
+    { from: 31, to: 32, migrate: migrateV31ToV32 },
+    { from: 32, to: 33, migrate: migrateV32ToV33 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

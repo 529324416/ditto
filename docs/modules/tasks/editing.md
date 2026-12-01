@@ -5,6 +5,7 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 ## Project task template
 
 - `TodoProjectModal.vue` shows a `TASK TEMPLATE` panel beside the Project fields on wide windows; below 900px it stacks under a divider and the form scrolls normally
+- the same modal owns the Project's `VERSIONS` block (edit mode only): existing codes can be renamed, given a due date, a release-notes description or deleted inline, and a new code is added with an optional due date. Version rules live in [versions](versions.md)
 - the template presets default TaskGroup, priority, tags and a relative due offset; title, notes, link, dependencies and all other fields stay task-specific
 - `TodoTaskModal` prefills those values for the selected Project, with caller intent (Calendar / KANBAN due date, a parent group) taking precedence; the full list and precedence rules are in [project task template](task-template.md)
 
@@ -17,7 +18,7 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 
 ## Full settings modal
 
-- CONTENT: title, milestone toggle, notes, link
+- CONTENT: title, milestone toggle, calendar reminder, notes, link, TaskGroup, VERSION (the Project's release series, `NO VERSION` allowed)
 - SCHEDULE: priority, expected start, expected end
 - RELATIONS: tags, dependencies
 - METADATA: Project, TaskGroup path, created / completed dates

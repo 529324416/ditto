@@ -26,7 +26,10 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // Schema 28 adds the soft-completion (in-progress) flag. Schema 29 adds the
 // Project repository folder tree and active/idle Project activity. Schema 30
 // stores the last browse mode so each Workspace reopens on its own view.
-export const TODO_SCHEMA_VERSION = 30
+// Schema 31 adds the LOOP `allowMulti` generation switch. Schema 32 adds
+// Project versions and the Task → version reference. Schema 33 adds the version
+// description used by the VERSION roadmap.
+export const TODO_SCHEMA_VERSION = 33
 
 /**
  * Browse views in mode-switch order; also the ← / → cycle order. The persisted
@@ -35,6 +38,7 @@ export const TODO_SCHEMA_VERSION = 30
 export const TODO_BROWSE_MODES = [
   'edit',
   'kanban',
+  'version',
   'stats',
   'gantt',
   'calendar',
@@ -201,6 +205,11 @@ export interface TodoLoop {
   parentId: string | null
   /** Paused templates keep their history but generate no Tasks. */
   enabled: boolean
+  /**
+   * Generate an occurrence even while earlier generated Tasks are still open.
+   * Off keeps one open instance at a time; on lets daily increments stack up.
+   */
+  allowMulti: boolean
   frequency: TodoLoopFrequency
   /** Every N days / weeks / months; always >= 1. */
   interval: number
@@ -228,6 +237,7 @@ export interface NewTodoLoopInput {
   projectId: string
   parentId?: string | null
   enabled?: boolean
+  allowMulti?: boolean
   frequency: TodoLoopFrequency
   interval?: number
   weekdays?: number[]
@@ -243,11 +253,37 @@ export interface TodoLoopPatch {
   projectId?: string
   parentId?: string | null
   enabled?: boolean
+  allowMulti?: boolean
   frequency?: TodoLoopFrequency
   interval?: number
   weekdays?: number[]
   monthDay?: number | null
   startDate?: string
+}
+
+/**
+ * A Project release series. The title is the identifier shown to the user and
+ * must stay unique inside its Project; Tasks reference the version by id.
+ * `completeDate` is never stored: it is derived from the Tasks of the version.
+ */
+export interface TodoVersion {
+  id: string
+  projectId: string
+  title: string
+  /** Free-form release notes shown in the roadmap block. */
+  description: string
+  dueDate: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const TODO_VERSION_TITLE_MAX = 40
+export const TODO_VERSION_DESCRIPTION_MAX = 2000
+
+export interface TodoVersionPatch {
+  title?: string
+  description?: string
+  dueDate?: string | null
 }
 
 export interface TodoNodeBase {
@@ -280,6 +316,8 @@ export interface TodoTask extends TodoNodeBase {
   completedAt: string | null
   /** Source LOOP template for generated Tasks; stays after the template is deleted. */
   loopTemplateId: string | null
+  /** Release series this Task belongs to; `null` means no version planning. */
+  versionId: string | null
   /** Task ids this Task requires; same project only and always acyclic. */
   dependsOn: string[]
   /** Milestones are normal Tasks with a visual marker; no completion semantics. */
@@ -336,6 +374,8 @@ export interface TodoDocument {
   trash: TodoTrashEntry[]
   /** Recurring-task templates, in creation order. */
   loops: TodoLoop[]
+  /** Project release series, in creation order. */
+  versions: TodoVersion[]
 }
 
 export interface NewProjectInput {
@@ -371,6 +411,7 @@ export interface NewTodoInput {
   dueStartDate?: string | null
   dueDate?: string | null
   loopTemplateId?: string | null
+  versionId?: string | null
   dependsOn?: string[]
   isMilestone?: boolean
   markCalendar?: boolean
@@ -387,6 +428,7 @@ export interface TodoPatch {
   isMilestone?: boolean
   markCalendar?: boolean
   softDone?: boolean
+  versionId?: string | null
 }
 
 export function isTodoTask(node: TodoNode): node is TodoTask {
@@ -501,7 +543,8 @@ export function createEmptyTodoDocument(): TodoDocument {
     tagTemplates: [],
     lastTagTemplateId: BUILTIN_TAG_TEMPLATE_ID,
     trash: [],
-    loops: []
+    loops: [],
+    versions: []
   }
 }
 
@@ -832,6 +875,7 @@ export function sanitizeTodoLoop(
         ? value.parentId.slice(0, 120)
         : null,
     enabled: value.enabled !== false,
+    allowMulti: value.allowMulti === true,
     frequency,
     interval,
     weekdays: frequency === 'weekly' ? sanitizeLoopWeekdays(value.weekdays, startDate) : [],
@@ -865,6 +909,47 @@ export function sanitizeTodoLoops(
     if (result.length >= 200) break
   }
   return result
+}
+
+export function sanitizeTodoVersions(raw: unknown): TodoVersion[] {
+  const list = Array.isArray(raw) ? raw : []
+  const result: TodoVersion[] = []
+  const seen = new Set<string>()
+  for (const entry of list) {
+    const version = sanitizeTodoVersion(entry)
+    if (!version || seen.has(version.id)) continue
+    seen.add(version.id)
+    result.push(version)
+    if (result.length >= 500) break
+  }
+  return result
+}
+
+export function sanitizeTodoVersion(raw: unknown): TodoVersion | null {
+  if (!raw || typeof raw !== 'object') return null
+  const value = raw as Record<string, unknown>
+  const title = typeof value.title === 'string' ? value.title.trim() : ''
+  const projectId =
+    typeof value.projectId === 'string' && value.projectId.length > 0
+      ? value.projectId.slice(0, 120)
+      : ''
+  if (!title || !projectId) return null
+  const now = new Date().toISOString()
+  return {
+    id:
+      typeof value.id === 'string' && value.id.length > 0
+        ? value.id.slice(0, 120)
+        : createTodoId(),
+    projectId,
+    title: title.slice(0, TODO_VERSION_TITLE_MAX),
+    description:
+      typeof value.description === 'string'
+        ? value.description.slice(0, TODO_VERSION_DESCRIPTION_MAX)
+        : '',
+    dueDate: isValidDueDate(value.dueDate) ? value.dueDate : null,
+    createdAt: validTimestamp(value.createdAt) ?? now,
+    updatedAt: validTimestamp(value.updatedAt) ?? now
+  }
 }
 
 export function createTodoLoop(input: NewTodoLoopInput): TodoLoop | null {
@@ -1055,6 +1140,19 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     projects.push(project)
   }
 
+  // Versions belong to a Project and use their title as the user-facing code:
+  // duplicates inside one Project are dropped (the first entry wins).
+  const versions: TodoVersion[] = []
+  const versionTitleKeys = new Set<string>()
+  for (const version of sanitizeTodoVersions(source.versions)) {
+    if (!projectIds.has(version.projectId)) continue
+    const titleKey = `${version.projectId}\u0000${version.title.toLocaleLowerCase()}`
+    if (versionTitleKeys.has(titleKey)) continue
+    versionTitleKeys.add(titleKey)
+    versions.push(version)
+  }
+  const versionById = new Map(versions.map((version) => [version.id, version]))
+
   const rawItems = Array.isArray(source.items) ? source.items : []
   const nodes: TodoNode[] = []
   const nodeIds = new Set<string>()
@@ -1121,6 +1219,14 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     }
   }
 
+  // A Task may only reference a live version of its own Project. A stale or
+  // cross-project reference becomes "no version" instead of dropping the Task.
+  for (const node of nodes) {
+    if (!isTodoTask(node) || !node.versionId) continue
+    const version = versionById.get(node.versionId)
+    if (!version || version.projectId !== node.projectId) node.versionId = null
+  }
+
   // Dependencies are validated after the tree is stable: same-project Task
   // targets only, no self / descendant edges and no cycles.
   sanitizeTodoDependencies(nodes)
@@ -1156,7 +1262,8 @@ export function sanitizeTodoDocument(input: unknown): TodoDocument {
     tagTemplates,
     lastTagTemplateId,
     trash: sanitizeTodoTrash(source.trash, projects, knownTagIds, nodeIds),
-    loops
+    loops,
+    versions
   }
 }
 
@@ -1238,6 +1345,10 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     loopTemplateId:
       typeof value.loopTemplateId === 'string' && value.loopTemplateId.length > 0
         ? value.loopTemplateId.slice(0, 120)
+        : null,
+    versionId:
+      typeof value.versionId === 'string' && value.versionId.length > 0
+        ? value.versionId.slice(0, 120)
         : null,
     dependsOn: sanitizeTodoDependencyIds(value.dependsOn),
     isMilestone: value.isMilestone === true,

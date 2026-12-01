@@ -821,8 +821,7 @@
   box-shadow: inset 3px 0 0 var(--text-soft);
 }
 
-:root[data-theme='techwear'] .loop-new,
-:root[data-theme='techwear'] .loop-save {
+:root[data-theme='techwear'] .loop-new {
   border: 0;
   border-radius: 2px;
   background: var(--text-soft);
@@ -1061,6 +1060,8 @@
 :root[data-theme='techwear'] .todo-modal__cancel,
 :root[data-theme='techwear'] .todo-project-modal__cancel,
 :root[data-theme='techwear'] .todo-project-modal__secondary,
+:root[data-theme='techwear'] .todo-project-modal__version-create button,
+:root[data-theme='techwear'] .todo-project-modal__version-remove,
 :root[data-theme='techwear'] .task-settings__readonly,
 :root[data-theme='techwear'] .todo-modal__actions button:not(:last-child) {
   border: 1px solid var(--tw-hair);
@@ -1136,8 +1137,7 @@
   .todo-modal__submit,
   .todo-project-modal__submit,
   .task-settings__done,
-  .dep-modal__done,
-  .loop-save
+  .dep-modal__done
 ):disabled {
   cursor: not-allowed;
   opacity: 0.36;
@@ -1879,4 +1879,108 @@
 :root[data-theme='techwear'] .ai-chat__rename-input {
   border: 1px solid var(--tw-hair);
   background: rgb(255 255 255 / 4%);
+}
+
+/* VERSION roadmap ---------------------------------------------------------- */
+
+:root[data-theme='techwear'] .version-rail,
+:root[data-theme='techwear'] .version-stage {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 3%);
+}
+
+:root[data-theme='techwear'] .version-rail__project,
+:root[data-theme='techwear'] .version-rail__head,
+:root[data-theme='techwear'] .version-stage__bar,
+:root[data-theme='techwear'] .version-unscheduled {
+  border-color: var(--tw-hair);
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .version-task,
+:root[data-theme='techwear'] .version-chip,
+:root[data-theme='techwear'] .version-block {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .version-block.is-active {
+  border-left: 2px solid var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .version-block.is-done {
+  border-left: 2px solid var(--text-soft);
+}
+
+:root[data-theme='techwear'] .version-axis {
+  background: rgb(255 255 255 / 19%);
+}
+
+:root[data-theme='techwear'] .version-tick {
+  border-top-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .version-tick.is-major {
+  border-top-color: rgb(255 255 255 / 19%);
+}
+
+:root[data-theme='techwear'] .version-tick span,
+:root[data-theme='techwear'] .version-today em {
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .version-anchor {
+  border-color: #0b0d10;
+  background: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .version-scale button.is-active {
+  border-color: var(--tw-neon);
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .version-detail {
+  border-left: 1px solid var(--tw-hair);
+  background: rgb(10 12 15 / 96%);
+  box-shadow: var(--tw-shadow-panel);
+}
+
+:root[data-theme='techwear'] .version-detail__head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: rgb(0 0 0 / 30%);
+}
+
+:root[data-theme='techwear'] .version-detail__field input,
+:root[data-theme='techwear'] .version-detail__field textarea,
+:root[data-theme='techwear'] .version-create input {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .version-create {
+  border-bottom: 1px solid var(--tw-hair);
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .version-action,
+:root[data-theme='techwear'] .version-create__submit,
+:root[data-theme='techwear'] .version-create__cancel,
+:root[data-theme='techwear'] .version-detail__close {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+:root[data-theme='techwear'] .version-create__submit {
+  border-color: var(--tw-neon);
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .version-detail__add {
+  border-color: var(--tw-neon);
+  color: var(--tw-neon);
 }

@@ -139,8 +139,9 @@ export interface TodoLoopRefreshPlan {
 /**
  * One date refresh for a template. A template is evaluated once per local day;
  * a Task is generated only when the latest occurrence is newer than the last
- * generated one and the template has no open instance. Missed periods are not
- * backfilled: only the latest due occurrence is created.
+ * generated one and the template either allows multiple open instances or has
+ * none. Missed periods are not backfilled: only the latest due occurrence is
+ * created.
  */
 export function planTodoLoopRefresh(
   loop: TodoLoop,
@@ -157,7 +158,8 @@ export function planTodoLoopRefresh(
 
   const latest = latestTodoLoopOccurrence(loop, today)
   const newer = latest !== null && (!loop.lastGeneratedOn || latest > loop.lastGeneratedOn)
-  const occurrence = newer && !hasOpenInstance ? latest : null
+  const canGenerate = loop.allowMulti || !hasOpenInstance
+  const occurrence = newer && canGenerate ? latest : null
   return {
     lastCheckedOn: today,
     lastGeneratedOn: occurrence ?? loop.lastGeneratedOn,

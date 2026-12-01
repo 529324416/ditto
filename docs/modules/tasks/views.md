@@ -1,13 +1,14 @@
 # Browse modes and analytic views
 
-Tasks has seven browse modes behind one shared switch, and the read-only modes reuse cross-mode
+Tasks has eight browse modes behind one shared switch, and the read-only modes reuse cross-mode
 helpers instead of mutating Task data. The active mode is stored in the Workspace Tasks document;
 the tool ranges and selected days described here are session-only UI state.
 
 ## Browse modes
 
 - `features/todo/browse-mode.ts` owns the shared mode ref and the switch order, also used by the
-  ← / → shortcut; the modes are `edit`, `kanban`, `stats`, `gantt`, `calendar`, `loop` and `flow`
+  ← / → shortcut; the modes are `edit`, `kanban`, `version`, `stats`, `gantt`, `calendar`, `loop`
+  and `flow` (VERSION is the third slot, directly after KANBAN)
 - the switch sits in each Task page top bar; shared `TodoModeSwitch.vue` avoids a new row
 - the mode lives in `todos.json` as `lastBrowseMode` (schema 30): entering Tasks restores the view
   of the current Workspace, and switching views uses the same debounced save as the filter. The
@@ -19,11 +20,11 @@ the tool ranges and selected days described here are session-only UI state.
   part of the cycle
 - the [Project Repository](repository.md) is a large Modal opened from the Project rail, not a
   browse mode. It keeps the Tasks page underneath and closes back to the current mode.
-- each theme view keeps the top bar and branches its body: `edit` renders the existing editor, `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders `TodoCalendarView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop` renders `TodoLoopView`
+- each theme view keeps the top bar and branches its body: `edit` renders the existing editor, `stats` renders `TodoStatsView`, `gantt` renders `TodoGanttView`, `calendar` renders `TodoCalendarView`, `version` renders `TodoVersionView`, `kanban` renders `TodoKanbanView` with the active theme variant, and `loop` renders `TodoLoopView`
 - FLOW is the one exception: `flow` replaces the whole Tasks surface and deliberately does not render the Tasks top bar, header, Project rail or side panel. It uses `TodoFlowView`, whose floating panel owns Project selection and `BACK TO EDIT`; the global app HeaderBar and StatusBar remain
 - switching modes resets the Task page scroll container to the top
-- the mode is Workspace data (see [persistence](persistence.md)); the `loop` and `flow` surfaces are
-  covered in [recurring tasks](loop.md) and [flow](flow.md)
+- the mode is Workspace data (see [persistence](persistence.md)); the `version`, `loop` and `flow`
+  surfaces are covered in [versions](versions.md), [recurring tasks](loop.md) and [flow](flow.md)
 - undo is scoped to the active mode: each mode owns its own stack, so a FLOW drag cannot be undone from EDIT or KANBAN — see [undo](undo.md)
 
 ### Shared task modal
@@ -34,6 +35,8 @@ the tool ranges and selected days described here are session-only UI state.
 - EDIT `ADD SUBTASK`: both Project and TaskGroup locked to the selected group
 - KANBAN column add: Project and TaskGroup editable, task-only, due date prefilled by column
 - FLOW right-click create: FLOW mounts its own `TodoTaskModal` with Project locked to the FLOW Project and `taskOnly` enabled
+- the task form shows PROJECT / VERSION / TASK GROUP in one row: VERSION lists the selected Project's release codes plus `NO VERSION`, resets when the Project changes, and is hidden when creating a TaskGroup
+- VERSION's `NEW TASK` mounts the same modal with the Project locked and the selected version prefilled through `initialVersionId`
 
 ### Cross-mode helpers
 
@@ -109,6 +112,26 @@ Both theme pages pass these helpers to Stats / Gantt / Calendar through events, 
 - cards are keyboard-focusable buttons: clicking / Enter / Space emits `openTask(id)` and jumps to the Task in EDIT, switching Project when necessary
 - ephemeral state: month and selected day survive browse-mode switches but reset when the app restarts
 
+## Version roadmap
+
+- page: `views/todo/TodoVersionView.vue` (Business / Sci-Fi variants); pure layout builder: `features/todo/version-timeline.ts`; completion rule: `features/todo/version.ts`
+- layout: a left backlog rail plus a vertical timeline. The rail has its own Project switch (VERSION does not change the page's active Project), an `EDIT` button that switches to EDIT with that Project active, a count and every **open Task with no `versionId`** in that Project. The selected Project is remembered per Workspace in machine-local `localStorage` (`ditto:tasks:version-project:<workspaceId>`) and restored on the next visit; a removed Project falls back to the active Project
+- the stage bar owns `NEW VERSION` and `NEW TASK`. `NEW VERSION` opens a small inline form (code + optional due date) and calls `createVersion`; a version without a date lands in the `UNSCHEDULED` strip
+- `NEW TASK` reuses the shared `TodoTaskModal`, locked to the roadmap's Project and prefilled with the selected version (`initialVersionId`), so the task is created already inside that version
+- dragging a rail Task onto a version block calls `updateNode(id, { versionId })`; the Task leaves the backlog and joins the version summary
+- the timeline is vertical and scrollable; `WEEK / MONTH / QUARTER / HALF YEAR / YEAR` change only the description density (pixels per day), never the Project's real duration. The selected scale and the `NORMAL / DETAIL` drawing mode are remembered per Workspace (`ditto:tasks:version-scale:<workspaceId>`, `ditto:tasks:version-drawmode:<workspaceId>`) so a theme switch or remount does not snap back
+- the axis always includes today and the dated versions, with one unit of padding on both ends; ticks follow the scale and the `TODAY` marker is dashed
+- every dated version is a point on the axis: its block sits at its `dueDate` (blocks alternate left / right) and can be dragged along the axis. Movement snaps to whole days, so one day is the smallest step; dropping writes the new `dueDate`
+- versions without `dueDate` live in the `UNSCHEDULED` strip above the timeline; dragging one onto the axis sets its date
+- the drawing mode is `NORMAL` or `DETAIL`. NORMAL shows the three newest Tasks and a `+N MORE` line; DETAIL shows every Task. Blocks on the same side never overlap: a block that would collide is pushed down, its axis anchor stays on the due date, and the connector becomes a diagonal SVG line from the date point to the shifted block
+- a version block shows the code, due date, `versionDescription`, `done / total` and the Tasks; clicking the block (or an UNSCHEDULED chip) opens the VERSION detail drawer. Clicking a Task inside the block also opens the detail drawer; VERSION never navigates a Task click to EDIT
+- the detail drawer edits `title` and `description` in place, shows every Task in the version, copies all Task titles (one per line) with `COPY`, and removes a Task from the version with `clearTaskVersion` (completed Tasks included; version membership is planning metadata, not Task content). The drawer is read-only for archived Projects; Task rows are display-only
+- clicking a blank part of the rail or timeline closes the detail drawer; clicks inside the drawer stop propagation, and version clicks keep their own behaviour
+- version status: `UNKNOWN` when empty, `COMPLETE` when every Task carrying it is done, otherwise `IN PROGRESS`; `completeDate` is the last completed Task's date and only displays when complete
+- archived Projects are view-only: backlog dragging, block dragging, creation and Task removal are disabled
+- version deletion stays in the Project editor; VERSION does not duplicate the full EDIT form
+- VERSION is not part of the automated QA capture matrix yet
+
 ## Kanban / Focus
 
 - data builder: `features/todo/focus.ts` (pure) and `features/todo/kanban.ts`; store adapters: `useTodoFocus.ts`, `useTodoKanban.ts`
@@ -117,6 +140,7 @@ Both theme pages pass these helpers to Stats / Gantt / Calendar through events, 
 - `focusScore = priorityWeight * 2 + urgencyWeight`: priority is high 3, normal 2, low 1; urgency is overdue 10, today 7, next3 4, next7 2, later 1, none 0
 - columns are ordered by due bucket; cards within a column are sorted by score, due date, priority, created date and title
 - cards are draggable between columns; dropping a card calls `updateNode(id, { dueDate })` with `kanban.ts` → `todoKanbanDropDueDate`: `today` → today, `next3` / `next7` / `later` → today +3 / +7 / +14 days, `none` → `null`
+- a `markCalendar` Task keeps its manual date: the drag starts and the drop is accepted as a gesture, but the card falls back to its original column and a `CALENDAR TASK LOCKED` notice explains that its due date cannot be changed from KANBAN. The board never moves the card optimistically, so no date is written
 - `canTodoKanbanDrop` rejects `overdue`, so an overdue card can be dragged out but nothing can be dropped into OVERDUE; same-column drops are a no-op
 - the dragged card is dimmed and valid columns highlight through `is-drop-ready` / `is-drop-target`; click handlers ignore the click that follows a drag
 - `TodoKanbanView.vue` card clicks are read-only: clicking a card opens the Task in EDIT and switches to its Project; saved EDIT filters are kept unless they would hide that Task, in which case they are reset so the clicked Task is selected and visible

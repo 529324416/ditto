@@ -16,8 +16,13 @@ the same app, dressed in six switchable themes.
 
 ## What's inside
 
-- **Tasks** — projects, groups, tags, dependencies, milestones and recurring
-  tasks, with EDIT, Kanban, Calendar, Gantt, Stats, Loop and Flow views.
+- **Tasks** — projects, groups, tags, dependencies, milestones, project release
+  versions and recurring tasks (including stackable daily increments), with
+  EDIT, Kanban, Version (roadmap), Stats, Gantt, Calendar, Loop and Flow views.
+- **Version roadmap** — project-scoped release codes with release notes and
+  optional due dates, a day-snapped timeline with NORMAL / DETAIL drawing
+  modes, drag scheduling, and a detail drawer for editing and copying task
+  titles.
 - **Notes** — a native Markdown file tree with WYSIWYG and source modes, KaTeX,
   syntax-highlighted code blocks, image / video / file attachments and
   Obsidian-compatible `.canvas` boards.
@@ -77,9 +82,15 @@ To produce the Windows installer:
 
 ```bash
 npm run dist:win
-# equivalent:
-build.bat
+# or use the batch entry point:
+build.bat            # use the version already in package.json
+build.bat -v 0.1.2   # set the version, then build
 ```
+
+`-v` / `--version` updates `package.json` and `package-lock.json` before
+packaging, so the app metadata, installer name and
+`release/Ditto-<version>-Setup.exe` all use the requested version. Without the
+flag the current `package.json` version is used.
 
 The packaging step downloads and verifies the bundled Python base first, then
 runs typecheck, the production build and electron-builder. The output is

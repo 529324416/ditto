@@ -15,8 +15,10 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
 
 ## 功能
 
-- **任务** — Project、分组、标签、依赖、里程碑与循环任务；EDIT / 看板 / 日历 /
-  甘特图 / 统计 / Loop / Flow 七种视图。
+- **任务** — Project、分组、标签、依赖、里程碑、项目版本与循环任务（含可累积的每日增量）；
+  EDIT / 看板 / 版本路线图 / 统计 / 甘特图 / 日历 / Loop / Flow 八种视图。
+- **版本路线图** — Project 内的版本号、release notes 与可选到期日；按天吸附的时间轴支持
+  NORMAL / DETAIL 绘制模式、拖拽排期，以及编辑和复制任务标题的详情抽屉。
 - **笔记** — 原生 Markdown 文件树，WYSIWYG 与源码双模式，支持 KaTeX、代码高亮、
   图片 / 视频 / 文件附件，以及 Obsidian 兼容的 `.canvas` 画布。
 - **文件** — 内容寻址的资产库，带缩略图、共享 FilePicker、稳定的 `files/ref`
@@ -72,11 +74,15 @@ npm run start       # 预览生产构建
 
 ```bash
 npm run dist:win
-# 等价于
-build.bat
+# 或使用批处理入口：
+build.bat            # 使用 package.json 里的当前版本
+build.bat -v 0.1.2   # 先设置版本，再打包
 ```
 
-打包会先下载并校验内置 Python base，然后依次执行类型检查、生产构建和
+`-v` / `--version` 会先更新 `package.json` 与 `package-lock.json`，因此应用元数据、安装包文件名和
+`release/Ditto-<version>-Setup.exe` 都使用指定版本；不传参数则使用 `package.json` 中的版本。
+
+打包会先准备内置 Python base，然后依次执行类型检查、生产构建和
 electron-builder。产物为 `release/Ditto-<version>-Setup.exe`（NSIS，x64，
 per-user）。安装包未签名，首次运行时 Windows SmartScreen 可能提示未知发布者。
 

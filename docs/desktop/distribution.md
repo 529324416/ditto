@@ -16,8 +16,13 @@ application identity, the build chain and the packaging contract.
   runs `python:fetch` (a no-op when the base is already unpacked), runs
   `typecheck`, runs `electron-vite build`, then calls
   `electron-builder --win nsis --x64 --publish never`.
-- It also rewrites `release/Ditto-0.1.0-Setup.exe.sha256` from the finished
-  installer.
+- `build.bat -v <version>` (or `--version <version>`) first runs
+  `build/set-version.mjs`: it validates the semantic version and writes it to
+  `package.json` and `package-lock.json`, so the app metadata, installer name and
+  artifact all share it. Without the flag the current `package.json` version is
+  used. The change is persistent and is meant to be committed with the release.
+- It writes `release/Ditto-<version>-Setup.exe.sha256` from the finished
+  installer and fails when the artifact name does not match the resolved version.
 
 ## Packaging contract
 

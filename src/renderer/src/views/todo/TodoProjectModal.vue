@@ -5,7 +5,8 @@ import type {
   NewProjectInput,
   TodoPriority,
   TodoProject,
-  TodoTaskTemplate
+  TodoTaskTemplate,
+  TodoVersion
 } from '@renderer/features/todo/model'
 import { buildTodoGroupOptions } from '@renderer/features/todo/model'
 import { useTodoStore } from '@renderer/features/todo/store'
@@ -49,6 +50,9 @@ const templateGroupId = ref('')
 const templatePriority = ref<TodoPriority>('normal')
 const templateTagIds = ref<string[]>([])
 const templateDueOffset = ref('')
+const newVersionTitle = ref('')
+const newVersionDueDate = ref('')
+const versionError = ref<string | null>(null)
 
 const isEditing = computed(() => Boolean(props.project))
 const isArchived = computed(() => Boolean(props.project?.archivedAt))
@@ -94,6 +98,11 @@ const templatePriorityValue = computed<string>({
     templatePriority.value = value as TodoPriority
   }
 })
+const projectVersions = computed(() =>
+  props.project
+    ? store.state.versions.filter((version) => version.projectId === props.project?.id)
+    : []
+)
 
 function reset(): void {
   title.value = props.project?.title ?? ''
@@ -132,6 +141,9 @@ function reset(): void {
   error.value = null
   confirmingDelete.value = false
   tagManagerOpen.value = false
+  newVersionTitle.value = ''
+  newVersionDueDate.value = ''
+  versionError.value = null
 }
 
 watch(
@@ -188,6 +200,49 @@ function createCollectionInline(): void {
 
 function openCollectionManager(): void {
   collectionManagerOpen.value = true
+}
+
+function addVersion(): void {
+  const project = props.project
+  if (!project) return
+  const created = store.createVersion(
+    project.id,
+    newVersionTitle.value,
+    newVersionDueDate.value || null
+  )
+  if (!created) {
+    versionError.value = 'VERSION TITLE IS EMPTY OR ALREADY USED IN THIS PROJECT.'
+    return
+  }
+  newVersionTitle.value = ''
+  newVersionDueDate.value = ''
+  versionError.value = null
+}
+
+function renameVersion(version: TodoVersion, event: Event): void {
+  const input = event.target as HTMLInputElement
+  if (!store.updateVersion(version.id, { title: input.value })) {
+    input.value = version.title
+    versionError.value = 'VERSION TITLE IS EMPTY OR ALREADY USED IN THIS PROJECT.'
+    return
+  }
+  versionError.value = null
+}
+
+function setVersionDueDate(version: TodoVersion, event: Event): void {
+  const input = event.target as HTMLInputElement
+  store.updateVersion(version.id, { dueDate: input.value || null })
+}
+
+function setVersionDescription(version: TodoVersion, event: Event): void {
+  const input = event.target as HTMLTextAreaElement
+  if (input.value === version.description) return
+  store.updateVersion(version.id, { description: input.value })
+}
+
+function removeVersion(version: TodoVersion): void {
+  if (!store.deleteVersion(version.id)) return
+  versionError.value = null
 }
 
 function requestClose(): void {
@@ -451,6 +506,88 @@ onBeforeUnmount(() => {
               @keydown.ctrl.enter.prevent="submit"
             />
           </label>
+
+          <div
+            v-if="isEditing && project"
+            class="todo-project-modal__field todo-project-modal__versions"
+          >
+            <span>
+              VERSIONS
+              <em>{{ projectVersions.length }} · TITLE IS THE UNIQUE CODE · DUE OPTIONAL</em>
+            </span>
+            <div v-if="projectVersions.length" class="todo-project-modal__version-list">
+              <div
+                v-for="version in projectVersions"
+                :key="version.id"
+                class="todo-project-modal__version-item"
+              >
+                <div class="todo-project-modal__version-row">
+                  <input
+                    :value="version.title"
+                    type="text"
+                    maxlength="40"
+                    spellcheck="false"
+                    class="todo-project-modal__version-title"
+                    placeholder="0.1.1"
+                    @change="renameVersion(version, $event)"
+                    @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
+                  />
+                  <input
+                    :value="version.dueDate ?? ''"
+                    type="date"
+                    class="todo-project-modal__version-date"
+                    aria-label="Version due date"
+                    @change="setVersionDueDate(version, $event)"
+                  />
+                  <button
+                    type="button"
+                    class="todo-project-modal__version-remove"
+                    :title="`Delete version ${version.title}`"
+                    @click="removeVersion(version)"
+                  >
+                    <Trash2 :size="12" :stroke-width="1.6" />
+                  </button>
+                </div>
+                <textarea
+                  :value="version.description"
+                  rows="2"
+                  maxlength="2000"
+                  spellcheck="false"
+                  class="todo-project-modal__version-description"
+                  placeholder="Optional release notes for the roadmap block."
+                  @blur="setVersionDescription(version, $event)"
+                />
+              </div>
+            </div>
+            <p v-else class="todo-project-modal__field-hint">
+              No versions yet. Add the first release code to start planning.
+            </p>
+            <div class="todo-project-modal__version-create">
+              <input
+                v-model="newVersionTitle"
+                type="text"
+                maxlength="40"
+                spellcheck="false"
+                placeholder="New version, e.g. 0.1.1"
+                @keydown.enter.prevent="addVersion"
+                @input="versionError = null"
+              />
+              <input
+                v-model="newVersionDueDate"
+                type="date"
+                aria-label="New version due date"
+                @keydown.enter.prevent="addVersion"
+              />
+              <button type="button" @click="addVersion">ADD</button>
+            </div>
+            <p v-if="versionError" class="todo-project-modal__field-hint is-error">
+              {{ versionError }}
+            </p>
+            <p class="todo-project-modal__field-hint">
+              A version completes when every task that carries it is done; the completion date is
+              the last completed task's date.
+            </p>
+          </div>
 
           <p v-if="error" class="todo-project-modal__error">{{ error }}</p>
             </div>
@@ -840,6 +977,118 @@ onBeforeUnmount(() => {
 .todo-project-modal__collection-create button:hover {
   border-color: var(--text);
   color: var(--text);
+}
+
+.todo-project-modal__version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.todo-project-modal__version-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.todo-project-modal__version-item .todo-project-modal__version-description {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.todo-project-modal__version-item .todo-project-modal__version-description:focus {
+  border-color: var(--accent);
+}
+
+.todo-project-modal__version-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px 34px;
+  gap: 6px;
+  align-items: center;
+}
+
+.todo-project-modal__version-row input {
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.todo-project-modal__version-row input:focus,
+.todo-project-modal__version-create input:focus {
+  border-color: var(--accent);
+}
+
+.todo-project-modal__version-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+.todo-project-modal__version-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color-scheme: inherit;
+}
+
+.todo-project-modal__version-remove {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  color: var(--text-faint);
+  place-items: center;
+}
+
+.todo-project-modal__version-remove:hover {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+  color: var(--danger);
+}
+
+.todo-project-modal__version-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.todo-project-modal__version-create input {
+  height: 34px;
+  min-width: 0;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  outline: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.todo-project-modal__version-create input::placeholder {
+  color: var(--text-faint);
+}
+
+.todo-project-modal__version-create button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.todo-project-modal__version-create button:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .todo-project-modal__segmented {

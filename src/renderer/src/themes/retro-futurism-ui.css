@@ -198,7 +198,6 @@
 :root[data-theme='retro-futurism'] .todo-new,
 :root[data-theme='retro-futurism'] .todo-modal__submit,
 :root[data-theme='retro-futurism'] .todo-project-modal__foot button[type='submit'],
-:root[data-theme='retro-futurism'] .loop-save,
 :root[data-theme='retro-futurism'] .task-settings__done,
 :root[data-theme='retro-futurism'] .batch-panel__delete:not(:disabled),
 :root[data-theme='retro-futurism'] .todo-gsearch__focus,
@@ -216,7 +215,6 @@
 :root[data-theme='retro-futurism'] .todo-save:hover,
 :root[data-theme='retro-futurism'] .todo-new:hover,
 :root[data-theme='retro-futurism'] .todo-modal__submit:hover,
-:root[data-theme='retro-futurism'] .loop-save:hover,
 :root[data-theme='retro-futurism'] .task-settings__done:hover,
 :root[data-theme='retro-futurism'] .todo-gsearch__focus:hover,
 :root[data-theme='retro-futurism'] .dep-modal__actions .dep-modal__done:hover,
@@ -248,6 +246,8 @@
 :root[data-theme='retro-futurism'] .todo-add-sub:hover,
 :root[data-theme='retro-futurism'] .todo-modal__cancel:hover,
 :root[data-theme='retro-futurism'] .loop-cancel:hover,
+:root[data-theme='retro-futurism'] .todo-project-modal__version-create button:hover,
+:root[data-theme='retro-futurism'] .todo-project-modal__version-remove:hover,
 :root[data-theme='retro-futurism'] .batch-panel__clear:hover {
   background: var(--rtf-paper-lo);
 }
@@ -1018,7 +1018,9 @@
 :root[data-theme='retro-futurism'] .todo-trash-entry,
 :root[data-theme='retro-futurism'] .tag-template-modal__entry,
 :root[data-theme='retro-futurism'] .collection-modal__create button,
-:root[data-theme='retro-futurism'] .todo-project-modal__template-manage {
+:root[data-theme='retro-futurism'] .todo-project-modal__template-manage,
+:root[data-theme='retro-futurism'] .todo-project-modal__version-create button,
+:root[data-theme='retro-futurism'] .todo-project-modal__version-remove {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: transparent;
@@ -1731,4 +1733,145 @@
 :root[data-theme='retro-futurism'] .ai-chat__rename-input {
   border: 1px solid var(--rtf-ink);
   background: var(--rtf-paper);
+}
+
+/* VERSION roadmap ---------------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .version-head {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-rail,
+:root[data-theme='retro-futurism'] .version-stage {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .version-rail__project,
+:root[data-theme='retro-futurism'] .version-rail__head,
+:root[data-theme='retro-futurism'] .version-stage__bar,
+:root[data-theme='retro-futurism'] .version-unscheduled {
+  border-color: var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .version-task,
+:root[data-theme='retro-futurism'] .version-chip,
+:root[data-theme='retro-futurism'] .version-block {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .version-task:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-block:hover {
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-block.is-active {
+  border-left: 3px solid var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .version-block.is-done {
+  border-left: 3px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-block.is-unknown {
+  border-left: 3px solid var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .version-axis {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-tick {
+  border-top-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .version-tick.is-major {
+  border-top-color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-tick span,
+:root[data-theme='retro-futurism'] .version-today em {
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .version-anchor {
+  border-color: var(--rtf-paper);
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .version-scale button {
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .version-scale button.is-active {
+  border-color: var(--rtf-ink);
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .version-detail {
+  border-left: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+  box-shadow: -4px 0 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__head {
+  border-bottom: 0;
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__head span {
+  color: rgb(255 255 255 / 60%);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__head strong,
+:root[data-theme='retro-futurism'] .version-detail__close {
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__close {
+  border: 1px solid rgb(255 255 255 / 40%);
+  background: transparent;
+}
+
+:root[data-theme='retro-futurism'] .version-detail__field input,
+:root[data-theme='retro-futurism'] .version-detail__field textarea,
+:root[data-theme='retro-futurism'] .version-create input {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .version-create {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .version-action,
+:root[data-theme='retro-futurism'] .version-create__submit,
+:root[data-theme='retro-futurism'] .version-create__cancel {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: transparent;
+  color: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .version-create__submit {
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__add {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-red);
+  color: var(--rtf-paper-hi);
 }

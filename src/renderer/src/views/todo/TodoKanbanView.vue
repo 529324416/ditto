@@ -10,6 +10,7 @@ import {
 import { formatTodoDue, todoNotesPreview, todoPriorityLabel } from '@renderer/features/todo/model'
 import { useTodoKanban } from '@renderer/features/todo/useTodoKanban'
 import { useTodoStore } from '@renderer/features/todo/store'
+import { notify } from '@renderer/stores/notices'
 
 const props = defineProps<{
   variant: 'business' | 'scifi'
@@ -73,7 +74,20 @@ function onDrop(columnId: TodoFocusBucket, event: DragEvent): void {
   const item = draggingItem.value
   dropTarget.value = null
   lastDragAt = Date.now()
-  if (!item || !canTodoKanbanDrop(columnId)) return
+  if (!item) return
+  // A Calendar-marked Task carries a manual date reminder: the drag is allowed
+  // to start, but dropping it must not rewrite its due date. The board never
+  // optimistically moves the card, so it simply falls back to its column.
+  if (item.markCalendar) {
+    notify({
+      level: 'warning',
+      title: 'CALENDAR TASK LOCKED',
+      message: `“${item.title}” is marked on the Calendar; its due date cannot be changed by dragging in KANBAN. Clear CALENDAR REMINDER in TASK SETTINGS to move it.`,
+      source: 'tasks'
+    })
+    return
+  }
+  if (!canTodoKanbanDrop(columnId)) return
   // Same-column drops are not a re-sort gesture; keep the current due date.
   if (item.bucket === columnId) return
   store.updateNode(item.id, { dueDate: todoKanbanDropDueDate(columnId) })
@@ -113,7 +127,7 @@ function addTask(columnId: TodoFocusBucket): void {
         <h1>Kanban<em>今日优先级</em></h1>
         <p>
           按截止时间分列，列内使用优先级与紧迫度混合评分排序。拖拽卡片到其他列可改截止日期，点击卡片进入编辑；OVERDUE
-          只能移出。
+          只能移出，标记 CALENDAR 的任务拖拽后会回到原列并提示。
         </p>
       </div>
       <div class="kanban-summary">
