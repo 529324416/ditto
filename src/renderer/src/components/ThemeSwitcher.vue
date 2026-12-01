@@ -19,8 +19,8 @@ const supportsLight = computed(() => activeTheme.value.modes.includes('light'))
 const supportsDark = computed(() => activeTheme.value.modes.includes('dark'))
 const canToggle = computed(() => supportsLight.value && supportsDark.value)
 const themeGroups = computed(() => {
-  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'ARCHIVE', 'LATEST', 'NEXT']
-  return [1, 2, 3, 4, 5, 6]
+  const labels = ['DEFAULT', 'STUDY', 'REFERENCE', 'ARCHIVE', 'LATEST', 'NEXT', 'ECHO']
+  return [1, 2, 3, 4, 5, 6, 7]
     .map((generation) => ({
       id: `gen-${generation}`,
       label: `GEN.0${generation} / ${labels[generation - 1]}`,
@@ -697,6 +697,33 @@ onBeforeUnmount(() => {
   background:
     linear-gradient(90deg, #ff6b6b 0 24%, transparent 24% 100%),
     #11141a;
+}
+
+.theme-preview--echo {
+  border-color: rgb(233 228 219 / 18%);
+  background: #060607;
+}
+
+.theme-preview--echo .theme-preview__rail {
+  border-color: #ba466b;
+  background: #ba466b;
+}
+
+.theme-preview--echo .theme-preview__block--a {
+  background: #e9e4db;
+}
+
+.theme-preview--echo .theme-preview__block--b {
+  background: #ba466b;
+}
+
+.theme-preview--echo .theme-preview__line {
+  border-color: rgb(233 228 219 / 22%);
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(233 228 219 / 52%) 0 1px,
+    transparent 1px 3px
+  );
 }
 
 .theme-row__copy {

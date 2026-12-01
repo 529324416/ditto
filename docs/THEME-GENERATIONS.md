@@ -6,7 +6,7 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Six themes are available in the UI:
+Seven themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ Six themes are available in the UI:
 | Retro-Futurism | Archive | Light | Dedicated Dashboard; themed HeaderBar, full Tasks workflow and shared Library / Settings / WorkerHub / AI Console surfaces via `retro-futurism-pages.css` |
 | Techwear | New | Dark | Dedicated Dashboard with a replaceable backdrop; themed HeaderBar, full Tasks workflow and shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool surfaces via `techwear-pages.css` |
 | Studio | Next | Dark / Light | Dedicated rounded / flat business Dashboard; shared Business pages with `studio.css`, `themes/ui/studio.css`, `studio-ui.css` and `studio-pages.css` |
+| Echo | New | Dark | Dedicated deep-space print Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool via `echo-pages.css`; Tasks / Notes / Files / AI chat via `echo-ui.css` and `themes/ui/echo.css` |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -97,6 +98,13 @@ Studio screenshots (local QA output, `devlog/screenshots/`):
 - Tasks: `studio-*-tasks-edit.png`, `studio-*-tasks-kanban.png`, `studio-*-tasks-*.png`
 - Files / Settings: `studio-*-files-library.png`, `studio-*-settings-appearance.png`
 - Notes: `notes-studio-dark-editor.png`, `notes-studio-light-editor.png`, `notes-studio-*-canvas.png`
+
+Echo screenshots (local QA output, `devlog/screenshots/`; committed copies in `docs/screenshots/`):
+
+- Dashboard: `dashboard-echo.png` / `echo-dark-dashboard.png`; 1120: `echo-dark-1120x720-dashboard.png`
+- Tasks: `todo-echo.png` / `echo-dark-tasks-edit.png`, `echo-dark-tasks-kanban.png`, `echo-dark-tasks-*.png`
+- Files / Settings: `echo-dark-files-library.png`, `echo-dark-settings-appearance.png`
+- Notes: `notes-echo-dark-editor.png`, `notes-echo-dark-source.png`, `notes-echo-dark-outline.png`, `notes-echo-dark-canvas.png`
 
 ### Page implementation
 
@@ -212,6 +220,34 @@ from 12px cards, 6px controls, 2px internal buttons and a three-colour budget.
   is `npm run test:studio`. Full `qa:themes` is not required for a Studio-only
   change.
 
+## Generation 07 / Deep-Space Print
+
+Echo is the dark-only generation-7 theme. It treats the app as a derelict
+station transmission: void black, off-white print, one dusty magenta signal,
+oversized Anton display type and machine labels. The identity comes from
+type, scale, hairlines and a single accent rather than glass or shadows.
+
+- Palette: void `#060607`, print `#e9e4db`, signal `#ba466b`; `--accent-focus`
+  is `#cf6083` for readable small text and focus, `--on-accent` is `#120208`.
+  There is no green: success / health-high map to print-soft; danger /
+  health-low use the lighter magenta. Radius tokens are 0 and `--card-shadow`
+  is none.
+- Material: 1px hairlines, near-black `surface` / `surface-raised` /
+  `surface-sunken` layers, no soft shadows or glass. Selected rows use an 8–10%
+  accent tint plus a 2px inset left rule, not an inverted row.
+- Scope: `echo.css` owns tokens / chrome / body; `themes/ui/echo.css` owns
+  primitives; `echo-ui.css` owns Tasks / Notes / Files / AI chat; `echo-pages.css`
+  owns Library / Settings / WorkerHub / AI Console / Icon Pool. No page is forked.
+- Dashboard: `EchoDashboard.vue` uses an Anton `BEYOND / HUMAN` hero, coordinate /
+  signal / orbit telemetry, real open / overdue / done / completion values, TASK
+  FOCUS, SYSTEM MODULES and ARCHIVE panels, and a hazard / barcode footer.
+  1120×720 drops the orbit, ARCHIVE and footer and compresses the title.
+- Typography: Anton display, Space Grotesk body, IBM Plex Mono labels. The
+  Notes editor contenteditable deliberately has no global focus outline.
+- Verification: `npm run qa:echo` only (main 1440×920, 1120×720 Dashboard +
+  Tasks, Notes 1440×920). `capture.mjs` / `notes.mjs` allow-lists and the full
+  matrix include Echo for future runs.
+
 ## Design rules learned
 
 1. A new theme must change the **skeleton**, not only tokens.
@@ -270,24 +306,27 @@ from 12px cards, 6px controls, 2px internal buttons and a three-colour budget.
 
 ## Known boundaries
 
-- Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio are exposed and
+- Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo are exposed and
   imported; Hangar is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all six themes; Hangar,
-  Retro-Futurism, Techwear and Studio reuse the Business page, and the other
+- Tasks is now a real feature module shared by all seven themes; Hangar,
+  Retro-Futurism, Techwear, Studio and Echo reuse the Business page, and the other
   module shells remain placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
   `hangar-pages.css`; Retro-Futurism's Library / Settings / WorkerHub / AI
   Console are restyled via `retro-futurism-pages.css`; Techwear's Library /
   Settings / WorkerHub / AI Console / Icon Pool are restyled via
   `techwear-pages.css`; Studio's Library / Settings / WorkerHub / AI Console /
-  Icon Pool use token material plus `studio-pages.css`. None forks a page
+  Icon Pool use token material plus `studio-pages.css`; Echo's shared pages use
+  token material plus `echo-pages.css`. None forks a page
   component, and Module Shell still uses the shared layout.
-- Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio are integrations of a
+- Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo are integrations of a
   reference / brief, not 1:1 copies of one image. Hangar deliberately avoids a literal
   object: its art is an abstract armored-plate assembly diagram, not a suit or
   character. Retro-Futurism replaces the reference's CRT device with a
   typographic engineering field. Techwear uses an original tactical-field
   backdrop and hard-chamfered armored glass plates instead of copying the
-  reference character.
+  reference character. Echo keeps the reference's type / hazard / barcode /
+  telemetry language, but replaces its station photographs with CSS orbit /
+  reticle fields.

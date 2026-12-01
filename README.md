@@ -39,7 +39,7 @@ the same app, dressed in six switchable themes.
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
   translation cards, alarms and other tools can coexist.
-- **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio.
+- **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo.
 
 ## Screenshots
 
@@ -50,6 +50,8 @@ the same app, dressed in six switchable themes.
 | ![Notes in the Hangar theme](docs/screenshots/notes-hangar.png) | ![Files in the Business theme](docs/screenshots/business-dark-files-library.png) |
 | **AI Console / Hangar** | **Task Settings / Hangar** |
 | ![AI Console in the Hangar theme](docs/screenshots/ai-console-hangar.png) | ![Task Settings in the Hangar theme](docs/screenshots/tasks-details-hangar.png) |
+| **Dashboard / Echo** | **Tasks / Echo** |
+| ![Dashboard in the Echo theme](docs/screenshots/dashboard-echo.png) | ![Tasks in the Echo theme](docs/screenshots/todo-echo.png) |
 
 ## Getting started
 

@@ -66,6 +66,7 @@
     "qa:shots:scifi": "node scripts/qa/capture.mjs --theme=scifi",
     "qa:themes": "node scripts/qa/theme-matrix.mjs",
     "qa:studio": "node scripts/qa/studio.mjs",
+    "qa:echo": "node scripts/qa/echo.mjs",
     "qa:studio:palette": "node scripts/qa/studio-palette.mjs",
     "qa:studio:notes-dashboard": "node scripts/qa/studio-notes-dashboard.mjs",
     "qa:module": "node scripts/qa/theme-matrix.mjs --module",

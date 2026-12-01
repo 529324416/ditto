@@ -7,7 +7,7 @@
 Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工具收进同一个窗口：
 任务管理、Markdown 笔记、资产库、Python 脚本和 AI 助手。它面向个人使用设计——
 没有账号，也没有托管服务；内容保存在你自己选择的 Workspace 文件夹里。界面提供
-六套可切换主题。
+七套可切换主题。
 
 > Ditto 是个人项目，仍在持续开发中；界面和数据格式可能随版本变化。
 
@@ -31,7 +31,7 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
   面向外部客户端的 MCP 路由，以及媒体查看器。
 - **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
 - **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
-- **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio。
+- **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio、Echo。
 
 ## 截图
 
@@ -42,6 +42,8 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
 | ![Hangar 主题的笔记页](docs/screenshots/notes-hangar.png) | ![Business 主题的文件页](docs/screenshots/business-dark-files-library.png) |
 | **AI 控制台 / Hangar** | **任务设置 / Hangar** |
 | ![Hangar 主题的 AI 控制台](docs/screenshots/ai-console-hangar.png) | ![Hangar 主题的任务设置](docs/screenshots/tasks-details-hangar.png) |
+| **仪表盘 / Echo** | **任务 / Echo** |
+| ![Echo 主题的仪表盘](docs/screenshots/dashboard-echo.png) | ![Echo 主题的任务页](docs/screenshots/todo-echo.png) |
 
 ## 快速开始
 

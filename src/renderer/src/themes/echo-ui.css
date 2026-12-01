@@ -1,0 +1,533 @@
+/*
+ * Echo material layer for Tasks, Notes, Files, AI chat and the draft panel.
+ * Layout and state stay in the shared module views; this file only changes the
+ * material language: square edges, mono micro labels, print headings and a
+ * single dusty-magenta selection signal.
+ */
+
+/* Module chrome ------------------------------------------------------------- */
+
+:root[data-theme='echo'] :is(
+  .todo-biz__top,
+  .notes-topbar,
+  .files-topbar,
+  .scripts-topbar
+) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme='echo'] :is(
+  .todo-back,
+  .notes-brand__kicker,
+  .files-brand__kicker,
+  .scripts-topbar__kicker
+) {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] :is(
+  .todo-biz__module,
+  .todo-sync,
+  .files-main__meta,
+  .files-main__kicker
+) {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .todo-sync i {
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--echo-glow);
+}
+
+:root[data-theme='echo'] .todo-sync.is-error {
+  color: var(--danger);
+}
+
+:root[data-theme='echo'] .todo-sync.is-error i {
+  background: var(--danger);
+}
+
+/* Tasks --------------------------------------------------------------------- */
+
+:root[data-theme='echo'] .todo-biz h1 {
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .todo-biz h1 em {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .todo-kicker {
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='echo'] .todo-kicker span:first-child {
+  color: var(--accent);
+}
+
+:root[data-theme='echo'] .todo-biz__stats strong {
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .todo-biz__stats span {
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .todo-biz__head {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='echo'] :is(
+  .project-rail,
+  .todo-editor,
+  .todo-filter-state,
+  .todo-list,
+  .kanban-column,
+  .kanban-card,
+  .kanban-add,
+  .stats-board,
+  .gantt-card,
+  .loop-card,
+  .calendar-panel,
+  .calendar-card,
+  .calendar-add,
+  .batch-panel,
+  .todo-gsearch,
+  .todo-gsearch__detail,
+  .todo-repo,
+  .todo-repo__tree,
+  .todo-repo__properties,
+  .flow-inspector,
+  .date-focus,
+  .todo-undo-toast,
+  .completed-task,
+  .dep-picker__list
+) {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+:root[data-theme='echo'] .project-card {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .project-card.is-active {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .project-card.is-progressing {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+
+:root[data-theme='echo'] .todo-row.is-selected {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-hover));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .todo-row.is-soft-done {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+:root[data-theme='echo'] .todo-check {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .todo-check.is-checked {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+:root[data-theme='echo'] :is(
+  .todo-search,
+  .todo-filter,
+  .todo-trash-open,
+  .todo-new,
+  .todo-filter-reset,
+  .mode-switch,
+  .filter-select,
+  .tag-filter,
+  .todo-select__button,
+  .todo-date-picker__button,
+  .project-rail__new,
+  .todo-repo__primary,
+  .todo-repo__secondary,
+  .todo-repo__input,
+  .todo-repo__row,
+  .batch-panel__field input,
+  .batch-panel__field select,
+  .todo-gsearch__query,
+  .todo-gsearch__field,
+  .todo-gsearch__focus,
+  .flow-inspector__field input,
+  .flow-inspector__field select,
+  .flow-inspector__complete,
+  .flow-inspector__fixed,
+  .dep-summary__trigger,
+  .dep-picker__search,
+  .dep-picker__foot button
+) {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .todo-new,
+:root[data-theme='echo'] .mode-switch button.is-active {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+:root[data-theme='echo'] .mode-switch button.is-active {
+  border-color: var(--accent-fill);
+}
+
+:root[data-theme='echo'] .mode-switch.is-business {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .todo-search input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+}
+
+:root[data-theme='echo'] .todo-panel-head {
+  border-bottom-color: var(--line);
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .todo-title {
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .todo-index {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+
+:root[data-theme='echo'] .todo-meta {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='echo'] .todo-priority {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .todo-due.is-overdue {
+  color: var(--danger);
+}
+
+:root[data-theme='echo'] .kanban-column.is-overdue {
+  border-top: 2px solid var(--danger);
+}
+
+:root[data-theme='echo'] .kanban-column.is-today {
+  border-top: 2px solid var(--accent);
+}
+
+:root[data-theme='echo'] .kanban-card {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] :is(
+  .todo-modal,
+  .todo-modal__body,
+  .todo-modal__field
+) {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] section.todo-modal .todo-modal__field .ui-input,
+:root[data-theme='echo'] section.todo-modal .todo-modal__field .ui-select,
+:root[data-theme='echo'] section.todo-modal .todo-modal__field .ui-textarea {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .todo-modal__title {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .todo-modal__kicker {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='echo'] :is(
+  .filter-select__menu,
+  .tag-filter__menu,
+  .todo-select__menu,
+  .todo-date-picker__popover,
+  .todo-repo__menu
+) {
+  border-radius: 0;
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+
+/* Notes --------------------------------------------------------------------- */
+
+:root[data-theme='echo'] .notes-brand h1 {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .notes-brand h1 span {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .notes-brand__mark {
+  border-color: var(--line-strong);
+  border-radius: 0;
+  color: var(--accent);
+}
+
+:root[data-theme='echo'] .notes-tree-pane,
+:root[data-theme='echo'] .notes-tree-row,
+:root[data-theme='echo'] .notes-action,
+:root[data-theme='echo'] .notes-icon-button,
+:root[data-theme='echo'] .notes-mode-switch,
+:root[data-theme='echo'] .notes-tool,
+:root[data-theme='echo'] .notes-pane__collapsed {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .notes-tree-head,
+:root[data-theme='echo'] .notes-doc-head {
+  border-bottom-color: var(--line);
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .notes-tree-row.is-selected:not(.is-active) {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .notes-tree-row.is-active {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-hover));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .notes-tree-row.is-drop-target {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+:root[data-theme='echo'] .notes-tree-row__name {
+  font-size: 13px;
+}
+
+:root[data-theme='echo'] .notes-tree-head__count {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme='echo'] :is(
+  .notes-outline,
+  .notes-menu,
+  .notes-slash,
+  .notes-canvas__node,
+  .notes-canvas__toolbar,
+  .notes-modal
+) {
+  border-radius: 0;
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='echo'] :is(
+  .notes-outline__item,
+  .notes-menu__item,
+  .notes-slash__item,
+  .notes-slash__close,
+  .notes-canvas__tool,
+  .notes-canvas__toolbar button
+) {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .notes-slash__item.is-active,
+:root[data-theme='echo'] .notes-menu__item:hover,
+:root[data-theme='echo'] .notes-outline__item:hover {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .notes-doc-head__title {
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .notes-doc-body {
+  background: var(--surface);
+}
+
+/* The editor content is a text surface, not a control: never draw the global
+   focus ring around it (the gate checks this explicitly). */
+:root[data-theme='echo'] .notes-prose:focus,
+:root[data-theme='echo'] .notes-prose:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .notes-empty--page {
+  border-color: var(--line);
+  background: var(--surface-sunken);
+}
+
+/* Files --------------------------------------------------------------------- */
+
+:root[data-theme='echo'] .files-surface {
+  gap: 6px;
+}
+
+:root[data-theme='echo'] .files-rail-row {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .files-rail-row.is-active,
+:root[data-theme='echo'] .files-breadcrumb.is-current {
+  color: var(--accent-focus);
+}
+
+:root[data-theme='echo'] .files-rail-row.is-active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .files-main__identity h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .files-grid .file-card,
+:root[data-theme='echo'] .files-grid.is-list .file-card {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .file-card.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .file-card__icon,
+:root[data-theme='echo'] .file-card__glyph,
+:root[data-theme='echo'] .files-details__preview,
+:root[data-theme='echo'] .files-picker__row,
+:root[data-theme='echo'] .files-picker__thumb,
+:root[data-theme='echo'] .files-picker__image-frame,
+:root[data-theme='echo'] .files-picker__image {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .files-details {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .files-details__body {
+  font-family: var(--font-body);
+}
+
+:root[data-theme='echo'] .files-details__kicker,
+:root[data-theme='echo'] .files-detail-row__key {
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme='echo'] .files-batch {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+/* AI chat / draft panel ----------------------------------------------------- */
+
+:root[data-theme='echo'] .ai-chat__drawer {
+  border-right-color: var(--line);
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .ai-chat__search,
+:root[data-theme='echo'] .ai-chat__rename-input,
+:root[data-theme='echo'] .ai-chat__input textarea {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .ai-chat__session-row.is-active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .ai-chat__menu,
+:root[data-theme='echo'] .ai-chat__context,
+:root[data-theme='echo'] .ai-chat__float,
+:root[data-theme='echo'] .ai-message__bubble,
+:root[data-theme='echo'] .ai-approval {
+  border-radius: 0;
+  border-color: var(--line-strong);
+  background: var(--surface-raised);
+}
+
+:root[data-theme='echo'] .ai-chat__send,
+:root[data-theme='echo'] .ai-approval__actions button.is-primary {
+  border-radius: 0;
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+:root[data-theme='echo'] .ai-chat__send.is-stop {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
+:root[data-theme='echo'] .ai-approval__actions button {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .draft-panel {
+  background: var(--bg);
+}
+
+:root[data-theme='echo'] .draft-panel__head {
+  border-bottom-color: var(--line);
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme='echo'] .draft-status.is-dirty {
+  color: var(--accent);
+}

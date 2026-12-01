@@ -230,7 +230,8 @@ const THEME_BACKGROUNDS: Record<string, string> = {
   'retro-futurism.light': '#e7dfcc',
   'techwear.dark': '#070a09',
   'studio.dark': '#08090c',
-  'studio.light': '#ffffff'
+  'studio.light': '#ffffff',
+  'echo.dark': '#060607'
 }
 
 function windowBackground(settings: AppSettings): string {

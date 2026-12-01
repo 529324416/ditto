@@ -17,7 +17,7 @@
 
 ## Files — 资产库（独立模块）
 
-> 数据层 + 页面 + 缩略图 + 拖拽 + FilePicker + Notes 多媒体 + Folder cloud 增量目录 + Git LFS + `.ditto` ZIP v2 已落地：`files/.ditto/files.json`（schema 2，含 `uploadedAt`）+ 内容寻址 blob + typed IPC + `ditto-file`（Range）/ `ditto-thumb` 渲染协议 + 文件夹 rail / 网格 / 详情 / 搜索 / 回收站 / 移动 / 引用扫描；Files 页面六主题已接入全量 `qa:themes`，FilePicker 与 Notes 多媒体已接入 Notes QA。Tasks picker、外部 URL 媒体与配额 UI 待接。
+> 数据层 + 页面 + 缩略图 + 拖拽 + FilePicker + Notes 多媒体 + Folder cloud 增量目录 + Git LFS + `.ditto` ZIP v2 已落地：`files/.ditto/files.json`（schema 2，含 `uploadedAt`）+ 内容寻址 blob + typed IPC + `ditto-file`（Range）/ `ditto-thumb` 渲染协议 + 文件夹 rail / 网格 / 详情 / 搜索 / 回收站 / 移动 / 引用扫描；Files 页面七主题已接入全量 `qa:themes`，FilePicker 与 Notes 多媒体已接入 Notes QA。Tasks picker、外部 URL 媒体与配额 UI 待接。
 
 ### 10. Files 收尾
 
@@ -54,7 +54,7 @@
 - [ ] 在 LocalServer 上增加 `/api/v1/context`，向脚本开放 Ditto 上下文（当前 Workspace / 选中 task / note）
 - [ ] 非 Python 引擎（JS / Lua）与 `engine` adapter
 - [ ] 脚本 stdin、定时执行、依赖锁文件
-- [ ] Scripts / PythonEnv 接入单测与六主题截图门禁（`qa:module -- scripts` + fixture）
+- [ ] Scripts / PythonEnv 接入单测与七主题截图门禁（`qa:module -- scripts` + fixture）
 - [ ] 隐藏到托盘时的脚本失败改用原生通知，避免 notice 在窗口恢复前过期
 
 ---

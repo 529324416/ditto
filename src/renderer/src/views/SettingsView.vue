@@ -32,7 +32,7 @@ const storageLabel = computed(() => (current.value?.mode === 'cloud' ? 'CLOUD' :
           <h1>设置<span>SETTINGS</span></h1>
           <p>
             主题、命令与快捷键、数据、配置导出与系统设置集中在这里。左侧选择配置域；数据操作作用于当前 Workspace。
-            当前开放 Business、Sci-Fi、Hangar、Retro-Futurism、Techwear 与 Studio 六套体验。
+            当前开放 Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio 与 Echo 七套体验。
           </p>
         </div>
         <div class="settings-shell__stats">

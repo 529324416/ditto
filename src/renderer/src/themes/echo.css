@@ -1,0 +1,553 @@
+/*
+ * Echo — generation 7. A dark transmission surface: void black, print off-white
+ * and one dusty magenta signal (#ba466b). Square geometry, mono micro labels,
+ * Anton display type and a very quiet scanline / print texture.
+ *
+ * Tokens are the only colour source; module material lives in
+ * `themes/echo-ui.css` and the shared page layer in `echo-pages.css`.
+ */
+
+:root[data-theme='echo'] {
+  color-scheme: dark;
+
+  --font-display: 'Anton', 'Oswald', 'Arial Narrow', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-theme-body: 'Space Grotesk', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-body: var(--font-theme-body);
+  --font-mono: var(--font-theme-mono);
+
+  --radius-card: 0px;
+  --radius-control: 0px;
+  --radius-chip: 0px;
+  --ui-label-tracking: 0.16em;
+  --card-shadow: none;
+
+  /* raw */
+  --echo-void: #060607;
+  --echo-abyss: #08080a;
+  --echo-panel: #0d0d10;
+  --echo-raised: #121215;
+  --echo-sunken: #08080a;
+  --echo-ink: #e9e4db;
+  --echo-ink-soft: #b5afa6;
+  --echo-ink-muted: #837d75;
+  --echo-ink-faint: #514c47;
+  --echo-signal: #ba466b;
+  --echo-signal-hot: #cf6083;
+  --echo-signal-deep: #8a2f4e;
+  --echo-signal-soft: rgb(186 70 107 / 14%);
+  --echo-hair: rgb(233 228 219 / 15%);
+  --echo-hair-soft: rgb(233 228 219 / 7%);
+  --echo-hair-strong: rgb(233 228 219 / 34%);
+  --echo-glow: rgb(186 70 107 / 32%);
+
+  /* semantic */
+  --bg: var(--echo-void);
+  --bg-glow: #1a0c12;
+  --grid-line: rgb(233 228 219 / 3.4%);
+  --grid-opacity: 1;
+
+  --surface: var(--echo-panel);
+  --surface-hover: #141418;
+  --surface-raised: var(--echo-raised);
+  --surface-sunken: var(--echo-sunken);
+  --surface-inverse: var(--echo-ink);
+
+  --line: var(--echo-hair);
+  --line-soft: var(--echo-hair-soft);
+  --line-strong: var(--echo-hair-strong);
+
+  --text: var(--echo-ink);
+  --text-soft: var(--echo-ink-soft);
+  --text-muted: var(--echo-ink-muted);
+  --text-faint: var(--echo-ink-faint);
+
+  --accent: var(--echo-signal);
+  --accent-fill: var(--echo-signal);
+  --accent-fill-hover: var(--echo-signal-hot);
+  --accent-soft: #2a161d;
+  --accent-focus: var(--echo-signal-hot);
+  --on-accent: #120208;
+
+  --warm: #cf8fa4;
+  --warm-hover: #dd9fb2;
+  --warm-ink: #120208;
+  --warm-muted: #8a5c6b;
+
+  --success: var(--echo-ink-soft);
+  --danger: var(--echo-signal-hot);
+  --health-low: var(--echo-signal-hot);
+  --health-high: var(--echo-ink-soft);
+
+  --overlay: rgb(2 2 3 / 76%);
+  --shadow-popover: 0 26px 80px rgb(0 0 0 / 66%);
+}
+
+/* Atmosphere ---------------------------------------------------------------- */
+
+:root[data-theme='echo'] body {
+  background:
+    radial-gradient(circle at 14% -18%, var(--bg-glow), transparent 46%),
+    radial-gradient(circle at 92% 108%, rgb(186 70 107 / 5%), transparent 44%),
+    var(--echo-void);
+  color: var(--text);
+}
+
+:root[data-theme='echo'] body::before {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 88px 88px;
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 78%), transparent 82%);
+  opacity: 1;
+}
+
+:root[data-theme='echo'] body::after {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 2px,
+    rgb(233 228 219 / 1.6%) 2px 3px
+  );
+  mask-image: linear-gradient(to bottom, #000, transparent 94%);
+  content: '';
+}
+
+:root[data-theme='echo'] .theme-atmosphere {
+  display: none;
+}
+
+/* Chrome -------------------------------------------------------------------- */
+
+:root[data-theme='echo'] .titlebar {
+  border-bottom: 1px solid var(--line);
+  background: rgb(6 6 7 / 84%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 24%);
+}
+
+:root[data-theme='echo'] .brand {
+  gap: 9px;
+}
+
+:root[data-theme='echo'] .brand-mark {
+  grid-template-columns: repeat(3, 3px);
+  gap: 2px;
+}
+
+:root[data-theme='echo'] .brand-mark i {
+  background: rgb(233 228 219 / 20%);
+}
+
+:root[data-theme='echo'] .brand-mark i.is-lit {
+  background: var(--accent);
+  box-shadow: 0 0 7px var(--echo-glow);
+}
+
+:root[data-theme='echo'] .brand-word {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.07em;
+}
+
+:root[data-theme='echo'] .brand-meta {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='echo'] .ticker__item {
+  border-left: 1px solid var(--line-soft);
+}
+
+:root[data-theme='echo'] .ticker__key {
+  color: var(--text-faint);
+}
+
+:root[data-theme='echo'] .ticker__value,
+:root[data-theme='echo'] .ticker__focus .ticker__value {
+  color: var(--text-soft);
+}
+
+:root[data-theme='echo'] .status-dot {
+  background: var(--accent);
+  box-shadow: 0 0 7px var(--echo-glow);
+}
+
+:root[data-theme='echo'] .history-control {
+  color: var(--text-muted);
+}
+
+:root[data-theme='echo'] .history-control:hover:not(:disabled) {
+  background: rgb(233 228 219 / 5%);
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .command-trigger,
+:root[data-theme='echo'] .theme-trigger,
+:root[data-theme='echo'] .workspace-trigger {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .command-trigger:hover,
+:root[data-theme='echo'] .theme-trigger:hover,
+:root[data-theme='echo'] .workspace-trigger:hover,
+:root[data-theme='echo'] .workspace-trigger.is-open {
+  border-color: var(--line-strong);
+  background: rgb(233 228 219 / 4%);
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .command-trigger kbd {
+  border: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .theme-trigger__mode {
+  color: var(--text-soft);
+}
+
+:root[data-theme='echo'] .theme-trigger__slash,
+:root[data-theme='echo'] .theme-trigger__chevron,
+:root[data-theme='echo'] .workspace-trigger__chevron {
+  color: var(--text-faint);
+}
+
+:root[data-theme='echo'] .user__avatar {
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--line-strong);
+  background: rgb(233 228 219 / 5%);
+  color: var(--text-soft);
+  box-shadow: none;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+:root[data-theme='echo'] .user__status {
+  border: 2px solid var(--echo-void);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .user__name {
+  color: var(--text-soft);
+}
+
+:root[data-theme='echo'] .window-controls {
+  gap: 1px;
+  margin-left: 2px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line-soft);
+}
+
+:root[data-theme='echo'] .window-control {
+  width: 37px;
+  height: 29px;
+  color: var(--text-muted);
+}
+
+:root[data-theme='echo'] .window-control:hover {
+  background: rgb(233 228 219 / 7%);
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .window-control--close:hover {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+/* Status bar ---------------------------------------------------------------- */
+
+:root[data-theme='echo'] .statusbar {
+  border-top: 1px solid var(--line);
+  background: rgb(6 6 7 / 84%);
+  color: var(--text-faint);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+:root[data-theme='echo'] .statusbar__dot {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .statusbar__action {
+  color: var(--text-muted);
+}
+
+/* Header popovers ----------------------------------------------------------- */
+
+:root[data-theme='echo'] body .theme-panel,
+:root[data-theme='echo'] body .workspace-panel {
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--echo-abyss);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+:root[data-theme='echo'] .theme-panel__head,
+:root[data-theme='echo'] .workspace-panel__head {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .theme-group__label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='echo'] .theme-row,
+:root[data-theme='echo'] .workspace-row {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .theme-row:hover:not(:disabled),
+:root[data-theme='echo'] .workspace-row:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: rgb(233 228 219 / 4%);
+}
+
+:root[data-theme='echo'] .theme-row.is-active,
+:root[data-theme='echo'] .workspace-row.is-active {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .theme-row.is-active .theme-row__name,
+:root[data-theme='echo'] .theme-row.is-active .theme-row__state,
+:root[data-theme='echo'] .workspace-row.is-active {
+  color: var(--text);
+}
+
+:root[data-theme='echo'] .theme-panel__foot {
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-faint);
+}
+
+:root[data-theme='echo'] .mode-segmented {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='echo'] .mode-segmented button {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .mode-segmented button.is-active {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+/* Command palette / notice -------------------------------------------------- */
+
+:root[data-theme='echo'] .palette {
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: rgb(7 7 9 / 96%);
+  box-shadow: var(--shadow-popover);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+:root[data-theme='echo'] .palette__head {
+  border-bottom: 1px solid var(--line);
+}
+
+:root[data-theme='echo'] .palette__row.is-active {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] body .notice-box {
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--echo-abyss);
+  box-shadow: var(--shadow-popover);
+}
+
+:root[data-theme='echo'] .notice-box::before {
+  background: var(--accent);
+}
+
+:root[data-theme='echo'] .notice-box.is-warning::before,
+:root[data-theme='echo'] .notice-box.is-error::before {
+  background: var(--danger);
+  box-shadow: 0 0 12px var(--echo-glow);
+}
+
+:root[data-theme='echo'] .notice-box__icon {
+  color: var(--text-soft);
+}
+
+:root[data-theme='echo'] .notice-box.is-warning .notice-box__icon,
+:root[data-theme='echo'] .notice-box.is-error .notice-box__icon {
+  color: var(--accent-focus);
+}
+
+:root[data-theme='echo'] .notice-box__title {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .notice-box__message {
+  color: var(--text-muted);
+}
+
+:root[data-theme='echo'] .notice-box__level {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Shared surfaces ----------------------------------------------------------- */
+
+:root[data-theme='echo'] .module-card,
+:root[data-theme='echo'] .panel,
+:root[data-theme='echo'] .side-block,
+:root[data-theme='echo'] .workspace,
+:root[data-theme='echo'] .tile,
+:root[data-theme='echo'] .mode-card,
+:root[data-theme='echo'] .slot,
+:root[data-theme='echo'] .stat,
+:root[data-theme='echo'] .toolbar,
+:root[data-theme='echo'] .search {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .module-card:hover,
+:root[data-theme='echo'] .slot:hover,
+:root[data-theme='echo'] .mode-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+:root[data-theme='echo'] .module-card,
+:root[data-theme='echo'] .tile,
+:root[data-theme='echo'] .slot,
+:root[data-theme='echo'] .mode-card {
+  transition:
+    border-color 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+
+:root[data-theme='echo'] .page-head h1,
+:root[data-theme='echo'] .module-head h1,
+:root[data-theme='echo'] .not-found h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .page-head h1 em,
+:root[data-theme='echo'] .page-head h1 span {
+  color: var(--text);
+  font-style: normal;
+}
+
+:root[data-theme='echo'] .kicker {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='echo'] .kicker__index {
+  color: var(--text-faint);
+}
+
+:root[data-theme='echo'] .panel-head {
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+}
+
+:root[data-theme='echo'] .panel-head__meta {
+  color: var(--text-faint);
+}
+
+:root[data-theme='echo'] .slot.is-active {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--line));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Scrollbars / selection / focus ------------------------------------------- */
+
+:root[data-theme='echo'] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+:root[data-theme='echo'] ::-webkit-scrollbar-track {
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='echo'] ::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 0;
+  background: rgb(233 228 219 / 20%);
+  background-clip: content-box;
+}
+
+:root[data-theme='echo'] ::-webkit-scrollbar-thumb:hover {
+  background: rgb(233 228 219 / 36%);
+  background-clip: content-box;
+}
+
+:root[data-theme='echo'] ::selection {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+
+:root[data-theme='echo'] :focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgb(186 70 107 / 16%);
+}
+
+/* Notes content snapshot ---------------------------------------------------- */
+
+:root[data-theme='echo'] .notes-view,
+:root[data-theme='echo'] .draft-panel {
+  --notes-theme-text: #f0ebe3;
+  --notes-theme-text-soft: #cbc5bb;
+  --notes-theme-text-muted: #a19b92;
+  --notes-theme-text-faint: #756f67;
+}
+
+/* A quieter atmosphere for the dashboard's own poster field. */
+:root[data-theme='echo'] body:has(.echo-dashboard)::after {
+  opacity: 0.45;
+}

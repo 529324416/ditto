@@ -22,6 +22,7 @@ theme-specific composition at the route level; shared data and state stay common
 | 04 | `retro-futurism` | available | light | Dashboard + themed HeaderBar + full Tasks workflow + shared Library / Settings / WorkerHub / AI Console via `retro-futurism-pages.css` |
 | 05 | `techwear` | available | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
 | 06 | `studio` | available / new | dark / light | Rounded flat business: near-black / pure-white ground, 12px cards / 6px controls / 2px small buttons, primary / accent / secondary palette; dedicated Dashboard; shared Library / Settings pages; Tasks / Notes / Files through `studio-ui.css` |
+| 07 | `echo` | available / new | dark | Deep-space print: void `#060607`, print `#e9e4db`, one dusty-magenta signal `#ba466b`, 0px geometry, Anton display / Space Grotesk body / IBM Plex Mono labels; dedicated Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool through `echo-pages.css`; Tasks / Notes / Files / AI chat through `echo-ui.css` |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -193,12 +194,34 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
   `npm run test:studio`. Do not run the full theme matrix for a Studio-only
   change.
 
+## Echo
+
+- Dark-only generation-7 theme. Palette: void `#060607`, print `#e9e4db`, signal
+  `#ba466b`; `--accent` / `--accent-fill` carry the signal, `--accent-focus`
+  (`#cf6083`) is the readable text / focus variant, `--on-accent` is
+  `#120208`. There is no green: `--success` maps to print-soft.
+- Geometry is 0px (`--radius-card` / `--radius-control` / `--radius-chip`), with
+  1px hairlines and no soft shadows. The body uses an 88px grid, a 2px scanline
+  layer and a faint top magenta glow; texture stays behind the UI.
+- Files: `themes/echo.css` (tokens / chrome / body), `themes/ui/echo.css`
+  (shared primitives), `themes/echo-ui.css` (Tasks / Notes / Files / AI chat /
+  draft panel) and `themes/echo-pages.css` (Module Library / Settings /
+  WorkerHub / AI Console / Icon Pool).
+- `views/dashboards/EchoDashboard.vue` is the bespoke Dashboard: `BEYOND /
+  HUMAN` hero, coordinate / signal / orbit telemetry, real stats and focus
+  tasks, SYSTEM MODULES and ARCHIVE. 1120×720 drops the orbit, ARCHIVE and
+  footer to stay single-screen.
+- `capture.mjs` / `notes.mjs` allow-list and `theme-matrix.mjs` include `echo`.
+  Verify only this theme with `npm run qa:echo`; it never renders the others.
+- `AGENTS.md` and `docs/THEME-DESIGN.md` own the surface matrix; do not fork
+  Tasks / Notes / Files pages for Echo.
+
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generations 1–6 are used; add a new
+   state to `src/shared/theme.ts`. Generations 1–7 are used; add a new
    generation to `ThemeGeneration`, the switcher labels and this table before
-   registering a seventh slot.
+   registering an eighth slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file. The

@@ -23,7 +23,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 - `scripts/qa/capture.mjs` registers capture groups in `MODULE_GROUPS` (`dashboard`, `tasks`,
   `settings`, `files`) and accepts `--module=<group>[,<group>]`; `scripts/qa/theme-matrix.mjs`
-  forwards it, so `npm run qa:module -- tasks` renders only that module across the six themes.
+  forwards it, so `npm run qa:module -- tasks` renders only that module across the seven themes.
   An unknown group exits with code 2 instead of silently capturing nothing.
 - `--module=files` only walks the Files block, and the full `qa:themes` walk includes Files by
   default. Notes is the exception: it has a dedicated `notes` fixture and gate (below), because
@@ -46,15 +46,18 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
 
 ## Themes and viewport
 
-- capture accepts `business`, `scifi`, `hangar`, `retro-futurism`, `techwear` and `studio`.
-  Hangar and Retro-Futurism default to `light`; Techwear and Studio default to `dark`; they use
-  `.hg-dashboard` / `.rtf-dashboard` / `.tw-dashboard` / `.studio-dashboard` plus `.todo-biz`
-  as surface selectors. See the [theme system](theme-system.md) and
+- capture accepts `business`, `scifi`, `hangar`, `retro-futurism`, `techwear`, `studio` and `echo`.
+  Hangar and Retro-Futurism default to `light`; Techwear, Studio and Echo default to `dark`; they use
+  `.hg-dashboard` / `.rtf-dashboard` / `.tw-dashboard` / `.studio-dashboard` / `.echo-dashboard` plus
+  `.todo-biz` as surface selectors. See the [theme system](theme-system.md) and
   [theme design](../THEME-DESIGN.md).
 - `--width` / `--height` override the default 1440×920 viewport for minimum-window captures.
 - `scripts/qa/studio.mjs` (`npm run qa:studio`) is the scoped Studio gate: full surfaces at
   1440 in dark and light, Dashboard + Tasks at 1120, then the Notes fixture at 1440 in both
   modes. It does not launch the other themes.
+- `scripts/qa/echo.mjs` (`npm run qa:echo`) is the scoped Echo gate: dark-only, full surfaces at
+  1440, Dashboard + Tasks at 1120, then the Notes fixture at 1440. It never launches the other
+  themes.
 - `scripts/qa/studio-palette.mjs` (`npm run qa:studio:palette`) drives the Appearance palette:
   sets a custom primary, checks the derived `--st-primary` / readable ink, verifies
   `ditto:studio:colors`, then clicks reset and checks the built-in colour returns.
@@ -81,11 +84,11 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   that the editor regains focus, runs the `notes.draft.new` main command and the
   `OPEN IN NOTES` handoff, then captures the Notes Settings DRAFT PANEL section.
 - `scripts/qa/panel-matrix.mjs` (`npm run qa:panel:themes`) is the panel-only
-  six-theme check: one app per active theme, opens only the draft panel and
+  seven-theme check: one app per active theme, opens only the draft panel and
   captures `panel-<theme>-<mode>.png`. It does not capture main-window surfaces
   and is not a replacement for `qa:themes`.
 - Outputs live in `devlog/screenshots/`: `panel-smoke-business.png`,
-  `notes-settings-draft-panel.png` and the six `panel-<theme>-<mode>.png`
+  `notes-settings-draft-panel.png` and the seven `panel-<theme>-<mode>.png`
   images.
 
 ## Focused repository smoke
@@ -106,7 +109,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   notes-only fixture, opens the Welcome note and exercises `Ctrl+/` twice:
   WYSIWYG → SOURCE → WYSIWYG, asserting the active element lands inside the new
   editor both times and that no renderer error occurs.
-- It is separate from `npm run qa:notes`; the latter remains the six-theme
+- It is separate from `npm run qa:notes`; the latter remains the seven-theme
   screenshot gate.
 
 ## AI chat gate
@@ -139,7 +142,7 @@ npm run qa:shots    scripts/qa/fixture.mjs   ->  .qa/runtime (isolated profile +
   page content, not the desktop bleed-through, so check the glass background
   alpha and native rounded corners / shadow manually on Windows 11.
 - the independent `ai-chat-settings` appearance panel has no dedicated capture
-  script yet; check it manually in all six themes (display 1) until one is added.
+  script yet; check it manually in all active themes (display 1) until one is added.
 - `scripts/qa/ai-configure-smoke.mjs` (`npm run qa:ai:configure`) drives the
   Step 8 data path: seeded default configure, remembered provider / model,
   thinking visibility + persistence, drawer apply, CRUD with the last-one guard,
@@ -178,7 +181,7 @@ Notes has its own gate, summarised here and detailed in [the notes gate](../modu
   links; assert image load, card render, video metadata / seek, that the empty fence produces no
   second video, then return to `Welcome`.
 - context-menu pass: right-click the image, video and file card and assert each `DELETE`.
-- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the six themes × 27 surfaces and
+- `scripts/qa/notes-matrix.mjs` (`npm run qa:notes`) runs the seven themes × 27 surfaces and
   forwards `--width` / `--height`; `npm run qa:notes:shots -- --theme=...` runs one case (for
   example Sci-Fi Light). Any renderer error fails the run. Notes screenshots and reports live
   under `devlog/screenshots/` with the `notes-` prefix so they never collide with the

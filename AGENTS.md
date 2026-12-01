@@ -22,7 +22,7 @@ TypeScript. It puts the tools one person uses every day into a single window:
 - **Tools** — AI chat and providers, Web Search, a loopback Local Server (MCP
   route plus `/api/v1/message-box`), the Message Box popup tool, Media Viewer,
   the Python environment, the command palette and external panels.
-- **Six themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear and Studio.
+- **Seven themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo.
 
 There is no account and no hosted service. User content lives in a Workspace
 folder the user chooses; machine-level state lives under Electron's `userData`.
@@ -75,9 +75,10 @@ If the Electron binary is missing after install:
 | `npm test` | Full pure-logic unit suite |
 | `npm run test:module -- tasks` | One module's unit tests (`tasks` / `notes` / `files`) |
 | `npm run test:studio` | Studio theme unit tests |
-| `npm run qa:module -- tasks` | Six themes × one module (`dashboard` / `tasks` / `settings` / `files`) |
+| `npm run qa:module -- tasks` | Seven themes × one module (`dashboard` / `tasks` / `settings` / `files`) |
 | `npm run qa:notes` | Notes-only theme gate |
-| `npm run qa:themes` | Full six-theme matrix (shared layers / release only) |
+| `npm run qa:echo` | Echo-only theme gate (dark-only; no other themes) |
+| `npm run qa:themes` | Full seven-theme matrix (shared layers / release only) |
 | `npm run qa:flows` | Real-UI behaviour regression |
 | `npm run build` | Production bundle |
 | `npm run start` | Preview the production bundle |
@@ -90,8 +91,8 @@ development checkout only.
 
 ## UI / theme gate (mandatory)
 
-Ditto has six active theme experiences: Business, Sci-Fi, Hangar,
-Retro-Futurism, Techwear and Studio. A surface that looks right in Business is not
+Ditto has seven active theme experiences: Business, Sci-Fi, Hangar,
+Retro-Futurism, Techwear, Studio and Echo. A surface that looks right in Business is not
 finished.
 
 For any new or changed UI:
@@ -101,15 +102,15 @@ For any new or changed UI:
 2. Build the base surface from the shared primitives in `src/renderer/src/ui/`
    when one fits; otherwise use semantic tokens. Verify Business and Sci-Fi,
    including Sci-Fi Light.
-3. Check Hangar, Retro-Futurism, Techwear and Studio explicitly. Primitive
+3. Check Hangar, Retro-Futurism, Techwear, Studio and Echo explicitly. Primitive
    material goes in `src/renderer/src/themes/ui/<theme>.css` and targets `ui-*`
    classes only; do not add a module-specific theme rule for a surface built
    from primitives. If token styling is not enough for a non-primitive surface,
    add overrides to `src/renderer/src/themes/hangar-ui.css` /
-   `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` (or the
-   `*-pages.css` files for Library / Settings) **in the same change**. “Only
-   tokens” is acceptable only when the design really is unchanged; record that
-   decision in the coverage matrix.
+   `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` / `echo-ui.css`
+   (or the `*-pages.css` files for Library / Settings) **in the same change**.
+   “Only tokens” is acceptable only when the design really is unchanged; record
+   that decision in the coverage matrix.
 4. Check default / hover / active / focus / disabled / empty / long-content and
    1440×920 plus 1120×720.
 5. Run `npm run typecheck`. For verification prefer the module-scoped commands

@@ -251,7 +251,7 @@ function modeState(mode: 'light' | 'dark'): string {
         <header class="settings-section__head">
           <div>
             <h3>Theme</h3>
-            <small>当前开放六套体验；切换主题会保留当前 Workspace 与数据。</small>
+            <small>当前开放七套体验；切换主题会保留当前 Workspace 与数据。</small>
           </div>
           <span class="settings-badge is-accent">{{ AVAILABLE_THEMES.length }} THEMES</span>
         </header>
@@ -735,6 +735,27 @@ function modeState(mode: 'light' | 'dark'): string {
 
 .appearance-theme__swatch--studio i:nth-child(4) {
   background: #35d0b0;
+}
+
+.appearance-theme__swatch--echo {
+  border-color: rgb(233 228 219 / 18%);
+  background: #060607;
+}
+
+.appearance-theme__swatch--echo i {
+  background: #0d0d10;
+}
+
+.appearance-theme__swatch--echo i:nth-child(2) {
+  background: #ba466b;
+}
+
+.appearance-theme__swatch--echo i:nth-child(3) {
+  background: #e9e4db;
+}
+
+.appearance-theme__swatch--echo i:nth-child(4) {
+  background: #514c47;
 }
 
 .appearance-theme__copy {

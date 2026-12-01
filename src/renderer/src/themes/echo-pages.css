@@ -1,0 +1,211 @@
+/*
+ * Echo material layer for the shared Module Library and Settings pages,
+ * plus WorkerHub / AI Console / Icon Pool surfaces. DOM and state stay shared.
+ */
+
+:root[data-theme='echo'] .library-view .page-head,
+:root[data-theme='echo'] .settings-view .page-head {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='echo'] .library-view .page-head h1,
+:root[data-theme='echo'] .settings-view .page-head h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .library-view .module-card {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .library-view .module-card::before {
+  display: none;
+}
+
+:root[data-theme='echo'] .library-view .module-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: var(--surface-hover);
+  transform: none;
+}
+
+:root[data-theme='echo'] .library-view .module-card__icon {
+  border-radius: 0;
+  color: var(--accent);
+}
+
+:root[data-theme='echo'] .library-view .search {
+  border-radius: 0;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='echo'] .library-view .reserved-slot {
+  border-radius: 0;
+  border-color: var(--line-soft);
+}
+
+:root[data-theme='echo'] .library-view .module-card__tags span,
+:root[data-theme='echo'] .library-view .toolbar__badge {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .library-view .toolbar__badge {
+  color: var(--accent);
+}
+
+:root[data-theme='echo'] .settings-nav,
+:root[data-theme='echo'] .settings-panel {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+:root[data-theme='echo'] .settings-nav__link {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .settings-nav__link.is-active {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+  color: var(--accent-focus);
+}
+
+:root[data-theme='echo'] .settings-nav__link.is-active svg {
+  color: var(--accent-focus);
+}
+
+:root[data-theme='echo'] .settings-panel__head {
+  border-bottom-color: var(--line);
+}
+
+:root[data-theme='echo'] .settings-section + .settings-section {
+  border-top-color: var(--line-soft);
+}
+
+:root[data-theme='echo'] .settings-section__head h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .settings-card {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface-raised);
+}
+
+:root[data-theme='echo'] .settings-card.is-active {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .settings-card:hover {
+  border-color: var(--line-strong);
+}
+
+:root[data-theme='echo'] .settings-button {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+:root[data-theme='echo'] .settings-badge,
+:root[data-theme='echo'] .settings-command__key,
+:root[data-theme='echo'] .settings-command__icon {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .settings-badge.is-accent {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--line));
+  color: var(--accent-focus);
+}
+
+:root[data-theme='echo'] .appearance-theme__swatch {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .appearance-mode {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .appearance-backdrop {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .appearance-backdrop__preview {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .appearance-fonts__group,
+:root[data-theme='echo'] .appearance-fonts__head {
+  border-color: var(--line-soft);
+}
+
+:root[data-theme='echo'] .appearance-font-preview {
+  border-radius: 0;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='echo'] :is(
+  .worker-card,
+  .provider-card,
+  .ai-panel,
+  .mount-panel,
+  .worker-modal,
+  .icon-pool-page__preview,
+  .icon-pool-page__stat
+) {
+  border-color: var(--line);
+  border-radius: 0;
+  background: var(--surface);
+  box-shadow: none;
+}
+
+:root[data-theme='echo'] .worker-card:hover,
+:root[data-theme='echo'] .provider-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+:root[data-theme='echo'] .worker-card__icon {
+  border-radius: 0;
+  color: var(--accent);
+}
+
+:root[data-theme='echo'] .worker-card__open {
+  border-radius: 0;
+  font-family: var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+:root[data-theme='echo'] .worker-card__title,
+:root[data-theme='echo'] .ai-panel__title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root[data-theme='echo'] .settings-view :is(input, select, textarea),
+:root[data-theme='echo'] .library-view :is(input, select, textarea) {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .settings-view :is(input, select, textarea):focus,
+:root[data-theme='echo'] .library-view :is(input, select, textarea):focus {
+  border-color: var(--accent-focus);
+  box-shadow: 0 0 0 1px var(--accent-focus);
+}

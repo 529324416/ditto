@@ -1,6 +1,6 @@
 # Theme system
 
-Six active theme experiences share one host contract: a theme supplies composition and material, while features keep domain state. This page is the engineering contract for registration, page overrides, file ownership and theme-specific mechanics; palettes, rationale and the surface matrix live in [theme design](../THEME-DESIGN.md).
+Seven active theme experiences share one host contract: a theme supplies composition and material, while features keep domain state. This page is the engineering contract for registration, page overrides, file ownership and theme-specific mechanics; palettes, rationale and the surface matrix live in [theme design](../THEME-DESIGN.md).
 
 ## Active surface
 
@@ -10,6 +10,7 @@ Six active theme experiences share one host contract: a theme supplies compositi
 - Retro-Futurism — light-only engineering-paper Dashboard, shared Library / Settings / WorkerHub / AI Console restyled by `retro-futurism-pages.css`, and the Business TODO page under Retro-Futurism tokens; Notes and Files use the shared pages with `retro-futurism-ui.css` overrides.
 - Techwear — dark-only tactical-glass Dashboard with a replaceable backdrop; shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool restyled by `techwear-pages.css`, and the Business TODO page under Techwear tokens; Notes and Files use the shared pages with `techwear-ui.css` overrides.
 - Studio — dual-mode rounded flat business Dashboard; shared Library / Settings / Module Shell fall back to the Business pages, while Tasks / Notes / Files use the shared pages with `studio-ui.css` and the shared primitives with `themes/ui/studio.css`.
+- Echo — dark-only deep-space print Dashboard; shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool restyled by `echo-pages.css`, and the Business TODO page under Echo tokens; Notes and Files use the shared pages with `echo-ui.css` overrides.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and Dashboard components are no longer imported by the active renderer entry. They are not part of the active bundle and cannot be selected at runtime. Generations are recorded in [theme generations](../THEME-GENERATIONS.md).
 
@@ -29,7 +30,7 @@ interface ThemeExperience {
 
 - Hosts use `themePage(themeId, page)`. There are no host-level `if (themeId === 'scifi')` branches. A page with no override falls back to the shared Business implementation.
 - The Settings host consumes the same contract; [settings center](settings-center.md) documents the shared shells.
-- The material rules, surface coverage matrix and mandatory new-surface checklist live in [theme design](../THEME-DESIGN.md). A UI change runs the six-theme gate (`npm run qa:themes`); token correctness alone does not finish a Hangar / Retro-Futurism / Techwear / Studio surface. A Studio-only change uses the scoped `npm run qa:studio` gate instead.
+- The material rules, surface coverage matrix and mandatory new-surface checklist live in [theme design](../THEME-DESIGN.md). A UI change runs the seven-theme gate (`npm run qa:themes`); token correctness alone does not finish a Hangar / Retro-Futurism / Techwear / Studio / Echo surface. A Studio-only change uses the scoped `npm run qa:studio` gate; an Echo-only change uses `npm run qa:echo` instead.
 
 ## UI primitive layer
 
@@ -90,7 +91,7 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
 
 ## Adding a theme
 
-1. Register `available` metadata, modes and a generation in `src/shared/theme.ts` (`ThemeGeneration` is currently `1 | 2 | 3 | 4 | 5 | 6`).
+1. Register `available` metadata, modes and a generation in `src/shared/theme.ts` (`ThemeGeneration` is currently `1 | 2 | 3 | 4 | 5 | 6 | 7`).
 2. Add token CSS and import it in `main.ts`; add an optional `<id>-ui.css` for a themed Tasks workflow. The external panel is a separate entry: also import `<id>.css`, `themes/ui/<id>.css` (when present) and `<id>-ui.css` from `renderer/src/panel/main.ts`, or the draft panel renders without that theme's tokens.
 3. Add a `ThemeExperience`; provide a dashboard and optionally page overrides.
 4. If the theme changes primitive material, add `themes/ui/<id>.css` and keep module-specific rules out of the primitive surfaces.
@@ -164,6 +165,15 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
 - `views/dashboards/StudioDashboard.vue` is the bespoke Dashboard. It uses a compact view bar and a dense 12-column grid: one Tasks tile (real open / overdue / completion values plus six due-date-sorted rows), two independent Notes panels above the matrix (left: Markdown workspace entry; right: five most recently edited `.md` / `.canvas` files from `listNotes()`), a 3×2 Module Matrix (Tasks / Files / AI Console / Icon Pool / Worker Hub / Module Library), four module cards (Settings / Files / AI / Workers) and a Library bar. Clicking a recent note hydrates the Notes store, routes to `/module/notes` and opens that path. The 1440 layout keeps this hierarchy; 1120×720 compresses spacing and hides secondary copy, not the module structure.
 - `stores/studio-colors.ts` owns the optional local palette override. Settings → Appearance → `STUDIO PALETTE` stores a per-mode `{ primary, accent, secondary }` set under `ditto:studio:colors`; `hydrateStudioColors()` runs after `hydrateAppearance()`, and a watcher re-applies or clears the inline `--st-*` variables when the theme or mode changes. Derived hover / focus / soft / ink values are computed from the selected colours; reset clears only the current mode. The external draft panel runs the same hydrate at boot and listens for the cross-window `storage` event, so a palette edit repaints an open panel. The palette is machine-local; it is not part of a Workspace, backup or `.ditto` export, but the App `ditto-config` bundle carries it as `app.studioColors`.
 - The single-theme gate is `npm run qa:studio` (dark / light full surface at 1440, Dashboard + Tasks at 1120, Notes dark / light). The unit test is `npm run test:studio`; both are intentionally scoped and do not run the other themes.
+
+## Echo (deep-space print)
+
+- `src/shared/theme.ts` registers `echo` with `modes: ['dark']` and `generation: 7`. There is no feature flag: removal is the registry entry plus `echo.css`, `themes/ui/echo.css`, `echo-ui.css`, `echo-pages.css`, `EchoDashboard.vue`, the experience/feature mappings and the main-process background entry.
+- Palette: void `#060607`, print `#e9e4db`, signal `#ba466b`. `--accent` / `--accent-fill` carry the signal, `--accent-focus` is the readable `#cf6083`, `--on-accent` is `#120208`. `--success` / `--health-high` map to print-soft (Echo has no green); `--danger` / `--health-low` use `#cf6083`; `--warm` is a dustier rose. Radius tokens are 0, `--card-shadow: none`.
+- Material: `echo.css` owns tokens, body grid / scanlines / top glow, HeaderBar / StatusBar, theme / workspace popovers, Command Palette, Notice and shared surfaces. `themes/ui/echo.css` owns primitive material. `echo-ui.css` covers Tasks / Notes / Files / AI chat / draft panel; `echo-pages.css` covers Module Library, Settings, WorkerHub, AI Console and Icon Pool. No page or workflow is forked.
+- `views/dashboards/EchoDashboard.vue` is the bespoke Dashboard: Anton `BEYOND / HUMAN` hero, coordinate / signal / orbit telemetry, real stats and focus tasks, SYSTEM MODULES and an ARCHIVE meter, with hazard / barcode footer. 1440×920 keeps the full field; 1120×720 and `max-height: 780px` drop the orbit, ARCHIVE column and footer, compress the title and keep hero + focus + modules on one screen.
+- Typography: Anton display, Space Grotesk body, IBM Plex Mono labels. Notes body / code fall back to the theme snapshots; the editor contenteditable must not inherit the global focus outline.
+- The single-theme gate is `npm run qa:echo` (main 1440×920 all surfaces, 1120×720 Dashboard + Tasks, Notes 1440×920). It is dark-only and never renders or screenshots the other themes. `capture.mjs` and `notes.mjs` include `echo` in their allow-lists; `theme-matrix.mjs` includes it for future full runs.
 
 ## Ledger (removed)
 
