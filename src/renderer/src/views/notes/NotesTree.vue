@@ -8,10 +8,11 @@ import {
   notesParentPath,
   type NotesEntry
 } from '@shared/notes'
-import { notesEntryLabel } from '@renderer/features/notes/model'
+import { mergeNotesPdfRefs, notesEntryLabel } from '@renderer/features/notes/model'
 import {
   isFolderExpanded,
   openNote,
+  openPdf,
   state as notesState,
   toggleFolder
 } from '@renderer/features/notes/store'
@@ -23,6 +24,7 @@ const emit = defineEmits<{
   createNote: [parentPath: string]
   createFolder: [parentPath: string]
   createCanvas: [parentPath: string]
+  dropPdfFiles: [files: File[], parentPath: string]
 }>()
 
 interface Row {
@@ -32,10 +34,17 @@ interface Row {
 
 const draggingPath = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
+/** Highlight state for an OS file drag over the tree. */
+const fileDragActive = ref(false)
 
 /** Multi-selection is independent from the open note (`activePath`). */
 const selectedPaths = ref<string[]>([])
 const selectionAnchor = ref<string | null>(null)
+
+/** Real entries with the virtual PDF references merged in. */
+const mergedEntries = computed(() =>
+  mergeNotesPdfRefs(notesState.entries, notesState.pdfRefs)
+)
 
 const rows = computed<Row[]>(() => {
   const result: Row[] = []
@@ -51,7 +60,7 @@ const rows = computed<Row[]>(() => {
       }
     }
   }
-  visit(notesState.entries, 0)
+  visit(mergedEntries.value, 0)
   return result
 })
 
@@ -63,20 +72,21 @@ const rowIndex = computed(() => {
 
 /** Every path in the tree, including collapsed children; used to prune selection. */
 const allPaths = computed(
-  () => new Set(flattenNotesEntries(notesState.entries).map((entry) => entry.path))
+  () => new Set(flattenNotesEntries(mergedEntries.value).map((entry) => entry.path))
 )
 
 // Opening a note (tree, search, restore) resets multi-selection to that note.
 watch(
-  () => notesState.activePath,
-  (path) => {
-    if (!path) {
+  () => notesState.activeDocumentId,
+  (documentId) => {
+    // A PDF is opened by the document id `pdf:<fileId>`, not by a tree path.
+    if (!documentId || documentId.startsWith('pdf:')) {
       selectedPaths.value = []
       selectionAnchor.value = null
       return
     }
-    selectedPaths.value = [path]
-    selectionAnchor.value = path
+    selectedPaths.value = [documentId]
+    selectionAnchor.value = documentId
   },
   { immediate: true }
 )
@@ -98,8 +108,15 @@ function isFolder(entry: NotesEntry): boolean {
   return entry.kind === 'folder'
 }
 
+function isPdfRef(entry: NotesEntry): boolean {
+  return entry.kind === 'pdf'
+}
+
 function isActive(entry: NotesEntry): boolean {
-  return notesState.activePath === entry.path
+  if (entry.kind === 'pdf') {
+    return Boolean(entry.fileId) && notesState.activeDocumentId === `pdf:${entry.fileId}`
+  }
+  return notesState.activeDocumentId === entry.path
 }
 
 function isSelected(entry: NotesEntry): boolean {
@@ -154,6 +171,10 @@ function activateRow(entry: NotesEntry): void {
     return
   }
   selectOnly(entry)
+  if (entry.kind === 'pdf') {
+    if (entry.fileId) void openPdf(entry.fileId, entry.name)
+    return
+  }
   void openNote(entry.path)
 }
 
@@ -200,7 +221,9 @@ function startDrag(event: DragEvent, entry: NotesEntry): void {
   draggingPath.value = entry.path
   if (!event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', entry.path)
+  // A PDF reference has no real path; leaving the payload empty keeps a drop
+  // into the editor from inserting a synthetic `#pdf:` string.
+  if (entry.kind !== 'pdf') event.dataTransfer.setData('text/plain', entry.path)
 }
 
 function endDrag(): void {
@@ -215,6 +238,10 @@ function allowsDrop(targetFolder: string): boolean {
 }
 
 function onRowDragOver(event: DragEvent, entry: NotesEntry): void {
+  if (hasExternalFiles(event)) {
+    if (entry.kind === 'folder') onTreeDragOver(event, entry.path)
+    return
+  }
   if (entry.kind !== 'folder' || !allowsDrop(entry.path)) return
   event.preventDefault()
   event.stopPropagation()
@@ -227,6 +254,10 @@ function onRowDragLeave(entry: NotesEntry): void {
 }
 
 function onRowDrop(event: DragEvent, entry: NotesEntry): void {
+  if (hasExternalFiles(event)) {
+    if (entry.kind === 'folder') onTreeDrop(event, entry.path)
+    return
+  }
   if (entry.kind !== 'folder' || !allowsDrop(entry.path)) return
   event.preventDefault()
   event.stopPropagation()
@@ -251,6 +282,54 @@ function onRootDrop(event: DragEvent): void {
   if (path) emit('move', path, '')
 }
 
+/* ----- external PDF drop -------------------------------------------------- */
+
+/** True while the OS drag carries files rather than a tree row. */
+function hasExternalFiles(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types
+  return Boolean(types && [...types].includes('Files'))
+}
+
+function pdfFiles(files: FileList | null | undefined): File[] {
+  return [...(files ?? [])].filter(
+    (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+  )
+}
+
+/** Root / empty-space drop: import each PDF and reference it at the tree root. */
+function onTreeDragOver(event: DragEvent, parentPath = ''): void {
+  if (!hasExternalFiles(event)) return
+  // `dataTransfer.files` stays empty until the drop, so a file drag is accepted
+  // from the type list here and filtered to PDFs on drop.
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  fileDragActive.value = true
+  dropTarget.value = parentPath ? parentPath : '__root__'
+}
+
+function onTreeDragLeave(event: DragEvent): void {
+  if (!hasExternalFiles(event)) return
+  const root = event.currentTarget as HTMLElement | null
+  const next = event.relatedTarget as Node | null
+  if (root && next && root.contains(next)) return
+  fileDragActive.value = false
+  dropTarget.value = null
+}
+
+function onTreeDrop(event: DragEvent, parentPath = ''): void {
+  if (!hasExternalFiles(event)) return
+  // Always consume the drop: an accepted file drag that falls through would let
+  // Chromium navigate to the dropped file.
+  event.preventDefault()
+  event.stopPropagation()
+  const files = pdfFiles(event.dataTransfer?.files)
+  fileDragActive.value = false
+  dropTarget.value = null
+  if (!files.length) return
+  emit('dropPdfFiles', files, parentPath)
+}
+
 function requestCreate(entry: NotesEntry, kind: 'note' | 'folder'): void {
   const parent = entry.kind === 'folder' ? entry.path : entry.path.split('/').slice(0, -1).join('/')
   if (kind === 'note') emit('createNote', parent)
@@ -263,7 +342,16 @@ function isCanvasEntry(entry: NotesEntry): boolean {
 </script>
 
 <template>
-  <div class="notes-tree" role="tree" aria-label="Notes files" aria-multiselectable="true">
+  <div
+    class="notes-tree"
+    :class="{ 'is-file-drag': fileDragActive }"
+    role="tree"
+    aria-label="Notes files"
+    aria-multiselectable="true"
+    @dragover="onTreeDragOver($event)"
+    @dragleave="onTreeDragLeave"
+    @drop="onTreeDrop($event)"
+  >
     <div class="notes-tree__scroll" @click.self="clearSelection">
       <div
         v-for="row in rows"
@@ -273,6 +361,7 @@ function isCanvasEntry(entry: NotesEntry): boolean {
           'is-active': isActive(row.entry),
           'is-selected': isSelected(row.entry),
           'is-folder': isFolder(row.entry),
+          'is-pdf': isPdfRef(row.entry),
           'is-drop-target': dropTarget === row.entry.path,
           'is-dragging': draggingPath === row.entry.path
         }"
@@ -307,8 +396,10 @@ function isCanvasEntry(entry: NotesEntry): boolean {
         <span class="notes-tree-row__name" :title="notesEntryLabel(row.entry)">{{
           notesEntryLabel(row.entry)
         }}</span>
+        <span v-if="isPdfRef(row.entry)" class="notes-tree-row__badge">PDF</span>
         <span class="notes-tree-row__actions">
           <button
+            v-if="!isPdfRef(row.entry)"
             type="button"
             class="notes-tree-row__action"
             title="New note here"

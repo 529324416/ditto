@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import router from '@renderer/router'
-import { hydrateNotesStore, openNote, openPdf } from './store'
+import { addPdfReference, hydrateNotesStore, openNote, openPdf } from './store'
 import { openNotesSidebar, type NotesSidebarView } from './sidebar/store'
 
 let installed = false
@@ -38,6 +38,20 @@ export async function openPdfInMain(fileId: string, name: string): Promise<boole
     await nextTick()
   }
   return openPdf(fileId, name)
+}
+
+/**
+ * Adds a Files PDF to the Notes file tree as a virtual reference without
+ * opening it. Used by Files → `REFERENCE IN NOTES`.
+ */
+export async function referencePdfInMain(fileId: string, name: string): Promise<boolean> {
+  if (!fileId) return false
+  await hydrateNotesStore()
+  if (router.currentRoute.value.path !== '/module/notes') {
+    await router.push('/module/notes')
+    await nextTick()
+  }
+  return Boolean(await addPdfReference(fileId, name, ''))
 }
 
 export function installNotesSidebarHandler(): void {

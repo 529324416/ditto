@@ -23,6 +23,7 @@ import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
 import TodoSelect from './TodoSelect.vue'
+import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 
 const props = defineProps<{
   variant: 'business' | 'scifi'
@@ -369,6 +370,32 @@ function commitVersionDescription(): void {
 function removeTaskFromVersion(task: TodoTask): void {
   if (!selectedVersion.value) return
   store.clearTaskVersion(task.id)
+}
+
+/**
+ * Completes or reopens a Task straight from the roadmap detail, so finishing the
+ * planned work no longer requires switching to EDIT. The store keeps the
+ * dependency gate, completion history, LOOP retirement and undo behaviour.
+ */
+function toggleVersionTask(task: TodoTask): void {
+  if (archived.value) return
+  store.toggleTask(task.id)
+}
+
+/* Task detail modal -------------------------------------------------------- */
+
+const settingsOpen = ref(false)
+const settingsTaskId = ref<string | null>(null)
+
+/** Opens the shared TASK SETTINGS modal from a roadmap task title. */
+function openTaskDetails(task: TodoTask): void {
+  settingsTaskId.value = task.id
+  settingsOpen.value = true
+}
+
+function closeTaskDetails(): void {
+  settingsOpen.value = false
+  settingsTaskId.value = null
 }
 
 /** Copies every Task title, one per line, for release-note drafting. */
@@ -1062,8 +1089,30 @@ onBeforeUnmount(() => {
               >
                 <span class="version-detail__task">
                   <i />
-                  <span>{{ task.title }}</span>
+                  <button
+                    type="button"
+                    class="version-detail__task-link"
+                    :title="`Open task details: ${task.title}`"
+                    @click.stop="openTaskDetails(task)"
+                  >
+                    {{ task.title }}
+                  </button>
                 </span>
+                <button
+                  type="button"
+                  class="version-detail__toggle"
+                  :class="{ 'is-on': task.status === 'done' }"
+                  role="switch"
+                  :aria-checked="task.status === 'done'"
+                  :aria-label="
+                    task.status === 'done'
+                      ? `Reopen ${task.title}`
+                      : `Complete ${task.title}`
+                  "
+                  :title="task.status === 'done' ? 'Reopen task' : 'Complete task'"
+                  :disabled="archived"
+                  @click.stop="toggleVersionTask(task)"
+                />
                 <button
                   type="button"
                   class="version-detail__remove"
@@ -1080,6 +1129,13 @@ onBeforeUnmount(() => {
         </aside>
       </div>
     </div>
+
+    <TodoTaskSettingsModal
+      :open="settingsOpen"
+      :variant="variant"
+      :task-id="settingsTaskId"
+      @close="closeTaskDetails"
+    />
   </section>
 </template>
 
@@ -2131,7 +2187,7 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 
-.version-detail__task:hover span {
+.version-detail__task:hover .version-detail__task-link {
   color: var(--accent);
 }
 
@@ -2143,14 +2199,32 @@ onBeforeUnmount(() => {
   border-radius: 50%;
 }
 
-.version-detail__task span {
+/* The title is the entry point to the shared TASK SETTINGS modal. */
+.version-detail__task-link {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.version-detail__task-link:focus-visible {
+  outline: 1px solid var(--accent-focus);
+  outline-offset: 2px;
 }
 
 .version-detail__tasks li.is-done .version-detail__task {
   color: var(--text-faint);
+}
+
+.version-detail__tasks li.is-done .version-detail__task-link {
   text-decoration: line-through;
 }
 
@@ -2176,6 +2250,59 @@ onBeforeUnmount(() => {
 .version-detail__remove:disabled {
   cursor: not-allowed;
   opacity: 0.34;
+}
+
+/* Compact completion switch: finishing planned work stays inside VERSION. */
+.version-detail__toggle {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out);
+}
+
+.version-detail__toggle::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  content: '';
+  transition:
+    background-color 140ms var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.version-detail__toggle:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.version-detail__toggle.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.version-detail__toggle.is-on::after {
+  background: var(--accent-contrast, #fff);
+  transform: translateX(12px);
+}
+
+.version-detail__toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.version-detail__toggle:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
 }
 
 .version-detail__empty {

@@ -6,14 +6,14 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 
 - root: `<workspace-folder>/notes/`; it is intentionally outside `modules/`
 - the root is created lazily on the first list or mutation
-- tree entry: `{ path, name, kind: 'file' | 'folder', updatedAt, mtimeMs, size, iconId, children? }`
+- tree entry: `{ path, name, kind: 'file' | 'folder' | 'pdf', updatedAt, mtimeMs, size, iconId, fileId?, children? }`; `kind: 'pdf'` only ever describes a virtual tree reference built in the renderer
 - `path` is a POSIX-style path relative to the notes root, `iconId` is a pool id or `null`, and the renderer never receives an absolute path
 - file contract: `{ path, name, content, updatedAt, mtimeMs, size }`
 - `.md` / `.markdown` files are Markdown notes; `.canvas` files are JSON Canvas boards ([canvas](canvas.md)).
   Both are plain UTF-8 text and share the same list / read / write / archive path
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data
-- the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map and the optional `panel.draftFolder` used by the draft window) and is read/written only by `NotesStore`
-- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with `folders`, `files` (path, content, optional mtimeMs), `icons` and an optional `panel` block carried by newer exports; older archives without `panel` import with a null draft folder
+- the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map, the optional `panel.draftFolder` used by the draft window and `pdfRefs`, the virtual PDF tree references) and is read/written only by `NotesStore`
+- portable archive (`NotesArchive` in `src/shared/notes.ts`): version 1 with `folders`, `files` (path, content, optional mtimeMs), `icons`, an optional `panel` block and an optional `pdfRefs` list carried by newer exports; older archives without `panel` import with a null draft folder, older ones without `pdfRefs` import with no references
 - the archive is embedded optionally in `WorkspaceBundle.notes` and validated by `isNotesArchive` before any write
 - empty folders are explicit; hidden / symlink / unsupported-extension entries are skipped; icon ids use the icon-pool pattern
 - hidden names (leading `.`), symlinks, files without a Notes extension, reserved Windows names (`CON`, `NUL`, `COM1`, ...), trailing dots / spaces, invalid path characters and names over 120 characters are rejected or skipped
@@ -33,16 +33,18 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 - icon ids must match the icon-pool `ICON_ID_PATTERN`; `null` / empty removes the override
 - `setIcon` validates the target exists and writes the metadata atomically
 - `rename` / `move` remap every exact path and descendant key, and `remove` clears the target and its descendants from the map
+- `pdfRefs` entries are `{ id, fileId, name, parentPath, iconId, createdAt }`; `id` is a fresh UUID, `fileId` must match the Files id pattern, `parentPath` is `''` or an existing folder. The same Files id may be referenced more than once, but not twice in the same folder
+- adding, moving and re-iconing a reference validates the target folder and rewrites `notes.json`; removing one never touches the Files blob
 
 ## Main `NotesStore`
 
 - constructed once with `getWorkspaceRoot: () => workspace.getCurrentRootPath()` so a workspace switch is picked up without re-instantiating the store
-- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`, `move`, `setIcon`, `panelConfig`, `setPanelConfig`, `remove`
+- methods: `list`, `read`, `write`, `createFile`, `createFolder`, `rename`, `move`, `setIcon`, `addPdfRef`, `updatePdfRef`, `removePdfRef`, `panelConfig`, `setPanelConfig`, `remove`
 - every successful mutation calls `onNotesChanged`, wired in `index.ts` to `WorkspaceManager.touchCurrent()`
 - notes live outside the module store, so bumping `workspace.json.updatedAt` is what lets folder-cloud status detect a native note edit; a manifest-write failure only logs and never fails the note operation
-- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must not be a symlink), `remapIcons`, `clearIcons`; icon remap and cleanup preserve `panel.draftFolder`
-- corrupt or unsupported metadata falls back to an empty map instead of breaking the tree
-- `list` reads metadata once and attaches `iconId` to each entry; the metadata folder itself is hidden from the tree
+- metadata helpers: `readMeta` / `writeMeta` (atomic, schema 1, `.ditto` must not be a symlink), `remapIcons`, `clearIcons`; icon remap and cleanup preserve `panel.draftFolder` and follow / drop `pdfRefs` the same way
+- corrupt or unsupported metadata falls back to an empty map instead of breaking the tree; malformed reference rows are dropped individually by `sanitizeNotesPdfRefs`
+- `list` reads metadata once and attaches `iconId` to each entry, and returns the sanitized `pdfRefs` alongside the entries
 - `move` reuses `canMoveNotesEntry`; it refuses the same folder, a folder into itself and a folder into a descendant. Renaming a folder keeps its subtree
 - create uses `flag: 'wx'` so duplicate names cannot race; rename/move check the destination first
 - listing sorts folders before files and uses numeric-aware, case-insensitive ordering; folder expansion and selection are renderer state, not disk state
@@ -50,9 +52,9 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 
 ## IPC and renderer state
 
-- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:panel-config-get`, `notes:panel-config-set`, `notes:reveal`, `notes:remove`, `fonts:list`
+- channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:add-pdf-ref`, `notes:update-pdf-ref`, `notes:remove-pdf-ref`, `notes:panel-config-get`, `notes:panel-config-set`, `notes:reveal`, `notes:remove`, `fonts:list`
 - `features/notes/repository.ts` wraps `window.ditto.notes`; `features/notes/store.ts` owns the reactive state and autosave
-- localStorage keys are UI-only: `ditto:notes:workspace:<workspace-id>` (version-4 panel list `{ panels: [{ path } | { fileId }], active }`), `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
+- localStorage keys are UI-only: `ditto:notes:workspace:<workspace-id>` (version-4 panel list `{ panels: [{ path } | { fileId }], active }`), `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`, `ditto:notes:panel-weights:<workspace-id>` (relative width of each expanded panel)
 - `ditto:notes:pdf:<fileId>` stores a PDF panel's read state (`scale` / `fit` / `page`); it is machine-level and never enters the Workspace (see [pdf](pdf.md))
 - `ditto:notes:mode` is the default editor mode for newly opened panels (Settings → Notes → `DEFAULT MODE`). Each panel may hold an in-memory WYSIWYG / SOURCE override that is deliberately not persisted; closing the panel drops it.
 - `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, text opacity, text colour brightness, tab size, toolbar and slash-menu switches

@@ -1,21 +1,56 @@
 # PDF documents
 
 PDF is a read-only Notes document kind: a Files blob shown in a panel, optionally
-beside a Markdown note. It never enters the notes tree and never writes a draft;
-the Files manifest owns the file. See [panels](panels.md) for the container.
+beside a Markdown note. It never writes a draft; the Files manifest owns the file.
+A PDF can also appear in the Notes file tree as a **virtual reference** — a row
+that points at a Files blob — without copying it into `notes/`. See
+[panels](panels.md) for the container.
 
 ## Entry points
 
 - Files → details panel → `OPEN IN NOTES` on a PDF entry. `FilesView` calls
   `openPdfInMain(fileId, name)`, which hydrates Notes, routes to
   `/module/notes` and opens the panel.
+- A PDF reference row in the file tree → click / `Enter`, or
+  `OPEN IN NEW PANEL` from its context menu.
 - Drag a PDF from the OS onto the Notes page. The drop is captured before the
-  editor sees it, the file is imported with `files.importPaths` (content-addressed,
-  deduplicated by hash) and the imported `FilesFile` opens in the focused panel.
-  Notes does not open arbitrary paths; the copy in Files is the source of truth.
+  editor sees it, the file is imported with `files.importPaths`
+  (content-addressed, deduplicated by hash) and the imported `FilesFile` opens in
+  the focused panel. Notes does not open arbitrary paths; the copy in Files is
+  the source of truth.
+- Drag a PDF from the OS onto the **file tree** (root, empty space, or a folder
+  row) imports it into Files, then creates a reference in that folder and opens
+  the first imported PDF. The page-level drop handler ignores drops inside the
+  tree.
 - A PDF panel is persisted by `fileId` and restored only while the Files manifest
   still contains that id; a missing blob drops the panel on the next restore /
   reload.
+
+## Tree references
+
+- Storage: `notes/.ditto/notes.json` → `pdfRefs: [{ id, fileId, name, parentPath,
+  iconId, createdAt }]`. The file stays in `files/`; deleting the reference never
+  deletes the blob. Because the list lives in the notes sidecar it travels with
+  `.ditto` exports, folder cloud and Git cloud, and is included in
+  `NotesArchive.pdfRefs`.
+- Limits: 200 references per workspace; `fileId` must match the Files id
+  pattern; `name` is the Files file name; the same PDF may be referenced again
+  in a different folder but not twice in one folder.
+- Identity: a reference is rendered with a synthetic tree path
+  `<parent>/#pdf:<refId>`. `:` is illegal in a Windows file name, so a real note
+  or folder path can never collide with it. The synthetic path is renderer-only
+  and never reaches a file operation.
+- Creating one:
+  - the tree-head `PDF` icon button (shared `FilePicker`, locked to `PDF`) adds a
+    reference to the active note's folder;
+  - folder / row context menu → `REFERENCE PDF HERE` targets that folder;
+  - Files → `REFERENCE IN NOTES` adds it at the tree root.
+- Managing one: click opens the viewer in the focused panel; drag it between
+  folders; `SET ICON` uses the same icon map as notes; `REMOVE REFERENCE` asks
+  for confirmation and keeps the PDF in Files. Renaming / moving / deleting a
+  folder re-parents or drops the references inside it, exactly like icons.
+- A reference whose parent folder disappeared is rendered at the root so it can
+  never become invisible.
 
 ## Data model
 
@@ -31,6 +66,9 @@ the Files manifest owns the file. See [panels](panels.md) for the container.
 - a PDF panel is `READ ONLY` in the title bar; there is no autosave and no
   conflict state. If the blob disappears the viewer shows its load error and the
   panel survives until the next restore / reload.
+- the tree reference model is `NotesPdfRef` in `src/shared/notes.ts`; the
+  renderer merges references into the tree in `features/notes/model.ts`
+  (`mergeNotesPdfRefs`) instead of writing them into `state.entries`.
 
 ## Viewer
 
@@ -70,15 +108,25 @@ the Files manifest owns the file. See [panels](panels.md) for the container.
   disabled while a PDF is focused
 - the `ditto-pdf` handler only serves `out/renderer/pdfjs`; a dev profile that
   never ran the copy script has no CMaps / standard fonts until `predev` runs
+- tree references have no in-app rename: the display name comes from the Files
+  file name (renaming the Files entry changes it on the next list)
+- a reference to a deleted blob stays in the tree and shows the viewer's load
+  error; delete it with `REMOVE REFERENCE`
+- references are not part of Notes global search or the AI `OPEN NOTES` context
 
 ## Files
 
 - `views/notes/NotesPdfView.vue` — viewer
 - `views/notes/NotesDocumentPane.vue` — PDF branch, `READ ONLY` title bar, no
   outline / mode switch, panel close button
-- `features/notes/store.ts` — `openPdf`, `pdfDocumentId`, PDF document, v4 panel
-  persistence, Files-name lookup on restore
-- `features/notes/open-in-main.ts` — `openPdfInMain`
-- `views/files/FilesView.vue` — `OPEN IN NOTES`
-- `src/main/index.ts` — `ditto-pdf` scheme / handler
+- `views/notes/NotesTree.vue` — reference rows, tree-head picker, OS PDF drop
+- `views/notes/NotesView.vue` — reference picker, menu items, confirm copy
+- `features/notes/model.ts` — `mergeNotesPdfRefs`, synthetic reference entries
+- `features/notes/store.ts` — `openPdf`, `pdfDocumentId`, `activeDocumentId`,
+  reference CRUD, v4 panel persistence, Files-name lookup on restore
+- `features/notes/open-in-main.ts` — `openPdfInMain`, `referencePdfInMain`
+- `views/files/FilesView.vue` — `OPEN IN NOTES`, `REFERENCE IN NOTES`
+- `src/main/tools/notes-store.ts` — `pdfRefs` metadata CRUD
+- `src/main/tools/notes-archive.ts` — archive `pdfRefs` round-trip
+- `src/main/index.ts` — `ditto-pdf` scheme / handler, reference IPC handlers
 - `build/copy-pdfjs-assets.mjs` — CMap / standard-font copy

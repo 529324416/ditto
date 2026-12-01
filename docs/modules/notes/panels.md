@@ -22,10 +22,15 @@ document, has its own title bar and can sit beside up to three other panels.
 
 ## Layout
 
-- Panels are equal-width flex columns with a 6px gap; there is no draggable
-  divider and no manual width ratio. The tree, the panel row and the sidebar are
-  independent cards with the same border and radius, so their header lines line
-  up.
+- Panels start as equal-width flex columns; the tree, the panel row and the
+  sidebar are independent cards with the same border and radius, so their header
+  lines line up.
+- Every pair of expanded panels is separated by a 6px drag area. Dragging it
+  resizes the two neighbours (minimum 220px each) and the other panels keep
+  their ratio; there is no visible divider line or handle — only the column
+  resize cursor. Double-clicking the divider restores equal widths. The ratio is
+  stored per workspace in `ditto:notes:panel-weights:<workspace-id>` and is
+  dropped when the panel count changes.
 - Each panel's title bar carries the breadcrumb, title, save state, the
   WYSIWYG / SOURCE switch (Markdown only) and a close button. PDF panels show
   `READ ONLY` and no mode switch.
@@ -33,7 +38,8 @@ document, has its own title bar and can sit beside up to three other panels.
   collapse to a 48px strip whose title is `…` (the full title is in the
   tooltip). Clicking a collapsed strip swaps it with the last full panel, so the
   clicked one expands and the previous last one collapses. The active panel is
-  always kept expanded by the same swap.
+  always kept expanded by the same swap; dividers are not rendered next to a
+  collapsed strip.
 - Closing a panel flushes a dirty document first and blocks on an unresolved
   conflict; the neighbouring panel becomes focused. Closing the last panel
   leaves the page-level empty state (with `NEW NOTE`); clicking a tree row
@@ -76,7 +82,9 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 
 ## Known limits
 
-- maximum 4 panels; equal widths; no drag-to-reorder panels
+- maximum 4 panels; no drag-to-reorder panels
+- a custom width ratio is reset to equal widths whenever the panel count changes
+  (opening or closing a panel)
 - collapsed panels reorder the list when revealed (the previous last full panel
   moves to the end)
 - two panels showing the same PDF share its page / zoom read state
@@ -87,8 +95,8 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 ## Files
 
 - `features/notes/store.ts` — panel list, open / close / move, v4 persistence
-- `views/notes/NotesView.vue` — panel row, overflow calculation, context menu
-  item, keyboard bindings
+- `views/notes/NotesView.vue` — panel row, divider drag / reset, overflow
+  calculation, context menu item, keyboard bindings
 - `views/notes/NotesDocumentPane.vue` — title bar, close button, collapsed strip
 - `views/notes/NotesTree.vue` — single-click open
 - `features/notes/open-in-main.ts` — Files / external entry points

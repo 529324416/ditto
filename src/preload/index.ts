@@ -67,6 +67,7 @@ import type {
   NotesExportPdfResult,
   NotesFile,
   NotesPanelConfig,
+  NotesPdfRef,
   NotesTree,
   NotesWriteResult
 } from '../shared/notes'
@@ -181,6 +182,24 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.notesMove, path, targetFolder) as Promise<NotesEntry>,
     setIcon: (path: string, iconId: string | null) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesSetIcon, path, iconId) as Promise<NotesEntry>,
+    addPdfRef: (fileId: string, name: string, parentPath: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesAddPdfRef,
+        fileId,
+        name,
+        parentPath
+      ) as Promise<NotesPdfRef>,
+    updatePdfRef: (
+      id: string,
+      patch: { parentPath?: string; iconId?: string | null }
+    ) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesUpdatePdfRef,
+        id,
+        patch
+      ) as Promise<NotesPdfRef>,
+    removePdfRef: (id: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.notesRemovePdfRef, id) as Promise<void>,
     panelConfig: () =>
       ipcRenderer.invoke(IPC_CHANNELS.notesPanelConfigGet) as Promise<NotesPanelConfig>,
     setPanelConfig: (config) =>

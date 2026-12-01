@@ -4,7 +4,7 @@ import AppIcon from '@renderer/components/AppIcon.vue'
 
 withDefaults(
   defineProps<{
-    kind: 'file' | 'folder'
+    kind: 'file' | 'folder' | 'pdf'
     expanded?: boolean
     iconId?: string | null
     size?: number
@@ -35,6 +35,7 @@ withDefaults(
     "
     v-else
     class="notes-entry-icon"
+    :class="{ 'notes-entry-icon--pdf': kind === 'pdf' }"
     :size="size"
     :stroke-width="1.6"
     aria-hidden="true"

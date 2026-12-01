@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
         </span>
         <div class="notes-icon-preview__copy">
           <strong>{{ notesEntryLabel(entry) }}</strong>
-          <span>{{ entry.path }}</span>
+          <span>{{ entry.kind === 'pdf' ? 'FILES / PDF' : entry.path }}</span>
         </div>
       </div>
 

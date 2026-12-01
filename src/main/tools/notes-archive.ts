@@ -16,7 +16,9 @@ import {
   isSafeNotesSegment,
   isValidNotesIconId,
   normalizeNotesPath,
-  type NotesArchive
+  sanitizeNotesPdfRefs,
+  type NotesArchive,
+  type NotesPdfRef
 } from '../../shared/notes'
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
@@ -45,10 +47,11 @@ function inside(root: string, path: string): boolean {
 interface NotesMetadata {
   icons: Record<string, string>
   panel: { draftFolder: string | null }
+  pdfRefs: NotesPdfRef[]
 }
 
 async function readMetadata(root: string): Promise<NotesMetadata> {
-  const empty: NotesMetadata = { icons: {}, panel: { draftFolder: null } }
+  const empty: NotesMetadata = { icons: {}, panel: { draftFolder: null }, pdfRefs: [] }
   const directory = join(root, NOTES_META_DIR_NAME)
   const dirInfo = await pathExists(directory)
   if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) return empty
@@ -90,7 +93,11 @@ async function readMetadata(root: string): Promise<NotesMetadata> {
       const normalized = normalizeNotesPath(panel.draftFolder, { allowRoot: true })
       draftFolder = normalized ? normalized : null
     }
-    return { icons, panel: { draftFolder } }
+    return {
+      icons,
+      panel: { draftFolder },
+      pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs)
+    }
   } catch {
     return empty
   }
@@ -160,7 +167,8 @@ export async function exportNotesArchive(rootPath: string): Promise<NotesArchive
     folders,
     files,
     icons: metadata.icons,
-    panel: metadata.panel
+    panel: metadata.panel,
+    pdfRefs: metadata.pdfRefs
   }
 }
 
@@ -216,13 +224,14 @@ export async function importNotesArchive(rootPath: string, value: unknown): Prom
 
     const icons = archive.icons
     const panel = archive.panel ?? { draftFolder: null }
-    if (Object.keys(icons).length > 0 || panel.draftFolder) {
+    const pdfRefs = sanitizeNotesPdfRefs(archive.pdfRefs)
+    if (Object.keys(icons).length > 0 || panel.draftFolder || pdfRefs.length > 0) {
       const metaDir = join(temp, NOTES_META_DIR_NAME)
       await mkdir(metaDir, { recursive: true })
       await writeFile(
         join(metaDir, NOTES_META_FILE_NAME),
         `${JSON.stringify(
-          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons, panel },
+          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons, panel, pdfRefs },
           null,
           2
         )}\n`,

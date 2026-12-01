@@ -68,7 +68,8 @@ import {
   useFilesStore
 } from '@renderer/features/files/store'
 import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
-import { openPdfInMain } from '@renderer/features/notes/open-in-main'
+import { notify } from '@renderer/stores/notices'
+import { openPdfInMain, referencePdfInMain } from '@renderer/features/notes/open-in-main'
 import FilesPromptModal from './FilesPromptModal.vue'
 import FilesConfirmModal from './FilesConfirmModal.vue'
 import FilesTrashModal from './FilesTrashModal.vue'
@@ -509,6 +510,20 @@ function onDoubleClick(entry: FilesEntry): void {
 function openPdfEntry(entry: FilesEntry): void {
   if (entry.kind !== 'file') return
   void openPdfInMain(entry.id, entry.name)
+}
+
+/** Adds the PDF to the Notes file tree as a virtual reference. */
+async function referencePdfEntry(entry: FilesEntry): Promise<void> {
+  if (entry.kind !== 'file') return
+  const ok = await referencePdfInMain(entry.id, entry.name)
+  notify({
+    level: ok ? 'success' : 'error',
+    title: ok ? 'PDF REFERENCED' : 'REFERENCE FAILED',
+    message: ok
+      ? `${entry.name} now appears in the Notes file tree.`
+      : 'The PDF could not be added to the Notes file tree.',
+    source: 'FILES'
+  })
 }
 
 function onSearchInput(event: Event): void {
@@ -1101,6 +1116,15 @@ onBeforeUnmount(() => {
             >
               <FileText :size="13" :stroke-width="1.7" />
               OPEN IN NOTES
+            </UiButton>
+            <UiButton
+              v-if="selectedIsPdf"
+              class="files-button"
+              size="sm"
+              @click="referencePdfEntry(selectedEntry)"
+            >
+              <Link2 :size="13" :stroke-width="1.7" />
+              REFERENCE IN NOTES
             </UiButton>
             <UiButton
               v-if="selectedEntry.kind === 'file'"

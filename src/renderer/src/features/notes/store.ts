@@ -6,10 +6,13 @@ import {
   isNotesCanvasPath,
   notesDisplayName,
   notesFileExtension,
+  notesParentPath,
   notesPathAncestors,
+  notesPdfRefIdFromPath,
   type NotesEditorMode,
   type NotesEntry,
-  type NotesFile
+  type NotesFile,
+  type NotesPdfRef
 } from '@shared/notes'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
@@ -29,17 +32,20 @@ import {
   type NotesTabSize
 } from './editor-fonts'
 import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
-import { uniqueNotesName, notesDirectoryPaths } from './model'
+import { uniqueNotesName, notesDirectoryPaths, notesPdfRefEntry } from './model'
 import {
+  addNotesPdfRef,
   createNotesFile,
   createNotesFolder,
   listNotes,
   moveNotesEntry,
   readNotes,
   removeNotesEntry,
+  removeNotesPdfRef,
   renameNotesEntry,
   revealNotesEntry,
   setNotesIcon,
+  updateNotesPdfRef,
   writeNotes
 } from './repository'
 
@@ -122,7 +128,10 @@ export interface NotesTab extends Omit<NotesPanel, 'documentId'> {
 
 export interface NotesState {
   entries: NotesEntry[]
+  /** Virtual PDF references from the notes metadata, shown in the file tree. */
+  pdfRefs: NotesPdfRef[]
   totalFiles: number
+  readonly activeDocumentId: string | null
   readonly activePath: string | null
   readonly activeFile: NotesFile | null
   readonly draft: string
@@ -410,6 +419,7 @@ export const state = reactive(createState())
 function createState(): NotesState {
   return {
     entries: [],
+    pdfRefs: [],
     totalFiles: 0,
     loading: false,
     busy: false,
@@ -424,6 +434,9 @@ function createState(): NotesState {
     expanded: [],
     settingsOpen: false,
     loaded: false,
+    get activeDocumentId(): string | null {
+      return activeTab()?.documentId ?? null
+    },
     get activePath(): string | null {
       const current = activeTab()
       if (!current) return null
@@ -1473,6 +1486,11 @@ export async function renameEntry(path: string, nextName: string): Promise<Notes
 }
 
 export async function moveEntry(path: string, targetFolder: string): Promise<NotesEntry | null> {
+  const pdfRef = findPdfRefByPath(path)
+  if (pdfRef) {
+    const moved = await movePdfReference(pdfRef.id, targetFolder)
+    return moved ? notesPdfRefEntry(moved) : null
+  }
   if (!(await flushNotesStore())) return null
   state.busy = true
   state.error = null
@@ -1524,6 +1542,8 @@ async function dropTabsUnder(path: string): Promise<void> {
 }
 
 export async function removeEntry(path: string): Promise<boolean> {
+  const pdfRef = findPdfRefByPath(path)
+  if (pdfRef) return removePdfReference(pdfRef.id)
   if (!(await flushNotesStore())) return false
   state.busy = true
   state.error = null
@@ -1546,12 +1566,95 @@ export async function setEntryIcon(
   path: string,
   iconId: string | null
 ): Promise<boolean> {
+  const pdfRef = findPdfRefByPath(path)
+  if (pdfRef) return setPdfReferenceIcon(pdfRef.id, iconId)
   state.busy = true
   state.error = null
   try {
     const entry = await setNotesIcon(path, iconId)
     const current = findNotesEntry(state.entries, path)
     if (current) current.iconId = entry.iconId
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  } finally {
+    state.busy = false
+  }
+}
+
+/* ----- PDF tree references ------------------------------------------------ */
+
+/** Finds the reference behind a synthetic tree path (`<parent>/#pdf:<id>`). */
+export function findPdfRefByPath(path: string): NotesPdfRef | null {
+  const id = notesPdfRefIdFromPath(path)
+  if (!id) return null
+  return state.pdfRefs.find((ref) => ref.id === id) ?? null
+}
+
+/** Adds a reference to a Files PDF; returns the persisted record. */
+export async function addPdfReference(
+  fileId: string,
+  name: string,
+  parentPath: string
+): Promise<NotesPdfRef | null> {
+  state.error = null
+  try {
+    const ref = await addNotesPdfRef(fileId, name, parentPath)
+    const index = state.pdfRefs.findIndex((item) => item.id === ref.id)
+    if (index >= 0) state.pdfRefs[index] = ref
+    else state.pdfRefs.push(ref)
+    expandFolder(parentPath)
+    return ref
+  } catch (error) {
+    fail(error)
+    return null
+  }
+}
+
+export async function movePdfReference(
+  id: string,
+  targetFolder: string
+): Promise<NotesPdfRef | null> {
+  if (!(await flushNotesStore())) return null
+  try {
+    const ref = await updateNotesPdfRef(id, { parentPath: targetFolder })
+    const current = state.pdfRefs.find((item) => item.id === id)
+    if (current) current.parentPath = ref.parentPath
+    expandFolder(targetFolder)
+    return ref
+  } catch (error) {
+    fail(error)
+    return null
+  }
+}
+
+export async function setPdfReferenceIcon(
+  id: string,
+  iconId: string | null
+): Promise<boolean> {
+  state.busy = true
+  state.error = null
+  try {
+    const ref = await updateNotesPdfRef(id, { iconId })
+    const current = state.pdfRefs.find((item) => item.id === id)
+    if (current) current.iconId = ref.iconId
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  } finally {
+    state.busy = false
+  }
+}
+
+export async function removePdfReference(id: string): Promise<boolean> {
+  state.busy = true
+  state.error = null
+  try {
+    await removeNotesPdfRef(id)
+    state.pdfRefs = state.pdfRefs.filter((ref) => ref.id !== id)
+    notify({ level: 'info', title: 'PDF REFERENCE REMOVED', source: 'NOTES' })
     return true
   } catch (error) {
     fail(error)
@@ -1575,6 +1678,7 @@ async function refreshEntries(): Promise<void> {
   const tree = await listNotes()
   state.entries = tree.entries
   state.totalFiles = tree.totalFiles
+  state.pdfRefs = tree.pdfRefs ?? []
 }
 
 /**

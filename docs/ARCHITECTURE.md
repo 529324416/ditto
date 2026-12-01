@@ -133,7 +133,7 @@ then open **only** the documents the task needs.
 | [lists.md](modules/tasks/lists.md) | Drag ordering, cross-Project moves, recycle bin, group rows and visibility |
 | [dependencies.md](modules/tasks/dependencies.md) | Dependency graph, completion gate, reopen cascade |
 | [loop.md](modules/tasks/loop.md) | Recurring task templates and generation rules |
-| [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion and the VERSION roadmap |
+| [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion, the VERSION roadmap and its detail-drawer task actions |
 | [health.md](modules/tasks/health.md) | Completion history, project health dimensions, completion heatmap |
 | [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus and the VERSION roadmap |
 | [flow.md](modules/tasks/flow.md) | FLOW dependency canvas |
@@ -151,8 +151,8 @@ then open **only** the documents the task needs.
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
-| [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
-| [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind: Files entry points, drag-import, pdfjs viewer, CMaps / fonts, read state and limits |
+| [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, draggable dividers, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
+| [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind plus its virtual file-tree references: entry points, tree drop import, pdfjs viewer, CMaps / fonts, read state and limits |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 
 ### Files — `docs/modules/files/`

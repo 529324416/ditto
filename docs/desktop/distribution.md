@@ -1,6 +1,6 @@
 # Windows identity and distribution
 
-Ditto is packaged as a per-user NSIS installer for Windows. This page records the
+Ditto is packaged as a per-machine NSIS installer for Windows. This page records the
 application identity, the build chain and the packaging contract.
 
 ## Identity
@@ -29,7 +29,7 @@ application identity, the build chain and the packaging contract.
 - `package.json` owns the packaging contract: `appId: dev.ditto.desktop`,
   `productName: Ditto`, `directories.output: release`,
   `files: ["out/**/*", "package.json"]`, `asar: true`, a custom unpacked Electron
-  distribution and a per-user NSIS target.
+  distribution and a per-machine NSIS target.
 - The packaged main process is `out/main/index.js` inside `app.asar`; the custom
   `ditto://app/` protocol resolves `../renderer` relative to `__dirname`, so the
   same renderer path works from `out/` and from `resources/app.asar/out/`.
@@ -40,8 +40,12 @@ application identity, the build chain and the packaging contract.
 
 ## Installer
 
-- NSIS is per-user (`perMachine: false`), allows choosing the install directory
-  and creates desktop / start-menu shortcuts.
+- NSIS is per-machine (`nsis.perMachine: true`): the installer installs for all
+  users under Program Files and always requests administrator approval (UAC) on
+  launch. `build.bat` fails when that flag is not `true`, so the elevation
+  requirement cannot be dropped by accident.
+- The assisted installer still allows choosing the install directory and creates
+  desktop / start-menu shortcuts.
 - Uninstalling keeps `%APPDATA%/Ditto`; workspace folders are external and are
   never touched by the installer.
 - Builds are unsigned; Windows SmartScreen may warn about an unknown publisher.

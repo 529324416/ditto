@@ -21,12 +21,13 @@ the same app, dressed in six switchable themes.
   EDIT, Kanban, Version (roadmap), Stats, Gantt, Calendar, Loop and Flow views.
 - **Version roadmap** — project-scoped release codes with release notes and
   optional due dates, a day-snapped timeline with NORMAL / DETAIL drawing
-  modes, drag scheduling, and a detail drawer for editing and copying task
-  titles.
+  modes, drag scheduling, and a detail drawer that completes, reopens, edits and
+  copies the version's tasks without leaving the roadmap.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
-  to four, same file in two views), read-only PDF viewing from the file library,
-  WYSIWYG and source modes, KaTeX, syntax-highlighted code blocks, image / video
-  / file attachments and Obsidian-compatible `.canvas` boards.
+  to four, same file in two views, draggable widths), PDFs referenced from the
+  file library as tree rows, read-only PDF viewing, WYSIWYG and source modes,
+  KaTeX, syntax-highlighted code blocks, image / video / file attachments and
+  Obsidian-compatible `.canvas` boards.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
@@ -95,8 +96,9 @@ flag the current `package.json` version is used.
 
 The packaging step downloads and verifies the bundled Python base first, then
 runs typecheck, the production build and electron-builder. The output is
-`release/Ditto-<version>-Setup.exe` (NSIS, x64, per-user). The installer is not
-code-signed, so Windows SmartScreen may warn on first launch.
+`release/Ditto-<version>-Setup.exe` (NSIS, x64, per-machine): the installer
+installs for all users and always asks for administrator approval (UAC). It is
+not code-signed, so Windows SmartScreen may warn on first launch.
 
 ## Tech stack
 

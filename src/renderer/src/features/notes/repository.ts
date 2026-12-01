@@ -1,6 +1,7 @@
 import type {
   NotesEntry,
   NotesFile,
+  NotesPdfRef,
   NotesTree,
   NotesWriteResult
 } from '@shared/notes'
@@ -44,6 +45,25 @@ export function moveNotesEntry(path: string, targetFolder: string): Promise<Note
 
 export function setNotesIcon(path: string, iconId: string | null): Promise<NotesEntry> {
   return bridge().setIcon(path, iconId)
+}
+
+export function addNotesPdfRef(
+  fileId: string,
+  name: string,
+  parentPath: string
+): Promise<NotesPdfRef> {
+  return bridge().addPdfRef(fileId, name, parentPath)
+}
+
+export function updateNotesPdfRef(
+  id: string,
+  patch: { parentPath?: string; iconId?: string | null }
+): Promise<NotesPdfRef> {
+  return bridge().updatePdfRef(id, patch)
+}
+
+export function removeNotesPdfRef(id: string): Promise<void> {
+  return bridge().removePdfRef(id)
 }
 
 export function revealNotesEntry(path: string): Promise<void> {

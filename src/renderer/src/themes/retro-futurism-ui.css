@@ -1882,3 +1882,22 @@
   background: var(--rtf-red);
   color: var(--rtf-paper-hi);
 }
+
+:root[data-theme='retro-futurism'] .version-detail__toggle {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__toggle::after {
+  border-radius: 0;
+  background: var(--rtf-muted);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__toggle.is-on {
+  background: var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .version-detail__toggle.is-on::after {
+  background: var(--rtf-paper-hi);
+}

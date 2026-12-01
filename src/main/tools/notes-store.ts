@@ -12,12 +12,14 @@ import {
   writeFile
 } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
+import { FILES_ID_PATTERN } from '../../shared/files'
 import {
   NOTES_DIR_NAME,
   NOTES_MAX_DEPTH,
   NOTES_MAX_ENTRIES,
   NOTES_MAX_FILE_BYTES,
   NOTES_MAX_META_BYTES,
+  NOTES_MAX_PDF_REFS,
   NOTES_META_DIR_NAME,
   NOTES_META_FILE_NAME,
   NOTES_META_SCHEMA_VERSION,
@@ -34,10 +36,12 @@ import {
   notesBaseName,
   notesFileExtension,
   notesParentPath,
+  sanitizeNotesPdfRefs,
   sortNotesEntries,
   type NotesEntry,
   type NotesFile,
   type NotesPanelConfig,
+  type NotesPdfRef,
   type NotesTree,
   type NotesWriteResult
 } from '../../shared/notes'
@@ -46,6 +50,7 @@ interface NotesMetaFile {
   schemaVersion: number
   icons: Record<string, string>
   panel: NotesPanelConfig
+  pdfRefs: NotesPdfRef[]
 }
 
 interface NotesStoreOptions {
@@ -223,7 +228,8 @@ export class NotesStore {
     return {
       schemaVersion: NOTES_META_SCHEMA_VERSION,
       icons: {},
-      panel: { draftFolder: null }
+      panel: { draftFolder: null },
+      pdfRefs: []
     }
   }
 
@@ -260,7 +266,8 @@ export class NotesStore {
       return {
         schemaVersion: NOTES_META_SCHEMA_VERSION,
         icons,
-        panel: { draftFolder }
+        panel: { draftFolder },
+        pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs)
       }
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') return this.emptyMeta()
@@ -330,6 +337,90 @@ export class NotesStore {
     return { ...meta.panel }
   }
 
+  /**
+   * Adds a tree reference to a Files PDF. The PDF itself is never copied; the
+   * reference lives in the notes metadata so it travels with the Workspace.
+   */
+  async addPdfRef(
+    fileId: unknown,
+    name: unknown,
+    parentPath: unknown
+  ): Promise<NotesPdfRef> {
+    await this.ensureRoot()
+    if (typeof fileId !== 'string' || !FILES_ID_PATTERN.test(fileId)) {
+      throw new Error('Invalid Files id')
+    }
+    const displayName = typeof name === 'string' ? name.trim() : ''
+    if (!displayName || displayName.length > 256) throw new Error('Invalid PDF name')
+    const parent = this.requirePath(parentPath ?? '', true)
+    if (parent) await this.folderInfo(parent)
+
+    const meta = await this.readMeta()
+    const existing = meta.pdfRefs.find(
+      (ref) => ref.fileId === fileId && ref.parentPath === parent
+    )
+    if (existing) {
+      if (existing.name === displayName) return existing
+      existing.name = displayName
+      await this.writeMeta(meta)
+      await this.notifyChanged()
+      return existing
+    }
+    if (meta.pdfRefs.length >= NOTES_MAX_PDF_REFS) {
+      throw new Error(`Notes can reference at most ${NOTES_MAX_PDF_REFS} PDFs`)
+    }
+
+    const ref: NotesPdfRef = {
+      id: randomUUID(),
+      fileId,
+      name: displayName,
+      parentPath: parent,
+      iconId: null,
+      createdAt: Date.now()
+    }
+    meta.pdfRefs.push(ref)
+    await this.writeMeta(meta)
+    await this.notifyChanged()
+    return ref
+  }
+
+  /** Moves a reference to another folder and/or changes its icon. */
+  async updatePdfRef(id: unknown, patch: unknown): Promise<NotesPdfRef> {
+    await this.ensureRoot()
+    if (typeof id !== 'string' || !id) throw new Error('Invalid reference id')
+    const raw =
+      patch && typeof patch === 'object' && !Array.isArray(patch)
+        ? (patch as Record<string, unknown>)
+        : {}
+    const meta = await this.readMeta()
+    const ref = meta.pdfRefs.find((item) => item.id === id)
+    if (!ref) throw new Error('Notes PDF reference not found')
+
+    if ('parentPath' in raw) {
+      const parent = this.requirePath(raw.parentPath ?? '', true)
+      if (parent) await this.folderInfo(parent)
+      ref.parentPath = parent
+    }
+    if ('iconId' in raw) {
+      const value = raw.iconId === null || raw.iconId === '' ? null : raw.iconId
+      if (value !== null && !isValidNotesIconId(value)) throw new Error('Invalid icon id')
+      ref.iconId = value
+    }
+    await this.writeMeta(meta)
+    await this.notifyChanged()
+    return ref
+  }
+
+  async removePdfRef(id: unknown): Promise<void> {
+    if (typeof id !== 'string' || !id) throw new Error('Invalid reference id')
+    const meta = await this.readMeta()
+    const next = meta.pdfRefs.filter((ref) => ref.id !== id)
+    if (next.length === meta.pdfRefs.length) return
+    meta.pdfRefs = next
+    await this.writeMeta(meta)
+    await this.notifyChanged()
+  }
+
   /** Stored in `notes/.ditto/notes.json`; the renderer only sends validated paths. */
   async setPanelConfig(value: unknown): Promise<NotesPanelConfig> {
     const raw =
@@ -351,7 +442,17 @@ export class NotesStore {
   private async remapIcons(source: string, target: string): Promise<string | null> {
     const meta = await this.readMeta()
     const icons: Record<string, string> = {}
-    let changed = false
+    let changed =
+      meta.pdfRefs.some(
+        (ref) => ref.parentPath === source || ref.parentPath.startsWith(`${source}/`)
+      ) || false
+    const pdfRefs = meta.pdfRefs.map((ref) => {
+      if (ref.parentPath === source) return { ...ref, parentPath: target }
+      if (ref.parentPath.startsWith(`${source}/`)) {
+        return { ...ref, parentPath: `${target}${ref.parentPath.slice(source.length)}` }
+      }
+      return ref
+    })
     for (const [key, value] of Object.entries(meta.icons)) {
       if (key === source) {
         icons[target] = value
@@ -367,7 +468,8 @@ export class NotesStore {
     const next: NotesMetaFile = {
       schemaVersion: NOTES_META_SCHEMA_VERSION,
       icons,
-      panel: meta.panel
+      panel: meta.panel,
+      pdfRefs
     }
     try {
       await this.writeMeta(next)
@@ -388,12 +490,17 @@ export class NotesStore {
         icons[key] = value
       }
     }
+    const pdfRefs = meta.pdfRefs.filter(
+      (ref) => ref.parentPath !== path && !ref.parentPath.startsWith(`${path}/`)
+    )
+    if (pdfRefs.length !== meta.pdfRefs.length) changed = true
     if (!changed) return
     try {
       await this.writeMeta({
         schemaVersion: NOTES_META_SCHEMA_VERSION,
         icons,
-        panel: meta.panel
+        panel: meta.panel,
+        pdfRefs
       })
     } catch (error) {
       console.warn('[ditto] notes icons could not be cleaned up', error)
@@ -442,7 +549,11 @@ export class NotesStore {
     }
 
     const entries = await walk(root, 0)
-    return { entries, totalFiles: countNotesFiles(entries) }
+    return {
+      entries,
+      totalFiles: countNotesFiles(entries),
+      pdfRefs: meta.pdfRefs
+    }
   }
 
   async read(path: unknown): Promise<NotesFile> {

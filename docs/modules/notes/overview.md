@@ -13,7 +13,7 @@ and the [QA gate](qa.md).
 - root: `<workspace-folder>/notes/`; it is created lazily on the first list or mutation and is intentionally outside `modules/`
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data, and only `.md` / `.markdown` / `.canvas` files are listed and editable
 - Markdown files open in the editor; `.canvas` files open in the [canvas view](canvas.md), which shares the same page, save state and conflict handling but has its own surface and settings
-- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map and the draft panel's `panel.draftFolder`), read and written only by `NotesStore`
+- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map, the draft panel's `panel.draftFolder` and `pdfRefs`, the virtual PDF tree references), read and written only by `NotesStore`
 - notes live outside the module store, so a native note edit reaches folder-cloud status by bumping `workspace.json.updatedAt` through `WorkspaceManager.touchCurrent()`; see [workspace data](../../desktop/workspace.md)
 - the renderer addresses notes only through validated relative POSIX paths over `window.ditto.notes` and never receives an absolute path
 
@@ -38,7 +38,7 @@ Renderer model / repository / store:
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
@@ -72,9 +72,11 @@ document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and the top-bar
 `Columns2` button duplicates the focused document into another panel. Panels can
 show Markdown, Canvas and Files-backed PDF documents; the same buffer can be
 shown in two panels with independent scroll. Up to 4 panels fit side by side;
-trailing panels collapse to a `…` title strip when the surface is too narrow.
-Panels are restored per Workspace after a restart. The full contract is in
-[panels](panels.md); the PDF kind is in [pdf](pdf.md).
+each pair of expanded panels has an invisible draggable 6px divider (only the
+column-resize cursor; double-click resets to equal widths) and trailing panels
+collapse to a `…` title strip when the surface is too narrow. Panels are restored per Workspace after a restart. The full
+contract is in [panels](panels.md); the PDF kind and its tree references are in
+[pdf](pdf.md).
 
 The editor remembers a per-note scroll ratio, so switching WYSIWYG / SOURCE,
 changing notes or leaving the Notes route does not jump back to the top; pasting

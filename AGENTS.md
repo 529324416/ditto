@@ -217,8 +217,10 @@ Rules:
 
 ## Packaging
 
-- Windows x64, per-user NSIS, `appId = dev.ditto.desktop`; the installer is
-  unsigned, so SmartScreen warns on first launch.
+- Windows x64, per-machine NSIS (`nsis.perMachine: true`), `appId =
+  dev.ditto.desktop`; the installer installs for all users and always requires
+  administrator approval (UAC). It is unsigned, so SmartScreen warns on first
+  launch. `build.bat` fails the build if `perMachine` is not `true`.
 - `build.bat` / `npm run dist:win` run `python:fetch` → `typecheck` → build →
   `electron-builder`. Output: `release/Ditto-<version>-Setup.exe`.
   `build.bat -v <version>` (or `--version`) first validates the semver and

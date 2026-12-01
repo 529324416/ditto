@@ -6,6 +6,7 @@
  * POSIX-style path relative to the notes root.
  */
 
+import { FILES_ID_PATTERN } from './files'
 import { ICON_ID_PATTERN } from './icons'
 
 export const NOTES_DIR_NAME = 'notes'
@@ -22,8 +23,16 @@ export const NOTES_MAX_ENTRIES = 5000
 export const NOTES_MAX_NAME_LENGTH = 120
 export const NOTES_ARCHIVE_VERSION = 1
 export const NOTES_ARCHIVE_MAX_BYTES = 25 * 1024 * 1024
+/** Cap on tree references to Files assets (PDFs). */
+export const NOTES_MAX_PDF_REFS = 200
+/**
+ * Tree-references get a synthetic path whose last segment starts with this
+ * marker. `:` is illegal in a Windows file name, so a real note or folder can
+ * never collide with a reference path.
+ */
+export const NOTES_PDF_REF_PATH_PREFIX = '#pdf:'
 
-export type NotesEntryKind = 'file' | 'folder'
+export type NotesEntryKind = 'file' | 'folder' | 'pdf'
 export type NotesEditorMode = 'wysiwyg' | 'source'
 
 export interface NotesEntry {
@@ -36,12 +45,36 @@ export interface NotesEntry {
   size: number
   /** Icon-pool id assigned to this entry, or `null` for the default icon. */
   iconId: string | null
+  /** Files blob id; only present on `pdf` references. */
+  fileId?: string
   children?: NotesEntry[]
+}
+
+/**
+ * A virtual tree entry that points at a PDF in the Files library. It never
+ * exists on disk: the reference lives in `notes/.ditto/notes.json` next to the
+ * icons, so it travels with the Workspace and can be renamed / re-parented
+ * without touching the Files manifest.
+ */
+export interface NotesPdfRef {
+  /** Stable reference id, so the same PDF can be referenced more than once. */
+  id: string
+  /** Files blob id. */
+  fileId: string
+  /** Display name, normally the Files file name. */
+  name: string
+  /** Notes-relative folder path; `''` is the tree root. */
+  parentPath: string
+  iconId: string | null
+  /** Creation order; keeps references stable when the Files name changes. */
+  createdAt: number
 }
 
 export interface NotesTree {
   entries: NotesEntry[]
   totalFiles: number
+  /** Virtual PDF tree references; empty for workspaces without any. */
+  pdfRefs: NotesPdfRef[]
 }
 
 export interface NotesFile {
@@ -80,6 +113,13 @@ export interface NotesBridge {
   rename(path: string, nextName: string): Promise<NotesEntry>
   move(path: string, targetFolder: string): Promise<NotesEntry>
   setIcon(path: string, iconId: string | null): Promise<NotesEntry>
+  /** Adds a virtual tree reference to a PDF stored in the Files library. */
+  addPdfRef(fileId: string, name: string, parentPath: string): Promise<NotesPdfRef>
+  updatePdfRef(
+    id: string,
+    patch: { parentPath?: string; iconId?: string | null }
+  ): Promise<NotesPdfRef>
+  removePdfRef(id: string): Promise<void>
   panelConfig(): Promise<NotesPanelConfig>
   setPanelConfig(config: NotesPanelConfig): Promise<NotesPanelConfig>
   /** Opens a note in the main window (used by the external draft panel). */
@@ -121,6 +161,74 @@ export interface NotesArchive {
   icons: Record<string, string>
   /** Optional for archives written before the draft panel existed. */
   panel?: NotesPanelConfig
+  /** Optional for archives written before PDF references existed. */
+  pdfRefs?: NotesPdfRef[]
+}
+
+/** Synthetic tree path of a PDF reference, e.g. `Inbox/#pdf:<refId>`. */
+export function notesPdfRefPath(ref: Pick<NotesPdfRef, 'id' | 'parentPath'>): string {
+  return ref.parentPath
+    ? `${ref.parentPath}/${NOTES_PDF_REF_PATH_PREFIX}${ref.id}`
+    : `${NOTES_PDF_REF_PATH_PREFIX}${ref.id}`
+}
+
+export function isNotesPdfRefPath(path: string | null | undefined): boolean {
+  if (!path) return false
+  return (path.split('/').pop() ?? '').startsWith(NOTES_PDF_REF_PATH_PREFIX)
+}
+
+export function notesPdfRefIdFromPath(path: string): string | null {
+  if (!isNotesPdfRefPath(path)) return null
+  const id = (path.split('/').pop() ?? '').slice(NOTES_PDF_REF_PATH_PREFIX.length)
+  return id || null
+}
+
+function isNotesPdfRefName(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    value === value.trim() &&
+    !/[\u0000-\u001f\u007f]/.test(value)
+  )
+}
+
+/**
+ * Normalizes the persisted PDF reference list. Invalid records are dropped
+ * instead of failing the whole document, mirroring how icons are sanitized.
+ */
+export function sanitizeNotesPdfRefs(value: unknown): NotesPdfRef[] {
+  if (!Array.isArray(value)) return []
+  const result: NotesPdfRef[] = []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (result.length >= NOTES_MAX_PDF_REFS) break
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const record = item as Record<string, unknown>
+    if (typeof record.id !== 'string' || !record.id) continue
+    if (seen.has(record.id)) continue
+    if (typeof record.fileId !== 'string' || !FILES_ID_PATTERN.test(record.fileId)) continue
+    if (!isNotesPdfRefName(record.name)) continue
+    const parentPath =
+      typeof record.parentPath === 'string'
+        ? normalizeNotesPath(record.parentPath, { allowRoot: true })
+        : null
+    if (parentPath === null) continue
+    const createdAt =
+      typeof record.createdAt === 'number' && Number.isFinite(record.createdAt)
+        ? record.createdAt
+        : 0
+    seen.add(record.id)
+    result.push({
+      id: record.id,
+      fileId: record.fileId,
+      name: record.name,
+      parentPath,
+      iconId: isValidNotesIconId(record.iconId) ? record.iconId : null,
+      createdAt
+    })
+  }
+  return result
 }
 
 export function isNotesArchive(value: unknown): value is NotesArchive {
@@ -131,6 +239,11 @@ export function isNotesArchive(value: unknown): value is NotesArchive {
   if (archive.folders.length + archive.files.length > NOTES_MAX_ENTRIES) return false
   if (!archive.icons || typeof archive.icons !== 'object' || Array.isArray(archive.icons)) {
     return false
+  }
+  if (archive.pdfRefs !== undefined) {
+    if (!Array.isArray(archive.pdfRefs)) return false
+    // Invalid rows are dropped by the importer; only the shape is rejected here.
+    if (archive.pdfRefs.length > NOTES_MAX_PDF_REFS) return false
   }
 
   const paths = new Set<string>()

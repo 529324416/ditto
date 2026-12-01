@@ -3,7 +3,9 @@ import {
   flattenNotesEntries,
   notesDisplayName,
   notesParentPath,
-  type NotesEntry
+  notesPdfRefPath,
+  type NotesEntry,
+  type NotesPdfRef
 } from '@shared/notes'
 
 export interface NotesWordStats {
@@ -117,6 +119,7 @@ export function notesBreadcrumbs(path: string): { label: string; path: string }[
 }
 
 export function notesEntryLabel(entry: NotesEntry): string {
+  if (entry.kind === 'pdf') return entry.name
   return entry.kind === 'file' ? notesDisplayName(entry.name) : entry.name
 }
 
@@ -157,4 +160,65 @@ export function notesFileCount(entries: readonly NotesEntry[]): number {
 
 export function notesActiveParent(path: string | null): string {
   return path ? notesParentPath(path) : ''
+}
+
+/** Builds the virtual tree entry that renders a Files PDF reference. */
+export function notesPdfRefEntry(ref: NotesPdfRef): NotesEntry {
+  return {
+    path: notesPdfRefPath(ref),
+    name: ref.name,
+    kind: 'pdf',
+    updatedAt: '',
+    mtimeMs: 0,
+    size: 0,
+    iconId: ref.iconId,
+    fileId: ref.fileId
+  }
+}
+
+/**
+ * Merges PDF references into the real tree. A reference whose parent folder no
+ * longer exists falls back to the root so it can never become invisible. Real
+ * entries keep their identity; only the arrays along the affected branches are
+ * copied.
+ */
+export function mergeNotesPdfRefs(
+  entries: readonly NotesEntry[],
+  refs: readonly NotesPdfRef[]
+): NotesEntry[] {
+  if (!refs.length) return entries as NotesEntry[]
+  const folders = new Set(
+    flattenNotesEntries(entries)
+      .filter((entry) => entry.kind === 'folder')
+      .map((entry) => entry.path)
+  )
+  const byParent = new Map<string, NotesEntry[]>()
+  for (const ref of refs) {
+    const parent = folders.has(ref.parentPath) ? ref.parentPath : ''
+    const bucket = byParent.get(parent)
+    const entry = notesPdfRefEntry(ref)
+    if (bucket) bucket.push(entry)
+    else byParent.set(parent, [entry])
+  }
+
+  const merge = (list: readonly NotesEntry[], parentPath: string): NotesEntry[] => {
+    const refsHere = byParent.get(parentPath) ?? []
+    const merged = list.map((entry) =>
+      entry.kind === 'folder'
+        ? { ...entry, children: merge(entry.children ?? [], entry.path) }
+        : entry
+    )
+    if (!refsHere.length) return merged
+    const result = [...merged, ...refsHere]
+    result.sort((a, b) => {
+      if (a.kind !== b.kind) {
+        if (a.kind === 'folder') return -1
+        if (b.kind === 'folder') return 1
+      }
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+    })
+    return result
+  }
+
+  return merge(entries, '')
 }

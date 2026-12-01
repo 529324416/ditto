@@ -751,6 +751,17 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.notesSetIcon, (_event, path: unknown, iconId: unknown) =>
     notes.setIcon(path, iconId)
   )
+  ipcMain.handle(
+    IPC_CHANNELS.notesAddPdfRef,
+    (_event, fileId: unknown, name: unknown, parentPath: unknown) =>
+      notes.addPdfRef(fileId, name, parentPath)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesUpdatePdfRef, (_event, id: unknown, patch: unknown) =>
+    notes.updatePdfRef(id, patch)
+  )
+  ipcMain.handle(IPC_CHANNELS.notesRemovePdfRef, (_event, id: unknown) =>
+    notes.removePdfRef(id)
+  )
   ipcMain.handle(IPC_CHANNELS.notesPanelConfigGet, () => notes.panelConfig())
   ipcMain.handle(IPC_CHANNELS.notesPanelConfigSet, (_event, config: unknown) =>
     notes.setPanelConfig(config)

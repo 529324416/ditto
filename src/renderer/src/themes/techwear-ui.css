@@ -1994,3 +1994,25 @@
   border-color: var(--tw-neon);
   color: var(--tw-neon);
 }
+
+:root[data-theme='techwear'] .version-detail__toggle {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-soft);
+}
+
+:root[data-theme='techwear'] .version-detail__toggle::after {
+  border-radius: 1px;
+  background: var(--tw-on-surface);
+  opacity: 0.55;
+}
+
+:root[data-theme='techwear'] .version-detail__toggle.is-on {
+  border-color: var(--tw-hair-strong);
+  background: var(--tw-soft-fill);
+}
+
+:root[data-theme='techwear'] .version-detail__toggle.is-on::after {
+  background: var(--tw-on-surface);
+  opacity: 1;
+}

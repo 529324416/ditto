@@ -706,7 +706,7 @@
 .notes-panes {
   display: flex;
   flex: 1;
-  gap: 6px;
+  gap: 0;
   min-width: 0;
   min-height: 0;
 }
@@ -717,6 +717,19 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+/* 6px hit area between two expanded panels. No visible divider: the cursor is
+   the only affordance. */
+.notes-pane-resizer {
+  flex: 0 0 6px;
+  align-self: stretch;
+  cursor: col-resize;
+}
+
+/* Spacer where a divider is not available (next to a collapsed strip). */
+.notes-pane-gap {
+  flex: 0 0 6px;
 }
 
 /* Beyond the available width the last panels collapse into a title strip. */
@@ -914,6 +927,33 @@
   line-height: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Virtual Files reference: a PDF row carries a small type badge. */
+.notes-tree-row__badge {
+  flex: 0 0 auto;
+  margin-right: 2px;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-radius: 3px;
+  color: color-mix(in srgb, var(--danger) 85%, var(--text));
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+}
+
+.notes-tree-row.is-active .notes-tree-row__badge {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--text);
+}
+
+.notes-entry-icon--pdf {
+  color: color-mix(in srgb, var(--danger) 70%, var(--text-muted));
+}
+
+.notes-tree.is-file-drag {
+  outline: 1px dashed var(--accent-focus);
+  outline-offset: -1px;
 }
 
 .notes-tree-row__actions {
@@ -3644,6 +3684,11 @@ body.notes-ditto-card-dragging {
 @media print {
   .notes-panes .notes-pane:not(.is-focused) {
     display: none;
+  }
+
+  .notes-pane-resizer,
+  .notes-pane-gap {
+    display: none !important;
   }
 
   .notes-pane.is-collapsed {

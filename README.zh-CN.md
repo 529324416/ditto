@@ -18,10 +18,11 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
 - **任务** — Project、分组、标签、依赖、里程碑、项目版本与循环任务（含可累积的每日增量）；
   EDIT / 看板 / 版本路线图 / 统计 / 甘特图 / 日历 / Loop / Flow 八种视图。
 - **版本路线图** — Project 内的版本号、release notes 与可选到期日；按天吸附的时间轴支持
-  NORMAL / DETAIL 绘制模式、拖拽排期，以及编辑和复制任务标题的详情抽屉。
-- **笔记** — 原生 Markdown 文件树，支持多文档 Panel 并排（最多四个，同一篇也可两处查看）、
-  从资产库打开只读 PDF、WYSIWYG 与源码双模式、KaTeX、代码高亮、图片 / 视频 / 文件附件，
-  以及 Obsidian 兼容的 `.canvas` 画布。
+  NORMAL / DETAIL 绘制模式、拖拽排期，以及不用离开路线图就能完成 / 重开、编辑与复制任务的
+  详情抽屉。
+- **笔记** — 原生 Markdown 文件树，支持多文档 Panel 并排（最多四个，同一篇也可两处查看，
+  宽度可拖拽）、把资产库 PDF 作为树行引用、只读 PDF 阅读、WYSIWYG 与源码双模式、KaTeX、
+  代码高亮、图片 / 视频 / 文件附件，以及 Obsidian 兼容的 `.canvas` 画布。
 - **文件** — 内容寻址的资产库，带缩略图、共享 FilePicker、稳定的 `files/ref`
   引用和回收站。
 - **脚本** — 存放在 Workspace 里的 Python 脚本，可部署为带全局快捷键的命令；
@@ -85,7 +86,8 @@ build.bat -v 0.1.2   # 先设置版本，再打包
 
 打包会先准备内置 Python base，然后依次执行类型检查、生产构建和
 electron-builder。产物为 `release/Ditto-<version>-Setup.exe`（NSIS，x64，
-per-user）。安装包未签名，首次运行时 Windows SmartScreen 可能提示未知发布者。
+per-machine）：安装程序为所有用户安装，并且始终要求管理员权限（UAC）。
+安装包未签名，首次运行时 Windows SmartScreen 可能提示未知发布者。
 
 ## 技术栈
 

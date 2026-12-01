@@ -4428,6 +4428,26 @@
   color: var(--hg-ink);
 }
 
+:root[data-theme='hangar'] .version-detail__toggle {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .version-detail__toggle::after {
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__toggle.is-on {
+  background: var(--hg-accent);
+  box-shadow: none;
+}
+
+:root[data-theme='hangar'] .version-detail__toggle.is-on::after {
+  background: var(--hg-paper);
+}
+
 :root[data-theme='hangar'] .version-rail__edit {
   border: 0;
   border-radius: 4px;

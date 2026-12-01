@@ -35,6 +35,7 @@ import {
   isNotesCanvasPath,
   type NotesEntry
 } from '@shared/notes'
+import type { FilesEntry } from '@shared/files'
 import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notesEntryLabel } from '@renderer/features/notes/model'
@@ -47,6 +48,7 @@ import {
 import {
   activateTab,
   activeMode,
+  addPdfReference,
   closeNotesSettings,
   closeTab,
   createCanvas,
@@ -82,6 +84,7 @@ import {
   toggleTreeCollapsed
 } from '@renderer/features/notes/store'
 import NotesTree from './NotesTree.vue'
+import FilePicker from '@renderer/components/FilePicker.vue'
 import NotesDocumentPane from './NotesDocumentPane.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
 import NotesSidebar from '@renderer/features/notes/sidebar/NotesSidebar.vue'
@@ -198,6 +201,110 @@ const fullPanelCount = computed(() => {
 function isCollapsedPanel(panelId: string): boolean {
   const index = notesPanels.value.findIndex((panel) => panel.id === panelId)
   return index >= fullPanelCount.value
+}
+
+/* ----- panel widths ------------------------------------------------------ */
+
+const PANEL_DRAG_MIN = 220
+const PANEL_WEIGHTS_KEY = 'ditto:notes:panel-weights'
+
+/**
+ * Relative widths of the expanded panels. Stored as pixel-equivalent numbers so
+ * a drag only changes the two neighbours; flex-grow normalizes them, so the
+ * ratios survive a window resize.
+ */
+const panelWeights = ref<number[]>([])
+
+function panelWeightsKey(): string {
+  return `${PANEL_WEIGHTS_KEY}:${workspaceStore.current.value?.id ?? 'default'}`
+}
+
+function readPanelWeights(count: number): number[] {
+  if (count <= 0) return []
+  try {
+    const raw = window.localStorage.getItem(panelWeightsKey())
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw)
+      if (
+        Array.isArray(parsed) &&
+        parsed.length === count &&
+        parsed.every((value) => typeof value === 'number' && Number.isFinite(value) && value > 0)
+      ) {
+        return parsed as number[]
+      }
+    }
+  } catch {
+    // Corrupt or unavailable storage: fall back to equal widths.
+  }
+  return Array.from({ length: count }, () => 1)
+}
+
+function persistPanelWeights(): void {
+  try {
+    window.localStorage.setItem(panelWeightsKey(), JSON.stringify(panelWeights.value))
+  } catch {
+    // Losing the ratio is harmless.
+  }
+}
+
+watch(
+  () => [notesPanels.value.length, workspaceStore.current.value?.id] as const,
+  ([count]) => {
+    panelWeights.value = readPanelWeights(count)
+  },
+  { immediate: true }
+)
+
+function panelStyle(panelId: string): CSSProperties | undefined {
+  const index = notesPanels.value.findIndex((panel) => panel.id === panelId)
+  if (index < 0 || index >= fullPanelCount.value) return undefined
+  return { flexGrow: String(panelWeights.value[index] ?? 1), flexBasis: '0%' }
+}
+
+/** Drag the divider between panel `boundary - 1` and panel `boundary`. */
+function startPanelResize(event: PointerEvent, boundary: number): void {
+  if (event.button !== 0) return
+  const container = paneContainer.value
+  const full = fullPanelCount.value
+  if (!container || boundary <= 0 || boundary >= full) return
+  event.preventDefault()
+
+  const panes = [...container.querySelectorAll<HTMLElement>(':scope > .notes-pane')]
+  const left = panes[boundary - 1]
+  const right = panes[boundary]
+  if (!left || !right) return
+
+  // Pixel widths keep the other panels' ratios intact during this drag.
+  const weights = panes
+    .slice(0, full)
+    .map((pane) => pane.getBoundingClientRect().width || 1)
+  const total = (weights[boundary - 1] ?? 1) + (weights[boundary] ?? 1)
+  const startLeft = weights[boundary - 1] ?? 1
+  const startX = event.clientX
+
+  const move = (next: PointerEvent): void => {
+    const delta = next.clientX - startX
+    const leftWidth = Math.min(total - PANEL_DRAG_MIN, Math.max(PANEL_DRAG_MIN, startLeft + delta))
+    weights[boundary - 1] = leftWidth
+    weights[boundary] = total - leftWidth
+    panelWeights.value = [...weights]
+  }
+  const up = (): void => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    document.body.classList.remove('notes-resizing')
+    persistPanelWeights()
+    stopResize = null
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  document.body.classList.add('notes-resizing')
+  stopResize = up
+}
+
+function resetPanelWidths(): void {
+  panelWeights.value = Array.from({ length: notesPanels.value.length }, () => 1)
+  persistPanelWeights()
 }
 
 // Keep the focused panel visible: if it is one of the collapsed strips, swap it
@@ -461,7 +568,7 @@ function openNewCanvas(parent = activeParent.value): void {
 
 function openRename(entry: NotesEntry): void {
   prompt.kind = 'rename'
-  prompt.entryKind = entry.kind
+  prompt.entryKind = entry.kind === 'folder' ? 'folder' : 'file'
   prompt.parent = entry.kind === 'folder' ? entry.path : entry.path.split('/').slice(0, -1).join('/')
   prompt.path = entry.path
   prompt.initial = entry.kind === 'file' ? notesDisplayName(entry.name) : entry.name
@@ -524,8 +631,13 @@ function renameMenuEntry(): void {
 
 function openMenuInNewPanel(): void {
   const entry = menu.entry
-  if (!entry || entry.kind !== 'file') return
+  if (!entry) return
   menu.open = false
+  if (entry.kind === 'pdf') {
+    if (entry.fileId) void openPdf(entry.fileId, entry.name, { newPanel: true })
+    return
+  }
+  if (entry.kind !== 'file') return
   void openNote(entry.path, { newPanel: true })
 }
 
@@ -582,9 +694,78 @@ async function onMove(path: string, targetFolder: string): Promise<void> {
   await moveEntry(path, targetFolder)
 }
 
+/* ----- PDF references ---------------------------------------------------- */
+
+const pdfPicker = reactive<{ open: boolean; parent: string }>({ open: false, parent: '' })
+
+/** Target folder for a new reference: the active note's folder, else the root. */
+function referenceParent(): string {
+  const path = notesState.activePath
+  return path ? path.split('/').slice(0, -1).join('/') : ''
+}
+
+function openPdfReferencePicker(parentPath = referenceParent()): void {
+  pdfPicker.parent = parentPath
+  pdfPicker.open = true
+  menu.open = false
+}
+
+async function onPdfRefPicked(entry: FilesEntry): Promise<void> {
+  const parent = pdfPicker.parent
+  pdfPicker.open = false
+  const ref = await addPdfReference(entry.id, entry.name, parent)
+  if (ref) {
+    notify({
+      level: 'success',
+      title: 'PDF REFERENCED',
+      message: `${entry.name} now appears in the file tree.`,
+      source: 'NOTES'
+    })
+    void openPdf(entry.id, entry.name)
+  }
+}
+
+/** OS drop on the tree: import each PDF into Files, then reference it. */
+async function onDropPdfFiles(files: File[], parentPath: string): Promise<void> {
+  let added = 0
+  let first: { id: string; name: string } | null = null
+  for (const file of files) {
+    try {
+      const path = window.ditto?.files?.pathForFile(file)
+      if (!path) continue
+      const result = await window.ditto!.files.importPaths([path], null)
+      const imported = result.files[0]
+      if (!imported) continue
+      if (await addPdfReference(imported.id, imported.name, parentPath)) {
+        added += 1
+        first = first ?? { id: imported.id, name: imported.name }
+      }
+    } catch (error) {
+      notify({
+        level: 'error',
+        title: 'PDF IMPORT FAILED',
+        message: error instanceof Error ? error.message : 'Could not import this PDF.',
+        source: 'NOTES'
+      })
+    }
+  }
+  if (added > 0) {
+    notify({
+      level: 'success',
+      title: 'PDF REFERENCED',
+      message:
+        added === 1
+          ? 'The PDF is now in the file tree.'
+          : `${added} PDFs are now in the file tree.`,
+      source: 'NOTES'
+    })
+    if (first) void openPdf(first.id, first.name)
+  }
+}
+
 function openMenu(entry: NotesEntry, x: number, y: number): void {
   const width = 224
-  const height = 326
+  const height = 380
   menu.entry = entry
   menu.x = Math.max(8, Math.min(x, window.innerWidth - width))
   menu.y = Math.max(8, Math.min(y, window.innerHeight - height))
@@ -819,14 +1000,34 @@ function droppedPdfFiles(event: DragEvent): File[] {
   )
 }
 
+/**
+ * During dragenter / dragover Chromium keeps `dataTransfer.files` empty
+ * ("protected mode"), so the drop zone must be accepted from the item types.
+ * Only a file whose declared type is `application/pdf` is accepted here; other
+ * file drags keep their default handling (image drop into the editor, etc.).
+ */
+function draggingPdf(event: DragEvent): boolean {
+  return [...(event.dataTransfer?.items ?? [])].some(
+    (item) => item.kind === 'file' && item.type === 'application/pdf'
+  )
+}
+
+/** The file tree owns its own PDF drop (import + reference). */
+function dropsOnTree(event: DragEvent): boolean {
+  const target = event.target as HTMLElement | null
+  return Boolean(target?.closest?.('.notes-tree'))
+}
+
 function onPdfDragOver(event: DragEvent): void {
-  if (!droppedPdfFiles(event).length) return
+  if (dropsOnTree(event)) return
+  if (!draggingPdf(event)) return
   event.preventDefault()
   event.stopPropagation()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
 }
 
 async function onPdfDrop(event: DragEvent): Promise<void> {
+  if (dropsOnTree(event)) return
   const files = droppedPdfFiles(event)
   if (!files.length) return
   event.preventDefault()
@@ -1291,6 +1492,15 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="notes-icon-button"
+              title="Reference a PDF from Files"
+              aria-label="Reference a PDF from Files"
+              @click="openPdfReferencePicker()"
+            >
+              <FileText :size="14" :stroke-width="1.7" />
+            </button>
+            <button
+              type="button"
+              class="notes-icon-button"
               title="Hide file tree"
               aria-label="Hide file tree"
               @click="toggleTreeCollapsed"
@@ -1305,6 +1515,7 @@ onBeforeUnmount(() => {
           @create-note="openNewNote"
           @create-folder="openNewFolder"
           @create-canvas="openNewCanvas"
+          @drop-pdf-files="onDropPdfFiles"
         />
         <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
       </aside>
@@ -1314,17 +1525,26 @@ onBeforeUnmount(() => {
         class="notes-panes"
         :class="{ 'is-multi': notesPanels.length > 1 }"
       >
-        <NotesDocumentPane
-          v-for="panel in notesPanels"
-          :key="panel.id"
-          :ref="(element) => setPanelRef(panel.id, element)"
-          :panel-id="panel.id"
-          :zen="zenMode"
-          :collapsed="isCollapsedPanel(panel.id)"
-          @new-note="openNewNote()"
-          @resolve-conflict="conflictOpen = true"
-          @reveal="revealPanel(panel.id)"
-        />
+        <template v-for="(panel, index) in notesPanels" :key="panel.id">
+          <div
+            v-if="index > 0 && index < fullPanelCount"
+            class="notes-pane-resizer"
+            title="Drag to resize · double-click to reset"
+            @pointerdown="startPanelResize($event, index)"
+            @dblclick="resetPanelWidths"
+          />
+          <div v-else-if="index > 0" class="notes-pane-gap" />
+          <NotesDocumentPane
+            :ref="(element) => setPanelRef(panel.id, element)"
+            :panel-id="panel.id"
+            :zen="zenMode"
+            :collapsed="isCollapsedPanel(panel.id)"
+            :style="panelStyle(panel.id)"
+            @new-note="openNewNote()"
+            @resolve-conflict="conflictOpen = true"
+            @reveal="revealPanel(panel.id)"
+          />
+        </template>
         <div v-if="!notesPanels.length" class="notes-empty notes-empty--page">
           <FileText :size="36" :stroke-width="1.1" />
           <h2>No panel open</h2>
@@ -1357,20 +1577,43 @@ onBeforeUnmount(() => {
           <NotesTreeIcon :kind="menuEntry.kind" :icon-id="menuEntry.iconId" />
           <span>{{ notesEntryLabel(menuEntry) }}</span>
         </div>
-        <button type="button" class="notes-menu__item" @click="openNewNote(menuParent)">
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="openNewNote(menuParent)"
+        >
           <FilePlus2 :size="14" :stroke-width="1.7" />
           NEW NOTE HERE
         </button>
-        <button type="button" class="notes-menu__item" @click="openNewFolder(menuParent)">
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="openNewFolder(menuParent)"
+        >
           <FolderPlus :size="14" :stroke-width="1.7" />
           NEW FOLDER HERE
         </button>
-        <button type="button" class="notes-menu__item" @click="openNewCanvas(menuParent)">
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="openNewCanvas(menuParent)"
+        >
           <LayoutDashboard :size="14" :stroke-width="1.7" />
           NEW CANVAS HERE
         </button>
         <button
-          v-if="menuEntry.kind === 'file'"
+          type="button"
+          class="notes-menu__item"
+          @click="openPdfReferencePicker(menuParent)"
+        >
+          <FileText :size="14" :stroke-width="1.7" />
+          REFERENCE PDF HERE
+        </button>
+        <button
+          v-if="menuEntry.kind === 'file' || menuEntry.kind === 'pdf'"
           type="button"
           class="notes-menu__item"
           @click="openMenuInNewPanel"
@@ -1387,11 +1630,21 @@ onBeforeUnmount(() => {
           <Link2 :size="14" :stroke-width="1.7" />
           COPY DITTO LINK
         </button>
-        <button type="button" class="notes-menu__item" @click="renameMenuEntry">
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="renameMenuEntry"
+        >
           <Pencil :size="14" :stroke-width="1.7" />
           RENAME
         </button>
-        <button type="button" class="notes-menu__item" @click="revealMenuEntry">
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="revealMenuEntry"
+        >
           <FolderOpen :size="14" :stroke-width="1.7" />
           SHOW IN FOLDER
         </button>
@@ -1405,7 +1658,7 @@ onBeforeUnmount(() => {
           @click="deleteMenuEntry"
         >
           <Trash2 :size="14" :stroke-width="1.7" />
-          DELETE
+          {{ menuEntry.kind === 'pdf' ? 'REMOVE REFERENCE' : 'DELETE' }}
         </button>
       </div>
     </Teleport>
@@ -1425,20 +1678,39 @@ onBeforeUnmount(() => {
 
     <NotesConfirmModal
       :open="deleteState.open"
-      kicker="NOTES / DELETE"
-      title="Move to recycle bin?"
+      :kicker="deleteState.entry?.kind === 'pdf' ? 'NOTES / REFERENCE' : 'NOTES / DELETE'"
+      :title="
+        deleteState.entry?.kind === 'pdf'
+          ? 'Remove this PDF reference?'
+          : 'Move to recycle bin?'
+      "
       :message="
         deleteState.entry
-          ? `Move “${notesEntryLabel(deleteState.entry)}” to the recycle bin? ${
-              deleteState.entry.kind === 'folder' ? 'Every note inside moves with it.' : ''
-            }`
+          ? deleteState.entry.kind === 'pdf'
+            ? `Remove “${notesEntryLabel(deleteState.entry)}” from the file tree? The PDF itself stays in Files.`
+            : `Move “${notesEntryLabel(deleteState.entry)}” to the recycle bin? ${
+                deleteState.entry.kind === 'folder' ? 'Every note inside moves with it.' : ''
+              }`
           : ''
       "
-      confirm-label="MOVE TO RECYCLE BIN"
+      :confirm-label="
+        deleteState.entry?.kind === 'pdf' ? 'REMOVE REFERENCE' : 'MOVE TO RECYCLE BIN'
+      "
       :busy="notesState.busy"
       danger
       @confirm="confirmDelete"
       @close="deleteState.open = false"
+    />
+
+    <FilePicker
+      :open="pdfPicker.open"
+      mode="file"
+      initial-type="pdf"
+      lock-type
+      title="Reference a PDF from Files"
+      empty-label="NO PDFS IN THIS WORKSPACE"
+      @select="onPdfRefPicked"
+      @close="pdfPicker.open = false"
     />
 
     <NotesSettingsModal :open="notesState.settingsOpen" @close="closeNotesSettings" />

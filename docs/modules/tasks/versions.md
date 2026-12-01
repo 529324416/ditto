@@ -54,7 +54,9 @@ States used by the roadmap: `UNKNOWN` (empty, completion unknown), `IN PROGRESS`
   inline code / due-date form; `NEW TASK` opens the shared `TodoTaskModal` locked
   to the roadmap Project and prefilled with the selected version; clicking a
   version block opens a detail drawer that renames the code, edits the
-  description and removes Tasks from the version (`clearTaskVersion`, which also
+  description, completes / reopens each Task through the same `toggleTask` the
+  EDIT row uses (dependency gate, completion history, LOOP retirement and undo
+  included) and removes Tasks from the version (`clearTaskVersion`, which also
   works for completed Tasks because membership is planning metadata)
 - version creation / rename / due-date / description / delete are store actions
   (`createVersion` / `updateVersion` / `deleteVersion`), so the Project form's
@@ -86,9 +88,11 @@ builder. It is a planning canvas, not a second EDIT form:
 - block content: code, due date, description, `done / total` and Tasks; clicking
   the block opens the detail drawer, and Task rows inside VERSION do not navigate
   to EDIT
-- the detail drawer edits code and description, lists every Task, copies all Task
-  titles one per line (`COPY`) and removes Tasks from the version; archived
-  Projects make it read-only
+- the detail drawer edits code and description, completes / reopens each Task
+  with a compact switch (no trip to EDIT), opens the shared
+  `TodoTaskSettingsModal` from a Task title (completed Tasks and archived
+  Projects open it read-only), lists every Task, copies all Task titles one per
+  line (`COPY`) and removes Tasks from the version
 - completion, statistics and filtering work on the same `versionId`; version
   deletion stays in the Project editor
 

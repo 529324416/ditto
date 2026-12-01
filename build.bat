@@ -13,6 +13,8 @@ REM    build.bat --version 0.1.2  same as -v
 REM
 REM  Runs: version -> dependencies -> python base -> typecheck
 REM        -> electron-vite build -> electron-builder NSIS
+REM  The NSIS installer is per-machine and always asks for administrator
+REM  approval (UAC) before installing.
 REM  Output: release\Ditto-<version>-Setup.exe (+ .sha256)
 REM ============================================================
 
@@ -87,7 +89,9 @@ call npm run typecheck || goto :fail
 echo [5/6] Building production bundles...
 call npm run build || goto :fail
 
-echo [6/6] Packaging Windows NSIS installer...
+echo [6/6] Packaging Windows NSIS installer (administrator mode required)...
+REM Keep the "installer always elevates" contract even if the config is edited.
+node -e "const n=((require('./package.json').build||{}).nsis||{}); if (n.perMachine !== true) { console.error('[ERROR] nsis.perMachine must be true so the installer always requires administrator mode.'); process.exit(1) }" || goto :fail
 set "CSC_IDENTITY_AUTO_DISCOVERY=false"
 call "node_modules\.bin\electron-builder.cmd" --win nsis --x64 --publish never || goto :fail
 
@@ -105,7 +109,8 @@ echo ============================================================
 echo  Windows installer ready
 echo    Version: %APP_VERSION%
 echo    Output:  "%~dp0%INSTALLER%"
-echo  The installer is unsigned; Windows SmartScreen may warn.
+echo  The installer installs for all users and requires administrator
+echo  approval (UAC). It is unsigned; Windows SmartScreen may warn.
 echo ============================================================
 endlocal
 exit /b 0
