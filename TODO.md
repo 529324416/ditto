@@ -27,7 +27,7 @@
 
 ## Notes — 下一阶段（待确认）
 
-> Notes 已完成基础编辑器、Visual Studio 经典 / RefinedVS OLED 代码高亮、代码块 COPY / 可搜索语言菜单 / Tab / Enter 缩进与语言切换、KaTeX、文件 / 文件夹图标、任意系统字体 / 代码字体 / Markdown 字号 / Tab 长度、Wide mode、按笔记启停的浮动大纲、系统文件管理器定位、Files 多媒体（图片 / 原生视频 / 文件卡片）、Workspace `.ditto` 导出导入、文件夹云同步与 Git cloud 同步；以下条目按“数据完整性优先、编辑体验随后”的顺序排列，实际轮次由用户确认。
+> Notes 已完成基础编辑器、Visual Studio 经典 / RefinedVS OLED 代码高亮、代码块 COPY / 可搜索语言菜单 / Tab / Enter 缩进与语言切换、KaTeX、文件 / 文件夹图标、任意系统字体 / 代码字体 / Markdown 字号 / Tab 长度、Wide mode、按笔记启停的浮动大纲、系统文件管理器定位、Files 多媒体（图片 / 原生视频 / 文件卡片）、Workspace `.ditto` 导出导入、文件夹云同步与 Git cloud 同步、多 Panel 并排（原 Tab 已移除）与只读 PDF 阅读；以下条目按“数据完整性优先、编辑体验随后”的顺序排列，实际轮次由用户确认。
 
 ### 11. Notes 数据完整性
 

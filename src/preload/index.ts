@@ -631,6 +631,11 @@ const bridge: DittoBridge = {
         sessionId,
         configureId
       ) as Promise<AiChatSessionInfo>,
+    generateTitle: (sessionId: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatGenerateTitle,
+        sessionId
+      ) as Promise<string>,
     close: (sessionId: string, options?: { force?: boolean }) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiChatClose, sessionId, options) as Promise<void>,
     onEvent: (callback: (event: AiChatEvent & { sessionId: string }) => void) => {

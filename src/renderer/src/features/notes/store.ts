@@ -3,6 +3,7 @@ import {
   NOTES_CANVAS_EXTENSION,
   findNotesEntry,
   flattenNotesEntries,
+  isNotesCanvasPath,
   notesDisplayName,
   notesFileExtension,
   notesPathAncestors,
@@ -52,7 +53,7 @@ export interface NotesEditorPreferences {
   bodyFontFallback: string
   /** Code font family, or an empty string for the theme default. */
   codeFont: string
-  /** Per-glyph fallback for the code font (empty = theme stack only). */
+  /** Per-glyph fallback for the code font. */
   codeFontFallback: string
   fontSize: number
   /** Editor text opacity percentage (30–100); lower dims note text. */
@@ -68,19 +69,70 @@ export interface NotesEditorPreferences {
   slashMenu: boolean
 }
 
+/**
+ * One open document. The buffer lives here, not on the tab, so the same file can
+ * later be shown in two panes without two competing drafts. PDF documents are
+ * read-only views onto a Files blob and carry no buffer.
+ */
+export type NotesDocumentKind = 'markdown' | 'canvas' | 'pdf'
+
+export interface NotesDocument {
+  /** Stable key: the notes-relative path, or `pdf:<fileId>` for a PDF. */
+  id: string
+  kind: NotesDocumentKind
+  /** Notes-relative path; empty for a PDF document. */
+  path: string
+  /** Files blob id for PDF documents, null otherwise. */
+  fileId: string | null
+  /** Display title (notes file name, or the Files file name for a PDF). */
+  title: string
+  file: NotesFile | null
+  draft: string
+  savedContent: string
+  saveState: NotesSaveState
+  conflict: boolean
+  missing: boolean
+  error: string | null
+  /** False until the file has been read (restored tabs load lazily). */
+  loaded: boolean
+}
+
+/**
+ * A panel shows exactly one document. Notes can show several panels side by
+ * side; there is no tab strip, but the internal record keeps the old field
+ * names so the document lifecycle code stays shared.
+ */
+export type NotesPaneId = 'a' | 'b'
+export type NotesLayout = 'single' | 'split'
+
+export interface NotesPanel {
+  id: string
+  documentId: string | null
+  /** Temporary per-panel editor mode; null follows the global default. */
+  modeOverride: NotesEditorMode | null
+}
+
+/** Internal storage record for one panel (historically a "tab"). */
+export interface NotesTab extends Omit<NotesPanel, 'documentId'> {
+  documentId: string
+  paneId: NotesPaneId
+  /** Kept for migration compatibility; panels never use a preview slot. */
+  preview: boolean
+}
+
 export interface NotesState {
   entries: NotesEntry[]
   totalFiles: number
-  activePath: string | null
-  activeFile: NotesFile | null
-  draft: string
-  savedContent: string
+  readonly activePath: string | null
+  readonly activeFile: NotesFile | null
+  readonly draft: string
+  readonly savedContent: string
   loading: boolean
   busy: boolean
-  saveState: NotesSaveState
+  readonly saveState: NotesSaveState
   error: string | null
-  conflict: boolean
-  missing: boolean
+  readonly conflict: boolean
+  readonly missing: boolean
   mode: NotesEditorMode
   editor: NotesEditorPreferences
   treeWidth: number
@@ -94,7 +146,24 @@ export interface NotesState {
   loaded: boolean
 }
 
+interface PersistedNotesPanel {
+  /** Notes-relative path for markdown / canvas documents. */
+  path?: string
+  /** Files blob id for PDF documents. */
+  fileId?: string
+}
+
+/** Alias kept for the persistence helpers written against the tab shell. */
+type PersistedNotesTab = PersistedNotesPanel
+
+interface PersistedNotesWorkspace {
+  version: 4
+  panels: PersistedNotesPanel[]
+  active: number
+}
+
 const LAST_FILE_KEY = 'ditto:notes:last-file'
+const WORKSPACE_TABS_KEY = 'ditto:notes:workspace'
 const MODE_KEY = 'ditto:notes:mode'
 const TREE_WIDTH_KEY = 'ditto:notes:tree-width'
 const TREE_COLLAPSED_KEY = 'ditto:notes:tree-collapsed'
@@ -106,37 +175,285 @@ const EDITOR_KEY = 'ditto:notes:editor'
 const AUTOSAVE_DELAY = 800
 const TREE_MIN_WIDTH = 220
 const TREE_MAX_WIDTH = 440
+/** Hard cap on side-by-side panels. Bounds memory and AI context. */
+export const NOTES_TAB_LIMIT = 4
 
 const workspace = useWorkspaceStore()
 
-export const state = reactive<NotesState>({
-  entries: [],
-  totalFiles: 0,
-  activePath: null,
-  activeFile: null,
-  draft: '',
-  savedContent: '',
-  loading: false,
-  busy: false,
-  saveState: 'idle',
-  error: null,
-  conflict: false,
-  missing: false,
-  mode: readMode(),
-  editor: readEditorPreferences(),
-  treeWidth: readTreeWidth(),
-  treeCollapsed: readTreeCollapsed(),
-  wideMode: readWideMode(),
-  outlineSide: readOutlineSide(),
-  outlineEnabled: false,
-  expanded: [],
-  settingsOpen: false,
-  loaded: false
+/** Open documents, keyed by `NotesDocument.id`. */
+const documents = reactive<Record<string, NotesDocument>>({})
+/**
+ * Tabs and panes. `layout` decides whether pane B is visible; tab order is the
+ * order in `tabs` (per-pane order is that array filtered by `paneId`).
+ */
+const workspaceTabs = reactive<{
+  tabs: NotesTab[]
+  panes: Record<NotesPaneId, { activeId: string | null }>
+  layout: NotesLayout
+  activePaneId: NotesPaneId
+  paneWidths: [number, number]
+}>({
+  tabs: [],
+  panes: { a: { activeId: null }, b: { activeId: null } },
+  layout: 'single',
+  activePaneId: 'a',
+  paneWidths: [0.5, 0.5]
 })
 
+let tabSeq = 0
+
+function nextTabId(path: string): string {
+  tabSeq += 1
+  return `${tabSeq}:${path}`
+}
+
+export function paneTabs(paneId: NotesPaneId): NotesTab[] {
+  return workspaceTabs.tabs.filter((tab) => tab.paneId === paneId)
+}
+
+export function paneActiveId(paneId: NotesPaneId): string | null {
+  return workspaceTabs.panes[paneId].activeId
+}
+
+function paneActiveTab(paneId: NotesPaneId): NotesTab | null {
+  const activeId = workspaceTabs.panes[paneId].activeId
+  if (!activeId) return null
+  return workspaceTabs.tabs.find((tab) => tab.id === activeId && tab.paneId === paneId) ?? null
+}
+
+function activeTab(): NotesTab | null {
+  return paneActiveTab(workspaceTabs.activePaneId)
+}
+
+function activeDocument(): NotesDocument | null {
+  const tab = activeTab()
+  return tab ? (documents[tab.documentId] ?? null) : null
+}
+
+function documentOf(tab: NotesTab): NotesDocument | null {
+  return documents[tab.documentId] ?? null
+}
+
+function markdownKindOf(path: string): NotesDocumentKind {
+  return isNotesCanvasPath(path) ? 'canvas' : 'markdown'
+}
+
+function ensureDocumentShell(path: string): NotesDocument {
+  const existing = documents[path]
+  if (existing) return existing
+  const doc: NotesDocument = {
+    id: path,
+    kind: markdownKindOf(path),
+    path,
+    fileId: null,
+    title: noteName(path),
+    file: null,
+    draft: '',
+    savedContent: '',
+    saveState: 'idle',
+    conflict: false,
+    missing: false,
+    error: null,
+    loaded: false
+  }
+  documents[path] = doc
+  return doc
+}
+
+/** Document id for a Files-backed PDF tab. */
+export function pdfDocumentId(fileId: string): string {
+  return `pdf:${fileId}`
+}
+
+/** Creates (or returns) the read-only document for a PDF blob. */
+function ensurePdfDocument(fileId: string, title: string): NotesDocument {
+  const id = pdfDocumentId(fileId)
+  const existing = documents[id]
+  if (existing) {
+    if (title) existing.title = title
+    existing.loaded = true
+    return existing
+  }
+  const doc: NotesDocument = {
+    id,
+    kind: 'pdf',
+    path: '',
+    fileId,
+    title,
+    file: null,
+    draft: '',
+    savedContent: '',
+    saveState: 'idle',
+    conflict: false,
+    missing: false,
+    error: null,
+    loaded: true
+  }
+  documents[id] = doc
+  return doc
+}
+
+function tabsForDocument(documentId: string): NotesTab[] {
+  return workspaceTabs.tabs.filter((tab) => tab.documentId === documentId)
+}
+
+function dropDocumentIfOrphaned(documentId: string): void {
+  if (tabsForDocument(documentId).length > 0) return
+  clearSaveTimer(documentId)
+  delete documents[documentId]
+}
+
+function workspaceTabsKey(): string {
+  return `${WORKSPACE_TABS_KEY}:${workspace.state.current?.id ?? 'default'}`
+}
+
+function readPersistedEntry(value: unknown): PersistedNotesPanel | null {
+  const record = (value ?? {}) as Record<string, unknown>
+  if (typeof record.fileId === 'string' && record.fileId.trim()) {
+    return { fileId: record.fileId }
+  }
+  if (typeof record.path === 'string' && record.path) return { path: record.path }
+  return null
+}
+
+/**
+ * Reads the panel list. Version 4 is the panel shell; versions 1–3 stored tabs
+ * (v2/v3 optionally in two panes) and are flattened into panels on read.
+ */
+function readTabsWorkspace(): PersistedNotesWorkspace | null {
+  const raw = storage()?.getItem(workspaceTabsKey())
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    const version = parsed.version
+
+    if (version === 4) {
+      const panels = Array.isArray(parsed.panels)
+        ? parsed.panels
+            .map(readPersistedEntry)
+            .filter((entry): entry is PersistedNotesPanel => entry !== null)
+        : []
+      const active =
+        typeof parsed.active === 'number' && parsed.active >= 0
+          ? Math.min(Math.floor(parsed.active), Math.max(0, panels.length - 1))
+          : 0
+      return { version: 4, panels, active }
+    }
+
+    if (version === 3) {
+      const panes = (parsed.panes ?? {}) as Record<string, unknown>
+      const panels: PersistedNotesPanel[] = []
+      for (const key of ['a', 'b']) {
+        const pane = (panes[key] ?? {}) as Record<string, unknown>
+        if (Array.isArray(pane.tabs)) {
+          for (const entry of pane.tabs) {
+            const panel = readPersistedEntry(entry)
+            if (panel) panels.push(panel)
+          }
+        }
+      }
+      const activePane = parsed.activePane === 'b' ? 'b' : 'a'
+      const activePanes = (panes[activePane] ?? {}) as Record<string, unknown>
+      const activeId =
+        typeof activePanes.active === 'string' ? activePanes.active : null
+      const active = activeId
+        ? Math.max(
+            0,
+            panels.findIndex((panel) =>
+              activeId.startsWith('pdf:')
+                ? panel.fileId === activeId.slice(4)
+                : panel.path === activeId
+            )
+          )
+        : 0
+      return { version: 4, panels, active }
+    }
+
+    if ((version === 1 || version === 2) && Array.isArray(parsed.tabs)) {
+      const panels = parsed.tabs
+        .filter((path): path is string => typeof path === 'string' && Boolean(path))
+        .map((path) => ({ path }))
+      const activeId = typeof parsed.active === 'string' ? parsed.active : null
+      const active = activeId
+        ? Math.max(
+            0,
+            panels.findIndex((panel) => panel.path === activeId)
+          )
+        : 0
+      return { version: 4, panels, active }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function persistTabEntry(tab: NotesTab): PersistedNotesTab {
+  const doc = documents[tab.documentId]
+  if (doc?.kind === 'pdf' && doc.fileId) return { fileId: doc.fileId }
+  return { path: tab.documentId }
+}
+
+function persistTabsWorkspace(): void {
+  const panels = paneTabs('a')
+  const activeIndex = panels.findIndex((tab) => tab.id === paneActiveId('a'))
+  const data: PersistedNotesWorkspace = {
+    version: 4,
+    panels: panels.map(persistTabEntry),
+    active: activeIndex >= 0 ? activeIndex : 0
+  }
+  storage()?.setItem(workspaceTabsKey(), JSON.stringify(data))
+}
+
+export const state = reactive(createState())
+
+function createState(): NotesState {
+  return {
+    entries: [],
+    totalFiles: 0,
+    loading: false,
+    busy: false,
+    error: null,
+    mode: readMode(),
+    editor: readEditorPreferences(),
+    treeWidth: readTreeWidth(),
+    treeCollapsed: readTreeCollapsed(),
+    wideMode: readWideMode(),
+    outlineSide: readOutlineSide(),
+    outlineEnabled: false,
+    expanded: [],
+    settingsOpen: false,
+    loaded: false,
+    get activePath(): string | null {
+      const current = activeTab()
+      if (!current) return null
+      const doc = documents[current.documentId]
+      return doc?.kind === 'pdf' ? null : current.documentId
+    },
+    get activeFile(): NotesFile | null {
+      return activeDocument()?.file ?? null
+    },
+    get draft(): string {
+      return activeDocument()?.draft ?? ''
+    },
+    get savedContent(): string {
+      return activeDocument()?.savedContent ?? ''
+    },
+    get saveState(): NotesSaveState {
+      return activeDocument()?.saveState ?? 'idle'
+    },
+    get conflict(): boolean {
+      return activeDocument()?.conflict ?? false
+    },
+    get missing(): boolean {
+      return activeDocument()?.missing ?? false
+    }
+  }
+}
+
 let hydrated = false
-let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 let saveChain: Promise<boolean> = Promise.resolve(true)
+const autosaveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 let listenersRegistered = false
 let loadedWorkspaceId: string | null = null
 
@@ -171,32 +488,34 @@ function readOutlineSide(): NotesOutlineSide {
 }
 
 function outlinePreferenceKey(path: string): string {
-  return `${workspace.state.current?.id ?? 'default'}:${path}`
+  return `${OUTLINE_ENABLED_KEY}:${path}`
 }
 
 function readOutlineEnabledMap(): Record<string, boolean> {
   const raw = storage()?.getItem(OUTLINE_ENABLED_KEY)
   if (!raw) return {}
   try {
-    const value: unknown = JSON.parse(raw)
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-    const result: Record<string, boolean> = {}
-    for (const [key, enabled] of Object.entries(value)) {
-      if (typeof enabled === 'boolean') result[key] = enabled
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const map: Record<string, boolean> = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'boolean') map[key] = value
     }
-    return result
+    return map
   } catch {
     return {}
   }
 }
 
 function readOutlineEnabled(path: string): boolean {
-  return readOutlineEnabledMap()[outlinePreferenceKey(path)] !== false
+  return readOutlineEnabledMap()[path] ?? false
 }
 
 function persistOutlineEnabled(path: string, enabled: boolean): void {
+  if (!path) return
   const map = readOutlineEnabledMap()
-  map[outlinePreferenceKey(path)] = enabled
+  if (enabled) map[path] = true
+  else delete map[path]
   storage()?.setItem(OUTLINE_ENABLED_KEY, JSON.stringify(map))
 }
 
@@ -300,6 +619,8 @@ function readLastFile(): string | null {
 }
 
 function persistLastFile(path: string | null): void {
+  // A PDF is not part of the notes tree; keep the fallback on real notes.
+  if (path && path.startsWith('pdf:')) return
   if (path) storage()?.setItem(lastFileKey(), path)
   else storage()?.removeItem(lastFileKey())
 }
@@ -319,31 +640,41 @@ function firstFile(entries: readonly NotesEntry[]): NotesEntry | null {
 }
 
 function activeEntry(): NotesEntry | null {
-  return state.activePath ? findNotesEntry(state.entries, state.activePath) : null
+  const path = state.activePath
+  return path ? findNotesEntry(state.entries, path) : null
 }
 
 function isDirty(): boolean {
-  return Boolean(state.activeFile) && state.draft !== state.savedContent
+  const doc = activeDocument()
+  return Boolean(doc?.file) && doc!.draft !== doc!.savedContent
 }
 
-function scheduleSave(): void {
-  if (autosaveTimer) clearTimeout(autosaveTimer)
-  autosaveTimer = setTimeout(() => {
-    autosaveTimer = null
-    void saveNow()
-  }, AUTOSAVE_DELAY)
+function isDocumentDirty(doc: NotesDocument): boolean {
+  return Boolean(doc.file) && doc.draft !== doc.savedContent
 }
 
-function clearActive(): void {
-  state.activePath = null
-  state.activeFile = null
-  state.draft = ''
-  state.savedContent = ''
-  state.saveState = 'idle'
-  state.conflict = false
-  state.missing = false
-  state.outlineEnabled = false
-  persistLastFile(null)
+function syncOutlinePreference(): void {
+  const path = state.activePath
+  state.outlineEnabled = path ? readOutlineEnabled(path) : false
+}
+
+function clearSaveTimer(documentId: string): void {
+  const timer = autosaveTimers.get(documentId)
+  if (timer) {
+    clearTimeout(timer)
+    autosaveTimers.delete(documentId)
+  }
+}
+
+function scheduleSave(documentId: string): void {
+  clearSaveTimer(documentId)
+  autosaveTimers.set(
+    documentId,
+    setTimeout(() => {
+      autosaveTimers.delete(documentId)
+      void saveDocumentNow(documentId)
+    }, AUTOSAVE_DELAY)
+  )
 }
 
 function setExpanded(paths: string[]): void {
@@ -395,22 +726,20 @@ export function expandFolder(path: string): void {
   persistExpanded()
 }
 
-export async function loadNote(path: string): Promise<boolean> {
-  const entry = findNotesEntry(state.entries, path)
-  if (!entry || entry.kind !== 'file') return false
+async function readDocumentInto(path: string): Promise<boolean> {
   try {
     const file = await readNotes(path)
-    state.activePath = path
-    state.outlineEnabled = readOutlineEnabled(path)
-    state.activeFile = file
-    state.draft = file.content
-    state.savedContent = file.content
-    state.saveState = 'saved'
-    state.conflict = false
-    state.missing = false
-    state.error = null
-    persistLastFile(path)
-    expandAncestors(path)
+    const doc = ensureDocumentShell(path)
+    doc.kind = markdownKindOf(path)
+    doc.title = noteName(path)
+    doc.file = file
+    doc.draft = file.content
+    doc.savedContent = file.content
+    doc.saveState = 'saved'
+    doc.conflict = false
+    doc.missing = false
+    doc.error = null
+    doc.loaded = true
     return true
   } catch (error) {
     fail(error)
@@ -418,155 +747,440 @@ export async function loadNote(path: string): Promise<boolean> {
   }
 }
 
-export async function openNote(path: string): Promise<boolean> {
-  if (path === state.activePath) return true
-  if (isDirty()) {
-    const saved = await saveNow()
-    if (!saved) return false
-  }
-  return loadNote(path)
+async function ensureDocumentLoaded(documentId: string): Promise<boolean> {
+  const doc = documents[documentId]
+  if (doc?.loaded) return true
+  if (documentId.startsWith('pdf:')) return false
+  return readDocumentInto(documentId)
 }
 
-async function refreshEntries(): Promise<void> {
-  const tree = await listNotes()
-  state.entries = tree.entries
-  state.totalFiles = tree.totalFiles
+async function dismissDocument(documentId: string): Promise<void> {
+  const doc = documents[documentId]
+  if (doc) {
+    doc.draft = ''
+    doc.savedContent = ''
+    doc.saveState = 'idle'
+    doc.conflict = false
+    doc.missing = false
+    doc.error = null
+    doc.loaded = false
+  }
+}
+
+/** Loads a note into the active preview tab. Kept for callers of the old API. */
+export async function loadNote(path: string): Promise<boolean> {
+  return openNote(path)
+}
+
+export interface OpenNoteOptions {
+  /** Open the document in a new side-by-side panel. */
+  newPanel?: boolean
 }
 
 /**
- * Reload the tree and the active file from disk. Callers must flush pending
- * edits first; the workspace lifecycle does this before a workspace switch.
+ * Opens a document in the focused panel (replacing its current one) or in a new
+ * panel. The previous document is always flushed first, so switching never
+ * drops a draft.
  */
-export async function reloadNotesStore(): Promise<void> {
-  state.loading = true
-  state.error = null
-  const storedExpanded = readExpanded()
-  const currentWorkspaceId = workspace.state.current?.id ?? null
-  const workspaceChanged = loadedWorkspaceId !== null && loadedWorkspaceId !== currentWorkspaceId
-  try {
-    await refreshEntries()
-    if (storedExpanded === null) {
-      setExpanded(notesDirectoryPaths(state.entries))
-    } else {
-      const folders = new Set(notesDirectoryPaths(state.entries))
-      setExpanded(storedExpanded.filter((path) => folders.has(path)))
+async function openDocumentPanel(
+  documentId: string,
+  options: OpenNoteOptions,
+  ensureLoaded: () => Promise<boolean>,
+  afterOpen?: () => void
+): Promise<boolean> {
+  if (!(await flushActiveDocument())) return false
+  const current = activeTab()
+
+  if (!options.newPanel && current) {
+    if (!(await ensureLoaded())) return false
+    const previousId = current.documentId
+    if (previousId !== documentId) {
+      const previous = documents[previousId]
+      if (previous && isDocumentDirty(previous) && !(await saveDocumentIfDirty(previousId))) {
+        return false
+      }
+      current.documentId = documentId
+      current.modeOverride = null
+      current.preview = false
+      dropDocumentIfOrphaned(previousId)
     }
-
-    const current =
-      !workspaceChanged && state.activePath
-        ? findNotesEntry(state.entries, state.activePath)
-        : null
-    let nextPath: string | null = null
-    if (current?.kind === 'file') nextPath = current.path
-    else {
-      const last = readLastFile()
-      const lastEntry = last ? findNotesEntry(state.entries, last) : null
-      nextPath = lastEntry?.kind === 'file' ? lastEntry.path : (firstFile(state.entries)?.path ?? null)
-    }
-
-    if (nextPath) {
-      await loadNote(nextPath)
-    } else {
-      clearActive()
-    }
-    loadedWorkspaceId = currentWorkspaceId
-    state.loaded = true
-  } catch (error) {
-    fail(error)
-    state.loaded = true
-  } finally {
-    state.loading = false
-  }
-}
-
-export async function hydrateNotesStore(): Promise<void> {
-  registerListeners()
-  if (hydrated) {
-    // Do not throw away an unresolved local draft by re-reading the file.
-    if (state.conflict || state.missing) return
-    // A previous view may have unmounted while its debounced save was pending.
-    await flushNotesStore()
-    await reloadNotesStore()
-    return
-  }
-  hydrated = true
-  await reloadNotesStore()
-}
-
-/** Workspace lifecycle uses this so an unused Notes module never touches disk. */
-export function isNotesStoreHydrated(): boolean {
-  return hydrated
-}
-
-/**
- * A conflict/missing draft must be resolved before leaving the workspace;
- * otherwise the local text would be replaced by another workspace's file.
- */
-export function hasNotesUnresolvedConflict(): boolean {
-  return state.conflict || state.missing
-}
-
-export async function refreshNotesStore(): Promise<boolean> {
-  if (state.conflict || state.missing) return false
-  const flushed = await flushNotesStore()
-  if (!flushed) return false
-  await reloadNotesStore()
-  return true
-}
-
-export async function flushNotesStore(): Promise<boolean> {
-  if (autosaveTimer) {
-    clearTimeout(autosaveTimer)
-    autosaveTimer = null
-  }
-  if (!isDirty()) return true
-  return saveNow()
-}
-
-export function saveNow(): Promise<boolean> {
-  if (autosaveTimer) {
-    clearTimeout(autosaveTimer)
-    autosaveTimer = null
-  }
-  saveChain = saveChain.then(() => performSave()).catch(() => false)
-  return saveChain
-}
-
-async function performSave(): Promise<boolean> {
-  const path = state.activePath
-  const file = state.activeFile
-  if (!path || !file) return true
-  if (state.conflict || state.missing) return false
-  const content = state.draft
-  if (content === state.savedContent) {
-    state.saveState = 'saved'
+    workspaceTabs.panes.a.activeId = current.id
+    workspaceTabs.activePaneId = 'a'
+    afterOpen?.()
+    persistTabsWorkspace()
+    syncOutlinePreference()
     return true
   }
 
-  state.saveState = 'saving'
-  state.error = null
+  if (!canAddTab()) {
+    notifyTabLimit()
+    return false
+  }
+  if (!(await ensureLoaded())) return false
+
+  const tab: NotesTab = {
+    id: nextTabId(documentId),
+    documentId,
+    paneId: 'a',
+    preview: false,
+    modeOverride: null
+  }
+  workspaceTabs.tabs.push(tab)
+  workspaceTabs.panes.a.activeId = tab.id
+  workspaceTabs.activePaneId = 'a'
+  afterOpen?.()
+  persistTabsWorkspace()
+  syncOutlinePreference()
+  return true
+}
+
+/** Opens a note in the focused panel, or in a new panel with `newPanel`. */
+export async function openNote(
+  path: string,
+  options: OpenNoteOptions = {}
+): Promise<boolean> {
+  const entry = findNotesEntry(state.entries, path)
+  if (!entry || entry.kind !== 'file') return false
+  return openDocumentPanel(
+    path,
+    options,
+    () => ensureDocumentLoaded(path),
+    () => {
+      expandAncestors(path)
+      persistLastFile(path)
+    }
+  )
+}
+
+/**
+ * Opens a Files-backed PDF in a Notes panel. The PDF is read-only and never
+ * enters the notes tree; it is addressed by its content-addressed Files id.
+ */
+export async function openPdf(
+  fileId: string,
+  title: string,
+  options: OpenNoteOptions = {}
+): Promise<boolean> {
+  if (!fileId) return false
+  const name = title || 'PDF'
+  ensurePdfDocument(fileId, name)
+  return openDocumentPanel(pdfDocumentId(fileId), options, async () => true)
+}
+
+export function canAddTab(): boolean {
+  return workspaceTabs.tabs.length < NOTES_TAB_LIMIT
+}
+
+function notifyTabLimit(): void {
+  notify({
+    level: 'warning',
+    title: 'PANEL LIMIT REACHED',
+    message: `Close a panel before opening more than ${NOTES_TAB_LIMIT} Notes documents.`,
+    source: 'NOTES'
+  })
+}
+
+/** Makes a tab active, focuses its pane and loads its document if needed. */
+export async function activateTab(
+  tabId: string,
+  options: { flush?: boolean } = {}
+): Promise<boolean> {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab) return false
+  const paneId = tab.paneId
+  if (
+    workspaceTabs.activePaneId === paneId &&
+    workspaceTabs.panes[paneId].activeId === tabId
+  ) {
+    return true
+  }
+  if (options.flush !== false) {
+    if (!(await flushActiveDocument())) return false
+  }
+  // Load before switching so the view never renders an empty document slot.
+  if (!(await ensureDocumentLoaded(tab.documentId))) return false
+  if (paneId === 'b') workspaceTabs.layout = 'split'
+  workspaceTabs.activePaneId = paneId
+  workspaceTabs.panes[paneId].activeId = tab.id
+  persistLastFile(tab.documentId)
+  persistTabsWorkspace()
+  syncOutlinePreference()
+  return true
+}
+
+function paneNextTab(tab: NotesTab): NotesTab | null {
+  const list = paneTabs(tab.paneId)
+  const index = list.findIndex((item) => item.id === tab.id)
+  if (index < 0) return null
+  return list[index + 1] ?? list[index - 1] ?? null
+}
+
+/**
+ * Closes one tab. A document shared by another tab stays loaded; a conflicted or
+ * missing document blocks the close so its draft cannot be dropped silently.
+ */
+export async function closeTab(tabId: string): Promise<boolean> {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab) return false
+  const paneId = tab.paneId
+  const doc = documents[tab.documentId]
+  if (doc && (doc.conflict || doc.missing)) {
+    if (paneActiveId(paneId) !== tab.id) await activateTab(tab.id, { flush: false })
+    notify({
+      level: 'warning',
+      title: 'RESOLVE NOTE CONFLICT',
+      message: 'Resolve the conflict or missing file before closing this tab.',
+      source: 'NOTES'
+    })
+    return false
+  }
+  if (doc && !(await saveDocumentIfDirty(tab.documentId))) return false
+  const activeClosing = paneActiveId(paneId) === tab.id
+  const next = activeClosing ? paneNextTab(tab) : null
+  // Load the replacement first so the switch is one render with content ready.
+  if (next) await ensureDocumentLoaded(next.documentId)
+  const globalIndex = workspaceTabs.tabs.findIndex((item) => item.id === tab.id)
+  if (globalIndex >= 0) workspaceTabs.tabs.splice(globalIndex, 1)
+  if (activeClosing) {
+    workspaceTabs.panes[paneId].activeId = next?.id ?? null
+    if (paneId === workspaceTabs.activePaneId) persistLastFile(next?.documentId ?? null)
+  }
+  dropDocumentIfOrphaned(tab.documentId)
+  if (workspaceTabs.layout === 'split' && (paneTabs('a').length === 0 || paneTabs('b').length === 0)) {
+    collapseToSinglePane()
+  }
+  ensureFocusedTab()
+  persistTabsWorkspace()
+  syncOutlinePreference()
+  return true
+}
+
+/** Merges pane B into pane A and collapses to the single-pane layout. */
+export function collapseToSinglePane(): void {
+  const aDocuments = new Set(paneTabs('a').map((tab) => tab.documentId))
+  for (const tab of paneTabs('b')) {
+    if (aDocuments.has(tab.documentId)) {
+      const index = workspaceTabs.tabs.findIndex((item) => item.id === tab.id)
+      if (index >= 0) workspaceTabs.tabs.splice(index, 1)
+      dropDocumentIfOrphaned(tab.documentId)
+      continue
+    }
+    tab.paneId = 'a'
+    aDocuments.add(tab.documentId)
+  }
+  const bActive = workspaceTabs.panes.b.activeId
+  if (bActive) {
+    const moved = workspaceTabs.tabs.find((item) => item.id === bActive)
+    if (moved && moved.paneId === 'a') workspaceTabs.panes.a.activeId = bActive
+  }
+  if (!paneActiveTab('a')) {
+    workspaceTabs.panes.a.activeId = paneTabs('a')[0]?.id ?? null
+  }
+  workspaceTabs.panes.b.activeId = null
+  workspaceTabs.layout = 'single'
+  workspaceTabs.activePaneId = 'a'
+}
+
+/** Collects the visible left/right panes for the view. */
+export function visiblePaneIds(): NotesPaneId[] {
+  return workspaceTabs.layout === 'split' ? ['a', 'b'] : ['a']
+}
+
+export function focusPane(paneId: NotesPaneId): void {
+  if (workspaceTabs.layout === 'single' && paneId !== 'a') return
+  if (workspaceTabs.panes[paneId].activeId === null) {
+    workspaceTabs.panes[paneId].activeId = paneTabs(paneId)[0]?.id ?? null
+  }
+  if (workspaceTabs.activePaneId === paneId) return
+  workspaceTabs.activePaneId = paneId
+  const active = paneActiveTab(paneId)
+  if (active) void ensureDocumentLoaded(active.documentId)
+  persistLastFile(active?.documentId ?? null)
+  persistTabsWorkspace()
+  syncOutlinePreference()
+}
+
+function ensureFocusedTab(): void {
+  if (workspaceTabs.activePaneId !== 'a') workspaceTabs.activePaneId = 'a'
+  if (paneActiveTab('a')) return
+  workspaceTabs.panes.a.activeId = paneTabs('a')[0]?.id ?? null
+}
+
+/** Shows pane B, splitting the surface if it is not visible yet. */
+export function splitPane(): void {
+  if (workspaceTabs.layout === 'split') return
+  workspaceTabs.layout = 'split'
+  if (!paneActiveTab('b') && paneTabs('b').length) {
+    workspaceTabs.panes.b.activeId = paneTabs('b')[0]?.id ?? null
+  }
+  persistTabsWorkspace()
+}
+
+export function isSplitLayout(): boolean {
+  return workspaceTabs.layout === 'split'
+}
+
+export function mergePanes(): void {
+  if (workspaceTabs.layout === 'single') return
+  collapseToSinglePane()
+  persistTabsWorkspace()
+  syncOutlinePreference()
+}
+
+/** Shows the same document in the other pane (a second view of one buffer). */
+export async function openInOtherPane(tabId: string): Promise<boolean> {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab) return false
+  const other: NotesPaneId = tab.paneId === 'a' ? 'b' : 'a'
+  workspaceTabs.layout = 'split'
+  const existing = workspaceTabs.tabs.find(
+    (item) => item.paneId === other && item.documentId === tab.documentId
+  )
+  if (existing) return activateTab(existing.id)
+  if (!canAddTab()) {
+    notifyTabLimit()
+    return false
+  }
+  if (!(await ensureDocumentLoaded(tab.documentId))) return false
+  const next: NotesTab = {
+    id: nextTabId(tab.documentId),
+    documentId: tab.documentId,
+    paneId: other,
+    preview: false,
+    modeOverride: tab.modeOverride
+  }
+  workspaceTabs.tabs.push(next)
+  workspaceTabs.panes[other].activeId = next.id
+  workspaceTabs.activePaneId = other
+  persistTabsWorkspace()
+  syncOutlinePreference()
+  return true
+}
+
+export function setPaneRatio(ratio: number): void {
+  const value = Math.min(0.8, Math.max(0.2, ratio))
+  workspaceTabs.paneWidths = [value, 1 - value]
+  persistTabsWorkspace()
+}
+
+async function closeTabsWhere(
+  predicate: (tab: NotesTab) => boolean
+): Promise<number> {
+  let closed = 0
+  let blocked = 0
+  for (const tab of [...workspaceTabs.tabs]) {
+    if (!predicate(tab)) continue
+    if (await closeTab(tab.id)) closed += 1
+    else blocked += 1
+  }
+  if (blocked > 0) {
+    notify({
+      level: 'warning',
+      title: 'SOME TABS STAYED OPEN',
+      message: 'Conflicted or unsaved notes were kept open.',
+      source: 'NOTES'
+    })
+  }
+  persistTabsWorkspace()
+  return closed
+}
+
+/** Closes every other tab in the same pane. */
+export async function closeOtherTabs(tabId: string): Promise<number> {
+  const anchor = workspaceTabs.tabs.find((tab) => tab.id === tabId)
+  if (!anchor) return 0
+  return closeTabsWhere((tab) => tab.paneId === anchor.paneId && tab.id !== tabId)
+}
+
+export async function closeTabsToRight(tabId: string): Promise<number> {
+  const anchor = workspaceTabs.tabs.find((tab) => tab.id === tabId)
+  if (!anchor) return 0
+  const list = paneTabs(anchor.paneId)
+  const index = list.findIndex((tab) => tab.id === tabId)
+  if (index < 0) return 0
+  const tail = new Set(list.slice(index + 1).map((tab) => tab.id))
+  return closeTabsWhere((tab) => tail.has(tab.id))
+}
+
+/** Marks the focused pane's preview tab as permanent. */
+export function pinActiveTab(): void {
+  const active = paneActiveTab(workspaceTabs.activePaneId)
+  if (active) pinTab(active.id)
+}
+
+/** Promotes a preview tab to a permanent tab. */
+export function pinTab(tabId: string): void {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab || !tab.preview) return
+  tab.preview = false
+  persistTabsWorkspace()
+}
+
+async function flushActiveDocument(): Promise<boolean> {
+  const tab = activeTab()
+  if (!tab) return true
+  return saveDocumentIfDirty(tab.documentId)
+}
+
+async function saveDocumentIfDirty(documentId: string): Promise<boolean> {
+  const doc = documents[documentId]
+  if (!doc?.file) return true
+  if (doc.conflict || doc.missing) return false
+  if (doc.draft === doc.savedContent) {
+    clearSaveTimer(documentId)
+    doc.saveState = 'saved'
+    return true
+  }
+  return saveDocumentNow(documentId)
+}
+
+function saveDocumentNow(documentId: string): Promise<boolean> {
+  clearSaveTimer(documentId)
+  saveChain = saveChain.then(() => performSave(documentId)).catch(() => false)
+  return saveChain
+}
+
+export function saveNow(): Promise<boolean> {
+  const tab = activeTab()
+  if (!tab) return Promise.resolve(true)
+  return saveDocumentNow(tab.documentId)
+}
+
+async function performSave(documentId: string): Promise<boolean> {
+  const doc = documents[documentId]
+  if (!doc?.file) return true
+  if (doc.conflict || doc.missing) return false
+  if (doc.draft === doc.savedContent) {
+    doc.saveState = 'saved'
+    return true
+  }
+
+  doc.saveState = 'saving'
+  doc.error = null
+  const content = doc.draft
   try {
-    const result = await writeNotes(path, content, file.mtimeMs)
-    if (state.activePath !== path) return result.status === 'saved'
+    const result = await writeNotes(doc.path, content, doc.file.mtimeMs)
+    // The tab may have closed while the write was in flight.
+    if (documents[documentId] !== doc) return result.status === 'saved'
 
     if (result.status === 'saved' && result.file) {
-      state.activeFile = result.file
-      state.savedContent = content
-      state.conflict = false
-      state.missing = false
-      if (state.draft === content) {
-        state.saveState = 'saved'
+      doc.file = result.file
+      doc.savedContent = content
+      doc.conflict = false
+      doc.missing = false
+      if (doc.draft === content) {
+        doc.saveState = 'saved'
       } else {
-        state.saveState = 'dirty'
-        scheduleSave()
+        doc.saveState = 'dirty'
+        scheduleSave(documentId)
       }
       return true
     }
 
     if (result.status === 'conflict') {
-      state.conflict = true
-      state.missing = false
-      state.saveState = 'conflict'
+      doc.conflict = true
+      doc.missing = false
+      doc.saveState = 'conflict'
       notify({
         level: 'warning',
         title: 'NOTE CHANGED ON DISK',
@@ -576,9 +1190,9 @@ async function performSave(): Promise<boolean> {
       return false
     }
 
-    state.missing = true
-    state.conflict = false
-    state.saveState = 'missing'
+    doc.missing = true
+    doc.conflict = false
+    doc.saveState = 'missing'
     notify({
       level: 'warning',
       title: 'NOTE NO LONGER EXISTS',
@@ -587,45 +1201,73 @@ async function performSave(): Promise<boolean> {
     })
     return false
   } catch (error) {
-    state.saveState = 'error'
+    doc.saveState = 'error'
+    doc.error = messageOf(error)
     fail(error)
     return false
   }
 }
 
+/** Applies an editor draft to the focused pane's active document. */
 export function updateDraft(content: string): void {
-  if (!state.activeFile) return
-  state.draft = content
-  if (content === state.savedContent) {
-    state.saveState = 'saved'
-    if (autosaveTimer) {
-      clearTimeout(autosaveTimer)
-      autosaveTimer = null
-    }
+  const tab = activeTab()
+  if (tab) updateTabDraft(tab.id, content)
+}
+
+/**
+ * Applies an editor draft to one tab's document. Both panes bind the same
+ * document buffer, so a shared document gets one draft and two views.
+ */
+export function updateTabDraft(tabId: string, content: string): void {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab) return
+  updateDocumentDraft(tab.documentId, content)
+}
+
+/** Applies a draft to one document, whichever pane is showing it. */
+export function updateDocumentDraft(documentId: string, content: string): void {
+  const doc = documents[documentId]
+  if (!doc?.file) return
+  doc.draft = content
+  for (const item of tabsForDocument(documentId)) {
+    if (!item.preview) continue
+    item.preview = false
+    persistTabsWorkspace()
+    break
+  }
+  if (content === doc.savedContent) {
+    doc.saveState = 'saved'
+    clearSaveTimer(doc.id)
     return
   }
-  if (state.conflict) {
-    state.saveState = 'conflict'
+  if (doc.conflict) {
+    doc.saveState = 'conflict'
     return
   }
-  if (state.missing) {
-    state.saveState = 'missing'
+  if (doc.missing) {
+    doc.saveState = 'missing'
     return
   }
-  state.saveState = 'dirty'
-  scheduleSave()
+  doc.saveState = 'dirty'
+  scheduleSave(doc.id)
+}
+
+export function notesDocumentDraft(documentId: string | null): string {
+  return documentId ? (documents[documentId]?.draft ?? '') : ''
 }
 
 export async function reloadConflictingNote(): Promise<boolean> {
-  if (!state.activePath) return false
+  const doc = activeDocument()
+  if (!doc || doc.kind === 'pdf') return false
   try {
-    const file = await readNotes(state.activePath)
-    state.activeFile = file
-    state.draft = file.content
-    state.savedContent = file.content
-    state.conflict = false
-    state.missing = false
-    state.saveState = 'saved'
+    const file = await readNotes(doc.path)
+    doc.file = file
+    doc.draft = file.content
+    doc.savedContent = file.content
+    doc.conflict = false
+    doc.missing = false
+    doc.loaded = true
+    doc.saveState = 'saved'
     notify({ level: 'info', title: 'NOTE RELOADED', source: 'NOTES' })
     return true
   } catch (error) {
@@ -635,15 +1277,16 @@ export async function reloadConflictingNote(): Promise<boolean> {
 }
 
 export async function overwriteConflictingNote(): Promise<boolean> {
-  if (!state.activePath) return false
+  const doc = activeDocument()
+  if (!doc || doc.kind === 'pdf') return false
   try {
-    const result = await writeNotes(state.activePath, state.draft, null)
+    const result = await writeNotes(doc.path, doc.draft, null)
     if (result.status !== 'saved' || !result.file) return false
-    state.activeFile = result.file
-    state.savedContent = state.draft
-    state.conflict = false
-    state.missing = false
-    state.saveState = 'saved'
+    doc.file = result.file
+    doc.savedContent = doc.draft
+    doc.conflict = false
+    doc.missing = false
+    doc.saveState = 'saved'
     notify({ level: 'success', title: 'NOTE SAVED', source: 'NOTES' })
     return true
   } catch (error) {
@@ -653,14 +1296,16 @@ export async function overwriteConflictingNote(): Promise<boolean> {
 }
 
 export async function recreateMissingNote(): Promise<boolean> {
-  if (!state.activePath) return false
+  const doc = activeDocument()
+  if (!doc || doc.kind === 'pdf') return false
   try {
-    const result = await writeNotes(state.activePath, state.draft, null)
+    const result = await writeNotes(doc.path, doc.draft, null)
     if (result.status !== 'saved' || !result.file) return false
-    state.activeFile = result.file
-    state.savedContent = state.draft
-    state.missing = false
-    state.saveState = 'saved'
+    doc.file = result.file
+    doc.savedContent = doc.draft
+    doc.missing = false
+    doc.loaded = true
+    doc.saveState = 'saved'
     await refreshEntries()
     notify({ level: 'success', title: 'NOTE RECREATED', source: 'NOTES' })
     return true
@@ -671,10 +1316,36 @@ export async function recreateMissingNote(): Promise<boolean> {
 }
 
 export async function discardMissingNote(): Promise<void> {
-  state.missing = false
-  state.conflict = false
-  clearActive()
-  await reloadNotesStore()
+  const tab = activeTab()
+  if (!tab) return
+  const doc = documents[tab.documentId]
+  if (doc) {
+    doc.missing = false
+    doc.conflict = false
+    doc.saveState = 'idle'
+  }
+  const index = workspaceTabs.tabs.findIndex((item) => item.id === tab.id)
+  const paneId = tab.paneId
+  if (index >= 0) {
+    const next = paneNextTab(tab)
+    if (next) await ensureDocumentLoaded(next.documentId)
+    workspaceTabs.tabs.splice(index, 1)
+    if (paneActiveId(paneId) === tab.id) {
+      workspaceTabs.panes[paneId].activeId = next?.id ?? null
+      persistLastFile(next?.documentId ?? null)
+    }
+  }
+  dropDocumentIfOrphaned(tab.documentId)
+  if (workspaceTabs.layout === 'split' && paneTabs(paneId).length === 0) {
+    collapseToSinglePane()
+  }
+  ensureFocusedTab()
+  if (!activeTab()) {
+    const fallback = firstFile(state.entries)
+    if (fallback) await openNote(fallback.path)
+  }
+  persistTabsWorkspace()
+  syncOutlinePreference()
 }
 
 export async function createNote(parentPath: string, name: string): Promise<NotesEntry | null> {
@@ -749,21 +1420,49 @@ export async function createFolder(parentPath: string, name: string): Promise<No
   }
 }
 
+function renameDocumentId(oldId: string, newId: string): void {
+  const doc = documents[oldId]
+  if (!doc) return
+  delete documents[oldId]
+  doc.id = newId
+  doc.path = newId
+  documents[newId] = doc
+}
+
+/**
+ * Rewrites every open document under a renamed / moved tree path. Tab ids stay
+ * stable so the strip does not jump; content is re-read afterwards to refresh
+ * the write mtime.
+ */
+async function remapOpenDocuments(oldPath: string, newPath: string): Promise<void> {
+  const affected = workspaceTabs.tabs.filter(
+    (tab) => tab.documentId === oldPath || tab.documentId.startsWith(`${oldPath}/`)
+  )
+  for (const tab of affected) {
+    const nextId =
+      tab.documentId === oldPath ? newPath : `${newPath}${tab.documentId.slice(oldPath.length)}`
+    renameDocumentId(tab.documentId, nextId)
+    tab.documentId = nextId
+  }
+  for (const tab of affected) {
+    await readDocumentInto(tab.documentId)
+  }
+  const active = activeTab()
+  if (active) persistLastFile(active.documentId)
+  persistTabsWorkspace()
+  syncOutlinePreference()
+}
+
 export async function renameEntry(path: string, nextName: string): Promise<NotesEntry | null> {
   if (!(await flushNotesStore())) return null
   state.busy = true
   state.error = null
   try {
     const entry = await renameNotesEntry(path, nextName)
-    const active = state.activePath
     await refreshEntries()
     remapExpanded(path, entry.path)
     pruneExpanded(state.entries)
-    if (active === path) {
-      await loadNote(entry.path)
-    } else if (active?.startsWith(`${path}/`)) {
-      await loadNote(`${entry.path}${active.slice(path.length)}`)
-    }
+    await remapOpenDocuments(path, entry.path)
     return entry
   } catch (error) {
     fail(error)
@@ -779,16 +1478,11 @@ export async function moveEntry(path: string, targetFolder: string): Promise<Not
   state.error = null
   try {
     const entry = await moveNotesEntry(path, targetFolder)
-    const active = state.activePath
     await refreshEntries()
     remapExpanded(path, entry.path)
     pruneExpanded(state.entries)
     expandFolder(targetFolder)
-    if (active === path) {
-      await loadNote(entry.path)
-    } else if (active?.startsWith(`${path}/`)) {
-      await loadNote(`${entry.path}${active.slice(path.length)}`)
-    }
+    await remapOpenDocuments(path, entry.path)
     return entry
   } catch (error) {
     fail(error)
@@ -798,19 +1492,46 @@ export async function moveEntry(path: string, targetFolder: string): Promise<Not
   }
 }
 
+function removeTabSilently(tabId: string): void {
+  const index = workspaceTabs.tabs.findIndex((tab) => tab.id === tabId)
+  if (index < 0) return
+  const [tab] = workspaceTabs.tabs.splice(index, 1)
+  const paneId = tab.paneId
+  if (paneActiveId(paneId) === tabId) {
+    workspaceTabs.panes[paneId].activeId = paneTabs(paneId)[0]?.id ?? null
+  }
+  dropDocumentIfOrphaned(tab.documentId)
+}
+
+/** Removes every tab under a deleted tree path, then picks a fallback note. */
+async function dropTabsUnder(path: string): Promise<void> {
+  for (const tab of [...workspaceTabs.tabs]) {
+    if (tab.documentId === path || tab.documentId.startsWith(`${path}/`)) {
+      removeTabSilently(tab.id)
+    }
+  }
+  if (workspaceTabs.layout === 'split' && (paneTabs('a').length === 0 || paneTabs('b').length === 0)) {
+    collapseToSinglePane()
+  }
+  ensureFocusedTab()
+  if (!activeTab()) {
+    const fallback = firstFile(state.entries)
+    if (fallback) await openNote(fallback.path)
+    else persistLastFile(null)
+  }
+  persistTabsWorkspace()
+  syncOutlinePreference()
+}
+
 export async function removeEntry(path: string): Promise<boolean> {
   if (!(await flushNotesStore())) return false
   state.busy = true
   state.error = null
   try {
-    const active = state.activePath
-    const removesActive = active === path || Boolean(active?.startsWith(`${path}/`))
     await removeNotesEntry(path)
-    if (removesActive) clearActive()
     await refreshEntries()
     pruneExpanded(state.entries)
-    const next = firstFile(state.entries)
-    if (!state.activePath && next) await loadNote(next.path)
+    await dropTabsUnder(path)
     notify({ level: 'info', title: 'MOVED TO RECYCLE BIN', source: 'NOTES' })
     return true
   } catch (error) {
@@ -850,6 +1571,213 @@ export async function revealEntry(path: string): Promise<boolean> {
   }
 }
 
+async function refreshEntries(): Promise<void> {
+  const tree = await listNotes()
+  state.entries = tree.entries
+  state.totalFiles = tree.totalFiles
+}
+
+/**
+ * Rereads the tree and every open document. Callers flush pending edits first;
+ * the workspace lifecycle does this before a workspace switch.
+ */
+export async function reloadNotesStore(): Promise<void> {
+  state.loading = true
+  state.error = null
+  const storedExpanded = readExpanded()
+  const currentWorkspaceId = workspace.state.current?.id ?? null
+  const workspaceChanged = loadedWorkspaceId !== null && loadedWorkspaceId !== currentWorkspaceId
+  try {
+    await refreshEntries()
+    if (storedExpanded === null) {
+      setExpanded(notesDirectoryPaths(state.entries))
+    } else {
+      const folders = new Set(notesDirectoryPaths(state.entries))
+      setExpanded(storedExpanded.filter((path) => folders.has(path)))
+    }
+
+    if (workspaceChanged || loadedWorkspaceId === null) {
+      resetWorkspaceTabs()
+      await restoreWorkspaceTabs()
+    } else {
+      await reconcileOpenDocuments()
+    }
+
+    ensureFocusedTab()
+    if (!workspaceTabs.tabs.length) {
+      const fallback = pickFallbackPath()
+      if (fallback) await openNote(fallback)
+    } else {
+      // Every panel needs its document before the first paint.
+      for (const tab of workspaceTabs.tabs) {
+        await ensureDocumentLoaded(tab.documentId)
+      }
+      syncOutlinePreference()
+    }
+    persistTabsWorkspace()
+    loadedWorkspaceId = currentWorkspaceId
+    state.loaded = true
+  } catch (error) {
+    fail(error)
+    state.loaded = true
+  } finally {
+    state.loading = false
+  }
+}
+
+function resetWorkspaceTabs(): void {
+  for (const documentId of Object.keys(documents)) {
+    clearSaveTimer(documentId)
+    delete documents[documentId]
+  }
+  workspaceTabs.tabs = []
+  workspaceTabs.panes = { a: { activeId: null }, b: { activeId: null } }
+  workspaceTabs.layout = 'single'
+  workspaceTabs.activePaneId = 'a'
+  workspaceTabs.paneWidths = [0.5, 0.5]
+}
+
+/** Files manifest lookup for PDF tabs; a missing manifest drops those tabs. */
+async function loadFilesNames(): Promise<Map<string, string>> {
+  const names = new Map<string, string>()
+  try {
+    const tree = await window.ditto?.files?.list()
+    if (tree) {
+      for (const entry of tree.entries) {
+        if (entry.kind === 'file') names.set(entry.id, entry.name)
+      }
+    }
+  } catch {
+    // Files unavailable: PDF tabs are dropped rather than restored broken.
+  }
+  return names
+}
+
+async function restoreWorkspaceTabs(): Promise<void> {
+  const stored = readTabsWorkspace()
+  if (!stored) return
+  workspaceTabs.layout = 'single'
+  workspaceTabs.activePaneId = 'a'
+  workspaceTabs.paneWidths = [1, 0]
+
+  // Older tab shells are flattened into the panel list by the reader.
+  const entries: PersistedNotesPanel[] = stored.panels.filter(
+    (entry) => entry.path || entry.fileId
+  )
+  const neededPdfIds = new Set(
+    entries.filter((entry) => entry.fileId).map((entry) => entry.fileId as string)
+  )
+  const pdfNames = neededPdfIds.size ? await loadFilesNames() : new Map<string, string>()
+
+  for (const entry of entries) {
+    if (workspaceTabs.tabs.length >= NOTES_TAB_LIMIT) break
+    let documentId = ''
+    if (entry.fileId) {
+      const name = pdfNames.get(entry.fileId)
+      if (!name) continue
+      documentId = ensurePdfDocument(entry.fileId, name).id
+    } else if (entry.path) {
+      const found = findNotesEntry(state.entries, entry.path)
+      if (!found || found.kind !== 'file') continue
+      ensureDocumentShell(entry.path)
+      documentId = entry.path
+    }
+    if (!documentId) continue
+    if (workspaceTabs.tabs.some((tab) => tab.documentId === documentId)) continue
+    workspaceTabs.tabs.push({
+      id: nextTabId(documentId),
+      documentId,
+      paneId: 'a',
+      preview: false,
+      modeOverride: null
+    })
+  }
+
+  const active = workspaceTabs.tabs[stored.active] ?? workspaceTabs.tabs[0]
+  workspaceTabs.panes.a.activeId = active?.id ?? null
+  ensureFocusedTab()
+}
+
+function pickFallbackPath(): string | null {
+  const last = readLastFile()
+  const lastEntry = last ? findNotesEntry(state.entries, last) : null
+  if (lastEntry?.kind === 'file') return lastEntry.path
+  return firstFile(state.entries)?.path ?? null
+}
+
+/** Drops tabs whose file vanished and re-reads the rest after a cloud refresh. */
+async function reconcileOpenDocuments(): Promise<void> {
+  let pdfNames: Map<string, string> | null = null
+  for (const tab of [...workspaceTabs.tabs]) {
+    const doc = documents[tab.documentId]
+    if (doc?.kind === 'pdf') {
+      if (!pdfNames) pdfNames = await loadFilesNames()
+      if (doc.fileId && pdfNames.has(doc.fileId)) {
+        doc.title = pdfNames.get(doc.fileId) ?? doc.title
+        doc.missing = false
+        continue
+      }
+      removeTabSilently(tab.id)
+      continue
+    }
+    const entry = findNotesEntry(state.entries, tab.documentId)
+    if (!entry || entry.kind !== 'file') {
+      removeTabSilently(tab.id)
+      continue
+    }
+    await readDocumentInto(tab.documentId)
+  }
+  if (workspaceTabs.layout === 'split' && (paneTabs('a').length === 0 || paneTabs('b').length === 0)) {
+    collapseToSinglePane()
+  }
+  ensureFocusedTab()
+}
+
+export async function hydrateNotesStore(): Promise<void> {
+  registerListeners()
+  if (hydrated) {
+    // Do not throw away an unresolved local draft by re-reading the file.
+    if (hasNotesUnresolvedConflict()) return
+    // A previous view may have unmounted while its debounced save was pending.
+    await flushNotesStore()
+    await reloadNotesStore()
+    return
+  }
+  hydrated = true
+  await reloadNotesStore()
+}
+
+/** Workspace lifecycle uses this so an unused Notes module never touches disk. */
+export function isNotesStoreHydrated(): boolean {
+  return hydrated
+}
+
+/**
+ * A conflict/missing draft must be resolved before leaving the workspace;
+ * otherwise the local text would be replaced by another workspace's file.
+ */
+export function hasNotesUnresolvedConflict(): boolean {
+  return Object.values(documents).some((doc) => doc.conflict || doc.missing)
+}
+
+export async function refreshNotesStore(): Promise<boolean> {
+  if (hasNotesUnresolvedConflict()) return false
+  const flushed = await flushNotesStore()
+  if (!flushed) return false
+  await reloadNotesStore()
+  return true
+}
+
+/** Saves every open document; used before workspace switches and snapshots. */
+export async function flushNotesStore(): Promise<boolean> {
+  for (const documentId of [...autosaveTimers.keys()]) clearSaveTimer(documentId)
+  let ok = true
+  for (const documentId of Object.keys(documents)) {
+    if (!(await saveDocumentIfDirty(documentId))) ok = false
+  }
+  return ok
+}
+
 export function suggestNoteName(parentPath = ''): string {
   return uniqueNotesName(state.entries, parentPath, 'Untitled', 'file')
 }
@@ -863,9 +1791,65 @@ export function noteName(path: string | null): string {
   return notesDisplayName(path.split('/').pop() ?? path)
 }
 
+/** Sets the global editor-mode default used by new tabs. */
 export function setMode(mode: NotesEditorMode): void {
   state.mode = mode
   storage()?.setItem(MODE_KEY, mode)
+}
+
+/** Effective editor mode for one tab: its temporary override or the global default. */
+export function tabMode(tab: NotesTab): NotesEditorMode {
+  return tab.modeOverride ?? state.mode
+}
+
+/** Effective editor mode of the focused tab. */
+export function activeMode(): NotesEditorMode {
+  const current = activeTab()
+  return current ? tabMode(current) : state.mode
+}
+
+/**
+ * Overrides the mode for one tab. The override is in-memory only and is cleared
+ * when it matches the global default, so a later default change still applies.
+ */
+export function setTabMode(tabId: string, mode: NotesEditorMode): void {
+  const tab = workspaceTabs.tabs.find((item) => item.id === tabId)
+  if (!tab) {
+    setMode(mode)
+    return
+  }
+  tab.modeOverride = mode === state.mode ? null : mode
+}
+
+/**
+ * Reorders a tab inside its pane. Cross-pane drops are ignored on purpose: use
+ * `openInOtherPane` / drag-to-pane actions instead so a document never ends up
+ * twice in one pane.
+ */
+export function moveTab(tabId: string, targetTabId: string, after: boolean): boolean {
+  if (tabId === targetTabId) return false
+  const dragged = workspaceTabs.tabs.find((tab) => tab.id === tabId)
+  const target = workspaceTabs.tabs.find((tab) => tab.id === targetTabId)
+  if (!dragged || !target || dragged.paneId !== target.paneId) return false
+  const fromIndex = workspaceTabs.tabs.indexOf(dragged)
+  if (fromIndex < 0) return false
+  workspaceTabs.tabs.splice(fromIndex, 1)
+  let toIndex = workspaceTabs.tabs.indexOf(target)
+  if (toIndex < 0) return false
+  if (after) toIndex += 1
+  workspaceTabs.tabs.splice(toIndex, 0, dragged)
+  persistTabsWorkspace()
+  return true
+}
+
+/** Moves a tab to the end of its pane (drop on the empty strip area). */
+export function moveTabToPaneEnd(tabId: string): boolean {
+  const dragged = workspaceTabs.tabs.find((tab) => tab.id === tabId)
+  if (!dragged) return false
+  const list = paneTabs(dragged.paneId).filter((tab) => tab.id !== tabId)
+  const last = list[list.length - 1]
+  if (!last) return false
+  return moveTab(tabId, last.id, true)
 }
 
 export function setEditorBodyFont(family: string): void {
@@ -940,9 +1924,10 @@ export function setOutlineSide(side: NotesOutlineSide): void {
 }
 
 export function toggleOutlineEnabled(): void {
-  if (!state.activePath) return
+  const path = state.activePath
+  if (!path) return
   state.outlineEnabled = !state.outlineEnabled
-  persistOutlineEnabled(state.activePath, state.outlineEnabled)
+  persistOutlineEnabled(path, state.outlineEnabled)
 }
 
 export function setTreeWidth(width: number): void {
@@ -956,6 +1941,52 @@ export function openNotesSettings(): void {
 
 export function closeNotesSettings(): void {
   state.settingsOpen = false
+}
+
+/** Reactive pane layout for the view. */
+export const notesLayout = computed(() => workspaceTabs.layout)
+export const notesActivePaneId = computed(() => workspaceTabs.activePaneId)
+export const notesPaneWidths = computed(() => workspaceTabs.paneWidths)
+
+/**
+ * The user-facing list of side-by-side panels. Internally a panel is the same
+ * record that used to be a tab; there is no tab strip any more.
+ */
+export const notesPanels = computed(() => paneTabs('a'))
+export const notesActivePanelId = computed(() => paneActiveId('a'))
+
+export function panelDocument(panel: NotesTab): NotesDocument | null {
+  return documentOf(panel)
+}
+
+export function panelTitle(panel: NotesTab): string {
+  return tabTitle(panel)
+}
+
+export function isPanelDirty(panel: NotesTab): boolean {
+  return isTabDirty(panel)
+}
+
+export function focusedTabId(): string | null {
+  return paneActiveId(workspaceTabs.activePaneId)
+}
+
+export function tabDocument(tab: NotesTab): NotesDocument | null {
+  return documentOf(tab)
+}
+
+export function tabTitle(tab: NotesTab): string {
+  return documentOf(tab)?.title || noteName(tab.documentId)
+}
+
+export function isTabDirty(tab: NotesTab): boolean {
+  const doc = documentOf(tab)
+  return Boolean(doc) && isDocumentDirty(doc!)
+}
+
+export function isTabConflict(tab: NotesTab): boolean {
+  const doc = documentOf(tab)
+  return Boolean(doc?.conflict || doc?.missing)
 }
 
 function registerListeners(): void {

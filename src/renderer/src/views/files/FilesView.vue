@@ -68,6 +68,7 @@ import {
   useFilesStore
 } from '@renderer/features/files/store'
 import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
+import { openPdfInMain } from '@renderer/features/notes/open-in-main'
 import FilesPromptModal from './FilesPromptModal.vue'
 import FilesConfirmModal from './FilesConfirmModal.vue'
 import FilesTrashModal from './FilesTrashModal.vue'
@@ -132,6 +133,15 @@ const selectedPreview = computed(() => {
 const selectedIsMedia = computed(() => {
   const entry = selectedEntry.value
   return Boolean(entry && entry.kind === 'file' && mediaViewerKind(entry.mime, entry.ext))
+})
+
+const selectedIsPdf = computed(() => {
+  const entry = selectedEntry.value
+  return Boolean(
+    entry &&
+      entry.kind === 'file' &&
+      (entry.mime === 'application/pdf' || entry.ext.toLowerCase() === 'pdf')
+  )
 })
 
 const selectedEntries = computed(() =>
@@ -493,6 +503,12 @@ async function batchMove(event: Event): Promise<void> {
 
 function onDoubleClick(entry: FilesEntry): void {
   void openEntry(entry)
+}
+
+/** PDFs open as a read-only Notes tab; everything else keeps its normal open. */
+function openPdfEntry(entry: FilesEntry): void {
+  if (entry.kind !== 'file') return
+  void openPdfInMain(entry.id, entry.name)
 }
 
 function onSearchInput(event: Event): void {
@@ -1076,6 +1092,15 @@ onBeforeUnmount(() => {
               <Maximize2 v-if="selectedIsMedia" :size="13" :stroke-width="1.7" />
               <ExternalLink v-else :size="13" :stroke-width="1.7" />
               {{ selectedEntry.kind === 'folder' ? 'OPEN FOLDER' : 'OPEN' }}
+            </UiButton>
+            <UiButton
+              v-if="selectedIsPdf"
+              class="files-button"
+              size="sm"
+              @click="openPdfEntry(selectedEntry)"
+            >
+              <FileText :size="13" :stroke-width="1.7" />
+              OPEN IN NOTES
             </UiButton>
             <UiButton
               v-if="selectedEntry.kind === 'file'"

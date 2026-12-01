@@ -1,7 +1,7 @@
 {
   "name": "ditto",
   "productName": "Ditto",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Ditto — a personal desktop workspace for tasks, notes, files and scripts.",
   "author": "PrinceBiscuit",
@@ -48,8 +48,11 @@
     "electronDist": "node_modules/electron/dist"
   },
   "scripts": {
+    "predev": "node build/copy-pdfjs-assets.mjs",
     "dev": "electron-vite dev",
+    "prestart": "node build/copy-pdfjs-assets.mjs",
     "start": "electron-vite preview",
+    "prebuild": "node build/copy-pdfjs-assets.mjs",
     "build": "electron-vite build",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
@@ -110,6 +113,7 @@
     "katex": "^0.18.0",
     "lowlight": "^3.3.0",
     "marked": "^15.0.12",
+    "pdfjs-dist": "^4.10.38",
     "vue": "^3.5.44",
     "vue-router": "^4.6.4",
     "wireclaw": "^0.2.1",

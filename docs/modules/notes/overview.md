@@ -49,13 +49,32 @@ QA:
 
 ## Surface
 
-`NotesView` is a full module page: top bar, resizable/collapsible file tree, document header (breadcrumb, save state, Wide mode toggle, per-note outline toggle, WYSIWYG/SOURCE switch), editor body, word/character/line footer. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px; the editor body is independently controlled by the user's Markdown font size (15px default) so UI readability and document density can be tuned separately. The font controls themselves are documented in [editor](editor.md).
+`NotesView` is a full module page: top bar, a row of side-by-side document
+panels (one document each, no tab strip), a resizable/collapsible file tree whose
+`FILE TREE` header owns the note count and the hide control, and a per-panel
+title bar (breadcrumb, save state, Wide mode toggle, per-note outline toggle,
+WYSIWYG/SOURCE switch, close button), editor body and word/character/line
+footer. Collapsing the tree from its own header keeps the control next to the
+surface it hides; the re-open control then appears at the left of the panel
+header. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px;
+the editor body is independently controlled by the user's Markdown font size
+(15px default) so UI readability and document density can be tuned separately.
+The font controls themselves are documented in [editor](editor.md).
 
 The right edge can host the [sidebar](sidebar.md): a resizable, persisted third
 column with the AI chat as its first view. It stays available in Zen and Canvas,
 is hidden from PDF output, and never auto-collapses the file tree. The AI panel's
 dock button and the sidebar's pop-out button open the other host as a live mirror;
 see [AI chat](../../tools/ai-chat.md#multiple-hosts).
+
+Panels are the document container: a single click replaces the focused panel's
+document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and the top-bar
+`Columns2` button duplicates the focused document into another panel. Panels can
+show Markdown, Canvas and Files-backed PDF documents; the same buffer can be
+shown in two panels with independent scroll. Up to 4 panels fit side by side;
+trailing panels collapse to a `…` title strip when the surface is too narrow.
+Panels are restored per Workspace after a restart. The full contract is in
+[panels](panels.md); the PDF kind is in [pdf](pdf.md).
 
 The editor remembers a per-note scroll ratio, so switching WYSIWYG / SOURCE,
 changing notes or leaving the Notes route does not jump back to the top; pasting
@@ -90,15 +109,13 @@ Wide mode:
 
 Zen mode:
 
-- `F11` or `notes.zen` toggles Zen for the active **Markdown** note; the `.canvas` editor is intentionally excluded
-- the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the Notes topbar, file tree, document header, outline handle, formatting toolbar and word-count footer are not rendered
-- the only chrome is a 30px top strip: `ZEN`, the note title, save state, a
-  sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the
-  frameless window stays movable. The exit button is no-drag and receives focus
-  on exit; the Notes sidebar stays visible when it is open
+- `F11` or `notes.zen` toggles Zen for the active **Markdown** note; entering with a `.canvas` focused is refused, a PDF is allowed
+- the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the Notes topbar, file tree, panel headers, outline handle, formatting toolbar and word-count footer are not rendered
+- the panel row stays: Zen keeps every panel (and any collapsed `…` strips), so the multi-document research layout remains usable with the maximum document height. A `NEW PANEL` button in the Zen bar adds another panel without leaving Zen
+- the only chrome is a 30px top strip: `ZEN`, the focused panel title, save state, a `NEW PANEL` button, a sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag and receives focus on exit; the Notes sidebar stays visible when it is open
 - WYSIWYG uses a centered 960px reading column with 40px side padding; SOURCE uses 1000px / 40px. These widths are independent of the persisted Wide mode flag
 - entering Zen focuses the editor at the end; `Esc` exits only when no modal, search, slash / math editor, media viewer, command palette or other Notes surface consumed the key. The state is session-only and is cleared on unmount / route change
-- switching to a canvas, closing the active note or leaving Notes exits Zen automatically; tree width / collapsed state and Wide mode survive the round-trip
+- focusing a canvas exits Zen only when it is the single panel; with several panels another one may hold a Markdown note or PDF, so Zen stays. Tree width / collapsed state and Wide mode survive the round-trip
 
 PDF export:
 

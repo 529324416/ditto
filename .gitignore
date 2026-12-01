@@ -26,3 +26,6 @@ Thumbs.db
 # Bundled Python base, fetched by `npm run python:fetch`
 /vendor/python-env/
 /.python-env-download/
+
+# PDF.js CMap / standard-font assets, copied from node_modules on dev / build
+/src/renderer/public/pdfjs/

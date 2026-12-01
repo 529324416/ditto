@@ -7,8 +7,11 @@ BrowserWindow or theme renderer.
 
 ## Surface
 
-- `NotesView` renders it inside `.notes-surface` after the document:
-  `NotesTree | Notes document | NotesSidebar`.
+- `NotesView` renders it inside `.notes-surface` after the document panels:
+  `NotesTree | panels | NotesSidebar`. Every column is an independent card now:
+  the tree, each panel and the sidebar own a full border and `--radius-card`,
+  separated by a 6px surface gap, so the sidebar is no longer fused to the last
+  panel.
 - default width 380, range 320–760; the left edge is draggable and the width
   persists in `localStorage`. Opening the sidebar never collapses the file tree
   automatically; both widths are user-controlled.

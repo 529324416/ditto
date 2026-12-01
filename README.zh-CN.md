@@ -19,14 +19,15 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
   EDIT / 看板 / 版本路线图 / 统计 / 甘特图 / 日历 / Loop / Flow 八种视图。
 - **版本路线图** — Project 内的版本号、release notes 与可选到期日；按天吸附的时间轴支持
   NORMAL / DETAIL 绘制模式、拖拽排期，以及编辑和复制任务标题的详情抽屉。
-- **笔记** — 原生 Markdown 文件树，WYSIWYG 与源码双模式，支持 KaTeX、代码高亮、
-  图片 / 视频 / 文件附件，以及 Obsidian 兼容的 `.canvas` 画布。
+- **笔记** — 原生 Markdown 文件树，支持多文档 Panel 并排（最多四个，同一篇也可两处查看）、
+  从资产库打开只读 PDF、WYSIWYG 与源码双模式、KaTeX、代码高亮、图片 / 视频 / 文件附件，
+  以及 Obsidian 兼容的 `.canvas` 画布。
 - **文件** — 内容寻址的资产库，带缩略图、共享 FilePicker、稳定的 `files/ref`
   引用和回收站。
 - **脚本** — 存放在 Workspace 里的 Python 脚本，可部署为带全局快捷键的命令；
   已批准的脚本可调用本地 MessageBox API。
-- **AI 工具** — 本地 / 远程模型对话、联网搜索、面向外部客户端的 MCP 路由，
-  以及媒体查看器。
+- **AI 工具** — 本地 / 远程模型对话（首轮完成后自动命名会话）、联网搜索、
+  面向外部客户端的 MCP 路由，以及媒体查看器。
 - **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
 - **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
 - **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio。

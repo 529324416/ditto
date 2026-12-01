@@ -52,12 +52,16 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 
 - channels: `notes:list`, `notes:read`, `notes:write`, `notes:create-file`, `notes:create-folder`, `notes:rename`, `notes:move`, `notes:set-icon`, `notes:panel-config-get`, `notes:panel-config-set`, `notes:reveal`, `notes:remove`, `fonts:list`
 - `features/notes/repository.ts` wraps `window.ditto.notes`; `features/notes/store.ts` owns the reactive state and autosave
-- localStorage keys are UI-only: `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
+- localStorage keys are UI-only: `ditto:notes:workspace:<workspace-id>` (version-4 panel list `{ panels: [{ path } | { fileId }], active }`), `ditto:notes:last-file:<workspace-id>`, `ditto:notes:mode`, `ditto:notes:tree-width`, `ditto:notes:tree-collapsed`, `ditto:notes:wide-mode`, `ditto:notes:outline-side`, `ditto:notes:outline-enabled` (per-note map), `ditto:notes:expanded`
+- `ditto:notes:pdf:<fileId>` stores a PDF panel's read state (`scale` / `fit` / `page`); it is machine-level and never enters the Workspace (see [pdf](pdf.md))
+- `ditto:notes:mode` is the default editor mode for newly opened panels (Settings → Notes → `DEFAULT MODE`). Each panel may hold an in-memory WYSIWYG / SOURCE override that is deliberately not persisted; closing the panel drops it.
 - `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, text opacity, text colour brightness, tab size, toolbar and slash-menu switches
 - these keys never enter the Workspace or the Markdown files
-- opening a note flushes the previous draft; switching files/workspaces and hiding the window flush pending edits
-- the store serialises saves through one promise chain, debounces edits by 800 ms and keeps `saved / dirty / saving / error / conflict / missing` states
-- `reloadNotesStore` reads the tree and the active file; it does not run for an unused Notes module, so switching workspaces never creates `notes/` unless Notes has been opened
+- open documents are renderer state: one `NotesDocument` per path holds the buffer and save state, panels are views onto it, and only the version-4 panel shell is persisted; version 1–3 tab shells migrate to the panel list on read. Restored panels load their documents eagerly so every panel paints.
+- opening a note flushes the previous document; switching files/workspaces and hiding the window flush pending edits
+- the store serialises saves through one promise chain, debounces each document by 800 ms and keeps `saved / dirty / saving / error / conflict / missing` states per document
+- `flushNotesStore` saves every open document and `hasNotesUnresolvedConflict` reports any document with a conflict / missing file, so the workspace switch and snapshot guards cover background panels
+- `reloadNotesStore` reads the tree and re-reads the open documents; it does not run for an unused Notes module, so switching workspaces never creates `notes/` unless Notes has been opened
 - `hydrate` is idempotent and flushes before reloading on a remount; an unresolved conflict/missing draft is preserved rather than overwritten
 - `WorkspaceLifecycle.beforeSwitch` / `beforeSnapshot` flush Notes; `afterSwitch` reloads only when the Notes store was already hydrated
 - `beforeSnapshot` / Git `beforeSync` / folder-cloud `beforeSnapshot` also refuse an unresolved Notes conflict. Cloud pull and Git after-sync reload Notes when hydrated

@@ -85,7 +85,11 @@ import {
   readCanvasClipboard,
   writeCanvasClipboard
 } from '@renderer/features/notes/canvas-clipboard'
-import { state as notesState, updateDraft } from '@renderer/features/notes/store'
+import {
+  notesDocumentDraft,
+  state as notesState,
+  updateDocumentDraft
+} from '@renderer/features/notes/store'
 import {
   hasMediaTransfer,
   mediaMarkdown,
@@ -96,7 +100,10 @@ import { renderCanvasMarkdown } from './canvas-markdown'
 import CanvasCardEditor from './CanvasCardEditor.vue'
 import NotesCanvasSettingsModal from './NotesCanvasSettingsModal.vue'
 
+const props = defineProps<{ documentId: string }>()
+
 const workspace = useWorkspaceStore()
+const documentDraft = computed(() => notesDocumentDraft(props.documentId))
 
 const board = ref<NotesCanvasDocument>({ nodes: [], edges: [] })
 const parseError = ref<string | null>(null)
@@ -175,7 +182,7 @@ const linkTarget = ref<{ nodeId: string; side: CanvasSide } | null>(null)
 const LINK_SNAP_DISTANCE = 48
 
 const workspaceId = computed(() => workspace.state.current?.id ?? null)
-const activePath = computed(() => notesState.activePath ?? '')
+const activePath = computed(() => props.documentId)
 
 const nodeIndex = computed(() => new Map(board.value.nodes.map((node) => [node.id, node])))
 
@@ -448,7 +455,7 @@ function commit(): void {
     })
   }
   lastSerialized.value = text
-  updateDraft(text)
+  updateDocumentDraft(props.documentId, text)
   persistView()
 }
 
@@ -466,7 +473,7 @@ function applyHistorySnapshot(text: string): void {
   linking.rowId = null
   marquee.value = null
   closeMenu()
-  updateDraft(text)
+  updateDocumentDraft(props.documentId, text)
   persistView()
 }
 
@@ -491,10 +498,10 @@ function redo(): void {
 let pendingFit = false
 
 function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
-  const parsed = parseCanvasDocument(notesState.draft)
+  const parsed = parseCanvasDocument(documentDraft.value)
   board.value = parsed.document
   parseError.value = parsed.error
-  lastSerialized.value = notesState.draft
+  lastSerialized.value = documentDraft.value
   // A different document (canvas switch / cloud reload) starts a new history.
   history.clear()
   const stored = readCanvasView(workspaceId.value, activePath.value)
@@ -530,7 +537,7 @@ watch(
 // A cloud pull / conflict reload replaces the shared draft; reparse unless the
 // canvas itself produced that text.
 watch(
-  () => notesState.draft,
+  () => documentDraft.value,
   (value) => {
     if (value === lastSerialized.value) return
     if (editingId.value) return

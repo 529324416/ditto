@@ -966,10 +966,19 @@ watch(
     if (value === lastEmitted.value) return
     const cleaned = stripEmptyVideoBlocks(value)
     if (cleaned === lastEmitted.value) return
+    // A remote draft (the other pane on the same document, or a disk reload)
+    // replaces the whole document; keep this view's own scroll position.
+    const scroller = instance.view.dom.closest<HTMLElement>('.notes-editor__scroll')
+    const previousScroll = scroller?.scrollTop ?? 0
     if (cleaned.trim()) {
       instance.commands.setContent(cleaned, { contentType: 'markdown', emitUpdate: false })
     } else {
       instance.commands.setContent(EMPTY_EDITOR_DOC, { emitUpdate: false })
+    }
+    if (scroller) {
+      void nextTick(() => {
+        scroller.scrollTop = previousScroll
+      })
     }
     lastEmitted.value = cleaned
     if (cleaned !== value) emit('update:modelValue', cleaned)

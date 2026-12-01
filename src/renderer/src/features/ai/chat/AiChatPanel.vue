@@ -815,6 +815,16 @@ onBeforeUnmount(() => {
 
     <template #actions>
       <button
+        type="button"
+        class="panel-icon-button"
+        title="New session"
+        aria-label="New session"
+        :disabled="chatState.sending"
+        @click="createNewSession"
+      >
+        <Plus :size="14" :stroke-width="1.7" />
+      </button>
+      <button
         v-if="!embedded"
         type="button"
         class="panel-icon-button"

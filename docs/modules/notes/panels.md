@@ -1,0 +1,95 @@
+# Panels
+
+**Status: implemented. The tab strip and preview tabs were removed.** A panel is
+the only document container: it shows exactly one Markdown, Canvas or PDF
+document, has its own title bar and can sit beside up to three other panels.
+
+## Opening documents
+
+- A single click on a file-tree row, a search result or a Ditto Link opens the
+  document in the focused panel, replacing that panel's document after flushing
+  its draft. Double-click and middle-click no longer have a special meaning.
+- Right-click a file row → `OPEN IN NEW PANEL` creates a side-by-side panel with
+  that document and focuses it. The same action is available for the focused
+  document through the top-bar `Columns2` button. Files' `OPEN IN NOTES` for a
+  PDF and a PDF dropped onto the Notes page open in the focused panel (replacing
+  its document); use `Columns2` afterwards to put that PDF beside another one.
+- Opening a document that is already visible in another panel is allowed; the
+  two panels share one document buffer (draft, save state, conflicts) but have
+  independent scroll positions.
+- The panel limit is 4. `OPEN IN NEW PANEL` at the limit shows a warning and
+  leaves the layout unchanged.
+
+## Layout
+
+- Panels are equal-width flex columns with a 6px gap; there is no draggable
+  divider and no manual width ratio. The tree, the panel row and the sidebar are
+  independent cards with the same border and radius, so their header lines line
+  up.
+- Each panel's title bar carries the breadcrumb, title, save state, the
+  WYSIWYG / SOURCE switch (Markdown only) and a close button. PDF panels show
+  `READ ONLY` and no mode switch.
+- When `panels × 300px + gaps` does not fit the surface, the trailing panel(s)
+  collapse to a 48px strip whose title is `…` (the full title is in the
+  tooltip). Clicking a collapsed strip swaps it with the last full panel, so the
+  clicked one expands and the previous last one collapses. The active panel is
+  always kept expanded by the same swap.
+- Closing a panel flushes a dirty document first and blocks on an unresolved
+  conflict; the neighbouring panel becomes focused. Closing the last panel
+  leaves the page-level empty state (with `NEW NOTE`); clicking a tree row
+  creates a new panel.
+
+## Persistence
+
+- Key: `ditto:notes:workspace:<workspace-id>`.
+- Version 4 shape:
+  `{ version: 4, panels: [ { path } | { fileId } ], active: number }`.
+  A Markdown / Canvas panel stores its Notes-relative path, a PDF panel stores
+  its Files blob id.
+- Version 1–3 shells stored tabs (v2/v3 optionally in two panes). They are read
+  once and flattened into the panel list in order; the active tab of the stored
+  active pane becomes the focused panel. Extra tabs beyond the 4-panel limit are
+  dropped.
+- A panel whose file disappeared is dropped on restore / reload; a PDF whose
+  blob is gone is dropped the same way.
+
+## Keyboard
+
+- `Ctrl/Cmd+W` closes the focused panel.
+- `Ctrl+Tab` / `Ctrl+Shift+Tab` cycles panels.
+- `Ctrl/Cmd+1..9` focuses the nth panel.
+- `Ctrl+/` switches the focused panel's editor mode; `Ctrl+Shift+F` searches.
+- `Esc` exits Zen (panel shortcuts do not fire while a modal is open).
+
+## Zen
+
+Zen keeps every panel, including the collapsed strips, and gives the panel row
+the full viewport. The Zen bar shows the focused title / save state, a
+`NEW PANEL` button, the sidebar toggle and `EXIT ZEN`; per-panel headers, the
+tree, the top bar and footers are hidden. Focusing a canvas exits Zen only when
+there is a single panel; a PDF can stay in Zen.
+
+## AI context
+
+The AI session reads the focused document only. `OPEN NOTES` context lists the
+documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
+
+## Known limits
+
+- maximum 4 panels; equal widths; no drag-to-reorder panels
+- collapsed panels reorder the list when revealed (the previous last full panel
+  moves to the end)
+- two panels showing the same PDF share its page / zoom read state
+- closing a panel does not close the other view of the same document
+- the panel title bar is the only place with a close button; there is no tab
+  context menu any more
+
+## Files
+
+- `features/notes/store.ts` — panel list, open / close / move, v4 persistence
+- `views/notes/NotesView.vue` — panel row, overflow calculation, context menu
+  item, keyboard bindings
+- `views/notes/NotesDocumentPane.vue` — title bar, close button, collapsed strip
+- `views/notes/NotesTree.vue` — single-click open
+- `features/notes/open-in-main.ts` — Files / external entry points
+- `docs/modules/notes/pdf.md` — PDF document kind inside a panel

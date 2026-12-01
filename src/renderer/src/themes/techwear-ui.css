@@ -1325,7 +1325,7 @@
 }
 
 :root[data-theme='techwear'] .notes-doc-path,
-:root[data-theme='techwear'] .notes-tree-head span:last-child {
+:root[data-theme='techwear'] .notes-tree-head__count {
   color: var(--text-faint);
 }
 
@@ -1335,6 +1335,16 @@
 }
 
 :root[data-theme='techwear'] .notes-doc-head .notes-icon-button:hover {
+  border-color: var(--tw-hair);
+  background: rgb(255 255 255 / 8%);
+}
+
+:root[data-theme='techwear'] .notes-tree-head .notes-icon-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .notes-tree-head .notes-icon-button:hover {
   border-color: var(--tw-hair);
   background: rgb(255 255 255 / 8%);
 }

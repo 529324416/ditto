@@ -77,8 +77,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   max-width: calc(100% - 320px);
   border: 1px solid var(--line);
-  border-left: 0;
-  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 

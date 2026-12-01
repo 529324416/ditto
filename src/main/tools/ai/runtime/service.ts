@@ -24,6 +24,7 @@ import { createNotesToolModule } from '../tools/modules/notes'
 import { createWebToolModule } from '../tools/modules/web'
 import type { WebSearchService } from '../../web-search/service'
 import { AiSessionRuntime } from './session-runtime'
+import { generateSessionTitle } from './title'
 
 interface LiveSession {
   sessionId: string
@@ -356,6 +357,32 @@ export class AiSessionRuntimeService {
     )
     this.broadcast(live, { type: 'session-updated', info })
     return info
+  }
+
+  /**
+   * Names a session from its first completed round with the session's own
+   * provider / model. Returns the applied title, or `''` when it is not eligible
+   * (already titled, still running, model call failed, or renamed meanwhile).
+   */
+  async generateTitle(sessionId: string, sender?: WebContents): Promise<string> {
+    const live = this.requireLive(sessionId, sender)
+    if (live.runActive) return ''
+    const seed = live.runtime.titleSeed()
+    if (!seed) return ''
+    let title = ''
+    try {
+      title = await generateSessionTitle(this.options.ai, seed)
+    } catch {
+      return ''
+    }
+    if (!title) return ''
+    // The user may have renamed the session while the model was answering.
+    const current = await this.options.sessions.read(live.runtime.path).catch(() => null)
+    if (!current || current.envelope.title !== seed.title) return ''
+    const renamed = await this.options.sessions.rename(live.runtime.path, title)
+    live.runtime.applyTitle(renamed.envelope.title)
+    this.broadcast(live, { type: 'title', title: renamed.envelope.title })
+    return renamed.envelope.title
   }
 
   private remember(info: AiChatSessionInfo): void {

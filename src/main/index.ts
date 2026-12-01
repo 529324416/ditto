@@ -131,6 +131,16 @@ protocol.registerSchemesAsPrivileged([
       corsEnabled: true,
       stream: true
     }
+  },
+  {
+    scheme: 'ditto-pdf',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
   }
 ])
 
@@ -240,6 +250,9 @@ function sendMaximizedState(window: BrowserWindow): void {
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  // PDF.js loads its worker with a dynamic `import()` / module Worker; an
+  // octet-stream response is rejected before the module is evaluated.
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
@@ -250,6 +263,7 @@ const MIME_TYPES: Record<string, string> = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.ico': 'image/x-icon'
 }
 
@@ -376,6 +390,48 @@ function registerFilesProtocol(files: FilesStore): void {
           'Content-Type': 'image/png',
           'Content-Length': String(body.byteLength),
           'Cache-Control': 'private, max-age=3600'
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+/**
+ * Serves the PDF.js CMap / standard-font data from the packaged renderer folder.
+ * The renderer page is loaded from `file://`, where `fetch()` of another file URL
+ * is blocked, so PDF.js needs a real fetch-capable scheme for these assets.
+ * `build/copy-pdfjs-assets.mjs` copies them into `out/renderer/pdfjs`.
+ */
+function registerPdfAssetsProtocol(): void {
+  protocol.handle('ditto-pdf', async (request) => {
+    try {
+      const url = new URL(request.url)
+      const relative = decodeURIComponent(`${url.host}${url.pathname}`).replace(/^\/+/, '')
+      if (!relative || relative.includes('..') || relative.includes('\\')) {
+        return new Response('Forbidden', { status: 403 })
+      }
+      const base = join(app.getAppPath(), 'out', 'renderer', 'pdfjs')
+      const target = join(base, relative)
+      if (target !== base && !target.startsWith(`${base}${sep}`)) {
+        return new Response('Forbidden', { status: 403 })
+      }
+      const body = await readFile(target)
+      const extension = extname(target).toLowerCase()
+      const type =
+        extension === '.ttf'
+          ? 'font/ttf'
+          : extension === '.otf'
+            ? 'font/otf'
+            : 'application/octet-stream'
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'Content-Type': type,
+          'Content-Length': String(body.byteLength),
+          'Cache-Control': 'private, max-age=3600',
+          'Access-Control-Allow-Origin': '*'
         }
       })
     } catch {
@@ -1814,6 +1870,11 @@ function registerIpc(
       )
   )
   ipcMain.handle(
+    IPC_CHANNELS.aiChatGenerateTitle,
+    (event, sessionId: unknown) =>
+      aiChat.generateTitle(typeof sessionId === 'string' ? sessionId : '', event.sender)
+  )
+  ipcMain.handle(
     IPC_CHANNELS.aiChatClose,
     (event, sessionId: unknown, options: unknown) =>
       aiChat.close(
@@ -2341,6 +2402,7 @@ if (!singleInstance) {
     })
     registerRendererProtocol()
     registerFilesProtocol(files)
+  registerPdfAssetsProtocol()
 
     createWindow()
     createTray()

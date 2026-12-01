@@ -151,6 +151,8 @@ then open **only** the documents the task needs.
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
+| [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
+| [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind: Files entry points, drag-import, pdfjs viewer, CMaps / fonts, read state and limits |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 
 ### Files — `docs/modules/files/`

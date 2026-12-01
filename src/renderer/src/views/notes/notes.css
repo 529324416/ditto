@@ -696,8 +696,62 @@
 .notes-surface {
   display: flex;
   flex: 1;
+  gap: 6px;
   min-height: 0;
   overflow: hidden;
+}
+
+/* --- panels ------------------------------------------------------------- */
+
+.notes-panes {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.notes-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Beyond the available width the last panels collapse into a title strip. */
+.notes-pane.is-collapsed {
+  flex: 0 0 48px;
+  max-width: 48px;
+}
+
+.notes-pane__collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.notes-pane__collapsed span {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.2em;
+}
+
+.notes-pane__collapsed:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.notes-pane.is-focused .notes-doc {
+  border-color: var(--line-strong);
 }
 
 .notes-tree-pane {
@@ -707,8 +761,7 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: var(--radius-card) 0 0 var(--radius-card);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -731,8 +784,31 @@
   justify-content: space-between;
 }
 
-.notes-tree-head span:last-child {
+.notes-tree-head__actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.notes-tree-head__count {
   color: var(--text-faint);
+}
+
+/* The tree header is 44px tall; the shared icon button is 36px, so the
+   collapse affordance uses a compact variant that sits inside the header. */
+.notes-tree-head .notes-icon-button {
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.notes-tree-head .notes-icon-button:hover {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .notes-tree {
@@ -829,7 +905,7 @@
      instead of ellipsizing. `min-width: 0` lets the ellipsis work again.
      `line-height: normal` + vertical padding: the span clips horizontally for
      the ellipsis, so a 1.0 line box cropped glyph tops/bottoms with taller
-     fonts — the padding keeps the full glyph height inside the clip box. */
+     fonts 鈥?the padding keeps the full glyph height inside the clip box. */
   flex: 1 1 auto;
   min-width: 0;
   padding: 4px 0;
@@ -996,13 +1072,8 @@ body.notes-resizing {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--line);
-  border-radius: 0 var(--radius-card) var(--radius-card) 0;
+  border-radius: var(--radius-card);
   background: var(--surface);
-}
-
-.notes-surface.is-sidebar-open .notes-doc {
-  border-right: 0;
-  border-radius: 0;
 }
 
 .notes-doc-head {
@@ -1811,7 +1882,7 @@ body.notes-resizing {
   outline: 2px solid var(--accent);
 }
 
-/* SOURCE mode �?CodeMirror 6 */
+/* SOURCE mode 锟?CodeMirror 6 */
 
 .notes-source {
   flex: 1;
@@ -2976,6 +3047,12 @@ section.notes-modal--icon {
   color: var(--accent);
 }
 
+.notes-zen-bar__exit.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
 .notes-zen-bar__exit kbd {
   padding: 1px 3px;
   border: 1px solid var(--line);
@@ -3423,7 +3500,156 @@ body.notes-ditto-card-dragging {
  * app shell and editor height chain into a paginated document, then force a
  * neutral A4 light theme regardless of the active Ditto theme.
  */
+/* PDF viewer -------------------------------------------------------------- */
+
+.notes-pdf {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.notes-pdf__bar {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.notes-pdf__bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+
+.notes-pdf__bar button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-pdf__bar button:disabled {
+  opacity: 0.35;
+}
+
+.notes-pdf__fit {
+  width: auto !important;
+  padding: 0 7px;
+  font-size: 8px;
+}
+
+.notes-pdf__fit.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+.notes-pdf__count {
+  min-width: 52px;
+  text-align: center;
+}
+
+.notes-pdf__zoom {
+  min-width: 38px;
+  text-align: center;
+}
+
+.notes-pdf__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--text-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-pdf__scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface-sunken);
+}
+
+.notes-pdf__pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 24px 48px;
+}
+
+.notes-pdf__page {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.notes-pdf__page canvas {
+  display: block;
+  background: #fff;
+  box-shadow: 0 1px 8px rgb(0 0 0 / 22%);
+}
+
+.notes-pdf__state {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+}
+
+.notes-pdf__state.is-error {
+  color: var(--danger);
+}
+
+.notes-pdf__pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: notes-pdf-pulse 1s ease-in-out infinite;
+}
+
+@keyframes notes-pdf-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
 @media print {
+  .notes-panes .notes-pane:not(.is-focused) {
+    display: none;
+  }
+
+  .notes-pane.is-collapsed {
+    display: none !important;
+  }
+
   html,
   body,
   #app,
@@ -3478,6 +3704,8 @@ body.notes-ditto-card-dragging {
 
   .notes-view,
   .notes-surface,
+  .notes-panes,
+  .notes-pane,
   .notes-doc,
   .notes-doc-body,
   .notes-editor,
@@ -3495,6 +3723,10 @@ body.notes-ditto-card-dragging {
     border-radius: 0 !important;
     background: #fff !important;
     box-shadow: none !important;
+  }
+
+  .notes-panes {
+    grid-template-columns: none !important;
   }
 
   .notes-view {

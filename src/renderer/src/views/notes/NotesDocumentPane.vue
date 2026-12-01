@@ -1,0 +1,490 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import {
+  FilePlus2,
+  FileText,
+  ListTree,
+  Maximize2,
+  Minimize2,
+  PanelLeftOpen,
+  X
+} from '@lucide/vue'
+import { isNotesCanvasPath, type NotesEditorMode } from '@shared/notes'
+import {
+  notesBreadcrumbs,
+  notesOutline,
+  notesWordStats,
+  type NotesOutlineItem
+} from '@renderer/features/notes/model'
+import {
+  activateTab,
+  closeTab,
+  noteName,
+  notesActivePanelId,
+  notesPanels,
+  panelDocument,
+  setMode,
+  setTabMode,
+  state as notesState,
+  tabMode,
+  toggleOutlineEnabled,
+  toggleTreeCollapsed,
+  toggleWideMode,
+  updateTabDraft,
+  type NotesTab
+} from '@renderer/features/notes/store'
+import { useWorkspaceStore } from '@renderer/stores/workspace'
+import NotesEditor from './NotesEditor.vue'
+import NotesSourceEditor from './NotesSourceEditor.vue'
+import NotesCanvasView from './NotesCanvasView.vue'
+import NotesPdfView from './NotesPdfView.vue'
+import NotesOutlinePanel from './NotesOutlinePanel.vue'
+import NotesButton from './NotesButton.vue'
+
+const props = defineProps<{ panelId: string; zen?: boolean; collapsed?: boolean }>()
+const emit = defineEmits<{ newNote: []; resolveConflict: []; reveal: [] }>()
+
+const workspaceStore = useWorkspaceStore()
+const rootRef = ref<HTMLElement | null>(null)
+const editorRef = ref<{
+  focusEditor: (position?: 'end' | 'keep') => void
+  applyMarkdownReplacement: (
+    oldText: string,
+    newText: string
+  ) => { ok: boolean; content?: string; error?: string }
+  applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
+} | null>(null)
+const sourceEditor = ref<{
+  scrollToLine: (line: number) => void
+  focusEditor: (position?: 'end' | 'keep') => void
+  applyMarkdownReplacement: (
+    oldText: string,
+    newText: string
+  ) => { ok: boolean; content?: string; error?: string }
+  applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
+} | null>(null)
+
+const panel = computed<NotesTab | null>(
+  () => notesPanels.value.find((item) => item.id === props.panelId) ?? null
+)
+const doc = computed(() => (panel.value ? panelDocument(panel.value) : null))
+const activePath = computed(() => panel.value?.documentId ?? null)
+const activeFile = computed(() => doc.value?.file ?? null)
+const draft = computed(() => doc.value?.draft ?? '')
+const savedContent = computed(() => doc.value?.savedContent ?? '')
+const isFocused = computed(() => notesActivePanelId.value === props.panelId)
+const activeMode = computed<NotesEditorMode>(() =>
+  panel.value ? tabMode(panel.value) : notesState.mode
+)
+
+function setActiveMode(mode: NotesEditorMode): void {
+  if (panel.value) setTabMode(panel.value.id, mode)
+  else setMode(mode)
+}
+
+/**
+ * A non-focused pane showing the same document receives edits from the focused
+ * one. Debounce the mirror update so typing does not trigger a full
+ * `setContent` in the other Tiptap instance on every keystroke.
+ */
+const displayDraft = ref('')
+let remoteTimer: ReturnType<typeof setTimeout> | null = null
+
+watch(
+  () => [draft.value, activePath.value, isFocused.value] as const,
+  ([value, , focused]) => {
+    if (remoteTimer) {
+      clearTimeout(remoteTimer)
+      remoteTimer = null
+    }
+    if (focused) {
+      displayDraft.value = value
+      return
+    }
+    remoteTimer = setTimeout(() => {
+      remoteTimer = null
+      displayDraft.value = value
+    }, 120)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (remoteTimer) clearTimeout(remoteTimer)
+})
+
+const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
+const isPdf = computed(() => doc.value?.kind === 'pdf')
+
+const activeTitle = computed(() => {
+  if (isPdf.value) return doc.value?.title ?? 'PDF'
+  return activeFile.value ? noteName(activePath.value) : 'No note selected'
+})
+
+const breadcrumb = computed(() =>
+  notesBreadcrumbs(activePath.value ?? '')
+    .map((item) => item.label)
+    .join(' / ')
+)
+
+const activeParent = computed(() => {
+  const path = activePath.value
+  if (!path) return ''
+  const index = path.lastIndexOf('/')
+  return index < 0 ? '' : path.slice(0, index)
+})
+
+const saveLabel = computed(() => {
+  if (isPdf.value) return 'READ ONLY'
+  if (doc.value?.conflict) return 'CONFLICT'
+  if (doc.value?.missing) return 'MISSING'
+  switch (doc.value?.saveState) {
+    case 'saving':
+      return 'SAVING'
+    case 'dirty':
+      return 'UNSAVED'
+    case 'error':
+      return 'SAVE FAILED'
+    case 'saved':
+      return 'SAVED'
+    default:
+      return 'READY'
+  }
+})
+
+const saveStateClass = computed(() => {
+  if (doc.value?.conflict || doc.value?.missing || doc.value?.saveState === 'error') {
+    return 'is-danger'
+  }
+  if (doc.value?.saveState === 'saving') return 'is-busy'
+  if (doc.value?.saveState === 'dirty') return 'is-dirty'
+  return 'is-saved'
+})
+
+const wordStats = computed(() => notesWordStats(draft.value))
+const outlineItems = computed(() => notesOutline(draft.value))
+
+const scrollKey = computed(() => {
+  const workspaceId = workspaceStore.current.value?.id ?? ''
+  const path = activePath.value ?? ''
+  return workspaceId && path ? `${workspaceId}:${path}` : ''
+})
+
+/* ----- outline hover ------------------------------------------------------ */
+
+const outlineVisible = ref(false)
+let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
+
+function showOutline(): void {
+  if (outlineHideTimer) {
+    clearTimeout(outlineHideTimer)
+    outlineHideTimer = null
+  }
+  outlineVisible.value = true
+}
+
+function hideOutline(): void {
+  outlineVisible.value = false
+}
+
+function scheduleHideOutline(): void {
+  if (outlineHideTimer) clearTimeout(outlineHideTimer)
+  outlineHideTimer = setTimeout(() => {
+    outlineVisible.value = false
+    outlineHideTimer = null
+  }, 160)
+}
+
+watch(activePath, () => {
+  if (outlineHideTimer) clearTimeout(outlineHideTimer)
+  outlineHideTimer = null
+  outlineVisible.value = false
+})
+
+watch(
+  () => notesState.outlineEnabled,
+  (enabled) => {
+    if (enabled) return
+    if (outlineHideTimer) clearTimeout(outlineHideTimer)
+    outlineHideTimer = null
+    outlineVisible.value = false
+  }
+)
+
+function jumpToOutline(item: NotesOutlineItem): void {
+  if (activeMode.value === 'source') {
+    sourceEditor.value?.scrollToLine(item.line)
+    return
+  }
+  const prose = rootRef.value?.querySelector('.notes-prose')
+  if (!prose) return
+  const headings = [...prose.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
+  const sameLevel = headings.filter((heading) => heading.tagName === `H${item.level}`)
+  const byText = sameLevel.find(
+    (heading) => (heading.textContent ?? '').trim() === item.text
+  )
+  const target = byText ?? headings[item.index]
+  target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
+/* ----- editor bridge ------------------------------------------------------ */
+
+function focusEditor(position: 'end' | 'keep' = 'end'): void {
+  if (notesState.mode === 'wysiwyg') editorRef.value?.focusEditor(position)
+  else sourceEditor.value?.focusEditor(position)
+}
+
+function onEditorUpdate(content: string): void {
+  const current = panel.value
+  if (!current) return
+  updateTabDraft(current.id, content)
+}
+
+function closePanel(): void {
+  void closeTab(props.panelId)
+}
+
+function applyMarkdownReplacement(
+  oldText: string,
+  newText: string
+): { ok: boolean; content?: string; error?: string } {
+  const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
+  if (!editor) return { ok: false, error: 'The note editor is not ready.' }
+  return editor.applyMarkdownReplacement(oldText, newText)
+}
+
+function applyMarkdownInsert(
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
+  if (!editor) return { ok: false, error: 'The note editor is not ready.' }
+  return editor.applyMarkdownInsert(text)
+}
+
+function scrollToLine(line: number): void {
+  sourceEditor.value?.scrollToLine(line)
+}
+
+defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert, scrollToLine })
+
+/* ----- body interaction --------------------------------------------------- */
+
+/**
+ * The document body is a click-to-focus surface. Clicks inside an editor or on
+ * a control keep their native behaviour; a click on the soft margins outside
+ * the text column moves focus into this pane's editor.
+ */
+function onDocumentPaneClick(event: MouseEvent): void {
+  if (event.button !== 0 || isCanvas.value || !activeFile.value) return
+  const domSelection = window.getSelection()
+  if (domSelection && !domSelection.isCollapsed && domSelection.rangeCount > 0) return
+  const target = event.target as HTMLElement | null
+  if (!target) return
+  if (
+    target.closest(
+      'button, a, input, textarea, select, .notes-media, .notes-toolbar, .notes-link-popover, .notes-outline-hover, .notes-loading, .notes-empty, .notes-menu'
+    )
+  ) {
+    return
+  }
+  const prose = target.closest('.notes-prose')
+  if (prose && target !== prose) return
+  if (target.closest('.cm-content, .cm-line')) return
+  focusEditor()
+}
+</script>
+
+<template>
+  <div
+    ref="rootRef"
+    class="notes-pane"
+    :class="{ 'is-focused': isFocused, 'is-zen': zen, 'is-collapsed': collapsed }"
+    @pointerdown="activateTab(panelId)"
+  >
+    <button
+      v-if="collapsed"
+      type="button"
+      class="notes-pane__collapsed"
+      :title="activeTitle"
+      :aria-label="`Show ${activeTitle}`"
+      @click="emit('reveal')"
+    >
+      <span>…</span>
+    </button>
+    <section v-else class="notes-doc">
+      <div v-if="activeFile || isPdf" class="notes-print-title" aria-hidden="true">
+        <span>{{ isPdf ? 'FILES / PDF' : activeParent ? `NOTES / ${activeParent}` : 'NOTES' }}</span>
+        <h1>{{ activeTitle }}</h1>
+      </div>
+      <header v-if="!zen" class="notes-doc-head">
+        <button
+          v-if="notesState.treeCollapsed"
+          type="button"
+          class="notes-icon-button"
+          title="Show file tree"
+          @click="toggleTreeCollapsed"
+        >
+          <PanelLeftOpen :size="16" :stroke-width="1.7" />
+        </button>
+        <div class="notes-doc-title">
+          <span class="notes-doc-path">{{
+            isPdf ? 'FILES / PDF' : breadcrumb || 'NO FILE SELECTED'
+          }}</span>
+          <h2>{{ activeTitle }}</h2>
+        </div>
+        <span class="notes-save-state" :class="saveStateClass">{{ saveLabel }}</span>
+        <button
+          v-if="!isCanvas && !isPdf"
+          type="button"
+          class="notes-icon-button"
+          :class="{ 'is-active': notesState.wideMode }"
+          :title="notesState.wideMode ? 'Normal document width' : 'Wide document width'"
+          :aria-pressed="notesState.wideMode"
+          @click="toggleWideMode"
+        >
+          <Minimize2 v-if="notesState.wideMode" :size="16" :stroke-width="1.7" />
+          <Maximize2 v-else :size="16" :stroke-width="1.7" />
+        </button>
+        <button
+          v-if="activeFile && !isCanvas"
+          type="button"
+          class="notes-icon-button"
+          :class="{ 'is-active': notesState.outlineEnabled }"
+          :title="
+            notesState.outlineEnabled
+              ? 'Hide outline for this note'
+              : 'Show outline for this note'
+          "
+          :aria-pressed="notesState.outlineEnabled"
+          @click="toggleOutlineEnabled"
+        >
+          <ListTree :size="16" :stroke-width="1.7" />
+        </button>
+        <div
+          v-if="!isCanvas && !isPdf"
+          class="notes-mode-switch"
+          role="group"
+          aria-label="Editor mode"
+        >
+          <button
+            type="button"
+            :class="{ 'is-active': activeMode === 'wysiwyg' }"
+            title="WYSIWYG editor (Ctrl+/ toggles SOURCE)"
+            @click="setActiveMode('wysiwyg')"
+          >
+            WYSIWYG
+          </button>
+          <button
+            type="button"
+            :class="{ 'is-active': activeMode === 'source' }"
+            title="SOURCE editor (Ctrl+/ toggles WYSIWYG)"
+            @click="setActiveMode('source')"
+          >
+            SOURCE
+          </button>
+        </div>
+        <button
+          type="button"
+          class="notes-icon-button notes-pane__close"
+          title="Close panel"
+          aria-label="Close panel"
+          @click.stop="closePanel"
+        >
+          <X :size="15" :stroke-width="1.7" />
+        </button>
+      </header>
+
+      <div v-if="doc?.conflict || doc?.missing" class="notes-inline-warning">
+        <span>{{ doc?.conflict ? 'FILE CHANGED ON DISK' : 'FILE MISSING ON DISK' }}</span>
+        <button type="button" @click="emit('resolveConflict')">RESOLVE</button>
+      </div>
+
+      <div v-if="isFocused && notesState.error" class="notes-inline-error">
+        <span>{{ notesState.error }}</span>
+      </div>
+
+      <div class="notes-doc-body" @click="onDocumentPaneClick">
+        <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
+          <span class="notes-loading__pulse" />
+          LOADING NOTES…
+        </div>
+        <NotesPdfView
+          v-else-if="isPdf && doc?.fileId"
+          :key="doc.id"
+          :file-id="doc.fileId"
+          :title="doc.title"
+        />
+        <template v-else-if="activeFile && activePath">
+          <NotesCanvasView
+            v-if="isCanvas"
+            :key="activePath"
+            :document-id="activePath"
+          />
+          <NotesEditor
+            v-else-if="activeMode === 'wysiwyg'"
+            :key="activePath"
+            ref="editorRef"
+            :model-value="displayDraft"
+            :tab-size="notesState.editor.tabSize"
+            :show-toolbar="notesState.editor.showToolbar"
+            :slash-menu="notesState.editor.slashMenu"
+            :scroll-key="scrollKey"
+            @update:model-value="onEditorUpdate"
+          />
+          <NotesSourceEditor
+            v-else
+            ref="sourceEditor"
+            :key="activePath"
+            :model-value="displayDraft"
+            :scroll-key="scrollKey"
+            @update:model-value="onEditorUpdate"
+          />
+        </template>
+        <div v-else class="notes-empty">
+          <FileText :size="36" :stroke-width="1.1" />
+          <h2>No note open</h2>
+          <p>Create a note or select one from the file tree.</p>
+          <NotesButton variant="primary" @click="emit('newNote')">
+            <FilePlus2 :size="15" :stroke-width="1.7" />
+            NEW NOTE
+          </NotesButton>
+        </div>
+        <div
+          v-if="!zen && activeFile && notesState.outlineEnabled && !isCanvas"
+          class="notes-outline-hover"
+          :class="[`is-${notesState.outlineSide}`, { 'is-visible': outlineVisible }]"
+          @mouseenter="showOutline"
+          @mouseleave="scheduleHideOutline"
+          @focusin="showOutline"
+          @focusout="scheduleHideOutline"
+        >
+          <button
+            type="button"
+            class="notes-outline-handle"
+            title="Show outline"
+            aria-label="Show outline"
+            @click="showOutline"
+          >
+            <span v-for="line in 4" :key="line" />
+          </button>
+          <NotesOutlinePanel
+            v-if="outlineVisible"
+            :items="outlineItems"
+            @jump="jumpToOutline"
+          />
+        </div>
+      </div>
+
+      <footer v-if="!zen && activeFile" class="notes-doc-foot">
+        <template v-if="!isCanvas">
+          <span>{{ wordStats.words }} WORDS</span>
+          <span>{{ wordStats.characters }} CHARS</span>
+          <span>{{ wordStats.lines }} LINES</span>
+        </template>
+        <span v-else>JSON CANVAS</span>
+        <span class="notes-doc-foot__path">{{ activePath }}</span>
+        <span>{{ saveLabel }}</span>
+      </footer>
+    </section>
+  </div>
+</template>

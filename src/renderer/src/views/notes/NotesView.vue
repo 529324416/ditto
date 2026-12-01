@@ -10,6 +10,7 @@ import {
   type CSSProperties
 } from 'vue'
 import {
+  Columns2,
   Download,
   FilePlus2,
   FileText,
@@ -17,11 +18,7 @@ import {
   FolderPlus,
   LayoutDashboard,
   Link2,
-  ListTree,
-  Maximize2,
-  Minimize2,
   PanelLeftClose,
-  PanelLeftOpen,
   PanelRight,
   Pencil,
   RefreshCw,
@@ -40,13 +37,7 @@ import {
 } from '@shared/notes'
 import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
-import {
-  notesBreadcrumbs,
-  notesEntryLabel,
-  notesOutline,
-  notesWordStats,
-  type NotesOutlineItem
-} from '@renderer/features/notes/model'
+import { notesEntryLabel } from '@renderer/features/notes/model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
 import { textLightnessShift, themeTextLightness } from '@renderer/features/notes/editor-colors'
 import {
@@ -54,17 +45,26 @@ import {
   state as appearanceState
 } from '@renderer/stores/appearance'
 import {
+  activateTab,
+  activeMode,
   closeNotesSettings,
+  closeTab,
   createCanvas,
   createFolder,
   createNote,
   discardMissingNote,
   flushNotesStore,
+  focusedTabId,
   hydrateNotesStore,
   moveEntry,
+  moveTab,
   noteName,
+  notesActivePanelId,
+  notesPanels,
   state as notesState,
+  openNote,
   openNotesSettings,
+  openPdf,
   overwriteConflictingNote,
   recreateMissingNote,
   refreshNotesStore,
@@ -74,21 +74,16 @@ import {
   revealEntry,
   saveNow,
   setEntryIcon,
-  setMode,
+  setTabMode,
   setTreeWidth,
   suggestFolderName,
   suggestNoteName,
-  toggleOutlineEnabled,
-  toggleTreeCollapsed,
-  toggleWideMode,
-  updateDraft
+  tabDocument,
+  toggleTreeCollapsed
 } from '@renderer/features/notes/store'
 import NotesTree from './NotesTree.vue'
+import NotesDocumentPane from './NotesDocumentPane.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
-import NotesEditor from './NotesEditor.vue'
-import NotesSourceEditor from './NotesSourceEditor.vue'
-import NotesCanvasView from './NotesCanvasView.vue'
-import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesSidebar from '@renderer/features/notes/sidebar/NotesSidebar.vue'
 import {
   sidebarState,
@@ -154,30 +149,98 @@ const resolveBusy = ref(false)
 const exportingPdf = ref(false)
 let stopResize: (() => void) | null = null
 
-const wordStats = computed(() => notesWordStats(notesState.draft))
-const outlineItems = computed(() => notesOutline(notesState.draft))
-const editorRef = ref<InstanceType<typeof NotesEditor> | null>(null)
 const zenTrigger = ref<HTMLButtonElement | null>(null)
-const sourceEditor = ref<{
-  scrollToLine: (line: number) => void
+const workspaceStore = useWorkspaceStore()
+const selectingText = ref(false)
+let selectionDragStart: { x: number; y: number } | null = null
+let selectionScroll: HTMLElement | null = null
+
+/** Panel component handles, used for the AI edit bridge and Zen focus. */
+type NotesPanelExpose = {
   focusEditor: (position?: 'end' | 'keep') => void
   applyMarkdownReplacement: (
     oldText: string,
     newText: string
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
-} | null>(null)
-const workspaceStore = useWorkspaceStore()
-const notesScrollKey = computed(() => {
-  const workspaceId = workspaceStore.current.value?.id ?? ''
-  const path = notesState.activePath ?? ''
-  return workspaceId && path ? `${workspaceId}:${path}` : ''
+  scrollToLine: (line: number) => void
+}
+const panelRefs = new Map<string, NotesPanelExpose>()
+
+function setPanelRef(panelId: string, instance: unknown): void {
+  if (instance) panelRefs.set(panelId, instance as NotesPanelExpose)
+  else panelRefs.delete(panelId)
+}
+
+const paneContainer = ref<HTMLElement | null>(null)
+const paneWidth = ref(0)
+let paneObserver: ResizeObserver | null = null
+
+const PANEL_MIN_WIDTH = 300
+const PANEL_COLLAPSED_WIDTH = 48
+const PANEL_GAP = 6
+
+/** How many panels keep a full body; the rest collapse to a title strip. */
+const fullPanelCount = computed(() => {
+  const count = notesPanels.value.length
+  if (!count) return 0
+  const width = paneWidth.value || 1200
+  for (let full = count; full >= 1; full -= 1) {
+    const required =
+      full * PANEL_MIN_WIDTH +
+      (count - full) * PANEL_COLLAPSED_WIDTH +
+      (count - 1) * PANEL_GAP
+    if (required <= width) return full
+  }
+  return 1
 })
-const outlineVisible = ref(false)
-let outlineHideTimer: ReturnType<typeof setTimeout> | null = null
-const selectingText = ref(false)
-let selectionDragStart: { x: number; y: number } | null = null
-let selectionScroll: HTMLElement | null = null
+
+function isCollapsedPanel(panelId: string): boolean {
+  const index = notesPanels.value.findIndex((panel) => panel.id === panelId)
+  return index >= fullPanelCount.value
+}
+
+// Keep the focused panel visible: if it is one of the collapsed strips, swap it
+// with the last full panel.
+watch(notesActivePanelId, (panelId) => {
+  if (panelId && isCollapsedPanel(panelId)) revealPanel(panelId)
+})
+
+const focusedDocument = computed(() => {
+  const activeId = notesActivePanelId.value
+  if (!activeId) return null
+  const panel = notesPanels.value.find((item) => item.id === activeId)
+  return panel ? tabDocument(panel) : null
+})
+const isPdf = computed(() => focusedDocument.value?.kind === 'pdf')
+
+function focusedPane(): NotesPanelExpose | null {
+  return panelRefs.get(notesActivePanelId.value ?? '') ?? null
+}
+
+/** Expands a collapsed panel by swapping it with the last full one. */
+function revealPanel(panelId: string): void {
+  const index = notesPanels.value.findIndex((panel) => panel.id === panelId)
+  if (index < 0) return
+  if (index < fullPanelCount.value) {
+    void activateTab(panelId)
+    return
+  }
+  const anchor = notesPanels.value[fullPanelCount.value - 1]
+  if (anchor) moveTab(panelId, anchor.id, false)
+  void activateTab(panelId)
+}
+
+/** Duplicates the focused document into a new side-by-side panel. */
+function addPanel(): void {
+  const path = notesState.activePath
+  const pdf = focusedDocument.value
+  if (pdf?.kind === 'pdf' && pdf.fileId) {
+    void openPdf(pdf.fileId, pdf.title, { newPanel: true })
+    return
+  }
+  if (path) void openNote(path, { newPanel: true })
+}
 
 /**
  * While the pointer is dragging a text selection, collapse the generated tail
@@ -228,72 +291,13 @@ function onPointerSelectionDown(event: MouseEvent): void {
   window.addEventListener('mouseleave', stopPointerSelection)
 }
 
-function showOutline(): void {
-  if (outlineHideTimer) {
-    clearTimeout(outlineHideTimer)
-    outlineHideTimer = null
-  }
-  outlineVisible.value = true
-}
-
-function hideOutline(): void {
-  outlineVisible.value = false
-}
-
-function scheduleHideOutline(): void {
-  if (outlineHideTimer) clearTimeout(outlineHideTimer)
-  outlineHideTimer = setTimeout(() => {
-    outlineVisible.value = false
-    outlineHideTimer = null
-  }, 160)
-}
-
-watch(
-  () => notesState.activePath,
-  () => {
-    if (outlineHideTimer) clearTimeout(outlineHideTimer)
-    outlineHideTimer = null
-    outlineVisible.value = false
-  }
-)
-
-watch(
-  () => notesState.outlineEnabled,
-  (enabled) => {
-    if (enabled) return
-    if (outlineHideTimer) clearTimeout(outlineHideTimer)
-    outlineHideTimer = null
-    outlineVisible.value = false
-  }
-)
-
-function jumpToOutline(item: NotesOutlineItem): void {
-  if (notesState.mode === 'source') {
-    sourceEditor.value?.scrollToLine(item.line)
-    return
-  }
-  const prose = document.querySelector('.notes-prose')
-  if (!prose) return
-  const headings = [...prose.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
-  const sameLevel = headings.filter((heading) => heading.tagName === `H${item.level}`)
-  const byText = sameLevel.find(
-    (heading) => (heading.textContent ?? '').trim() === item.text
-  )
-  const target = byText ?? headings[item.index]
-  target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-}
-
-const activeTitle = computed(() =>
-  notesState.activeFile ? noteName(notesState.activePath) : 'No note selected'
-)
+const activeTitle = computed(() => {
+  const doc = focusedDocument.value
+  if (doc?.kind === 'pdf') return doc.title
+  return notesState.activeFile ? noteName(notesState.activePath) : 'No note selected'
+})
 
 const isCanvas = computed(() => isNotesCanvasPath(notesState.activePath))
-
-const breadcrumb = computed(() =>
-  notesBreadcrumbs(notesState.activePath ?? '')
-    .map((item) => item.label)
-    .join(' / ')
-)
 
 const activeParent = computed(() => {
   if (!notesState.activePath) return ''
@@ -302,6 +306,7 @@ const activeParent = computed(() => {
 })
 
 const saveLabel = computed(() => {
+  if (isPdf.value) return 'READ ONLY'
   if (notesState.conflict) return 'CONFLICT'
   if (notesState.missing) return 'MISSING'
   switch (notesState.saveState) {
@@ -517,6 +522,13 @@ function renameMenuEntry(): void {
   if (menu.entry) openRename(menu.entry)
 }
 
+function openMenuInNewPanel(): void {
+  const entry = menu.entry
+  if (!entry || entry.kind !== 'file') return
+  menu.open = false
+  void openNote(entry.path, { newPanel: true })
+}
+
 function deleteMenuEntry(): void {
   if (menu.entry) requestDelete(menu.entry)
 }
@@ -670,13 +682,12 @@ function openSearch(): void {
 }
 
 function focusActiveEditor(position: 'end' | 'keep' = 'end'): void {
-  if (notesState.mode === 'wysiwyg') editorRef.value?.focusEditor(position)
-  else sourceEditor.value?.focusEditor(position)
+  focusedPane()?.focusEditor(position)
 }
 
 function enterZen(): void {
-  if (zenMode.value || isCanvas.value || !notesState.activeFile || modalOpen()) return
-  outlineVisible.value = false
+  if (zenMode.value || isCanvas.value || (!notesState.activeFile && !isPdf.value)) return
+  if (modalOpen()) return
   toggleZenMode()
   // Keep the caret / selection; the layout change must not move the cursor.
   void nextTick(() => focusActiveEditor('keep'))
@@ -693,14 +704,20 @@ function toggleZen(): void {
   else enterZen()
 }
 
-// Zen is only for the Markdown editor. Opening a canvas / losing the file
-// returns the normal shell instead of leaving an empty full-window surface.
+// Zen is built around the Markdown editor. With one panel, focusing a canvas or
+// losing the document returns the normal shell; with several panels the others
+// may legitimately hold a canvas or a PDF, so only collapse when the focused
+// panel cannot show a document anymore.
 watch(
-  [isCanvas, () => notesState.activeFile?.path],
-  ([canvas, activeId]) => {
+  [isCanvas, () => focusedDocument.value?.id ?? '', () => notesPanels.value.length],
+  ([canvas, documentId]) => {
     if (!zenMode.value) return
-    if (canvas || !activeId) {
+    if (!documentId) {
       exitZenMode()
+      return
+    }
+    if (canvas) {
+      if (notesPanels.value.length <= 1) exitZenMode()
       return
     }
     void nextTick(() => focusActiveEditor())
@@ -737,11 +754,12 @@ async function exportPdf(): Promise<void> {
   if (exportingPdf.value || isCanvas.value || !notesState.activeFile) return
   if (notesState.conflict || notesState.missing) return
   exportingPdf.value = true
-  const previousMode = notesState.mode
+  const previousMode = activeMode()
+  const tabId = focusedTabId()
   try {
     // SOURCE has no printable prose; switch temporarily and restore afterwards.
-    if (previousMode === 'source') {
-      setMode('wysiwyg')
+    if (previousMode === 'source' && tabId) {
+      setTabMode(tabId, 'wysiwyg')
       await nextTick()
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
     }
@@ -765,46 +783,96 @@ async function exportPdf(): Promise<void> {
       source: 'NOTES'
     })
   } finally {
-    if (previousMode === 'source') {
-      setMode(previousMode)
+    if (previousMode === 'source' && tabId) {
+      setTabMode(tabId, previousMode)
       void nextTick(() => focusActiveEditor('keep'))
     }
     exportingPdf.value = false
   }
 }
 
-/**
- * The document body is a click-to-focus surface. Clicks inside an editor or on
- * a control keep their native behaviour; a click on the soft margins outside
- * the text column moves focus into the active editor (WYSIWYG or SOURCE)
- * instead of leaving it on the page body.
- */
-function onDocumentPaneClick(event: MouseEvent): void {
-  if (event.button !== 0 || isCanvas.value || !notesState.activeFile || modalOpen()) return
-  // Dragging a selection across blocks dispatches `click` on the common
-  // ancestor, often `.notes-prose` itself. Never refocus (which moves the caret
-  // to the end) while a live text selection exists.
-  const domSelection = window.getSelection()
-  if (domSelection && !domSelection.isCollapsed && domSelection.rangeCount > 0) return
-  const target = event.target as HTMLElement | null
-  if (!target) return
-  if (
-    target.closest(
-      'button, a, input, textarea, select, .notes-media, .notes-toolbar, .notes-link-popover, .notes-outline-hover, .notes-loading, .notes-empty, .notes-menu'
-    )
-  ) {
-    return
+/** Cycles the focused panel; wraps around. */
+function cycleFocusedTab(delta: number): void {
+  const panels = notesPanels.value
+  if (panels.length < 2) return
+  const current = panels.findIndex((panel) => panel.id === notesActivePanelId.value)
+  const next = panels[(current + delta + panels.length) % panels.length]
+  if (next) void activateTab(next.id)
+}
+
+/** Focuses the nth panel (0-based). */
+function activateFocusedTabAt(index: number): void {
+  const target = notesPanels.value[index]
+  if (target) void activateTab(target.id)
+}
+
+function closeFocusedTab(): void {
+  const panelId = notesActivePanelId.value
+  if (panelId) void closeTab(panelId)
+}
+
+/* ----- PDF drop --------------------------------------------------------- */
+
+function droppedPdfFiles(event: DragEvent): File[] {
+  return [...(event.dataTransfer?.files ?? [])].filter(
+    (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+  )
+}
+
+function onPdfDragOver(event: DragEvent): void {
+  if (!droppedPdfFiles(event).length) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+async function onPdfDrop(event: DragEvent): Promise<void> {
+  const files = droppedPdfFiles(event)
+  if (!files.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  for (const file of files) {
+    try {
+      const path = window.ditto?.files?.pathForFile(file)
+      if (!path) continue
+      const result = await window.ditto!.files.importPaths([path], null)
+      const imported = result.files[0]
+      if (imported) await openPdf(imported.id, imported.name)
+    } catch (error) {
+      notify({
+        level: 'error',
+        title: 'PDF IMPORT FAILED',
+        message: error instanceof Error ? error.message : 'Could not import this PDF.',
+        source: 'NOTES'
+      })
+    }
   }
-  // Clicks on real editor content keep the editor's own caret placement. A
-  // click on the ProseMirror root itself lands in its padding / below the last
-  // block, so it is treated like the blank margin.
-  const prose = target.closest('.notes-prose')
-  if (prose && target !== prose) return
-  if (target.closest('.cm-content, .cm-line')) return
-  focusActiveEditor()
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+    if (event.code === 'KeyW') {
+      if (modalOpen()) return
+      event.preventDefault()
+      closeFocusedTab()
+      return
+    }
+    if (event.code === 'Tab') {
+      if (modalOpen() || event.defaultPrevented) return
+      event.preventDefault()
+      cycleFocusedTab(event.shiftKey ? -1 : 1)
+      return
+    }
+    if (!event.shiftKey && !event.defaultPrevented) {
+      const match = /^Digit([1-9])$/.exec(event.code)
+      if (match) {
+        if (modalOpen()) return
+        event.preventDefault()
+        activateFocusedTabAt(Number(match[1]) - 1)
+        return
+      }
+    }
+  }
   if (
     (event.ctrlKey || event.metaKey) &&
     event.shiftKey &&
@@ -823,13 +891,16 @@ function onKeydown(event: KeyboardEvent): void {
   ) {
     if (!notesState.activeFile || isCanvas.value || modalOpen()) return
     event.preventDefault()
-    const nextMode = notesState.mode === 'wysiwyg' ? 'source' : 'wysiwyg'
-    setMode(nextMode)
+    const nextMode = activeMode() === 'wysiwyg' ? 'source' : 'wysiwyg'
+    const tabId = focusedTabId()
+    if (tabId) setTabMode(tabId, nextMode)
     void nextTick(() => {
       requestAnimationFrame(() => {
         const selector =
           nextMode === 'wysiwyg' ? '.notes-prose' : '.notes-source .cm-content'
-        document.querySelector<HTMLElement>(selector)?.focus()
+        const root =
+          document.querySelector<HTMLElement>('.notes-pane.is-focused') ?? document
+        root.querySelector<HTMLElement>(selector)?.focus()
       })
     })
     return
@@ -889,9 +960,23 @@ let aiContextTimer: ReturnType<typeof setTimeout> | null = null
 let stopAiEditRequest: (() => void) | null = null
 
 function activeAiOpenNotes(): AiOpenNote[] {
-  if (!notesState.activePath || !notesState.activeFile) return []
-  return [{ path: notesState.activePath, name: noteName(notesState.activePath) }]
+  const seen = new Set<string>()
+  const result: AiOpenNote[] = []
+  for (const tab of notesPanels.value) {
+    const doc = tabDocument(tab)
+    if (!doc || doc.kind === 'pdf') continue
+    if (seen.has(tab.documentId)) continue
+    seen.add(tab.documentId)
+    result.push({ path: tab.documentId, name: noteName(tab.documentId) })
+    if (result.length >= 20) return result
+  }
+  return result
 }
+
+/** Changes whenever the set of open panel documents changes, for AI context. */
+const openTabSignature = computed(() =>
+  notesPanels.value.map((panel) => panel.documentId ?? '').join('|')
+)
 
 function publishAiContext(): void {
   const workspaceId = workspaceStore.current.value?.id
@@ -901,7 +986,7 @@ function publishAiContext(): void {
       ? {
           path: notesState.activePath,
           name: noteName(notesState.activePath),
-          mode: isCanvas.value ? ('canvas' as const) : notesState.mode,
+          mode: isCanvas.value ? ('canvas' as const) : activeMode(),
           dirty: notesState.draft !== notesState.savedContent,
           draft: notesState.draft
         }
@@ -944,8 +1029,7 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
     return
   }
 
-  const editor =
-    notesState.mode === 'wysiwyg' ? editorRef.value : sourceEditor.value
+  const editor = focusedPane()
   if (!editor?.applyMarkdownReplacement) {
     fail('The note editor is not ready.')
     return
@@ -969,6 +1053,7 @@ watch(
     notesState.mode,
     notesState.draft,
     notesState.savedContent,
+    openTabSignature,
     workspaceStore.current.value?.id
   ],
   scheduleAiContext
@@ -991,6 +1076,12 @@ onMounted(() => {
   publishAiContext()
   refreshThemeBaseLightness()
   stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
+  if (typeof ResizeObserver !== 'undefined' && paneContainer.value) {
+    paneObserver = new ResizeObserver((entries) => {
+      paneWidth.value = entries[0]?.contentRect.width ?? 0
+    })
+    paneObserver.observe(paneContainer.value)
+  }
   window.addEventListener('keydown', onKeydown)
   document.addEventListener('mousedown', onPointerSelectionDown, true)
   bindSurfaceCommands('notes', {
@@ -1003,7 +1094,7 @@ onMounted(() => {
     },
     'notes.zen': {
       run: toggleZen,
-      when: () => !modalOpen() && Boolean(notesState.activeFile) && !isCanvas.value
+      when: () => !modalOpen() && (Boolean(notesState.activeFile) || isPdf.value) && !isCanvas.value
     },
     'notes.export-pdf': {
       run: () => void exportPdf(),
@@ -1020,6 +1111,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   stopResize?.()
+  paneObserver?.disconnect()
+  paneObserver = null
   stopAiEditRequest?.()
   stopAiEditRequest = null
   stopAppearanceApplied?.()
@@ -1027,8 +1120,6 @@ onBeforeUnmount(() => {
   if (aiContextTimer) clearTimeout(aiContextTimer)
   aiContextTimer = null
   clearAiContext()
-  if (outlineHideTimer) clearTimeout(outlineHideTimer)
-  outlineHideTimer = null
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('mousedown', onPointerSelectionDown, true)
   stopPointerSelection()
@@ -1052,6 +1143,8 @@ onBeforeUnmount(() => {
       'is-selecting-text': selectingText
     }"
     :style="editorStyle"
+    @dragover.capture="onPdfDragOver"
+    @drop.capture="onPdfDrop"
   >
     <header v-if="!zenMode" class="notes-topbar">
       <div class="notes-brand">
@@ -1073,10 +1166,20 @@ onBeforeUnmount(() => {
           NEW FOLDER
         </button>
         <button
+          type="button"
+          class="notes-icon-button"
+          title="New panel"
+          aria-label="New panel"
+          :disabled="!notesState.activePath && !isPdf"
+          @click="addPanel"
+        >
+          <Columns2 :size="16" :stroke-width="1.7" />
+        </button>
+        <button
           ref="zenTrigger"
           type="button"
           class="notes-action"
-          :disabled="!notesState.activeFile || isCanvas"
+          :disabled="(!notesState.activeFile && !isPdf) || isCanvas"
           title="Zen mode (F11)"
           @click="enterZen"
         >
@@ -1142,6 +1245,16 @@ onBeforeUnmount(() => {
       <button
         type="button"
         class="notes-zen-bar__exit"
+        title="New panel"
+        aria-label="New panel"
+        :disabled="!notesState.activePath && !isPdf"
+        @click="addPanel"
+      >
+        <Columns2 :size="13" :stroke-width="1.7" />
+      </button>
+      <button
+        type="button"
+        class="notes-zen-bar__exit"
         :title="sidebarState.open ? 'Close side panel' : 'Open side panel'"
         :aria-pressed="sidebarState.open"
         @click="toggleNotesSidebar"
@@ -1173,7 +1286,18 @@ onBeforeUnmount(() => {
       >
         <header class="notes-tree-head">
           <span>FILE TREE</span>
-          <span>{{ notesState.totalFiles }} NOTES</span>
+          <div class="notes-tree-head__actions">
+            <span class="notes-tree-head__count">{{ notesState.totalFiles }} NOTES</span>
+            <button
+              type="button"
+              class="notes-icon-button"
+              title="Hide file tree"
+              aria-label="Hide file tree"
+              @click="toggleTreeCollapsed"
+            >
+              <PanelLeftClose :size="14" :stroke-width="1.7" />
+            </button>
+          </div>
         </header>
         <NotesTree
           @context="onTreeContext"
@@ -1185,167 +1309,32 @@ onBeforeUnmount(() => {
         <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
       </aside>
 
-      <section class="notes-doc">
-        <div v-if="notesState.activeFile" class="notes-print-title" aria-hidden="true">
-          <span>{{ activeParent ? `NOTES / ${activeParent}` : 'NOTES' }}</span>
-          <h1>{{ activeTitle }}</h1>
+      <div
+        ref="paneContainer"
+        class="notes-panes"
+        :class="{ 'is-multi': notesPanels.length > 1 }"
+      >
+        <NotesDocumentPane
+          v-for="panel in notesPanels"
+          :key="panel.id"
+          :ref="(element) => setPanelRef(panel.id, element)"
+          :panel-id="panel.id"
+          :zen="zenMode"
+          :collapsed="isCollapsedPanel(panel.id)"
+          @new-note="openNewNote()"
+          @resolve-conflict="conflictOpen = true"
+          @reveal="revealPanel(panel.id)"
+        />
+        <div v-if="!notesPanels.length" class="notes-empty notes-empty--page">
+          <FileText :size="36" :stroke-width="1.1" />
+          <h2>No panel open</h2>
+          <p>Select a note from the file tree or create a new one.</p>
+          <NotesButton variant="primary" @click="openNewNote()">
+            <FilePlus2 :size="15" :stroke-width="1.7" />
+            NEW NOTE
+          </NotesButton>
         </div>
-        <header v-if="!zenMode" class="notes-doc-head">
-          <button
-            v-if="notesState.treeCollapsed"
-            type="button"
-            class="notes-icon-button"
-            title="Show file tree"
-            @click="toggleTreeCollapsed"
-          >
-            <PanelLeftOpen :size="16" :stroke-width="1.7" />
-          </button>
-          <div class="notes-doc-title">
-            <span class="notes-doc-path">{{ breadcrumb || 'NO FILE SELECTED' }}</span>
-            <h2>{{ activeTitle }}</h2>
-          </div>
-          <span class="notes-save-state" :class="saveStateClass">{{ saveLabel }}</span>
-          <button
-            v-if="!isCanvas"
-            type="button"
-            class="notes-icon-button"
-            :class="{ 'is-active': notesState.wideMode }"
-            :title="notesState.wideMode ? 'Normal document width' : 'Wide document width'"
-            :aria-pressed="notesState.wideMode"
-            @click="toggleWideMode"
-          >
-            <Minimize2 v-if="notesState.wideMode" :size="16" :stroke-width="1.7" />
-            <Maximize2 v-else :size="16" :stroke-width="1.7" />
-          </button>
-          <button
-            v-if="notesState.activeFile && !isCanvas"
-            type="button"
-            class="notes-icon-button"
-            :class="{ 'is-active': notesState.outlineEnabled }"
-            :title="
-              notesState.outlineEnabled
-                ? 'Hide outline for this note'
-                : 'Show outline for this note'
-            "
-            :aria-pressed="notesState.outlineEnabled"
-            @click="toggleOutlineEnabled"
-          >
-            <ListTree :size="16" :stroke-width="1.7" />
-          </button>
-          <div v-if="!isCanvas" class="notes-mode-switch" role="group" aria-label="Editor mode">
-            <button
-              type="button"
-              :class="{ 'is-active': notesState.mode === 'wysiwyg' }"
-              title="WYSIWYG editor (Ctrl+/ toggles SOURCE)"
-              @click="setMode('wysiwyg')"
-            >
-              WYSIWYG
-            </button>
-            <button
-              type="button"
-              :class="{ 'is-active': notesState.mode === 'source' }"
-              title="SOURCE editor (Ctrl+/ toggles WYSIWYG)"
-              @click="setMode('source')"
-            >
-              SOURCE
-            </button>
-          </div>
-          <button
-            v-if="!notesState.treeCollapsed"
-            type="button"
-            class="notes-icon-button"
-            title="Hide file tree"
-            @click="toggleTreeCollapsed"
-          >
-            <PanelLeftClose :size="16" :stroke-width="1.7" />
-          </button>
-        </header>
-
-        <div v-if="notesState.conflict || notesState.missing" class="notes-inline-warning">
-          <span>{{ notesState.conflict ? 'FILE CHANGED ON DISK' : 'FILE MISSING ON DISK' }}</span>
-          <button type="button" @click="conflictOpen = true">RESOLVE</button>
-        </div>
-
-        <div v-if="notesState.error" class="notes-inline-error">
-          <span>{{ notesState.error }}</span>
-        </div>
-
-        <div class="notes-doc-body" @click="onDocumentPaneClick">
-          <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
-            <span class="notes-loading__pulse" />
-            LOADING NOTES…
-          </div>
-          <template v-else-if="notesState.activeFile">
-            <NotesCanvasView v-if="isCanvas" :key="notesState.activePath ?? 'canvas'" />
-            <NotesEditor
-              v-else-if="notesState.mode === 'wysiwyg'"
-              :key="notesState.activePath ?? 'note'"
-              ref="editorRef"
-              :model-value="notesState.draft"
-              :tab-size="notesState.editor.tabSize"
-              :show-toolbar="notesState.editor.showToolbar"
-              :slash-menu="notesState.editor.slashMenu"
-              :scroll-key="notesScrollKey"
-              @update:model-value="updateDraft"
-            />
-            <NotesSourceEditor
-              v-else
-              ref="sourceEditor"
-              :key="notesState.activePath ?? 'source'"
-              :model-value="notesState.draft"
-              :scroll-key="notesScrollKey"
-              @update:model-value="updateDraft"
-            />
-          </template>
-          <div v-else class="notes-empty">
-            <FileText :size="36" :stroke-width="1.1" />
-            <h2>No note open</h2>
-            <p>Create a note or select one from the file tree.</p>
-            <NotesButton variant="primary" @click="openNewNote()">
-              <FilePlus2 :size="15" :stroke-width="1.7" />
-              NEW NOTE
-            </NotesButton>
-          </div>
-          <div
-            v-if="!zenMode && notesState.activeFile && notesState.outlineEnabled && !isCanvas"
-            class="notes-outline-hover"
-            :class="[
-              `is-${notesState.outlineSide}`,
-              { 'is-visible': outlineVisible }
-            ]"
-            @mouseenter="showOutline"
-            @mouseleave="scheduleHideOutline"
-            @focusin="showOutline"
-            @focusout="scheduleHideOutline"
-          >
-            <button
-              type="button"
-              class="notes-outline-handle"
-              title="Show outline"
-              aria-label="Show outline"
-              @click="showOutline"
-            >
-              <span v-for="line in 4" :key="line" />
-            </button>
-            <NotesOutlinePanel
-              v-if="outlineVisible"
-              :items="outlineItems"
-              @jump="jumpToOutline"
-            />
-          </div>
-        </div>
-
-        <footer v-if="!zenMode && notesState.activeFile" class="notes-doc-foot">
-          <template v-if="!isCanvas">
-            <span>{{ wordStats.words }} WORDS</span>
-            <span>{{ wordStats.characters }} CHARS</span>
-            <span>{{ wordStats.lines }} LINES</span>
-          </template>
-          <span v-else>JSON CANVAS</span>
-          <span class="notes-doc-foot__path">{{ notesState.activePath }}</span>
-          <span>{{ saveLabel }}</span>
-        </footer>
-      </section>
+      </div>
 
       <NotesSidebar v-if="sidebarState.open" />
     </div>
@@ -1379,6 +1368,15 @@ onBeforeUnmount(() => {
         <button type="button" class="notes-menu__item" @click="openNewCanvas(menuParent)">
           <LayoutDashboard :size="14" :stroke-width="1.7" />
           NEW CANVAS HERE
+        </button>
+        <button
+          v-if="menuEntry.kind === 'file'"
+          type="button"
+          class="notes-menu__item"
+          @click="openMenuInNewPanel"
+        >
+          <Columns2 :size="14" :stroke-width="1.7" />
+          OPEN IN NEW PANEL
         </button>
         <button
           v-if="menuEntry.kind === 'file'"

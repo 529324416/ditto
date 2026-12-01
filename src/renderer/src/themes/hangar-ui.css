@@ -3431,7 +3431,7 @@
   overflow: hidden;
 }
 
-:root[data-theme='hangar'] .notes-tree-head span:last-child,
+:root[data-theme='hangar'] .notes-tree-head__count,
 :root[data-theme='hangar'] .notes-doc-path {
   color: color-mix(in srgb, var(--hg-paper) 56%, transparent);
 }
@@ -3447,6 +3447,16 @@
 }
 
 :root[data-theme='hangar'] .notes-doc-head .notes-icon-button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='hangar'] .notes-tree-head .notes-icon-button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-tree-head .notes-icon-button:hover {
   background: rgb(255 255 255 / 10%);
 }
 

@@ -31,6 +31,7 @@ import {
   setEditorSlashMenu,
   setEditorTabSize,
   setEditorTextBrightness,
+  setMode,
   setOutlineSide,
   state as notesState
 } from '@renderer/features/notes/store'
@@ -337,6 +338,36 @@ async function openDraftPanel(): Promise<void> {
                   @click="setEditorTabSize(size)"
                 >
                   {{ size }}
+                </button>
+              </UiSegmented>
+            </div>
+
+            <div class="notes-settings__row">
+              <span class="notes-settings__label">
+                <span>DEFAULT MODE</span>
+                <small>Mode for newly opened notes; the document header overrides it per tab.</small>
+              </span>
+              <UiSegmented
+                variant="separated"
+                size="sm"
+                role="group"
+                aria-label="Default editor mode"
+              >
+                <button
+                  type="button"
+                  :class="{ 'is-active': notesState.mode === 'wysiwyg' }"
+                  :aria-pressed="notesState.mode === 'wysiwyg'"
+                  @click="setMode('wysiwyg')"
+                >
+                  WYSIWYG
+                </button>
+                <button
+                  type="button"
+                  :class="{ 'is-active': notesState.mode === 'source' }"
+                  :aria-pressed="notesState.mode === 'source'"
+                  @click="setMode('source')"
+                >
+                  SOURCE
                 </button>
               </UiSegmented>
             </div>

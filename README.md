@@ -23,16 +23,17 @@ the same app, dressed in six switchable themes.
   optional due dates, a day-snapped timeline with NORMAL / DETAIL drawing
   modes, drag scheduling, and a detail drawer for editing and copying task
   titles.
-- **Notes** — a native Markdown file tree with WYSIWYG and source modes, KaTeX,
-  syntax-highlighted code blocks, image / video / file attachments and
-  Obsidian-compatible `.canvas` boards.
+- **Notes** — a native Markdown file tree with side-by-side document panels (up
+  to four, same file in two views), read-only PDF viewing from the file library,
+  WYSIWYG and source modes, KaTeX, syntax-highlighted code blocks, image / video
+  / file attachments and Obsidian-compatible `.canvas` boards.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
   commands with global shortcuts; approved scripts can call the local
   MessageBox API.
-- **AI tools** — chat with local or remote providers, web search, an MCP route
-  for external clients, and a media viewer.
+- **AI tools** — chat with local or remote providers, sessions named from the
+  first round, web search, an MCP route for external clients, and a media viewer.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;

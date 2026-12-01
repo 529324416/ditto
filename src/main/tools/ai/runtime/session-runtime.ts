@@ -21,6 +21,7 @@ import type {
   AiChatUsage,
   AiUserInputResult
 } from '../../../../shared/ai-chat'
+import type { AiProviderId } from '../../../../shared/ai'
 import type { AiSessionEnvelope } from '../../../../shared/ai-session'
 import type { AiConfigureSnapshot } from '../../../../shared/ai-configure'
 import type { AiToolScope } from '../../../../shared/ai-tools'
@@ -28,6 +29,7 @@ import type { AiSessionStore } from '../sessions/store'
 import type { AiService } from '../service'
 import type { DittoAiToolService } from '../tools/service'
 import { DEFAULT_AI_SESSION_PROMPT } from './prompt'
+import { isDefaultSessionTitle, type AiSessionTitleSeed } from './title'
 
 export interface AiSessionAttachmentHost {
   getManager(sessionId: string): Promise<AttachmentFileManager>
@@ -188,6 +190,41 @@ export class AiSessionRuntime {
       thinking: this.configure.thinking,
       thinkingLevel: this.configure.thinkingLevel
     }
+  }
+
+  /**
+   * Excerpt used for automatic naming. Only an untitled session with a completed
+   * assistant reply is eligible, so an existing title is never overwritten and a
+   * failed first run can still be named by a later one.
+   */
+  titleSeed(): AiSessionTitleSeed | null {
+    const history = this.session?.history
+    if (!history || !this.envelope) return null
+    if (!isDefaultSessionTitle(this.envelope.title)) return null
+    const userText = history.messages
+      .filter((message) => message.role === 'user')
+      .map((message) => messageText(message.content).trim())
+      .find((text) => text.length > 0)
+    if (!userText) return null
+    const assistantText = history.messages
+      .filter((message) => message.role === 'assistant')
+      .map((message) => messageText(message.content).trim())
+      .filter((text) => text.length > 0)
+      .pop()
+    if (!assistantText) return null
+    return {
+      title: this.envelope.title,
+      providerId: this.providerId as AiProviderId,
+      model: this.model,
+      user: userText.slice(0, 2000),
+      assistant: assistantText.slice(0, 4000)
+    }
+  }
+
+  /** Mirrors a title renamed through the session store into live snapshots. */
+  applyTitle(title: string): void {
+    if (!this.envelope) return
+    this.envelope = { ...this.envelope, title }
   }
 
   /**

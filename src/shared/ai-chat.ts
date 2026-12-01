@@ -110,6 +110,7 @@ export type AiChatEvent =
   | { type: 'session-updated'; info: AiChatSessionInfo }
   | { type: 'session-replaced'; snapshot: AiChatSnapshot }
   | { type: 'usage'; usage: AiChatUsage }
+  | { type: 'title'; title: string }
   | { type: 'error'; message: string }
   | {
       type: 'complete'
@@ -136,6 +137,12 @@ export interface AiChatBridge {
   ): Promise<AiChatSessionInfo>
   /** Applies a saved configure to an idle session (provider / model / thinking). */
   applyConfigure(sessionId: string, configureId: string): Promise<AiChatSessionInfo>
+  /**
+   * Names the session from its first completed round with the session's own
+   * provider / model. Returns `''` when the session is not eligible (already
+   * titled, still busy, or the provider failed).
+   */
+  generateTitle(sessionId: string): Promise<string>
   /** Detaches this window; force closes and notifies every host (deleted session). */
   close(sessionId: string, options?: { force?: boolean }): Promise<void>
   onEvent(callback: (event: AiChatEvent & { sessionId: string }) => void): () => void

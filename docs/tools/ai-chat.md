@@ -67,6 +67,15 @@ Successful runs commit messages inside wireclaw. Ditto then serializes
 `usage` / `updatedAt`, and saves with the previous mtime. A conflict is reported
 instead of silently overwriting.
 
+A session that still has the default `New session` title is named
+automatically once a run completes: the controller asks
+`aiChat.generateTitle(sessionId)`, main runs one stateless completion through the
+session's own provider / model with the first user message and the latest
+assistant reply (truncated), sanitizes the answer to a single 60-character line,
+and renames the envelope. Failures are silent and leave the default title.
+Mirrors never ask, the title event is broadcast to every host, and the naming is
+skipped when the session was renamed or deleted while the model answered.
+
 ## Event mapping
 
 | wireclaw event | Ditto event |
@@ -82,6 +91,7 @@ instead of silently overwriting.
 | `state_change` | `state` |
 | `error` | `error` |
 | run completion | `complete` (`success` / `error` / `aborted`) |
+| auto session title applied | `title` |
 | host send accepted | `user` (`id` / `content`) |
 | controller change | `control` (`controller` per subscriber) |
 | approval accepted | `approval-resolved` |
@@ -126,10 +136,11 @@ The floating `ai-chat` panel is one of two hosts; the other is the
   If the Notes sidebar is already open this shows / focuses the single panel as a
   mirror; it never creates a second panel window.
 - preferred size 620×820, `PanelShell` Header / Body / Input layout
-- Header: session list trigger on the left; `OPEN IN NOTES SIDEBAR`, the session
-  menu (HISTORY / COMPRESS placeholders and SETTINGS) and the standard pin / close
-  actions on the right. The sidebar action attaches / shows the Notes host
-  without closing this panel.
+- Header: session list trigger on the left; a **new session** button, `OPEN IN
+  NOTES SIDEBAR`, the session menu (HISTORY / COMPRESS placeholders and
+  SETTINGS) and the standard pin / close actions on the right. The new-session
+  button creates and opens a session without going through the drawer. The
+  sidebar action attaches / shows the Notes host without closing this panel.
 - Session drawer: a collapsible folder tree, title search, star-only filter,
   open/create session, and a `CONFIGURE` row that applies another saved
   configure to the running session; right-click a session for rename / delete /
@@ -186,6 +197,8 @@ panel; session-management actions are still not implemented there.
 - `setModel(sessionId, providerId, model)`
 - `setThinking(sessionId, thinking, level)`
 - `applyConfigure(sessionId, configureId)`
+- `generateTitle(sessionId) -> string` (auto-names a default-titled session from
+  its first completed round; `''` when not eligible)
 - `close(sessionId, options?)` (detaches this window; `{ force: true }` closes and
   broadcasts `session-closed` for a deleted session; the last window otherwise
   closes the runtime)

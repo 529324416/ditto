@@ -68,6 +68,10 @@ selection modal in [file picker](file-picker.md).
   materializing a temporary file ([media viewer](../../tools/media-viewer.md))
 - folders navigate
 - every other type keeps `window.ditto.files.open` (system application)
+- PDF entries additionally show `OPEN IN NOTES` in the details panel:
+  `openPdfInMain` routes to Notes and opens a read-only PDF panel
+  ([pdf](../notes/pdf.md)). Dragging a PDF onto the Notes page imports it into
+  Files first and then opens the same panel
 - the details button shows `Maximize2` for media and `ExternalLink` for the
   rest; the viewer keeps an explicit `OPEN EXTERNALLY` action
 

@@ -318,6 +318,22 @@ function clearActiveSession(): void {
   state.attachmentRevision += 1
 }
 
+/**
+ * Names a still-untitled session after its first completed round. Only the
+ * controller asks, so a second host mirroring the same run does not title twice.
+ */
+async function autoNameSession(): Promise<void> {
+  const active = state.active
+  if (!active || !state.isController) return
+  const title = state.title.trim()
+  if (title && !/^new session$/i.test(title)) return
+  try {
+    await window.ditto!.aiChat.generateTitle(active.sessionId)
+  } catch {
+    // Best effort: a failed model call leaves the default title in place.
+  }
+}
+
 function handleEvent(event: AiChatEvent & { sessionId: string }): void {
   // A session switch replaces the active session id, so this event must be
   // handled before the "same session" guard.
@@ -380,6 +396,10 @@ function handleEvent(event: AiChatEvent & { sessionId: string }): void {
     case 'usage':
       state.active.usage = event.usage
       return
+    case 'title':
+      state.title = event.title
+      void refreshSessions()
+      return
     case 'user':
       state.messages.push({ id: event.id, role: 'user', content: event.content })
       state.lastUserText = event.content
@@ -407,6 +427,7 @@ function handleEvent(event: AiChatEvent & { sessionId: string }): void {
       state.active.usage = event.usage
       state.active.state = 'idle'
       void refreshHistory()
+      void autoNameSession()
       return
     default:
       return

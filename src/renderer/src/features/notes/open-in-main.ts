@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import router from '@renderer/router'
-import { hydrateNotesStore, openNote } from './store'
+import { hydrateNotesStore, openNote, openPdf } from './store'
 import { openNotesSidebar, type NotesSidebarView } from './sidebar/store'
 
 let installed = false
@@ -27,6 +27,17 @@ async function openFromPanel(path: string): Promise<void> {
     await nextTick()
   }
   await openNote(path)
+}
+
+/** Opens a Files-backed PDF in the main window's Notes tabs. */
+export async function openPdfInMain(fileId: string, name: string): Promise<boolean> {
+  if (!fileId) return false
+  await hydrateNotesStore()
+  if (router.currentRoute.value.path !== '/module/notes') {
+    await router.push('/module/notes')
+    await nextTick()
+  }
+  return openPdf(fileId, name)
 }
 
 export function installNotesSidebarHandler(): void {

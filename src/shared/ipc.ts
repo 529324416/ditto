@@ -220,6 +220,7 @@ export const IPC_CHANNELS = {
   aiChatSetModel: 'ditto:ai:chat-set-model',
   aiChatSetThinking: 'ditto:ai:chat-set-thinking',
   aiChatApplyConfigure: 'ditto:ai:chat-apply-configure',
+  aiChatGenerateTitle: 'ditto:ai:chat-generate-title',
   aiChatClose: 'ditto:ai:chat-close',
   aiChatEvent: 'ditto:ai:chat-event',
   webSearchGet: 'ditto:web-search:get',
