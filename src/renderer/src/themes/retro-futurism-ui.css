@@ -1797,6 +1797,12 @@
   border-left: 3px solid var(--rtf-hair);
 }
 
+:root[data-theme='retro-futurism'] .version-block header {
+  border-bottom-color: var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
 :root[data-theme='retro-futurism'] .version-axis {
   background: var(--rtf-ink);
 }
@@ -1921,4 +1927,108 @@
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
   background: var(--rtf-paper-lo);
+}
+
+/* REPORT daily work report -------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .todo-report .report-head {
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-panel {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-panel__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-tick__line {
+  border-top-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-axis {
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-masthead {
+  border-top: 3px solid var(--rtf-ink);
+  border-bottom: 1px solid var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-tick__line,
+:root[data-theme='retro-futurism'] .todo-report .report-masthead__stats,
+:root[data-theme='retro-futurism'] .todo-report .report-project {
+  border-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-day__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-chip,
+:root[data-theme='retro-futurism'] .todo-report .report-project__badge {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-tip {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 3px 3px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-dot,
+:root[data-theme='retro-futurism'] .todo-report .report-dot.is-cluster,
+:root[data-theme='retro-futurism'] .todo-report .report-legend i {
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-heatweek__cell {
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-ai-bar {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-ai-config {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 3px 3px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-ai-block,
+:root[data-theme='retro-futurism'] .todo-report .report-project__ai {
+  border-left-color: var(--rtf-red);
+  border-radius: 0;
+  background: var(--rtf-paper-lo);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-project__ai-label,
+:root[data-theme='retro-futurism'] .todo-report .report-ai-stale {
+  border-color: var(--rtf-ink);
+  border-radius: 0;
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-hour {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: 2px 2px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-hour__head {
+  border-bottom-color: var(--rtf-hair);
+}
+
+:root[data-theme='retro-futurism'] .todo-report .report-leaders line {
+  stroke: var(--rtf-ink);
 }

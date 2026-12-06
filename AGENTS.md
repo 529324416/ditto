@@ -9,8 +9,8 @@ Ditto is a local-first personal desktop app built with Electron, Vue 3 and
 TypeScript. It puts the tools one person uses every day into a single window:
 
 - **Tasks / TODO** — projects, collections, tags, dependencies, milestones,
-  project release versions, recurring tasks, a recycle bin and eight browse
-  modes: EDIT, KANBAN, VERSION, STATS, GANTT, CALENDAR, LOOP and FLOW.
+  project release versions, recurring tasks, a recycle bin and nine browse
+  modes: EDIT, KANBAN, VERSION, REPORT, STATS, GANTT, CALENDAR, LOOP and FLOW.
 - **Notes** — a native Markdown tree with WYSIWYG and source editors, KaTeX,
   syntax-highlighted code blocks, media attachments and `.canvas` boards.
 - **Files** — a content-addressed asset library with thumbnails, a shared file

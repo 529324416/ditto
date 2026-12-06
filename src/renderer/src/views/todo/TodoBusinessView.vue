@@ -52,6 +52,7 @@ import TodoMilestoneBadge from './TodoMilestoneBadge.vue'
 import TodoModeSwitch from './TodoModeSwitch.vue'
 import TodoProjectRail from './TodoProjectRail.vue'
 import TodoProjectHealthPanel from './TodoProjectHealthPanel.vue'
+import TodoReportView from './TodoReportView.vue'
 import TodoStatsView from './TodoStatsView.vue'
 import TodoTagFilter from './TodoTagFilter.vue'
 import TodoTaskModal from './TodoTaskModal.vue'
@@ -964,6 +965,7 @@ function openCompletedDay(date: string): void {
       variant="business"
       @add-task="openVersionTask"
     />
+    <TodoReportView v-else-if="mode === 'report'" variant="business" />
     <TodoLoopView v-else-if="mode === 'loop'" variant="business" />
 
     <TodoTaskModal

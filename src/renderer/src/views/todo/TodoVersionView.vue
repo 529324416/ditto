@@ -26,7 +26,7 @@ import {
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
-import { ChevronLeft, ChevronRight, GripVertical } from '@lucide/vue'
+import { Check, ChevronLeft, ChevronRight, GripVertical } from '@lucide/vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 
@@ -179,6 +179,8 @@ const timeline = computed(() =>
 const BLOCK_TASK_PREVIEW = 3
 const BLOCK_GROUP_ROW = 24
 const measuredHeights = ref<Record<string, number>>({})
+/** Header-centre offset inside a block; the connector ends on the title bar. */
+const measuredHeaderCenters = ref<Record<string, number>>({})
 
 /**
  * Splits the Tasks a block actually shows by their TaskGroup. Empty groups are
@@ -234,7 +236,11 @@ const laidOutBlocks = computed(() => {
       }
       const height = Math.max(estimated, measuredHeights.value[block.version.id] ?? 0)
       const top = Math.max(block.y - height / 2, cursor)
-      const linkY = Math.min(Math.max(block.y, top + 12), top + height - 12)
+      // The connector always ends on the middle of the title bar, never on the
+      // middle of the whole block: a block grows downward as its content
+      // changes, so a block-centre anchor would drift away from the header.
+      const headerCenter = measuredHeaderCenters.value[block.version.id] ?? 18
+      const linkY = top + headerCenter
       layouts.set(block.version.id, { top, height, linkY, sections, more })
       cursor = top + height + 10
     }
@@ -247,6 +253,7 @@ function measureBlockHeights(): void {
   if (!content) return
   let changed = false
   const next = { ...measuredHeights.value }
+  const nextHeaderCenters = { ...measuredHeaderCenters.value }
   for (const element of content.querySelectorAll<HTMLElement>('.version-block[data-version-id]')) {
     const id = element.dataset.versionId
     if (!id) continue
@@ -255,8 +262,22 @@ function measureBlockHeights(): void {
       next[id] = height
       changed = true
     }
+    const blockRect = element.getBoundingClientRect()
+    const headerRect = element
+      .querySelector<HTMLElement>('header')
+      ?.getBoundingClientRect()
+    const headerCenter = headerRect
+      ? headerRect.top + headerRect.height / 2 - blockRect.top
+      : 18
+    if (Math.abs((nextHeaderCenters[id] ?? 0) - headerCenter) > 0.5) {
+      nextHeaderCenters[id] = headerCenter
+      changed = true
+    }
   }
-  if (changed) measuredHeights.value = next
+  if (changed) {
+    measuredHeights.value = next
+    measuredHeaderCenters.value = nextHeaderCenters
+  }
 }
 
 const laidOutBlockList = computed(() =>
@@ -1171,7 +1192,16 @@ onBeforeUnmount(() => {
                 @drop="onBlockDrop(entry.block.version, $event)"
               >
                 <header>
-                  <strong>{{ entry.block.version.title }}</strong>
+                  <span class="version-block__title">
+                    <span
+                      v-if="entry.block.status === 'done'"
+                      class="version-block__done"
+                      aria-label="Completed"
+                    >
+                      <Check :size="11" :stroke-width="2.6" aria-hidden="true" />
+                    </span>
+                    <strong>{{ entry.block.version.title }}</strong>
+                  </span>
                   <span
                     v-if="drawMode !== 'brief'"
                     class="version-block__status"
@@ -1261,7 +1291,16 @@ onBeforeUnmount(() => {
         <header class="version-detail__head">
           <div>
             <span>VERSION DETAIL</span>
-            <strong>{{ selectedVersion ? selectedVersion.title : 'NO VERSION' }}</strong>
+            <span class="version-detail__title">
+              <span
+                v-if="selectedCompleteDate"
+                class="version-block__done"
+                aria-label="Completed"
+              >
+                <Check :size="12" :stroke-width="2.6" aria-hidden="true" />
+              </span>
+              <strong>{{ selectedVersion ? selectedVersion.title : 'NO VERSION' }}</strong>
+            </span>
           </div>
           <button
             v-if="detailMode === 'floating'"
@@ -2185,8 +2224,33 @@ onBeforeUnmount(() => {
 .version-block header {
   display: flex;
   gap: 8px;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
+  margin: -10px -11px 0;
+  padding: 7px 11px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.version-block__title {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.version-block__done {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--success);
+  color: var(--surface);
 }
 
 .version-block header strong {
@@ -2466,6 +2530,17 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.version-detail__head .version-detail__title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.version-detail__head .version-detail__title .version-block__done {
+  color: var(--surface);
 }
 
 .version-detail__close {

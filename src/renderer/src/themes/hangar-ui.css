@@ -4303,6 +4303,12 @@
   border-left: 3px solid var(--hg-hair-strong);
 }
 
+:root[data-theme='hangar'] .version-block header {
+  border-bottom-color: var(--hg-hair);
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-soft-2);
+}
+
 :root[data-theme='hangar'] .version-axis {
   background: var(--hg-hair-strong);
 }
@@ -4481,4 +4487,100 @@
   border-radius: 4px;
   background: var(--hg-soft-2);
   box-shadow: var(--hg-shadow-control);
+}
+
+/* REPORT daily work report -------------------------------------------------- */
+
+:root[data-theme='hangar'] .todo-report .report-head {
+  border-bottom-color: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .todo-report .report-panel {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-report .report-panel__head {
+  border-bottom-color: var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-report .report-tick__line,
+:root[data-theme='hangar'] .todo-report .report-day__head,
+:root[data-theme='hangar'] .todo-report .report-masthead__stats,
+:root[data-theme='hangar'] .todo-report .report-project {
+  border-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-report .report-day__head {
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-report .report-axis {
+  background: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .todo-report .report-masthead {
+  border-top-color: var(--hg-ink);
+  border-bottom-color: var(--hg-hair-strong);
+}
+
+:root[data-theme='hangar'] .todo-report .report-tip {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-report .report-chip,
+:root[data-theme='hangar'] .todo-report .report-project__badge {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-report .report-dot {
+  box-shadow: 0 0 0 3px var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .todo-report .report-dot.is-hover {
+  box-shadow:
+    0 0 0 3px var(--hg-paper),
+    0 0 0 5px color-mix(in srgb, var(--hg-accent) 45%, transparent);
+}
+
+:root[data-theme='hangar'] .todo-report .report-ai-bar {
+  border-bottom-color: var(--hg-hair);
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-report .report-ai-config {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .todo-report .report-ai-block,
+:root[data-theme='hangar'] .todo-report .report-project__ai {
+  border-left-color: var(--hg-accent);
+  border-radius: 4px;
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .todo-report .report-hour {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .todo-report .report-hour__head {
+  border-bottom-color: var(--hg-hair);
+}
+
+:root[data-theme='hangar'] .todo-report .report-leaders line {
+  stroke: var(--hg-hair-strong);
 }

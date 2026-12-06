@@ -18,7 +18,9 @@ the same app, dressed in seven switchable themes.
 
 - **Tasks** — projects, groups, tags, dependencies, milestones, project release
   versions and recurring tasks (including stackable daily increments), with
-  EDIT, Kanban, Version (roadmap), Stats, Gantt, Calendar, Loop and Flow views.
+  EDIT, Kanban, Version (roadmap), Report (daily work report with a 7-day
+  scrollable timeline, 168-hour heat and an optional AI review), Stats, Gantt,
+  Calendar, Loop and Flow views.
 - **Version roadmap** — project-scoped release codes with release notes and
   optional due dates, a day-snapped timeline with DAY / 3 DAY to YEAR density
   and BRIEF / NORMAL / DETAIL drawing modes, drag scheduling, tasks grouped by

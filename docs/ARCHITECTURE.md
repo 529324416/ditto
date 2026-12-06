@@ -137,6 +137,7 @@ then open **only** the documents the task needs.
 | [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion, the VERSION roadmap and its detail-drawer task actions |
 | [health.md](modules/tasks/health.md) | Completion history, project health dimensions, completion heatmap |
 | [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus and the VERSION roadmap |
+| [report.md](modules/tasks/report.md) | Daily work report (REPORT): a session-frozen report day, fixed 168-hour heat panel, 7-day scrollable timeline, newspaper paper, optional manual AI review and its limits |
 | [flow.md](modules/tasks/flow.md) | FLOW dependency canvas |
 | [undo.md](modules/tasks/undo.md) | Per-browse-mode undo stacks, recorded commands and exclusions |
 

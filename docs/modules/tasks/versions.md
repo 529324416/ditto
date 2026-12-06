@@ -102,12 +102,20 @@ It is a planning canvas, not a second EDIT form:
   text, due date, `done / total`, Tasks or completion date), `NORMAL` adds the
   meta row and the newest three Tasks, `DETAIL` shows every Task. Same-side
   blocks never overlap: a colliding block is pushed down while its axis anchor
-  stays on the date, and the connector becomes a diagonal SVG line
-- block content: code, due date, description, `done / total` and Tasks; the Task
-  list is grouped by owning TaskGroup with a section heading (larger than the Task
-  rows) showing the flattened path (`A/A1` for nested groups) and a `ROOT` heading
-  for ungrouped Tasks (only groups with a visible Task appear). Clicking the block
-  opens the detail drawer, and Task rows inside VERSION do not navigate to EDIT
+  stays on the date. The connector is a diagonal SVG line from the date anchor to
+  the **middle of the block's title bar**, not the middle of the whole block. The
+  header centre is measured from the rendered block, so a block growing with its
+  description / Task list / `+N MORE` row no longer moves the connector away from
+  the title bar
+- block content: a distinct title bar (code, status and, for a completed version,
+  a completed icon) followed by the meta row, description, `done / total` and
+  Tasks; the Task list is grouped by owning TaskGroup with a section heading
+  (larger than the Task rows) showing the flattened path (`A/A1` for nested
+  groups) and a `ROOT` heading for ungrouped Tasks (only groups with a visible
+  Task appear). The completed icon is a solid `--success` circle with a
+  `--surface` check, placed before the code in both the block title bar and the
+  detail drawer title. Clicking the block opens the detail drawer, and Task rows
+  inside VERSION do not navigate to EDIT
 - the detail drawer edits code and description, completes / reopens each Task
   with a compact switch (no trip to EDIT), opens the shared
   `TodoTaskSettingsModal` from a Task title (completed Tasks and archived

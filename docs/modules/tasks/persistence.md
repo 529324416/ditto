@@ -69,7 +69,7 @@ Chain:
 - Task `link` is validated through `sanitizeExternalUrl`; a value that is not absolute http(s), contains credentials, or exceeds 2048 characters becomes `null`
 - filter tag ids are deduplicated, capped and validated against the Workspace's known tags; `tagMatch` falls back to `any` for unknown values
 - versions are sanitized to unique ids, a live Project and a 40-character title; duplicate titles inside one Project are dropped (first wins), descriptions are capped at 2000 characters, and a Task `versionId` that does not resolve to a version of its own Project becomes `null`
-- `lastBrowseMode` must be one of the eight browse modes; an unknown or missing value falls back to `edit`
+- `lastBrowseMode` must be one of the nine browse modes; an unknown or missing value falls back to `edit`
 - custom tag templates are sanitized (80-character names, 60-character tag titles, hex colours, icon ids) and Project bindings to unknown templates are cleared; task `tagIds` are deduplicated and filtered against the Workspace's known tag ids (max 12 per task); template `singleTag` and project `tagSingle` are booleans that default to `false` when absent
 - invalid parents, cross-project parents, non-group parents and cycles are repaired to root nodes on load
 

@@ -39,6 +39,7 @@ export const TODO_BROWSE_MODES = [
   'edit',
   'kanban',
   'version',
+  'report',
   'stats',
   'gantt',
   'calendar',

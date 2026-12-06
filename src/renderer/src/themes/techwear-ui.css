@@ -1946,6 +1946,12 @@
   border-left: 2px solid var(--text-soft);
 }
 
+:root[data-theme='techwear'] .version-block header {
+  border-bottom-color: var(--tw-hair);
+  border-radius: 2px 2px 0 0;
+  background: rgb(0 0 0 / 18%);
+}
+
 :root[data-theme='techwear'] .version-axis {
   background: rgb(255 255 255 / 19%);
 }
@@ -2050,4 +2056,126 @@
   border: 1px solid var(--tw-hair);
   border-radius: 2px;
   background: rgb(255 255 255 / 4%);
+}
+
+/* REPORT daily work report -------------------------------------------------- */
+
+:root[data-theme='techwear'] .todo-report {
+  --heat-color: var(--tw-neon);
+  --heat-hot: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .todo-report .report-panel {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-panel__head {
+  border-bottom-color: var(--tw-hair);
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-head,
+:root[data-theme='techwear'] .todo-report .report-tick__line,
+:root[data-theme='techwear'] .todo-report .report-day__head,
+:root[data-theme='techwear'] .todo-report .report-masthead,
+:root[data-theme='techwear'] .todo-report .report-masthead__stats,
+:root[data-theme='techwear'] .todo-report .report-project {
+  border-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .todo-report .report-day__head {
+  background: rgb(12 12 12 / 82%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+:root[data-theme='techwear'] .todo-report .report-axis {
+  background: rgb(255 255 255 / 19%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-chip,
+:root[data-theme='techwear'] .todo-report .report-project__badge {
+  border: 1px solid rgb(255 255 255 / 9%);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-tip {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+}
+
+:root[data-theme='techwear'] .todo-report .report-dot {
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 40%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-timeline .is-today-action {
+  border-color: color-mix(in srgb, var(--tw-neon) 55%, transparent);
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .todo-report .report-heatweek__day.is-today .report-heatweek__tiles {
+  outline-color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .todo-report .report-heatweek__day.is-today .report-heatweek__label strong {
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .todo-report .report-ai-bar {
+  border-bottom-color: var(--tw-hair);
+  background: rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-ai-config {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-ai-block,
+:root[data-theme='techwear'] .todo-report .report-project__ai {
+  border-left-color: var(--tw-neon);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-ai-block__label,
+:root[data-theme='techwear'] .todo-report .report-project__ai-label {
+  color: var(--tw-neon);
+}
+
+:root[data-theme='techwear'] .todo-report .report-project__ai-label {
+  border-color: color-mix(in srgb, var(--tw-neon) 45%, transparent);
+}
+
+:root[data-theme='techwear'] .todo-report .report-hour {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+}
+
+:root[data-theme='techwear'] .todo-report .report-hour__head {
+  border-bottom-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .todo-report .report-hour:hover {
+  border-color: color-mix(in srgb, var(--tw-neon) 45%, var(--tw-hair));
+}
+
+:root[data-theme='techwear'] .todo-report .report-leaders line {
+  stroke: rgb(255 255 255 / 24%);
 }
