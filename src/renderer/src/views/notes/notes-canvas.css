@@ -376,7 +376,7 @@
 
 .notes-canvas__node-body.is-rich [data-type='block-math'] {
   margin: 6px 0;
-  overflow-x: auto;
+  overflow: hidden;
   text-align: center;
 }
 

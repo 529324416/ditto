@@ -32,16 +32,19 @@ the same app, dressed in seven switchable themes.
   title bar to open beside it), PDFs referenced from the file library as tree
   rows, selectable read-only PDF viewing, WYSIWYG and source modes with inline
   code / formula shortcuts, KaTeX, syntax-highlighted code blocks, image / video /
-  file attachments and Obsidian-compatible `.canvas` boards.
+  file attachments, an in-note find / replace bar and Obsidian-compatible
+  `.canvas` boards. Named saved views restore a panel set, its widths, editor
+  modes, Zen and the AI sidebar in one click.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
   commands with global shortcuts; approved scripts can call the local
   MessageBox API.
 - **AI tools** — chat with local or remote providers, sessions named from the
-  first round, web search, an MCP route for external clients, a media viewer, and
-  PDF reading: the assistant can read the page and the text selection you are
-  viewing in Notes.
+  first round, web search, an MCP route for external clients, a media viewer,
+  KaTeX-rendered answers with an auto-following thinking stream, and PDF reading:
+  the assistant can read the page and the text selection you are viewing in
+  Notes.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;

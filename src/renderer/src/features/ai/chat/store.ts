@@ -53,6 +53,8 @@ interface ChatState {
   messages: ChatMessageView[]
   streamingContent: string
   streamingThinking: string
+  /** True once the runtime reports `thinking-over` for the current run. */
+  streamingThinkingDone: boolean
   streamingAttachments: ChatAttachmentView[]
   attachmentRevision: number
   pendingApproval: PendingApprovalView | null
@@ -78,6 +80,7 @@ const state = reactive<ChatState>({
   messages: [],
   streamingContent: '',
   streamingThinking: '',
+  streamingThinkingDone: false,
   streamingAttachments: [],
   attachmentRevision: 0,
   pendingApproval: null,
@@ -217,6 +220,7 @@ function applySnapshot(snapshot: AiChatSnapshot): void {
   for (const call of snapshot.toolCalls) upsertToolMessage(call)
   state.streamingContent = snapshot.streamingContent
   state.streamingThinking = snapshot.streamingThinking
+  state.streamingThinkingDone = false
   state.streamingAttachments = []
   state.attachmentRevision += 1
   state.pendingApproval = snapshot.pendingApproval
@@ -310,6 +314,7 @@ function clearActiveSession(): void {
   state.messages = []
   state.streamingContent = ''
   state.streamingThinking = ''
+  state.streamingThinkingDone = false
   state.streamingAttachments = []
   state.pendingApproval = null
   state.sending = false
@@ -356,6 +361,7 @@ function handleEvent(event: AiChatEvent & { sessionId: string }): void {
       return
     case 'thinking-over':
       state.streamingThinking = event.thinking
+      state.streamingThinkingDone = true
       return
     case 'tool-start':
       upsertToolMessage(event)
@@ -520,6 +526,7 @@ export async function refreshHistory(): Promise<void> {
     state.title = file.envelope.title
     state.streamingContent = ''
     state.streamingThinking = ''
+    state.streamingThinkingDone = false
     state.streamingAttachments = []
     state.lastUserText =
       [...state.messages].reverse().find((message) => message.role === 'user')?.content ??
@@ -541,6 +548,7 @@ export async function sendMessage(text: string): Promise<void> {
   state.lastUserText = content
   state.streamingContent = ''
   state.streamingThinking = ''
+  state.streamingThinkingDone = false
   state.streamingAttachments = []
   state.pendingApproval = null
   state.sending = true

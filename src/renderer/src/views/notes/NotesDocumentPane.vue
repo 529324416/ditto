@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   FilePlus2,
   FileText,
@@ -44,29 +44,24 @@ import NotesCanvasView from './NotesCanvasView.vue'
 import NotesPdfView from './NotesPdfView.vue'
 import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesButton from './NotesButton.vue'
+import NotesFindBar from './NotesFindBar.vue'
+import type { NotesFindApi, NotesFindDirection } from '@renderer/features/notes/find'
 
 const props = defineProps<{ panelId: string; zen?: boolean; collapsed?: boolean }>()
 const emit = defineEmits<{ newNote: []; resolveConflict: []; reveal: [] }>()
 
 const workspaceStore = useWorkspaceStore()
 const rootRef = ref<HTMLElement | null>(null)
-const editorRef = ref<{
+type NotesEditorExpose = NotesFindApi & {
   focusEditor: (position?: 'end' | 'keep') => void
   applyMarkdownReplacement: (
     oldText: string,
     newText: string
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
-} | null>(null)
-const sourceEditor = ref<{
-  scrollToLine: (line: number) => void
-  focusEditor: (position?: 'end' | 'keep') => void
-  applyMarkdownReplacement: (
-    oldText: string,
-    newText: string
-  ) => { ok: boolean; content?: string; error?: string }
-  applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
-} | null>(null)
+}
+const editorRef = ref<NotesEditorExpose | null>(null)
+const sourceEditor = ref<(NotesEditorExpose & { scrollToLine: (line: number) => void }) | null>(null)
 
 const panel = computed<NotesTab | null>(
   () => notesPanels.value.find((item) => item.id === props.panelId) ?? null
@@ -119,6 +114,96 @@ onBeforeUnmount(() => {
 
 const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
 const isPdf = computed(() => doc.value?.kind === 'pdf')
+
+/* ----- in-note find / replace ------------------------------------------- */
+
+const findOpen = ref(false)
+const findQuery = ref('')
+const findReplacement = ref('')
+const findCase = ref(false)
+const findTotal = ref(0)
+const findIndex = ref(0)
+const findBarRef = ref<{ focus: () => void } | null>(null)
+
+function activeFindApi(): NotesEditorExpose | null {
+  if (activeMode.value === 'wysiwyg') return editorRef.value
+  return sourceEditor.value
+}
+
+function setFindResult(total: number, index: number): void {
+  findTotal.value = total
+  findIndex.value = Math.max(0, index)
+}
+
+function runFind(direction: NotesFindDirection): void {
+  const api = activeFindApi()
+  if (!api) return
+  if (!findQuery.value) {
+    api.clearFind()
+    setFindResult(0, 0)
+    return
+  }
+  const result = api.find(findQuery.value, { caseSensitive: findCase.value }, direction)
+  setFindResult(result.total, result.index)
+}
+
+function openFind(): void {
+  if (!activeFile.value || isCanvas.value || isPdf.value) return
+  if (findOpen.value) {
+    findBarRef.value?.focus()
+    return
+  }
+  findOpen.value = true
+  if (findQuery.value) void nextTick(() => runFind('first'))
+}
+
+function closeFind(focusEditor = true): boolean {
+  if (!findOpen.value) return false
+  findOpen.value = false
+  findQuery.value = ''
+  findReplacement.value = ''
+  findTotal.value = 0
+  findIndex.value = 0
+  activeFindApi()?.clearFind()
+  if (focusEditor) {
+    void nextTick(() => activeFindApi()?.focusEditor('keep'))
+  }
+  return true
+}
+
+function replaceInNote(): void {
+  const api = activeFindApi()
+  if (!api || !findQuery.value) return
+  const result = api.replace(findQuery.value, findReplacement.value, {
+    caseSensitive: findCase.value
+  })
+  setFindResult(result.total, result.index)
+}
+
+function replaceAllInNote(): void {
+  const api = activeFindApi()
+  if (!api || !findQuery.value) return
+  api.replaceAll(findQuery.value, findReplacement.value, { caseSensitive: findCase.value })
+  setFindResult(0, 0)
+}
+
+watch([findQuery, findCase], () => {
+  if (findOpen.value) runFind('first')
+})
+
+watch([activePath, activeMode], () => {
+  if (findOpen.value) closeFind(false)
+})
+
+watch(isFocused, (focused) => {
+  if (!focused && findOpen.value) closeFind(false)
+})
+
+onBeforeUnmount(() => {
+  activeFindApi()?.clearFind()
+})
+
+
 
 const activeTitle = computed(() => {
   if (isPdf.value) return doc.value?.title ?? 'PDF'
@@ -316,7 +401,14 @@ function scrollToLine(line: number): void {
   sourceEditor.value?.scrollToLine(line)
 }
 
-defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert, scrollToLine })
+defineExpose({
+  focusEditor,
+  applyMarkdownReplacement,
+  applyMarkdownInsert,
+  scrollToLine,
+  openFind,
+  closeFind
+})
 
 /* ----- body interaction --------------------------------------------------- */
 
@@ -465,6 +557,23 @@ function onDocumentPaneClick(event: MouseEvent): void {
       </div>
 
       <div class="notes-doc-body" @click="onDocumentPaneClick">
+        <NotesFindBar
+          v-if="findOpen"
+          ref="findBarRef"
+          :query="findQuery"
+          :replacement="findReplacement"
+          :case-sensitive="findCase"
+          :total="findTotal"
+          :index="findIndex"
+          @update:query="findQuery = $event"
+          @update:replacement="findReplacement = $event"
+          @update:caseSensitive="findCase = $event"
+          @next="runFind('next')"
+          @prev="runFind('prev')"
+          @replace="replaceInNote"
+          @replaceAll="replaceAllInNote"
+          @close="closeFind()"
+        />
         <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
           <span class="notes-loading__pulse" />
           LOADING NOTES…

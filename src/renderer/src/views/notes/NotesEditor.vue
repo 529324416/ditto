@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
-import type { Editor } from '@tiptap/core'
-import type { EditorView } from '@tiptap/pm/view'
+import { Extension, type Editor } from '@tiptap/core'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
-import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state'
+import { AllSelection, NodeSelection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Markdown } from '@tiptap/markdown'
 import { Placeholder } from '@tiptap/extensions'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
@@ -85,6 +86,13 @@ import {
   readNotesScroll,
   writeNotesScroll
 } from '@renderer/features/notes/scroll-memory'
+import {
+  findTextRanges,
+  stepFindIndex,
+  type NotesFindDirection,
+  type NotesFindOptions,
+  type NotesFindResult
+} from '@renderer/features/notes/find'
 
 const props = withDefaults(
   defineProps<{
@@ -222,6 +230,118 @@ function applyInlineShortcut(view: EditorView, event: KeyboardEvent): boolean {
   return true
 }
 
+interface EditorFindMatch {
+  from: number
+  to: number
+}
+
+interface EditorFindState {
+  query: string
+  caseSensitive: boolean
+  matches: EditorFindMatch[]
+  current: number
+}
+
+interface EditorTextSegment {
+  from: number
+  to: number
+  text: string
+}
+
+const EMPTY_EDITOR_FIND: EditorFindState = {
+  query: '',
+  caseSensitive: false,
+  matches: [],
+  current: -1
+}
+
+const editorFindKey = new PluginKey<EditorFindState>('notesFind')
+
+function editorPositionAt(run: EditorTextSegment[], offset: number, end: boolean): number | null {
+  let cursor = 0
+  for (const segment of run) {
+    const length = segment.text.length
+    if (offset < cursor + length) {
+      return segment.from + (offset - cursor) + (end ? 1 : 0)
+    }
+    cursor += length
+  }
+  return null
+}
+
+/**
+ * Matches inside one contiguous run of text nodes (`**bold**` creates adjacent
+ * nodes with the same parent). Runs stop at block boundaries and at inline
+ * atoms, so a replace can never delete an image or cross a paragraph.
+ */
+function collectEditorMatches(
+  doc: ProseMirrorNode,
+  query: string,
+  caseSensitive: boolean
+): EditorFindMatch[] {
+  if (!query) return []
+  const runs: EditorTextSegment[][] = []
+  let run: EditorTextSegment[] | null = null
+  let runParent: ProseMirrorNode | null = null
+  doc.descendants((node, pos, parent) => {
+    if (!parent) return
+    if (!node.isText || !node.text) {
+      if (node.isInline) run = null
+      return
+    }
+    const last = run?.[run.length - 1]
+    if (!run || runParent !== parent || !last || last.to !== pos) {
+      run = []
+      runs.push(run)
+      runParent = parent
+    }
+    run.push({ from: pos, to: pos + node.nodeSize, text: node.text })
+  })
+
+  const matches: EditorFindMatch[] = []
+  for (const textRun of runs) {
+    const text = textRun.map((segment) => segment.text).join('')
+    for (const range of findTextRanges(text, query, { caseSensitive })) {
+      const from = editorPositionAt(textRun, range.start, false)
+      const to = editorPositionAt(textRun, range.end - 1, true)
+      if (from !== null && to !== null) matches.push({ from, to })
+    }
+  }
+  return matches
+}
+
+const editorFindPlugin = new Plugin<EditorFindState>({
+  key: editorFindKey,
+  state: {
+    init: () => EMPTY_EDITOR_FIND,
+    apply(transaction, value) {
+      const meta = transaction.getMeta(editorFindKey) as EditorFindState | undefined
+      if (meta) return meta
+      // Positions in the old decorations no longer refer to this document.
+      return transaction.docChanged ? EMPTY_EDITOR_FIND : value
+    }
+  },
+  props: {
+    decorations(state) {
+      const value = editorFindKey.getState(state)
+      if (!value?.matches.length) return null
+      const decorations = value.matches.map((match, index) =>
+        Decoration.inline(match.from, match.to, {
+          class: index === value.current ? 'notes-find-match is-current' : 'notes-find-match'
+        })
+      )
+      return DecorationSet.create(state.doc, decorations)
+    }
+  }
+})
+
+const NotesFindExtension = Extension.create({
+  name: 'notesFind',
+  addProseMirrorPlugins() {
+    return [editorFindPlugin]
+  }
+})
+
 const editor = useEditor({
   content: initialEditorContent(props.modelValue),
   contentType: 'markdown',
@@ -268,7 +388,8 @@ const editor = useEditor({
     FileVideo,
     DittoCard,
     FilesLink,
-    CompactClipboardText
+    CompactClipboardText,
+    NotesFindExtension
   ],
   editorProps: {
     attributes: {
@@ -1079,7 +1200,114 @@ function applyMarkdownInsert(text: string): { ok: boolean; content?: string; err
   return { ok: true, content: normalized }
 }
 
-defineExpose({ focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
+/* ----- find / replace ---------------------------------------------------- */
+
+let findState: EditorFindState = EMPTY_EDITOR_FIND
+
+function applyEditorFind(next: EditorFindState, scrollTo?: EditorFindMatch): NotesFindResult {
+  const instance = editor.value
+  findState = next
+  if (!instance) return { total: next.matches.length, index: next.current }
+  const transaction = instance.state.tr.setMeta(editorFindKey, next)
+  if (scrollTo) {
+    transaction.setSelection(TextSelection.create(transaction.doc, scrollTo.from, scrollTo.to))
+    transaction.scrollIntoView()
+  }
+  instance.view.dispatch(transaction)
+  return { total: next.matches.length, index: next.current }
+}
+
+function find(
+  query: string,
+  options: NotesFindOptions,
+  direction: NotesFindDirection
+): NotesFindResult {
+  const instance = editor.value
+  if (!instance) return { total: 0, index: -1 }
+  if (!query) {
+    clearFind()
+    return { total: 0, index: -1 }
+  }
+  const matches = collectEditorMatches(instance.state.doc, query, options.caseSensitive)
+  const sameQuery =
+    findState.query === query && findState.caseSensitive === options.caseSensitive
+  const index = stepFindIndex(findState.current, matches.length, sameQuery ? direction : 'first')
+  if (index < 0) {
+    clearFind()
+    return { total: 0, index: -1 }
+  }
+  return applyEditorFind(
+    { query, caseSensitive: options.caseSensitive, matches, current: index },
+    matches[index]
+  )
+}
+
+function replace(
+  query: string,
+  replacement: string,
+  options: NotesFindOptions
+): NotesFindResult & { replaced: boolean } {
+  const instance = editor.value
+  if (!instance || !query) return { total: 0, index: -1, replaced: false }
+  let matches = collectEditorMatches(instance.state.doc, query, options.caseSensitive)
+  if (!matches.length) {
+    clearFind()
+    return { total: 0, index: -1, replaced: false }
+  }
+  const sameQuery =
+    findState.query === query && findState.caseSensitive === options.caseSensitive
+  const index = sameQuery ? Math.min(Math.max(findState.current, 0), matches.length - 1) : 0
+  const target = matches[index]
+  instance.view.dispatch(
+    instance.state.tr.insertText(replacement, target.from, target.to).scrollIntoView()
+  )
+  matches = collectEditorMatches(instance.state.doc, query, options.caseSensitive)
+  const nextIndex = matches.length ? Math.min(index, matches.length - 1) : -1
+  const result = applyEditorFind(
+    {
+      query,
+      caseSensitive: options.caseSensitive,
+      matches,
+      current: nextIndex
+    },
+    nextIndex >= 0 ? matches[nextIndex] : undefined
+  )
+  return { ...result, replaced: true }
+}
+
+function replaceAll(
+  query: string,
+  replacement: string,
+  options: NotesFindOptions
+): { replaced: number } {
+  const instance = editor.value
+  if (!instance || !query) return { replaced: 0 }
+  const matches = collectEditorMatches(instance.state.doc, query, options.caseSensitive)
+  if (!matches.length) return { replaced: 0 }
+  let transaction = instance.state.tr
+  // Replace from the end so earlier positions stay valid.
+  for (let index = matches.length - 1; index >= 0; index -= 1) {
+    const match = matches[index]
+    transaction = transaction.insertText(replacement, match.from, match.to)
+  }
+  instance.view.dispatch(transaction.scrollIntoView())
+  clearFind()
+  return { replaced: matches.length }
+}
+
+function clearFind(): void {
+  applyEditorFind(EMPTY_EDITOR_FIND)
+}
+
+defineExpose({
+  focusEditor,
+  applyMarkdownReplacement,
+  applyMarkdownInsert,
+  find,
+  replace,
+  replaceAll,
+  clearFind
+})
 </script>
 
 <template>

@@ -31,7 +31,7 @@ Markdown text is the single persisted form. The editor serializes on every trans
 - block math uses `extensions/EditableBlockMath.ts`: clicking keeps the block in place and reveals a textarea under the live KaTeX preview; Enter or blur commits, Shift+Enter inserts a newline, Esc cancels, and the inline REMOVE action deletes the node
 - slash-menu math items insert an empty node and enter these editors directly instead of opening a popover
 - `katexOptions` uses `throwOnError: false`, `strict: 'ignore'`, `trust: false`
-- the block wrapper is a transparent, borderless centered `width: 100%; max-width: 780px` surface with `margin: auto`; `.block-math-inner` and the KaTeX node use `text-align: center`, while `overflow-x: auto` handles formulas wider than the column
+- the block wrapper is a transparent, borderless centered `width: 100%; max-width: 780px` surface with `margin: auto`; `.block-math-inner` and the KaTeX node use `text-align: center`. The wrapper is `overflow: hidden` and never shows a scrollbar: after KaTeX renders, the node view measures the formula against the panel and reduces the preview font size until it fits, re-running on wrapper resize
 - QA measures both the wrapper and the rendered formula center against the prose center, and asserts that the wrapper keeps a transparent background and zero border. `katex/dist/katex.min.css` and its fonts are bundled with the Notes chunk
 
 ## Slash insert menu
@@ -52,6 +52,15 @@ Markdown text is the single persisted form. The editor serializes on every trans
 - table cell clicks: the Markdown table is a ProseMirror NodeView, and its default mouseup path does not update the selection when the click lands in another cell. `NotesEditor` resolves table-cell mousedown with `view.posAtCoords` and dispatches `TextSelection.near` before the regular mouse flow. QA clicks the first, third and second cells, adds a row and asserts the caret follows each cell
 - Techwear focus ring: the theme's global `:focus-visible` uses `--tw-neon`; the Notes contenteditable host is a text surface, so `techwear-ui.css` explicitly clears `.notes-prose:focus` / `.notes-prose:focus-visible` outlines. QA asserts the computed outline style is `none` while editing a table
 - block media / formula Enter: when a `fileImage`, `fileVideo` or `blockMath` atom is selected as a NodeSelection, Enter creates or reuses an empty paragraph at the selection's `to` position and places the caret inside it. This prevents ProseMirror's default split from inserting the paragraph above the atom; typed text always starts below the selected block. Inline math is the exception: a selected `inlineMath` atom opens its in-place LaTeX input (`EditableInlineMath`), because an inline formula has no block to grow downward into
+
+## Find / replace
+
+- `Ctrl/Cmd+F` opens a per-panel find bar for the focused Markdown note; it is not the global Notes search (`Ctrl/Cmd+Shift+F`) and stays unavailable for PDF and Canvas documents.
+- WYSIWYG searches contiguous runs of text nodes, so a query can match across bold / italic marks but never across a block boundary or an inline media atom. SOURCE searches the CodeMirror document text. Matches use the `notes-find-match` decoration; the active one adds `.is-current`; the bar shows `current/total`.
+- Enter / Shift+Enter or the arrow buttons step through matches; `Aa` toggles case sensitivity; Esc closes the bar and returns focus to the editor.
+- Replace replaces the active match (or the first one) and moves on; `ALL` replaces every match in one transaction. WYSIWYG changes stay in the Tiptap undo stack, SOURCE changes in CodeMirror's history.
+- The bar reuses the `.notes-menu` shell material, so the specialised themes inherit the popover treatment without a new surface. It floats over the document body and never changes panel layout.
+- `features/notes/find.ts` owns the regex matching and index stepping; each editor exposes `find` / `replace` / `replaceAll` / `clearFind` through the pane handle.
 
 ## Scroll memory
 

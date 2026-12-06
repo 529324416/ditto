@@ -33,6 +33,7 @@ import {
 } from './editor-fonts'
 import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
 import { uniqueNotesName, notesDirectoryPaths, notesPdfRefEntry } from './model'
+import { remapViewTemplatePaths } from './view-templates'
 import {
   addNotesPdfRef,
   createNotesFile,
@@ -887,6 +888,110 @@ export async function openPdf(
   return openDocumentPanel(pdfDocumentId(fileId), options, async () => true)
 }
 
+export interface NotesRestorePanel {
+  path?: string
+  fileId?: string
+  mode?: NotesEditorMode | null
+}
+
+export type NotesRestoreOutcome =
+  | { status: 'applied'; applied: number; missing: number; active: number }
+  | { status: 'empty' }
+  | { status: 'blocked'; reason: 'conflict' | 'save' }
+
+/**
+ * Replaces every open panel with a saved panel list. Every document is
+ * validated and loaded first, so a broken view never leaves a half-empty
+ * layout: missing notes / PDFs are dropped, and a view with nothing left keeps
+ * the current panels. Dirty notes are flushed before the swap.
+ */
+export async function restoreNotesPanels(
+  entries: readonly NotesRestorePanel[],
+  active = 0
+): Promise<NotesRestoreOutcome> {
+  if (hasNotesUnresolvedConflict()) return { status: 'blocked', reason: 'conflict' }
+  if (!(await flushNotesStore())) return { status: 'blocked', reason: 'save' }
+
+  const requested = entries.slice(0, NOTES_TAB_LIMIT)
+  const pdfIds = new Set(
+    requested
+      .map((entry) => entry.fileId)
+      .filter((fileId): fileId is string => typeof fileId === 'string' && Boolean(fileId))
+  )
+  const pdfNames = pdfIds.size ? await loadFilesNames() : new Map<string, string>()
+  const resolved: Array<{ documentId: string; mode: NotesEditorMode | null; source: number }> = []
+  let missing = 0
+
+  for (let source = 0; source < requested.length; source += 1) {
+    const entry = requested[source]
+    if (!entry) continue
+    if (entry.fileId) {
+      const name = pdfNames.get(entry.fileId)
+      if (!name) {
+        missing += 1
+        continue
+      }
+      resolved.push({ documentId: ensurePdfDocument(entry.fileId, name).id, mode: null, source })
+      continue
+    }
+    if (!entry.path) {
+      missing += 1
+      continue
+    }
+    const found = findNotesEntry(state.entries, entry.path)
+    if (!found || found.kind !== 'file') {
+      missing += 1
+      continue
+    }
+    ensureDocumentShell(entry.path)
+    if (!(await ensureDocumentLoaded(entry.path))) {
+      missing += 1
+      continue
+    }
+    resolved.push({ documentId: entry.path, mode: entry.mode ?? null, source })
+  }
+
+  if (!resolved.length) {
+    // Loading may have created shells for documents that failed; keep the
+    // current layout and drop those orphans.
+    for (const documentId of Object.keys(documents)) {
+      if (!workspaceTabs.tabs.some((tab) => tab.documentId === documentId)) {
+        dropDocumentIfOrphaned(documentId)
+      }
+    }
+    return { status: 'empty' }
+  }
+
+  const activeIndex = Math.max(
+    0,
+    resolved.findIndex((item) => item.source === active)
+  )
+  const tabs: NotesTab[] = resolved.map((item) => ({
+    id: nextTabId(item.documentId),
+    documentId: item.documentId,
+    paneId: 'a',
+    preview: false,
+    modeOverride: item.mode && item.mode !== state.mode ? item.mode : null
+  }))
+  const previousDocuments = Object.keys(documents)
+
+  workspaceTabs.tabs = tabs
+  workspaceTabs.panes = { a: { activeId: tabs[activeIndex].id }, b: { activeId: null } }
+  workspaceTabs.layout = 'single'
+  workspaceTabs.activePaneId = 'a'
+  workspaceTabs.paneWidths = [1, 0]
+
+  for (const documentId of previousDocuments) {
+    if (!tabs.some((tab) => tab.documentId === documentId)) dropDocumentIfOrphaned(documentId)
+  }
+
+  persistTabsWorkspace()
+  syncOutlinePreference()
+  const activeDocumentId = tabs[activeIndex].documentId
+  if (!activeDocumentId.startsWith('pdf:')) persistLastFile(activeDocumentId)
+  return { status: 'applied', applied: tabs.length, missing, active: activeIndex }
+}
+
 export function canAddTab(): boolean {
   return workspaceTabs.tabs.length < NOTES_TAB_LIMIT
 }
@@ -1481,6 +1586,7 @@ export async function renameEntry(path: string, nextName: string): Promise<Notes
     const entry = await renameNotesEntry(path, nextName)
     await refreshEntries()
     remapExpanded(path, entry.path)
+    remapViewTemplatePaths(workspace.state.current?.id ?? 'default', path, entry.path)
     pruneExpanded(state.entries)
     await remapOpenDocuments(path, entry.path)
     return entry
@@ -1505,6 +1611,7 @@ export async function moveEntry(path: string, targetFolder: string): Promise<Not
     const entry = await moveNotesEntry(path, targetFolder)
     await refreshEntries()
     remapExpanded(path, entry.path)
+    remapViewTemplatePaths(workspace.state.current?.id ?? 'default', path, entry.path)
     pruneExpanded(state.entries)
     expandFolder(targetFolder)
     await remapOpenDocuments(path, entry.path)

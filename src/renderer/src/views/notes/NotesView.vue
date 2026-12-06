@@ -19,9 +19,11 @@ import {
   LayoutDashboard,
   Link2,
   PanelLeftClose,
+  PanelLeftOpen,
   PanelRight,
   Pencil,
   RefreshCw,
+  Save,
   Search,
   Settings,
   Shapes,
@@ -77,6 +79,9 @@ import {
   noteName,
   notesActivePanelId,
   notesPanels,
+  panelDocument,
+  panelTitle,
+  restoreNotesPanels,
   state as notesState,
   openNote,
   openNotesSettings,
@@ -95,14 +100,25 @@ import {
   suggestFolderName,
   suggestNoteName,
   tabDocument,
+  tabMode,
   toggleTreeCollapsed
 } from '@renderer/features/notes/store'
+import {
+  createViewTemplateId,
+  readViewTemplates,
+  writeViewTemplates,
+  type NotesViewTemplate,
+  type NotesViewTemplatePanel
+} from '@renderer/features/notes/view-templates'
 import NotesTree from './NotesTree.vue'
+import NotesViewMenu from './NotesViewMenu.vue'
 import FilePicker from '@renderer/components/FilePicker.vue'
 import NotesDocumentPane from './NotesDocumentPane.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
 import NotesSidebar from '@renderer/features/notes/sidebar/NotesSidebar.vue'
 import {
+  closeNotesSidebar,
+  openNotesSidebar,
   sidebarState,
   toggleNotesSidebar
 } from '@renderer/features/notes/sidebar/store'
@@ -181,6 +197,8 @@ type NotesPanelExpose = {
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
   scrollToLine: (line: number) => void
+  openFind: () => void
+  closeFind: (focusEditor?: boolean) => boolean
 }
 const panelRefs = new Map<string, NotesPanelExpose>()
 
@@ -319,6 +337,323 @@ function startPanelResize(event: PointerEvent, boundary: number): void {
 function resetPanelWidths(): void {
   panelWeights.value = Array.from({ length: notesPanels.value.length }, () => 1)
   persistPanelWeights()
+}
+
+/* ----- saved views ------------------------------------------------------- */
+
+const viewTemplates = ref<NotesViewTemplate[]>([])
+
+const viewPrompt = reactive<{
+  open: boolean
+  mode: 'create' | 'rename'
+  templateId: string | null
+  initial: string
+  title: string
+  label: string
+  submitLabel: string
+  error: string | null
+}>({
+  open: false,
+  mode: 'create',
+  templateId: null,
+  initial: '',
+  title: 'Save current view',
+  label: 'VIEW TITLE',
+  submitLabel: 'SAVE VIEW',
+  error: null
+})
+
+const viewConfirm = reactive<{
+  open: boolean
+  kind: 'overwrite' | 'delete'
+  template: NotesViewTemplate | null
+  pendingTitle: string
+}>({
+  open: false,
+  kind: 'overwrite',
+  template: null,
+  pendingTitle: ''
+})
+
+const viewConfirmTitle = computed(() =>
+  viewConfirm.kind === 'delete' ? 'Delete this view?' : 'Overwrite this view?'
+)
+const viewConfirmMessage = computed(() => {
+  const title = viewConfirm.template?.title ?? ''
+  if (viewConfirm.kind === 'delete') {
+    return `Delete the saved view “${title}”? The notes and PDFs themselves are untouched.`
+  }
+  return `Replace “${title}” with the current panels, widths, editor modes, Zen and sidebar state?`
+})
+const viewConfirmLabel = computed(() =>
+  viewConfirm.kind === 'delete' ? 'DELETE VIEW' : 'OVERWRITE'
+)
+
+function viewTemplatesWorkspaceId(): string {
+  return workspaceStore.current.value?.id ?? 'default'
+}
+
+function reloadViewTemplates(): void {
+  viewTemplates.value = readViewTemplates(viewTemplatesWorkspaceId())
+}
+
+watch(() => workspaceStore.current.value?.id, reloadViewTemplates, { immediate: true })
+
+function captureViewPanels(): NotesViewTemplatePanel[] {
+  const panels: NotesViewTemplatePanel[] = []
+  for (const panel of notesPanels.value) {
+    const document = panelDocument(panel)
+    if (!document) continue
+    if (document.kind === 'pdf' && document.fileId) {
+      panels.push({ fileId: document.fileId })
+      continue
+    }
+    if (document.path) {
+      panels.push({
+        path: document.path,
+        mode: document.kind === 'markdown' ? tabMode(panel) : null
+      })
+    }
+  }
+  return panels
+}
+
+function activePanelIndex(): number {
+  const index = notesPanels.value.findIndex((panel) => panel.id === notesActivePanelId.value)
+  return index < 0 ? 0 : index
+}
+
+function suggestedViewTitle(): string {
+  const titles = notesPanels.value.map((panel) => panelTitle(panel)).filter(Boolean)
+  if (!titles.length) return 'Untitled view'
+  const joined = titles.slice(0, 2).join(' + ')
+  return joined.length > 60 ? `${joined.slice(0, 57)}…` : joined
+}
+
+function openSaveViewPrompt(): void {
+  if (!notesPanels.value.length) {
+    notify({
+      level: 'warning',
+      title: 'NOTHING TO SAVE',
+      message: 'Open at least one note or PDF before saving a view.',
+      source: 'NOTES'
+    })
+    return
+  }
+  viewPrompt.mode = 'create'
+  viewPrompt.templateId = null
+  viewPrompt.initial = suggestedViewTitle()
+  viewPrompt.title = 'Save current view'
+  viewPrompt.label = 'VIEW TITLE'
+  viewPrompt.submitLabel = 'SAVE VIEW'
+  viewPrompt.error = null
+  viewPrompt.open = true
+}
+
+function openRenameViewPrompt(template: NotesViewTemplate): void {
+  viewPrompt.mode = 'rename'
+  viewPrompt.templateId = template.id
+  viewPrompt.initial = template.title
+  viewPrompt.title = 'Rename view'
+  viewPrompt.label = 'VIEW TITLE'
+  viewPrompt.submitLabel = 'RENAME'
+  viewPrompt.error = null
+  viewPrompt.open = true
+}
+
+function viewTitleTaken(title: string, exceptId: string | null): boolean {
+  const normalized = title.toLocaleLowerCase()
+  return viewTemplates.value.some(
+    (template) => template.id !== exceptId && template.title.toLocaleLowerCase() === normalized
+  )
+}
+
+function snapshotViewValues(): {
+  panels: NotesViewTemplatePanel[]
+  active: number
+  weights: number[]
+  zen: boolean
+  sidebarOpen: boolean
+} | null {
+  const panels = captureViewPanels()
+  if (!panels.length) {
+    notify({
+      level: 'warning',
+      title: 'NOTHING TO SAVE',
+      message: 'Open at least one note or PDF before saving a view.',
+      source: 'NOTES'
+    })
+    return null
+  }
+  const weights = [...panelWeights.value].slice(0, panels.length)
+  return {
+    panels,
+    active: Math.min(activePanelIndex(), panels.length - 1),
+    weights: weights.length === panels.length ? weights : [],
+    zen: zenMode.value,
+    sidebarOpen: sidebarState.open
+  }
+}
+
+function persistViewTemplates(): boolean {
+  if (writeViewTemplates(viewTemplatesWorkspaceId(), viewTemplates.value)) return true
+  notify({
+    level: 'warning',
+    title: 'VIEW NOT SAVED',
+    message: 'Local storage is unavailable, so the view could not be saved.',
+    source: 'NOTES'
+  })
+  return false
+}
+
+function saveCurrentView(title: string): void {
+  const snapshot = snapshotViewValues()
+  if (!snapshot) return
+  const now = Date.now()
+  const template: NotesViewTemplate = {
+    id: createViewTemplateId(),
+    title,
+    ...snapshot,
+    createdAt: now,
+    updatedAt: now
+  }
+  viewTemplates.value = [...viewTemplates.value, template]
+  if (!persistViewTemplates()) {
+    viewTemplates.value = viewTemplates.value.filter((item) => item.id !== template.id)
+    return
+  }
+  notify({ level: 'info', title: 'VIEW SAVED', message: title, source: 'NOTES' })
+}
+
+function updateViewFromCurrent(template: NotesViewTemplate, title: string): void {
+  const snapshot = snapshotViewValues()
+  if (!snapshot) return
+  template.title = title
+  template.panels = snapshot.panels
+  template.active = snapshot.active
+  template.weights = snapshot.weights
+  template.zen = snapshot.zen
+  template.sidebarOpen = snapshot.sidebarOpen
+  template.updatedAt = Date.now()
+  if (!persistViewTemplates()) return
+  notify({ level: 'info', title: 'VIEW UPDATED', message: title, source: 'NOTES' })
+}
+
+function submitViewPrompt(value: string): void {
+  const title = value.trim()
+  if (!title) return
+  if (viewPrompt.mode === 'rename') {
+    const target = viewTemplates.value.find((template) => template.id === viewPrompt.templateId)
+    if (!target) {
+      viewPrompt.open = false
+      return
+    }
+    if (viewTitleTaken(title, target.id)) {
+      viewPrompt.error = 'A view with this title already exists.'
+      return
+    }
+    target.title = title
+    target.updatedAt = Date.now()
+    viewPrompt.open = false
+    persistViewTemplates()
+    notify({ level: 'info', title: 'VIEW RENAMED', message: title, source: 'NOTES' })
+    return
+  }
+
+  viewPrompt.open = false
+  const existing = viewTemplates.value.find(
+    (template) => template.title.toLocaleLowerCase() === title.toLocaleLowerCase()
+  )
+  if (existing) {
+    viewConfirm.kind = 'overwrite'
+    viewConfirm.template = existing
+    viewConfirm.pendingTitle = title
+    viewConfirm.open = true
+    return
+  }
+  saveCurrentView(title)
+}
+
+function openDeleteViewConfirm(template: NotesViewTemplate): void {
+  viewConfirm.kind = 'delete'
+  viewConfirm.template = template
+  viewConfirm.pendingTitle = ''
+  viewConfirm.open = true
+}
+
+function confirmViewOverwrite(): void {
+  const template = viewConfirm.template
+  const title = viewConfirm.pendingTitle.trim()
+  viewConfirm.open = false
+  viewConfirm.template = null
+  viewConfirm.pendingTitle = ''
+  if (template) updateViewFromCurrent(template, title || template.title)
+}
+
+function confirmViewDelete(): void {
+  const template = viewConfirm.template
+  viewConfirm.open = false
+  viewConfirm.template = null
+  if (!template) return
+  viewTemplates.value = viewTemplates.value.filter((item) => item.id !== template.id)
+  if (!persistViewTemplates()) {
+    viewTemplates.value = readViewTemplates(viewTemplatesWorkspaceId())
+    return
+  }
+  notify({ level: 'info', title: 'VIEW DELETED', message: template.title, source: 'NOTES' })
+}
+
+function restoreViewWeights(template: NotesViewTemplate, applied: number): number[] {
+  if (template.panels.length !== applied || template.weights.length !== applied) {
+    return Array.from({ length: applied }, () => 1)
+  }
+  return template.weights.map((weight) => (Number.isFinite(weight) && weight > 0 ? weight : 1))
+}
+
+async function applyViewTemplate(id: string): Promise<void> {
+  if (zenMode.value) return
+  const template = viewTemplates.value.find((item) => item.id === id)
+  if (!template) return
+  const outcome = await restoreNotesPanels(template.panels, template.active)
+  if (outcome.status === 'blocked') {
+    notify({
+      level: 'warning',
+      title: 'VIEW NOT SWITCHED',
+      message:
+        outcome.reason === 'conflict'
+          ? 'Resolve the open note conflict before switching views.'
+          : 'The open notes could not be saved, so the view was not switched.',
+      source: 'NOTES'
+    })
+    return
+  }
+  if (outcome.status === 'empty') {
+    notify({
+      level: 'warning',
+      title: 'VIEW IS EMPTY',
+      message: 'None of the documents in this view are still available.',
+      source: 'NOTES'
+    })
+    return
+  }
+
+  await nextTick()
+  panelWeights.value = restoreViewWeights(template, outcome.applied)
+  persistPanelWeights()
+  if (template.sidebarOpen) openNotesSidebar()
+  else closeNotesSidebar()
+  if (template.zen) {
+    await nextTick()
+    enterZen()
+  }
+  notify({
+    level: 'info',
+    title: 'VIEW RESTORED',
+    message: outcome.missing
+      ? `${template.title} · ${outcome.missing} document${outcome.missing === 1 ? '' : 's'} missing`
+      : template.title,
+    source: 'NOTES'
+  })
 }
 
 // Keep the focused panel visible: if it is one of the collapsed strips, swap it
@@ -868,7 +1203,9 @@ function modalOpen(): boolean {
     iconState.open ||
     notesState.settingsOpen ||
     conflictOpen.value ||
-    searchOpen.value
+    searchOpen.value ||
+    viewPrompt.open ||
+    viewConfirm.open
   )
 }
 
@@ -1064,6 +1401,19 @@ async function onPdfDrop(event: DragEvent): Promise<void> {
   }
 }
 
+/**
+ * Ctrl/Cmd+F is handled in the capture phase so CodeMirror's own search keymap
+ * cannot open its panel first in SOURCE mode.
+ */
+function onFindShortcut(event: KeyboardEvent): void {
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
+  if (event.code !== 'KeyF') return
+  if (modalOpen() || !notesState.activeFile || isCanvas.value || isPdf.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  focusedPane()?.openFind()
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if ((event.ctrlKey || event.metaKey) && !event.altKey) {
     if (event.code === 'KeyW') {
@@ -1121,6 +1471,10 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.key === 'Escape') {
+    if (focusedPane()?.closeFind()) {
+      event.preventDefault()
+      return
+    }
     if (searchOpen.value) {
       event.preventDefault()
       searchOpen.value = false
@@ -1356,6 +1710,7 @@ onMounted(() => {
     paneObserver.observe(paneContainer.value)
   }
   window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keydown', onFindShortcut, true)
   document.addEventListener('mousedown', onPointerSelectionDown, true)
   bindSurfaceCommands('notes', {
     'notes.save': { run: () => void saveNow() },
@@ -1396,6 +1751,7 @@ onBeforeUnmount(() => {
   aiContextTimer = null
   clearAiContext()
   window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keydown', onFindShortcut, true)
   document.removeEventListener('mousedown', onPointerSelectionDown, true)
   stopPointerSelection()
   unbindSurfaceCommands('notes')
@@ -1440,6 +1796,15 @@ onBeforeUnmount(() => {
           <FolderPlus :size="15" :stroke-width="1.7" />
           NEW FOLDER
         </button>
+        <NotesViewMenu
+          :templates="viewTemplates"
+          :disabled="zenMode"
+          :can-save="notesPanels.length > 0"
+          @apply="applyViewTemplate"
+          @save="openSaveViewPrompt"
+          @rename="openRenameViewPrompt"
+          @remove="openDeleteViewConfirm"
+        />
         <button
           type="button"
           class="notes-icon-button"
@@ -1495,6 +1860,17 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="notes-icon-button"
+          :title="notesState.treeCollapsed ? 'Show file tree' : 'Hide file tree'"
+          :aria-label="notesState.treeCollapsed ? 'Show file tree' : 'Hide file tree'"
+          :aria-pressed="!notesState.treeCollapsed"
+          @click="toggleTreeCollapsed"
+        >
+          <PanelLeftOpen v-if="notesState.treeCollapsed" :size="16" :stroke-width="1.7" />
+          <PanelLeftClose v-else :size="16" :stroke-width="1.7" />
+        </button>
+        <button
+          type="button"
+          class="notes-icon-button"
           :class="{ 'is-active': sidebarState.open }"
           :title="sidebarState.open ? 'Close side panel' : 'Open side panel'"
           :aria-pressed="sidebarState.open"
@@ -1535,6 +1911,15 @@ onBeforeUnmount(() => {
         @click="toggleNotesSidebar"
       >
         <PanelRight :size="13" :stroke-width="1.7" />
+      </button>
+      <button
+        type="button"
+        class="notes-zen-bar__exit"
+        title="Save current view"
+        aria-label="Save current view"
+        @click="openSaveViewPrompt"
+      >
+        <Save :size="13" :stroke-width="1.7" />
       </button>
       <button
         type="button"
@@ -1626,6 +2011,10 @@ onBeforeUnmount(() => {
           <NotesButton variant="primary" @click="openNewNote()">
             <FilePlus2 :size="15" :stroke-width="1.7" />
             NEW NOTE
+          </NotesButton>
+          <NotesButton v-if="notesState.treeCollapsed" @click="toggleTreeCollapsed">
+            <PanelLeftOpen :size="15" :stroke-width="1.7" />
+            SHOW FILE TREE
           </NotesButton>
         </div>
       </div>
@@ -1774,6 +2163,29 @@ onBeforeUnmount(() => {
       danger
       @confirm="confirmDelete"
       @close="deleteState.open = false"
+    />
+
+    <NotesPromptModal
+      :open="viewPrompt.open"
+      kicker="NOTES / VIEW"
+      :title="viewPrompt.title"
+      :label="viewPrompt.label"
+      :initial-value="viewPrompt.initial"
+      :submit-label="viewPrompt.submitLabel"
+      :error="viewPrompt.error"
+      @submit="submitViewPrompt"
+      @close="viewPrompt.open = false"
+    />
+
+    <NotesConfirmModal
+      :open="viewConfirm.open"
+      kicker="NOTES / VIEW"
+      :title="viewConfirmTitle"
+      :message="viewConfirmMessage"
+      :confirm-label="viewConfirmLabel"
+      :danger="viewConfirm.kind === 'delete'"
+      @confirm="viewConfirm.kind === 'delete' ? confirmViewDelete() : confirmViewOverwrite()"
+      @close="viewConfirm.open = false"
     />
 
     <FilePicker

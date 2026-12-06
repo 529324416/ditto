@@ -106,7 +106,9 @@ The chat window is the only glass panel:
   the value has to reach `PanelShell`, not just the message body
 - user messages use the user family / size; assistant Markdown uses the assistant
   family / size, with headings and inline code scaled from the same base
-- thinking and tool logs keep the theme mono family and use the meta size
+- thinking content uses the assistant family / size (muted colour); its
+  `THINKING` summary and tool logs keep the theme mono family and use the meta
+  size
 - `RESET` per group restores its defaults; `RESET ALL` also restores 100% panel
   background opacity and re-enables web search
 - the web switch is sent with the next `aiChat.send` call; it does not interrupt a

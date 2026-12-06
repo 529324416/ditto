@@ -11,7 +11,16 @@ import {
   type DecorationSet,
   type ViewUpdate
 } from '@codemirror/view'
+import { StateEffect, StateField } from '@codemirror/state'
 import { tags } from '@lezer/highlight'
+import {
+  findTextRanges,
+  stepFindIndex,
+  type NotesFindDirection,
+  type NotesFindOptions,
+  type NotesFindRange,
+  type NotesFindResult
+} from '@renderer/features/notes/find'
 import {
   applyNotesScroll,
   notesScrollRatio,
@@ -156,6 +165,44 @@ const sourceCodeFont = ViewPlugin.fromClass(
  * The default CodeMirror style uses fixed blues and purples, which breaks the
  * three-colour Retro-Futurism and neutral Techwear budgets.
  */
+interface SourceFindState {
+  query: string
+  caseSensitive: boolean
+  ranges: NotesFindRange[]
+  current: number
+}
+
+const EMPTY_SOURCE_FIND: SourceFindState = {
+  query: '',
+  caseSensitive: false,
+  ranges: [],
+  current: -1
+}
+
+const setSourceFind = StateEffect.define<SourceFindState>()
+
+function buildSourceFindDecorations(state: SourceFindState): DecorationSet {
+  if (!state.ranges.length) return Decoration.none
+  const marks = state.ranges.map((range, index) =>
+    Decoration.mark({
+      class: index === state.current ? 'notes-find-match is-current' : 'notes-find-match'
+    }).range(range.start, range.end)
+  )
+  return Decoration.set(marks, true)
+}
+
+const sourceFindField = StateField.define<SourceFindState>({
+  create: () => EMPTY_SOURCE_FIND,
+  update(value, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(setSourceFind)) return effect.value
+    }
+    // Old ranges no longer refer to this document.
+    return transaction.docChanged ? EMPTY_SOURCE_FIND : value
+  },
+  provide: (field) => EditorView.decorations.from(field, buildSourceFindDecorations)
+})
+
 const notesHighlight = HighlightStyle.define([
   { tag: tags.heading1, color: 'var(--text)', fontWeight: '700' },
   { tag: tags.heading2, color: 'var(--text)', fontWeight: '650' },
@@ -188,6 +235,7 @@ onMounted(() => {
       markdown(),
       syntaxHighlighting(notesHighlight),
       sourceCodeFont,
+      sourceFindField,
       notesInlineShortcuts,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
@@ -275,7 +323,118 @@ function applyMarkdownInsert(text: string): { ok: boolean; content?: string; err
   return { ok: true, content: view.state.doc.toString() }
 }
 
-defineExpose({ scrollToLine, focusEditor, applyMarkdownReplacement, applyMarkdownInsert })
+/* ----- find / replace ---------------------------------------------------- */
+
+let findState: SourceFindState = EMPTY_SOURCE_FIND
+
+function applyFindState(next: SourceFindState, scrollTo?: NotesFindRange): NotesFindResult {
+  findState = next
+  if (view) {
+    view.dispatch({
+      effects: setSourceFind.of(next),
+      ...(scrollTo
+        ? {
+            selection: { anchor: scrollTo.start, head: scrollTo.end },
+            scrollIntoView: true
+          }
+        : {})
+    })
+  }
+  return { total: next.ranges.length, index: next.current }
+}
+
+function find(
+  query: string,
+  options: NotesFindOptions,
+  direction: NotesFindDirection
+): NotesFindResult {
+  if (!view) return { total: 0, index: -1 }
+  if (!query) {
+    clearFind()
+    return { total: 0, index: -1 }
+  }
+  const ranges = findTextRanges(view.state.doc.toString(), query, options)
+  const sameQuery =
+    findState.query === query && findState.caseSensitive === options.caseSensitive
+  const index = stepFindIndex(findState.current, ranges.length, sameQuery ? direction : 'first')
+  if (index < 0) {
+    clearFind()
+    return { total: 0, index: -1 }
+  }
+  return applyFindState(
+    { query, caseSensitive: options.caseSensitive, ranges, current: index },
+    ranges[index]
+  )
+}
+
+function replace(
+  query: string,
+  replacement: string,
+  options: NotesFindOptions
+): NotesFindResult & { replaced: boolean } {
+  if (!view || !query) return { total: 0, index: -1, replaced: false }
+  let ranges = findTextRanges(view.state.doc.toString(), query, options)
+  if (!ranges.length) {
+    clearFind()
+    return { total: 0, index: -1, replaced: false }
+  }
+  const sameQuery =
+    findState.query === query && findState.caseSensitive === options.caseSensitive
+  const index = sameQuery ? Math.min(Math.max(findState.current, 0), ranges.length - 1) : 0
+  const target = ranges[index]
+  view.dispatch({
+    changes: { from: target.start, to: target.end, insert: replacement },
+    selection: { anchor: target.start + replacement.length }
+  })
+  ranges = findTextRanges(view.state.doc.toString(), query, options)
+  const nextIndex = ranges.length ? Math.min(index, ranges.length - 1) : -1
+  const result = applyFindState(
+    {
+      query,
+      caseSensitive: options.caseSensitive,
+      ranges,
+      current: nextIndex
+    },
+    nextIndex >= 0 ? ranges[nextIndex] : undefined
+  )
+  return { ...result, replaced: true }
+}
+
+function replaceAll(
+  query: string,
+  replacement: string,
+  options: NotesFindOptions
+): { replaced: number } {
+  if (!view || !query) return { replaced: 0 }
+  const ranges = findTextRanges(view.state.doc.toString(), query, options)
+  if (!ranges.length) return { replaced: 0 }
+  view.dispatch({
+    changes: ranges.map((range) => ({
+      from: range.start,
+      to: range.end,
+      insert: replacement
+    })),
+    selection: { anchor: ranges[0].start + replacement.length },
+    scrollIntoView: true
+  })
+  clearFind()
+  return { replaced: ranges.length }
+}
+
+function clearFind(): void {
+  applyFindState(EMPTY_SOURCE_FIND)
+}
+
+defineExpose({
+  scrollToLine,
+  focusEditor,
+  applyMarkdownReplacement,
+  applyMarkdownInsert,
+  find,
+  replace,
+  replaceAll,
+  clearFind
+})
 
 watch(
   () => props.modelValue,

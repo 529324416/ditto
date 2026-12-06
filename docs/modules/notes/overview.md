@@ -55,8 +55,11 @@ panels (one document each, no tab strip), a resizable/collapsible file tree whos
 title bar (breadcrumb, save state, Wide mode toggle, per-note outline toggle,
 WYSIWYG/SOURCE switch, close button), editor body and word/character/line
 footer. Collapsing the tree from its own header keeps the control next to the
-surface it hides; the re-open control then appears at the left of the panel
-header. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px;
+surface it hides; the top bar always has a file-tree toggle (open / close) so the
+tree can come back even when no panel is open, the empty state also offers
+`SHOW FILE TREE` while collapsed, and a panel header carries a left-edge control
+while it exists. Functional chrome labels are
+roughly 9–9.5px and tree row names 13.5px;
 the editor body is independently controlled by the user's Markdown font size
 (15px default) so UI readability and document density can be tuned separately.
 The font controls themselves are documented in [editor](editor.md).

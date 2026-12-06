@@ -413,6 +413,91 @@ const displayMessages = computed(() => {
   return messages
 })
 
+/* ----- thinking panel ---------------------------------------------------- */
+
+const THINKING_STREAM_ID = 'streaming-assistant'
+const THINKING_SCROLL_THRESHOLD = 24
+
+const thinkingOpen = ref<Record<string, boolean>>({})
+/** False once the user scrolls the streaming thinking away from the bottom. */
+const thinkingFollow = ref(true)
+const thinkingScrollEls = new Map<string, HTMLElement>()
+
+function isThinkingOpen(id: string): boolean {
+  return thinkingOpen.value[id] === true
+}
+
+function setThinkingOpen(id: string, open: boolean): void {
+  thinkingOpen.value = { ...thinkingOpen.value, [id]: open }
+}
+
+function scrollThinkingToBottom(id = THINKING_STREAM_ID): void {
+  const element = thinkingScrollEls.get(id)
+  if (element) element.scrollTop = element.scrollHeight
+}
+
+function onThinkingToggle(id: string, event: Event): void {
+  const open = (event.target as HTMLDetailsElement).open
+  setThinkingOpen(id, open)
+  if (open) {
+    thinkingFollow.value = true
+    void nextTick(() => scrollThinkingToBottom(id))
+  }
+}
+
+function setThinkingScrollEl(id: string, element: unknown): void {
+  if (element instanceof HTMLElement) thinkingScrollEls.set(id, element)
+  else thinkingScrollEls.delete(id)
+}
+
+function onThinkingScroll(id: string, event: Event): void {
+  if (id !== THINKING_STREAM_ID) return
+  const element = event.currentTarget as HTMLElement | null
+  if (!element) return
+  thinkingFollow.value =
+    element.scrollHeight - element.scrollTop - element.clientHeight < THINKING_SCROLL_THRESHOLD
+}
+
+// A new run opens the panel as soon as the first thinking token arrives.
+watch(
+  () => chatState.streamingThinking,
+  (value, previous) => {
+    if (!value) {
+      thinkingFollow.value = true
+      return
+    }
+    if (!previous) {
+      setThinkingOpen(THINKING_STREAM_ID, true)
+      thinkingFollow.value = true
+    }
+    if (!isThinkingOpen(THINKING_STREAM_ID)) return
+    void nextTick(() => {
+      if (thinkingFollow.value) scrollThinkingToBottom()
+    })
+  }
+)
+
+// The runtime knows the exact end of the thinking phase; collapse then. A user
+// may reopen the panel afterwards and it stays open.
+watch(
+  () => chatState.streamingThinkingDone,
+  (done) => {
+    if (!done) return
+    setThinkingOpen(THINKING_STREAM_ID, false)
+    thinkingFollow.value = true
+  }
+)
+
+// A different session starts with every historical thinking collapsed.
+watch(
+  () => chatState.active?.sessionId,
+  () => {
+    thinkingOpen.value = {}
+    thinkingFollow.value = true
+    thinkingScrollEls.clear()
+  }
+)
+
 const TOOL_ARG_COUNT_LIMIT = 3
 const TOOL_ARG_VALUE_LIMIT = 60
 
@@ -1140,12 +1225,20 @@ onBeforeUnmount(() => {
             </template>
 
             <template v-else>
-              <details v-if="message.thinking" class="ai-thinking">
+              <details
+                v-if="message.thinking"
+                class="ai-thinking"
+                :open="isThinkingOpen(message.id)"
+                @toggle="onThinkingToggle(message.id, $event)"
+              >
                 <summary>
                   <Brain :size="12" :stroke-width="1.8" />
                   THINKING
                 </summary>
-                <pre>{{ message.thinking }}</pre>
+                <pre
+                  :ref="(element) => setThinkingScrollEl(message.id, element)"
+                  @scroll="onThinkingScroll(message.id, $event)"
+                >{{ message.thinking }}</pre>
               </details>
               <div
                 v-if="message.content"
@@ -1858,11 +1951,14 @@ onBeforeUnmount(() => {
   margin: 7px 0 0;
   padding: 8px;
   overflow: auto;
+  overscroll-behavior: contain;
   border-left: 1px solid var(--line);
   color: var(--text-muted);
-  font-size: 10px;
-  line-height: 1.6;
+  font-family: var(--ai-chat-assistant-font, var(--font-body));
+  font-size: var(--ai-chat-assistant-size, 14px);
+  line-height: 1.7;
   white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .ai-md {
@@ -1960,6 +2056,27 @@ onBeforeUnmount(() => {
   margin: 14px 0;
   border: 0;
   border-top: 1px solid var(--line);
+}
+
+.ai-md :deep(.katex) {
+  font-size: 1.02em;
+}
+
+.ai-md :deep(.katex-display) {
+  margin: 6px 0 10px;
+  padding: 1px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.ai-md :deep(.katex-display > .katex) {
+  font-size: 1.06em;
+}
+
+.ai-md-math-error {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .ai-md-image-alt {
@@ -2603,10 +2720,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-.ai-thinking pre {
-  font-size: 11px;
-}
-
 .ai-tool {
   font-size: 11px;
 }
@@ -2700,7 +2813,6 @@ onBeforeUnmount(() => {
 }
 
 .ai-thinking,
-.ai-thinking pre,
 .ai-tool,
 .ai-tool pre,
 .ai-tool__error {

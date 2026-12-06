@@ -1277,6 +1277,93 @@ body.notes-resizing {
   overflow: hidden;
 }
 
+/* In-note find / replace --------------------------------------------------- */
+
+.notes-find.notes-menu {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(360px, calc(100% - 20px));
+  padding: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+}
+
+.notes-find__row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.notes-find__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-find__count {
+  flex: 0 0 auto;
+  min-width: 38px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-align: right;
+}
+
+.notes-find__toggle,
+.notes-find__action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.notes-find__toggle:hover,
+.notes-find__action:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-find__toggle.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.notes-find__action:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.notes-find__action--text {
+  padding: 0 8px;
+  letter-spacing: 0.06em;
+}
+
+.notes-find-match {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.notes-find-match.is-current {
+  background: color-mix(in srgb, var(--accent) 46%, transparent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
 .notes-outline-hover {
   position: absolute;
   top: 50%;
@@ -2857,6 +2944,134 @@ section.notes-modal--icon {
   background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
+/* Saved views (VIEW dropdown + save button) -------------------------------- */
+
+.notes-view-controls {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.notes-view-trigger {
+  gap: 8px;
+  padding: 0 11px;
+}
+
+.notes-view-trigger svg:last-child {
+  opacity: 0.6;
+}
+
+.notes-view-menu {
+  width: 276px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.notes-view-menu .notes-menu__head {
+  justify-content: space-between;
+}
+
+.notes-view-menu .notes-menu__head em {
+  color: var(--text-faint);
+  font-style: normal;
+}
+
+.notes-view-menu__empty {
+  padding: 9px 9px 12px;
+  margin: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.6;
+}
+
+.notes-view-menu__row {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  border-radius: var(--radius-control);
+}
+
+.notes-view-menu__row:hover {
+  background: var(--surface-hover);
+}
+
+.notes-view-menu__apply {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.notes-view-menu__title {
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-view-menu__meta {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+}
+
+.notes-view-menu__actions {
+  display: flex;
+  gap: 2px;
+  padding-right: 5px;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+
+.notes-view-menu__row:hover .notes-view-menu__actions,
+.notes-view-menu__row:focus-within .notes-view-menu__actions {
+  opacity: 1;
+}
+
+.notes-view-menu__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--text-faint);
+}
+
+.notes-view-menu__action:hover {
+  background: var(--surface-sunken);
+  color: var(--text);
+}
+
+.notes-view-menu__action.is-danger:hover {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+.notes-view-menu__divider {
+  margin: 5px 0 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.notes-view-menu__save {
+  justify-content: flex-start;
+  color: var(--text-soft);
+}
+
+.notes-view-menu__save:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
 /* Math (KaTeX) ------------------------------------------------------------ */
 
 .notes-link-popover--math {
@@ -2886,7 +3101,8 @@ section.notes-modal--icon {
   max-width: 780px;
   padding: 6px 0;
   margin: 1.1em auto;
-  overflow-x: auto;
+  /* No scrollbars: the node view shrinks an oversized formula to fit. */
+  overflow: hidden;
   border: 0;
   border-radius: 0;
   background: transparent;

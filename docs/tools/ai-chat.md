@@ -145,13 +145,19 @@ The floating `ai-chat` panel is one of two hosts; the other is the
   open/create session, and a `CONFIGURE` row that applies another saved
   configure to the running session; right-click a session for rename / delete /
   favorite
-- Body: user bubbles, assistant Markdown, collapsed thinking, tool cards,
+- Body: user bubbles, assistant Markdown, thinking, tool cards,
   approval cards, inline image attachments / attachment chips, error banner,
   empty state. A tool card header shows the tool name, a compact preview of its
   first arguments (path / query / url and so on; long values and extra
   arguments are truncated) and its status; expanding it shows the full JSON
   parameters. Tool result attachments (including `notes_view_image`) and
   historical message attachments both render through the same attachment IPC.
+- Thinking: the first thinking token opens the panel; while it streams, the
+  220px scroll area follows the newest text, pausing when the reader scrolls up
+  and resuming at the bottom. `thinking-over` collapses the panel; historical
+  thinking stays collapsed until opened. The body uses the assistant font / size
+  with the muted colour, while the `THINKING` summary stays in the meta
+  mono treatment.
 - Floating message toolbar: resend last user message, scroll to top (stops
   auto-scroll), scroll to bottom (restarts auto-scroll). The toolbar is
   translucent with a backdrop blur so it does not hide the message underneath.
@@ -173,6 +179,11 @@ The floating `ai-chat` panel is one of two hosts; the other is the
   `--ai-chat-panel-alpha` only affects the panel background layers.
 - Markdown is rendered with `marked`; raw HTML is escaped and external links are
   allow-listed. Images are rendered as placeholder text for now.
+- Math is rendered with KaTeX: inline `$...$` / `\(...\)` and display
+  `$$...$$` / `\[...\]` become real formulas. The scanner skips fenced blocks
+  and inline code spans, leaves escaped dollars and `$5 ... $10`-style currency
+  alone, and only renders after a closing delimiter appears (so streaming
+  answers do not flash broken formulas).
 
 The session drawer is a real folder tree: folders expand/collapse, empty folders
 survive through the sidecar index, and sessions inside each folder are ordered by

@@ -18,6 +18,8 @@ export const EditableBlockMath = BlockMath.extend({
     return ({ node, getPos, editor }) => {
       let currentNode = node
       let editing = false
+      let fitFrame = 0
+      let resizeObserver: ResizeObserver | null = null
       let createdEmpty =
         String(node.attrs.latex ?? '').trim().length === 0 ||
         String(node.attrs.latex ?? '').trim() === EMPTY_MATH_LATEX
@@ -66,6 +68,39 @@ export const EditableBlockMath = BlockMath.extend({
         return String(currentNode.attrs.latex ?? '')
       }
 
+      /**
+       * Block formulas never scroll. KaTeX lays a wide formula out at its
+       * natural width, so shrink the preview's font size until it fits the
+       * panel instead of letting the wrapper show a scrollbar or clip content.
+       */
+      function fitMath(): void {
+        if (!wrapper.isConnected) return
+        cancelAnimationFrame(fitFrame)
+        fitFrame = requestAnimationFrame(() => {
+          if (!wrapper.isConnected) return
+          const available = wrapper.clientWidth
+          if (available <= 0) return
+          // `.katex-html` is block-level and stretches to 100%; the inline-block
+          // `.katex-base` children carry the formula's real width.
+          const bases = render.querySelectorAll<HTMLElement>('.katex-base')
+          let width = 0
+          for (const base of bases) width = Math.max(width, base.getBoundingClientRect().width)
+          if (!width) width = render.getBoundingClientRect().width
+          if (!width) return
+          const current = Number.parseFloat(window.getComputedStyle(render).fontSize) || 16
+          // The wrapper keeps the unscaled editor font size; scaling from the
+          // current size (instead of resetting it first) keeps ResizeObserver
+          // from oscillating between the natural and the fitted layout.
+          const base = Number.parseFloat(window.getComputedStyle(wrapper).fontSize) || 16
+          const desired = Math.min(
+            base,
+            Math.max(base * 0.25, (current * available) / width)
+          )
+          if (Math.abs(desired - current) < 0.25) return
+          render.style.fontSize = `${desired.toFixed(2)}px`
+        })
+      }
+
       function renderMath(value: string): void {
         wrapper.dataset.latex = value
         try {
@@ -75,6 +110,7 @@ export const EditableBlockMath = BlockMath.extend({
           render.textContent = value
           wrapper.classList.add('block-math-error')
         }
+        fitMath()
       }
 
       function stopEditing(): void {
@@ -185,6 +221,8 @@ export const EditableBlockMath = BlockMath.extend({
         deleteNode()
       })
 
+      resizeObserver = new ResizeObserver(() => fitMath())
+      resizeObserver.observe(wrapper)
       renderMath(latex())
       if (createdEmpty) requestAnimationFrame(() => startEditing())
 
@@ -201,7 +239,12 @@ export const EditableBlockMath = BlockMath.extend({
           const target = event.target as HTMLElement | null
           return Boolean(target?.closest('.notes-math-block__editor'))
         },
-        ignoreMutation: () => true
+        ignoreMutation: () => true,
+        destroy() {
+          cancelAnimationFrame(fitFrame)
+          resizeObserver?.disconnect()
+          resizeObserver = null
+        }
       }
     }
   }

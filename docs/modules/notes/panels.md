@@ -3,6 +3,8 @@
 **Status: implemented. The tab strip and preview tabs were removed.** A panel is
 the only document container: it shows exactly one Markdown, Canvas or PDF
 document, has its own title bar and can sit beside up to three other panels.
+The whole arrangement can be saved and restored as a named view — see
+[view-templates.md](view-templates.md).
 
 ## Opening documents
 
@@ -69,6 +71,8 @@ document, has its own title bar and can sit beside up to three other panels.
 ## Keyboard
 
 - `Ctrl/Cmd+W` closes the focused panel.
+- `Ctrl/Cmd+F` opens the per-note find / replace bar (WYSIWYG and SOURCE);
+  `Ctrl/Cmd+Shift+F` is the global note search.
 - `Ctrl+Tab` / `Ctrl+Shift+Tab` cycles panels.
 - `Ctrl/Cmd+1..9` focuses the nth panel.
 - `Ctrl+/` switches the focused panel's editor mode; `Ctrl+Shift+F` searches.
