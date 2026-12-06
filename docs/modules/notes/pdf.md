@@ -92,6 +92,14 @@ that points at a Files blob — without copying it into `notes/`. See
 - continuous vertical scroll: page placeholders reserve the real aspect ratio,
   pages within ~900px of the viewport render to canvas lazily, and bitmaps more
   than four pages away are released so a long PDF cannot grow unbounded.
+- every rendered page also gets a pdf.js `TextLayer` inside a `.notes-pdf__sheet`
+  wrapper sized by the canvas, so text is selectable and `::selection` follows the
+  theme accent. The layer is rebuilt with the bitmap on zoom and destroyed when
+  the bitmap is released.
+- the page currently at the top of the reader (`data-page`) and the text selected
+  in the viewer are published to the AI context; see
+  [ai-pdf-tools](../../tools/ai-pdf-tools.md). The selected text is what an AI
+  session reads as "the part I am reading".
 - toolbar: previous / next page, `page / total`, zoom out / in, `FIT W` (fit
   width) and `FIT P` (fit whole page). Zoom is clamped to 25–400%; device pixel
   ratio is capped at 2 for crisp but bounded canvases.
@@ -102,7 +110,9 @@ that points at a Files blob — without copying it into `notes/`. See
 
 ## Known limits
 
-- no text layer, selection, `Ctrl+F`, outline, thumbnails or annotations yet
+- no in-app `Ctrl+F`, outline, thumbnails or annotations yet (the text layer is
+  selectable, and the browser's native find can see it, but it does not drive the
+  viewer)
 - no rotation, page spread or continuous-horizontal mode
 - the page toolbar is inside the viewer, so PDF export (Markdown-only) is
   disabled while a PDF is focused
@@ -116,11 +126,16 @@ that points at a Files blob — without copying it into `notes/`. See
 
 ## Files
 
-- `views/notes/NotesPdfView.vue` — viewer
+- `views/notes/NotesPdfView.vue` — viewer, text layer, page / selection publishing
 - `views/notes/NotesDocumentPane.vue` — PDF branch, `READ ONLY` title bar, no
   outline / mode switch, panel close button
 - `views/notes/NotesTree.vue` — reference rows, tree-head picker, OS PDF drop
-- `views/notes/NotesView.vue` — reference picker, menu items, confirm copy
+- `views/notes/NotesView.vue` — reference picker, menu items, confirm copy, AI
+  context publishing and the renderer side of the AI PDF bridge
+- `features/notes/pdf-view-state.ts` — page / focus / selection published to AI
+- `features/notes/pdf-service.ts`, `features/notes/pdf-text.ts` — AI page text
+  extraction and page-image rendering (see
+  [ai-pdf-tools](../../tools/ai-pdf-tools.md))
 - `features/notes/model.ts` — `mergeNotesPdfRefs`, synthetic reference entries
 - `features/notes/store.ts` — `openPdf`, `pdfDocumentId`, `activeDocumentId`,
   reference CRUD, v4 panel persistence, Files-name lookup on restore

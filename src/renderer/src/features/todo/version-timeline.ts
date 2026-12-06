@@ -7,9 +7,11 @@ import {
 } from './model'
 import { todoVersionCompleteDate } from './version'
 
-export type TodoVersionScale = 'week' | 'month' | 'quarter' | 'half' | 'year'
+export type TodoVersionScale = 'day' | '3day' | 'week' | 'month' | 'quarter' | 'half' | 'year'
 
 export const TODO_VERSION_SCALES: readonly { value: TodoVersionScale; label: string }[] = [
+  { value: 'day', label: 'DAY' },
+  { value: '3day', label: '3 DAY' },
   { value: 'week', label: 'WEEK' },
   { value: 'month', label: 'MONTH' },
   { value: 'quarter', label: 'QUARTER' },
@@ -23,6 +25,8 @@ interface ScaleConfig {
 }
 
 const SCALE_CONFIG: Record<TodoVersionScale, ScaleConfig> = {
+  day: { unitDays: 1, unitPx: 48 },
+  '3day': { unitDays: 3, unitPx: 90 },
   week: { unitDays: 7, unitPx: 84 },
   month: { unitDays: 30, unitPx: 96 },
   quarter: { unitDays: 91, unitPx: 120 },
@@ -87,8 +91,19 @@ function weekStartMonday(date: string): string {
   return addTodoVersionDays(date, -(weekday - 1))
 }
 
+/** Whole days since the epoch; used to snap the 3-day buckets to a stable grid. */
+function dayIndex(date: string): number {
+  const { year, month, day } = dateParts(date)
+  return Math.round(Date.UTC(year, month - 1, day) / DAY_MS)
+}
+
 function startOfScale(date: string, scale: TodoVersionScale): string {
   const { year, month, day } = dateParts(date)
+  if (scale === 'day') return date
+  if (scale === '3day') {
+    const offset = ((dayIndex(date) % 3) + 3) % 3
+    return addTodoVersionDays(date, -offset)
+  }
   if (scale === 'week') return weekStartMonday(date)
   if (scale === 'month') return isoDate(year, month, 1)
   if (scale === 'quarter') {
@@ -100,6 +115,8 @@ function startOfScale(date: string, scale: TodoVersionScale): string {
 }
 
 function addScaleUnits(date: string, units: number, scale: TodoVersionScale): string {
+  if (scale === 'day') return addTodoVersionDays(date, units)
+  if (scale === '3day') return addTodoVersionDays(date, units * 3)
   if (scale === 'week') return addTodoVersionDays(date, units * 7)
   if (scale === 'month') return addMonths(date, units)
   if (scale === 'quarter') return addMonths(date, units * 3)
@@ -109,6 +126,7 @@ function addScaleUnits(date: string, units: number, scale: TodoVersionScale): st
 
 function tickLabel(date: string, scale: TodoVersionScale): string {
   const { year, month, day } = dateParts(date)
+  if (scale === 'day' || scale === '3day') return `${MONTH_SHORT[month - 1]} ${day}`
   if (scale === 'week') return `${MONTH_SHORT[month - 1]} ${day}`
   if (scale === 'month') return `${year}-${String(month).padStart(2, '0')}`
   if (scale === 'quarter') return `${year} Q${Math.floor((month - 1) / 3) + 1}`
@@ -118,6 +136,8 @@ function tickLabel(date: string, scale: TodoVersionScale): string {
 
 function isMajorTick(date: string, scale: TodoVersionScale): boolean {
   const { year, month, day } = dateParts(date)
+  if (scale === 'day') return day === 1
+  if (scale === '3day') return day <= 3
   if (scale === 'week') return day <= 7
   if (scale === 'month') return month === 1 || month === 4 || month === 7 || month === 10
   if (scale === 'year') return year % 5 === 0
@@ -148,11 +168,20 @@ export interface TodoVersionTimeline {
   endDate: string
   pxPerDay: number
   height: number
+  /** Blank scroll room above the first tick, so a tall first block is not pinned to the top. */
+  topInset: number
   today: string
   todayY: number
   ticks: TodoVersionTimelineTick[]
   blocks: TodoVersionBlock[]
 }
+
+/**
+ * Scroll room above the first dated version. The first block is centred on its
+ * date, so a DETAIL block would otherwise start at the very edge of the scroll
+ * view; the inset also gives room to drag a version towards an earlier date.
+ */
+export const TODO_VERSION_TOP_INSET = 320
 
 /**
  * Lays out the VERSION roadmap: a day-snapped vertical axis whose visual density
@@ -193,7 +222,7 @@ export function buildTodoVersionTimeline(
     ticks.push({
       date: cursor,
       label: tickLabel(cursor, scale),
-      y: todoVersionDayDiff(startDate, cursor) * pxPerDay,
+      y: TODO_VERSION_TOP_INSET + todoVersionDayDiff(startDate, cursor) * pxPerDay,
       major: isMajorTick(cursor, scale)
     })
     cursor = addScaleUnits(cursor, 1, scale)
@@ -221,7 +250,7 @@ export function buildTodoVersionTimeline(
       )
     return {
       version,
-      y: todoVersionDayDiff(startDate, version.dueDate) * pxPerDay,
+      y: TODO_VERSION_TOP_INSET + todoVersionDayDiff(startDate, version.dueDate) * pxPerDay,
       side: index % 2 === 0 ? 'left' : 'right',
       status,
       done,
@@ -236,12 +265,14 @@ export function buildTodoVersionTimeline(
     startDate,
     endDate,
     pxPerDay,
-    height: Math.max(
-      MIN_TIMELINE_HEIGHT,
-      Math.ceil(todoVersionDayDiff(startDate, endDate) * pxPerDay) + 32
-    ),
+    topInset: TODO_VERSION_TOP_INSET,
+    height:
+      Math.max(
+        MIN_TIMELINE_HEIGHT,
+        Math.ceil(todoVersionDayDiff(startDate, endDate) * pxPerDay) + 32
+      ) + TODO_VERSION_TOP_INSET,
     today,
-    todayY: todoVersionDayDiff(startDate, today) * pxPerDay,
+    todayY: TODO_VERSION_TOP_INSET + todoVersionDayDiff(startDate, today) * pxPerDay,
     ticks,
     blocks
   }

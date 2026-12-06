@@ -19,8 +19,10 @@ import type { AiSessionStore } from '../sessions/store'
 import type { AiAttachmentService } from '../attachments/service'
 import type { AiContextBroker } from '../context/broker'
 import type { AiNotesEditBroker } from '../context/edit-broker'
+import type { AiPdfBroker } from '../context/pdf-broker'
 import { DittoAiToolService } from '../tools/service'
 import { createNotesToolModule } from '../tools/modules/notes'
+import { createPdfToolModule } from '../tools/modules/pdf'
 import { createWebToolModule } from '../tools/modules/web'
 import type { WebSearchService } from '../../web-search/service'
 import { AiSessionRuntime } from './session-runtime'
@@ -46,6 +48,7 @@ export interface AiSessionRuntimeServiceOptions {
   files: FilesStore
   context: AiContextBroker
   edit: AiNotesEditBroker
+  pdf: AiPdfBroker
   webSearch: WebSearchService
 }
 
@@ -125,6 +128,12 @@ export class AiSessionRuntimeService {
         files: this.options.files,
         context: this.options.context,
         edit: this.options.edit
+      })
+    )
+    tools.registerModule(
+      createPdfToolModule({
+        context: this.options.context,
+        pdf: this.options.pdf
       })
     )
     tools.registerModule(createWebToolModule({ search: this.options.webSearch }))

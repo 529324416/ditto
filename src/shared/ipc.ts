@@ -214,6 +214,8 @@ export const IPC_CHANNELS = {
   aiContextUpdate: 'ditto:ai:context-update',
   aiNotesEditRequest: 'ditto:ai:notes-edit-request',
   aiNotesEditResult: 'ditto:ai:notes-edit-result',
+  aiPdfRequest: 'ditto:ai:pdf-request',
+  aiPdfResult: 'ditto:ai:pdf-result',
   aiNotesInsert: 'ditto:ai:notes-insert',
   aiChatOpen: 'ditto:ai:chat-open',
   aiChatSend: 'ditto:ai:chat-send',

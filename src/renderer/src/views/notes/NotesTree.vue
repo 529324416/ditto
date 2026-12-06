@@ -8,7 +8,11 @@ import {
   notesParentPath,
   type NotesEntry
 } from '@shared/notes'
-import { mergeNotesPdfRefs, notesEntryLabel } from '@renderer/features/notes/model'
+import {
+  NOTES_PANEL_DRAG_MIME,
+  mergeNotesPdfRefs,
+  notesEntryLabel
+} from '@renderer/features/notes/model'
 import {
   isFolderExpanded,
   openNote,
@@ -224,6 +228,19 @@ function startDrag(event: DragEvent, entry: NotesEntry): void {
   // A PDF reference has no real path; leaving the payload empty keeps a drop
   // into the editor from inserting a synthetic `#pdf:` string.
   if (entry.kind !== 'pdf') event.dataTransfer.setData('text/plain', entry.path)
+  // Panel title bars read this payload to open a document in a new panel;
+  // folders are not documents, so they carry nothing.
+  if (entry.kind === 'file') {
+    event.dataTransfer.setData(
+      NOTES_PANEL_DRAG_MIME,
+      JSON.stringify({ kind: 'note', path: entry.path, title: entry.name })
+    )
+  } else if (entry.kind === 'pdf' && entry.fileId) {
+    event.dataTransfer.setData(
+      NOTES_PANEL_DRAG_MIME,
+      JSON.stringify({ kind: 'pdf', fileId: entry.fileId, title: entry.name })
+    )
+  }
 }
 
 function endDrag(): void {

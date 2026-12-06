@@ -6,15 +6,29 @@ import {
   onMounted,
   reactive,
   ref,
-  shallowRef
+  shallowRef,
+  watch
 } from 'vue'
 import { ChevronLeft, ChevronRight, Minus, Plus } from '@lucide/vue'
 import * as pdfjs from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { AI_CONTEXT_MAX_PDF_SELECTION_CHARS, type AiPdfSelection } from '@shared/ai-context'
+import { pdfAssetBase } from '@renderer/features/notes/pdf-assets'
+import {
+  removeNotesPdfView,
+  updateNotesPdfView
+} from '@renderer/features/notes/pdf-view-state'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerSrc, import.meta.url).href
 
-const props = defineProps<{ fileId: string; title: string }>()
+const props = defineProps<{
+  fileId: string
+  title: string
+  /** Panel that owns this viewer; used as the AI context key. */
+  panelId?: string
+  /** True while this panel is the focused Notes panel. */
+  focused?: boolean
+}>()
 
 type FitMode = 'width' | 'page' | 'custom'
 
@@ -44,6 +58,8 @@ const renderedPages = reactive(new Set<number>())
 
 const renderingPages = new Set<number>()
 const renderTasks = new Map<number, pdfjs.RenderTask>()
+/** Selectable text layer per rendered page (pdf.js owns the positioning). */
+const textLayers = new Map<number, { layer: pdfjs.TextLayer; el: HTMLElement }>()
 let scrollFrame = 0
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let resizeObserver: ResizeObserver | null = null
@@ -53,15 +69,8 @@ let disposed = false
 const pageCount = computed(() => sizes.value.length)
 const percent = computed(() => Math.round(scale.value * 100))
 const storageKey = computed(() => `${PDF_STATE_PREFIX}${props.fileId}`)
-/**
- * Dev serves `public/pdfjs` over HTTP; the packaged renderer is `file://`, where
- * fetch of another file URL is blocked, so production uses the `ditto-pdf`
- * scheme registered in main.
- */
-const assetBase = (): string =>
-  window.location.protocol === 'file:'
-    ? 'ditto-pdf://'
-    : new URL('pdfjs/', document.baseURI).href
+/** Dev serves `public/pdfjs` over HTTP; the packaged renderer uses its protocol. */
+const assetBase = pdfAssetBase
 
 function clampScale(value: number): number {
   if (!Number.isFinite(value)) return 1
@@ -131,6 +140,16 @@ function clearPage(n: number): void {
     canvas.style.width = ''
     canvas.style.height = ''
   }
+  const textLayer = textLayers.get(n)
+  if (textLayer) {
+    textLayers.delete(n)
+    try {
+      textLayer.layer.cancel()
+    } catch {
+      // Already finished.
+    }
+    textLayer.el.remove()
+  }
   renderedPages.delete(n)
 }
 
@@ -145,6 +164,15 @@ function resetRendered(): void {
   renderTasks.clear()
   renderingPages.clear()
   for (const page of [...renderedPages]) clearPage(page)
+  for (const [number, layer] of textLayers) {
+    try {
+      layer.layer.cancel()
+    } catch {
+      // Already finished.
+    }
+    layer.el.remove()
+    textLayers.delete(number)
+  }
 }
 
 function applyFit(customScale?: number): void {
@@ -155,6 +183,52 @@ function applyFit(customScale?: number): void {
   }
   resetRendered()
   void nextTick(() => updateVisible())
+}
+
+/**
+ * Builds the selectable text layer over a rendered page. The layer is created
+ * imperatively (never through Vue) because pdf.js needs the real page viewport
+ * and rewrites the container's size and `--scale-factor`.
+ */
+function createTextLayer(n: number, page: pdfjs.PDFPageProxy): void {
+  // The layer must sit exactly over the canvas, so it lives in the sheet wrapper
+  // that is sized by the canvas rather than in the centred page row.
+  const host = canvases.value[n - 1]?.parentElement ?? pageHosts.value[n - 1]
+  if (!host) return
+  const previous = textLayers.get(n)
+  if (previous) {
+    textLayers.delete(n)
+    try {
+      previous.layer.cancel()
+    } catch {
+      // Already finished.
+    }
+    previous.el.remove()
+  }
+
+  const viewport = page.getViewport({ scale: scale.value })
+  const el = document.createElement('div')
+  el.className = 'notes-pdf-text-layer'
+  el.dataset.page = String(n)
+  el.style.setProperty('--scale-factor', String(viewport.scale))
+  host.appendChild(el)
+
+  let layer: pdfjs.TextLayer
+  try {
+    layer = new pdfjs.TextLayer({
+      textContentSource: page.streamTextContent(),
+      container: el,
+      viewport
+    })
+  } catch {
+    el.remove()
+    return
+  }
+  textLayers.set(n, { layer, el })
+  void layer.render().catch(() => {
+    el.remove()
+    textLayers.delete(n)
+  })
 }
 
 async function renderPage(n: number): Promise<void> {
@@ -178,6 +252,7 @@ async function renderPage(n: number): Promise<void> {
     renderTasks.set(n, task)
     await task.promise
     renderedPages.add(n)
+    createTextLayer(n, page)
   } catch (renderError) {
     const name = (renderError as { name?: string } | null)?.name
     if (name !== 'RenderingCancelledException') {
@@ -275,6 +350,15 @@ function cleanupDocument(): void {
   renderTasks.clear()
   renderingPages.clear()
   renderedPages.clear()
+  for (const layer of textLayers.values()) {
+    try {
+      layer.layer.cancel()
+    } catch {
+      // Already finished.
+    }
+    layer.el.remove()
+  }
+  textLayers.clear()
   const previous = doc.value
   doc.value = null
   if (previous) void previous.destroy().catch(() => undefined)
@@ -324,8 +408,90 @@ async function load(): Promise<void> {
   }
 }
 
+/* AI context: current page + selected text ---------------------------------- */
+
+const contextPanelId = computed(() => props.panelId ?? '')
+
+function pageOfNode(node: Node | null): number | null {
+  if (!node) return null
+  const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement
+  const host = element?.closest('.notes-pdf__page')
+  if (!host) return null
+  const value = Number(host.getAttribute('data-page'))
+  return Number.isFinite(value) && value > 0 ? value : null
+}
+
+function currentSelection(): AiPdfSelection | null {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
+  const range = selection.getRangeAt(0)
+  const element = scroller.value
+  if (!element) return null
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
+    return null
+  }
+  const text = selection.toString().replace(/\s+/g, ' ').trim()
+  if (!text) return null
+  const start = pageOfNode(range.startContainer)
+  const end = pageOfNode(range.endContainer) ?? start
+  if (!start) return null
+  const pageEnd = Math.max(start, end ?? start)
+  return {
+    text: text.slice(0, AI_CONTEXT_MAX_PDF_SELECTION_CHARS),
+    page: Math.min(start, pageEnd),
+    pageEnd
+  }
+}
+
+let publishTimer: ReturnType<typeof setTimeout> | null = null
+let selectionInsideViewer = false
+
+/** Reports the current page and the highlighted text to the AI context. */
+function publishViewState(): void {
+  const panelId = contextPanelId.value
+  if (!panelId || !sizes.value.length) return
+  updateNotesPdfView(panelId, {
+    fileId: props.fileId,
+    title: props.title,
+    page: currentPage.value,
+    pageCount: sizes.value.length,
+    focused: props.focused === true,
+    selection: currentSelection()
+  })
+}
+
+function schedulePublish(delay: number): void {
+  if (publishTimer) clearTimeout(publishTimer)
+  publishTimer = setTimeout(() => {
+    publishTimer = null
+    publishViewState()
+  }, delay)
+}
+
+function onSelectionChange(): void {
+  const selection = window.getSelection()
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null
+  const element = scroller.value
+  const inside = Boolean(
+    range &&
+      element &&
+      !selection?.isCollapsed &&
+      element.contains(range.startContainer) &&
+      element.contains(range.endContainer)
+  )
+  // Ignore typing elsewhere, but publish once when a PDF selection is cleared.
+  if (!inside && !selectionInsideViewer) return
+  selectionInsideViewer = inside
+  schedulePublish(180)
+}
+
+watch(currentPage, () => publishViewState())
+watch(pageCount, () => publishViewState())
+watch(() => props.focused, () => publishViewState())
+
 onMounted(() => {
   void load()
+  document.addEventListener('selectionchange', onSelectionChange)
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       if (fit.value !== 'custom') applyFit()
@@ -339,8 +505,12 @@ onBeforeUnmount(() => {
   disposed = true
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   if (saveTimer) clearTimeout(saveTimer)
+  if (publishTimer) clearTimeout(publishTimer)
+  publishTimer = null
+  document.removeEventListener('selectionchange', onSelectionChange)
   resizeObserver?.disconnect()
   resizeObserver = null
+  removeNotesPdfView(contextPanelId.value)
   cleanupDocument()
 })
 </script>
@@ -401,10 +571,13 @@ onBeforeUnmount(() => {
           v-for="(size, index) in sizes"
           :key="index"
           class="notes-pdf__page"
+          :data-page="index + 1"
           :style="{ height: `${Math.max(40, Math.round(size.height * scale))}px` }"
           :ref="(element) => setPageHost(index, element)"
         >
-          <canvas :ref="(element) => setCanvas(index, element)" />
+          <div class="notes-pdf__sheet">
+            <canvas :ref="(element) => setCanvas(index, element)" />
+          </div>
         </div>
       </div>
     </div>

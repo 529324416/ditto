@@ -1,5 +1,12 @@
 import { InlineMath } from '@tiptap/extension-mathematics'
+import { NodeSelection } from '@tiptap/pm/state'
 import katex from 'katex'
+
+/**
+ * Event the keyboard shortcut sends to the node view that owns a formula, so the
+ * shortcut does not need a reference to the DOM-local `startEditing` closure.
+ */
+const EDIT_INLINE_MATH_EVENT = 'ditto:edit-inline-math'
 
 /**
  * Inline math with an in-place LaTeX input.
@@ -11,6 +18,34 @@ import katex from 'katex'
 const EMPTY_MATH_LATEX = '\\text{}'
 
 export const EditableInlineMath = InlineMath.extend({
+  addKeyboardShortcuts() {
+    return {
+      /**
+       * Enter on a selected inline formula opens its LaTeX input instead of
+       * splitting the paragraph. An ordinary caret next to a formula keeps the
+       * normal paragraph break.
+       */
+      Enter: ({ editor }) => {
+        const { selection } = editor.state
+        if (
+          !(selection instanceof NodeSelection) ||
+          selection.node.type.name !== 'inlineMath'
+        ) {
+          return false
+        }
+        const dom = editor.view.nodeDOM(selection.from)
+        const target =
+          dom instanceof HTMLElement
+            ? dom.classList.contains('notes-inline-math')
+              ? dom
+              : dom.querySelector<HTMLElement>('.notes-inline-math')
+            : null
+        if (!target) return false
+        target.dispatchEvent(new CustomEvent(EDIT_INLINE_MATH_EVENT))
+        return true
+      }
+    }
+  },
   addNodeView() {
     const katexOptions = this.options.katexOptions ?? {}
 
@@ -139,6 +174,9 @@ export const EditableInlineMath = InlineMath.extend({
         event.stopPropagation()
         startEditing()
       })
+
+      // Sent by the extension's Enter shortcut when the formula is selected.
+      wrapper.addEventListener(EDIT_INLINE_MATH_EVENT, () => startEditing())
 
       input.addEventListener('keydown', (event) => {
         event.stopPropagation()

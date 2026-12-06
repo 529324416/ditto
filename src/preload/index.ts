@@ -3,7 +3,9 @@ import { IPC_CHANNELS, type DittoBridge, type WallpaperState } from '../shared/i
 import type {
   AiContextUpdate,
   AiNotesEditRequest,
-  AiNotesEditResult
+  AiNotesEditResult,
+  AiPdfRequest,
+  AiPdfResponse
 } from '../shared/ai-context'
 import type {
   AiChatEvent,
@@ -526,6 +528,15 @@ const bridge: DittoBridge = {
     },
     respondNotesEdit: (result: AiNotesEditResult) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiNotesEditResult, result) as Promise<void>,
+    onPdfRequest: (callback: (request: AiPdfRequest) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, request: AiPdfRequest): void => {
+        callback(request)
+      }
+      ipcRenderer.on(IPC_CHANNELS.aiPdfRequest, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.aiPdfRequest, listener)
+    },
+    respondPdf: (result: AiPdfResponse) =>
+      ipcRenderer.invoke(IPC_CHANNELS.aiPdfResult, result) as Promise<void>,
     insertIntoActiveNote: (text: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiNotesInsert, text) as Promise<boolean>
   },

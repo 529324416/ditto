@@ -105,6 +105,7 @@ then open **only** the documents the task needs.
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
+| [ai-pdf-tools.md](tools/ai-pdf-tools.md) | PDF page text and page images for AI sessions: reader pointer + selection context, `pdf_read` / `pdf_view_page`, renderer extraction bridge, text layer |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, approval, persistence, attachments and chat IPC |
 | [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat preferences panel: message fonts / sizes, frosted-glass switch, acrylic background alpha, web search tool switch, live cross-window updates |
 | [ai-configure.md](tools/ai-configure.md) | DittoAIConfigure: saved provider / prompt / tool scope / permission / thinking, session snapshots, chat memory |

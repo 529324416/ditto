@@ -4,7 +4,7 @@ Four tool modules restore the core Lucy workflow inside Ditto:
 
 | Tool | Purpose |
 | --- | --- |
-| `ditto__notes_open` | current active Markdown note + external draft window (if open) |
+| `ditto__notes_open` | current active Markdown note, external draft window (if open) and the open PDF readers |
 | `ditto__notes_read` | read a Markdown note and return a revision id |
 | `ditto__notes_diff` | line hunks between a revision and the current note |
 | `ditto__notes_replace` | first exact `old` → `new` replacement |
@@ -12,7 +12,9 @@ Four tool modules restore the core Lucy workflow inside Ditto:
 
 Only Markdown is supported in this step; Canvas tools are deliberately not
 ported. Images referenced by a note as `files/ref/<fileId>.<ext>` can be read
-with `notes_view_image` when the model supports image input.
+with `notes_view_image` when the model supports image input. PDFs are read with
+the separate `pdf` tool module ([ai-pdf-tools](ai-pdf-tools.md)); `notes_open`
+only lists them.
 
 ## Layers
 
@@ -82,10 +84,11 @@ grounded in the pixels; `deepseek-chat` is text-only.
 ## Context bridge
 
 `AI_CONTEXT_MAX_DRAFT_BYTES` is 5 MB and the open list is capped at 20 notes.
-The renderer publishes `{ workspaceId, active, openNotes }`; the main broker
+The renderer publishes `{ workspaceId, active, openNotes, pdfs }`; the main broker
 keeps the latest context per `webContents` and clears everything on a Workspace
 switch. Absolute paths never enter the payload: note paths are relative to the
-notes folder.
+notes folder. `pdfs` carries the reader pointer and the highlighted text (see
+[ai-pdf-tools](ai-pdf-tools.md)).
 
 ## Not implemented yet
 

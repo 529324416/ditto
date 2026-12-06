@@ -311,7 +311,10 @@ onBeforeUnmount(() => {
 
 .icon-picker__panel {
   position: fixed;
-  z-index: 160;
+  /* Same popover layer as UiSelect / UiFontPicker: above every modal overlay
+     (base 320, confirm 350), so the picker works inside nested modals such as
+     the tag-template editor. */
+  z-index: 380;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line-strong);

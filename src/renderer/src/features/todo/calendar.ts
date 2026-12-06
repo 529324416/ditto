@@ -227,7 +227,9 @@ export function buildTodoCalendar(
     const endCount = tasksForDay.filter((task) => task.tags.includes('end')).length
     const doneCount = tasksForDay.filter((task) => task.tags.includes('done')).length
     const markedTasks = tasksForDay
-      .filter((task) => task.markCalendar && task.markDate === date)
+      // Completed tasks keep their due-date markers and counts, but they no
+      // longer occupy the month grid.
+      .filter((task) => task.status !== 'done' && task.markCalendar && task.markDate === date)
       .sort(
         (a, b) =>
           MARK_PRIORITY[a.priority] - MARK_PRIORITY[b.priority] ||

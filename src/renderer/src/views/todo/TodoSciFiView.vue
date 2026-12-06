@@ -241,12 +241,16 @@ function openCalendarAdd(date: string): void {
 }
 
 /** VERSION "NEW TASK": reuse the shared task modal, locked to the roadmap's Project. */
-function openVersionTask(projectId: string, versionId: string | null): void {
+function openVersionTask(
+  projectId: string,
+  versionId: string | null,
+  groupId: string | null = null
+): void {
   if (!projectId) return
   modalParentId.value = null
   modalParentTitle.value = null
   modalInitialProjectId.value = projectId
-  modalInitialGroupId.value = null
+  modalInitialGroupId.value = groupId
   modalInitialDueDate.value = null
   modalInitialVersionId.value = versionId
   modalLockProject.value = true

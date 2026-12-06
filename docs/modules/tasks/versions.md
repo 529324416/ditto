@@ -66,33 +66,65 @@ States used by the roadmap: `UNKNOWN` (empty, completion unknown), `IN PROGRESS`
 
 `views/todo/TodoVersionView.vue` is the VERSION browse surface (the third mode,
 directly after KANBAN), laid out by the pure `features/todo/version-timeline.ts`
-builder. It is a planning canvas, not a second EDIT form:
+builder and grouped by `todoVersionTaskSections` in `features/todo/version.ts`.
+It is a planning canvas, not a second EDIT form:
 
 - left rail: local Project switch, an `EDIT` button that switches to EDIT with
   that Project active, plus every open Task with no `versionId`; the selected
-  Project is remembered per Workspace in machine-local `localStorage`
-- stage bar: `NEW VERSION` (inline code + optional due date) and `NEW TASK`
-  (shared task modal, prefilled with the selected version)
+  Project is remembered per Workspace in machine-local `localStorage`. The rail
+  is persistent and collapses to a narrow vertical strip
+  (`ditto:tasks:version-rail:<workspaceId>`)
+- stage bar: `NEW VERSION` (inline code + optional due date), `NEW TASK`
+  (shared task modal, prefilled with the selected version) and the single
+  detail-mode toggle
+- the detail drawer has two render modes, remembered per Workspace
+  (`ditto:tasks:version-detail-mode:<workspaceId>`): `FLOATING` overlays the
+  timeline and closes on an outside click (the original behaviour), `DOCKED`
+  becomes a persistent third column next to the timeline that can collapse to a
+  strip (`ditto:tasks:version-detail-collapsed:<workspaceId>`). With the rail
+  open, docking squeezes the timeline narrower. The stage bar carries one toggle
+  button instead of two buttons; clicking a version block expands a collapsed
+  docked panel
 - dragging a Task onto a version block assigns it (`updateNode`), so it leaves
   the backlog and joins the block
-- a vertical day-snapped axis; `WEEK / MONTH / QUARTER / HALF YEAR / YEAR` set the
-  description density (pixels per day), not the Project's real duration. Scale and
-  the `NORMAL / DETAIL` drawing mode are remembered per Workspace so a remount
-  does not reset them
+- a vertical day-snapped axis; `DAY / 3 DAY / WEEK / MONTH / QUARTER / HALF YEAR`
+  `/ YEAR` set the description density (pixels per day), not the Project's real
+  duration. DAY is 48 px per day, 3 DAY is 30 px per day in buckets snapped to a
+  fixed 3-day grid. The axis reserves 320 px of scroll room above its first tick
+  (`TODO_VERSION_TOP_INSET`) so a tall DETAIL block is not pinned to the top edge
+  and can be dragged towards an earlier date; date calculations subtract the
+  inset. Scale and the `NORMAL / DETAIL` drawing mode are remembered per
+  Workspace so a remount does not reset them
 - each dated version block sits at its `dueDate`, alternates sides, and can be
   dragged along the axis to rewrite `dueDate`; versions without a date are
   draggable from the `UNSCHEDULED` strip onto the axis
-- drawing modes: `NORMAL` shows the newest three Tasks, `DETAIL` shows all Tasks.
-  Same-side blocks never overlap: a colliding block is pushed down while its axis
-  anchor stays on the date, and the connector becomes a diagonal SVG line
-- block content: code, due date, description, `done / total` and Tasks; clicking
-  the block opens the detail drawer, and Task rows inside VERSION do not navigate
-  to EDIT
+- drawing modes: `BRIEF` shows only the version code and description (no status
+  text, due date, `done / total`, Tasks or completion date), `NORMAL` adds the
+  meta row and the newest three Tasks, `DETAIL` shows every Task. Same-side
+  blocks never overlap: a colliding block is pushed down while its axis anchor
+  stays on the date, and the connector becomes a diagonal SVG line
+- block content: code, due date, description, `done / total` and Tasks; the Task
+  list is grouped by owning TaskGroup with a section heading (larger than the Task
+  rows) showing the flattened path (`A/A1` for nested groups) and a `ROOT` heading
+  for ungrouped Tasks (only groups with a visible Task appear). Clicking the block
+  opens the detail drawer, and Task rows inside VERSION do not navigate to EDIT
 - the detail drawer edits code and description, completes / reopens each Task
   with a compact switch (no trip to EDIT), opens the shared
   `TodoTaskSettingsModal` from a Task title (completed Tasks and archived
   Projects open it read-only), lists every Task, copies all Task titles one per
   line (`COPY`) and removes Tasks from the version
+- the drawer uses the same TaskGroup split but only renders groups that hold a
+  Task of this version; `ROOT` gets a heading only when an ungrouped Task exists.
+  A grip on each Task row drags it into another section, which calls
+  `moveNode(id, groupId)` (`null` = `ROOT`); regrouping therefore reuses the
+  store's tree ordering, dependency sanitize, save and undo. While a Task is
+  being dragged and `ROOT` has no heading, a trailing `MOVE TO ROOT` row appears
+  as the ungroup target; moving into a group that holds no Task of this version
+  still goes through the TASK SETTINGS modal
+- every group heading carries a `+` button that opens the shared task modal
+  prefilled with this version and that TaskGroup (`ROOT` passes no group), so a
+  Task can be planned into a group without leaving the roadmap. The `+ TASK`
+  button in the `TASKS` head keeps the version but leaves the group to the modal
 - completion, statistics and filtering work on the same `versionId`; version
   deletion stays in the Project editor
 

@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import type { Editor } from '@tiptap/core'
+import type { EditorView } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import { AllSelection, NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { Markdown } from '@tiptap/markdown'
@@ -182,6 +183,45 @@ function initialEditorContent(value: string): string | typeof EMPTY_EDITOR_DOC {
   return cleaned.trim() ? cleaned : EMPTY_EDITOR_DOC
 }
 
+/**
+ * Inline shortcuts on a text selection:
+ * - Ctrl/Cmd+E toggles the inline code mark on the selection.
+ * - Ctrl/Cmd+Shift+E replaces the selection with an `inlineMath` node whose latex
+ *   is the selected text (a surrounding `$...$` pair is stripped).
+ * Both edit the ProseMirror transaction directly so they land in the editor
+ * undo stack.
+ */
+function applyInlineShortcut(view: EditorView, event: KeyboardEvent): boolean {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) {
+    return false
+  }
+  if (event.key.toLowerCase() !== 'e') return false
+  const { from, to } = view.state.selection
+  if (from === to) return false
+
+  if (event.shiftKey) {
+    const type = view.state.schema.nodes.inlineMath
+    if (!type) return false
+    const raw = view.state.doc.textBetween(from, to, ' ', ' ').trim()
+    const latex = raw.replace(/^\$+|\$+$/g, '').trim()
+    if (!latex) return false
+    const node = type.create({ latex })
+    const tr = view.state.tr.replaceSelectionWith(node)
+    const after = Math.min(from + node.nodeSize, tr.doc.content.size)
+    tr.setSelection(TextSelection.near(tr.doc.resolve(after)))
+    view.dispatch(tr.scrollIntoView())
+    return true
+  }
+
+  const mark = view.state.schema.marks.code
+  if (!mark) return false
+  const tr = view.state.tr
+  if (view.state.doc.rangeHasMark(from, to, mark)) tr.removeMark(from, to, mark)
+  else tr.addMark(from, to, mark.create())
+  view.dispatch(tr)
+  return true
+}
+
 const editor = useEditor({
   content: initialEditorContent(props.modelValue),
   contentType: 'markdown',
@@ -343,6 +383,10 @@ const editor = useEditor({
       return true
     },
     handleKeyDown: (view, event) => {
+      if (applyInlineShortcut(view, event)) {
+        event.preventDefault()
+        return true
+      }
       if (props.slashMenu && slash.open && !event.isComposing) {
         if (event.key === 'Escape') {
           event.preventDefault()

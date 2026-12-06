@@ -62,6 +62,7 @@ import { AiSessionStore } from './tools/ai/sessions/store'
 import { AiConfigureStore } from './tools/ai/configures/store'
 import { AiContextBroker } from './tools/ai/context/broker'
 import { AiNotesEditBroker } from './tools/ai/context/edit-broker'
+import { AiPdfBroker } from './tools/ai/context/pdf-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
 import { WebSearchService } from './tools/web-search/service'
 import { WebSearchConfigStore } from './tools/web-search/config-store'
@@ -618,6 +619,7 @@ function registerIpc(
   aiSessions: AiSessionStore,
   aiContext: AiContextBroker,
   aiNotesEdit: AiNotesEditBroker,
+  aiPdf: AiPdfBroker,
   aiChat: AiSessionRuntimeService,
   aiConfigures: AiConfigureStore,
   webSearch: WebSearchService,
@@ -1002,6 +1004,7 @@ function registerIpc(
     await aiChat.closeAll()
     aiContext.clearAll()
     aiNotesEdit.cancelAll('The workspace changed.')
+    aiPdf.cancelAll('The workspace changed.')
     await aiAttachments.closeAll()
     panels.hideAll()
   }
@@ -1813,6 +1816,9 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.aiNotesEditResult, (event, result: unknown) => {
     aiNotesEdit.handleResult(event.sender, result)
   })
+  ipcMain.handle(IPC_CHANNELS.aiPdfResult, (event, result: unknown) => {
+    aiPdf.handleResult(event.sender, result)
+  })
   ipcMain.handle(IPC_CHANNELS.aiNotesInsert, async (_event, text: unknown) => {
     const result = await aiNotesEdit.insert(typeof text === 'string' ? text : '')
     return result.ok
@@ -2300,6 +2306,7 @@ if (!singleInstance) {
       () => workspace.getState().current?.id ?? null
     )
     const aiNotesEdit = new AiNotesEditBroker(aiContext)
+    const aiPdf = new AiPdfBroker(aiContext)
     const aiChat = new AiSessionRuntimeService({
       userDataPath,
       getWorkspaceId: () => workspace.getState().current?.id ?? null,
@@ -2311,6 +2318,7 @@ if (!singleInstance) {
       files,
       context: aiContext,
       edit: aiNotesEdit,
+      pdf: aiPdf,
       webSearch
     })
     const mcpRoute = new McpRoute({
@@ -2387,6 +2395,7 @@ if (!singleInstance) {
       aiSessions,
       aiContext,
       aiNotesEdit,
+      aiPdf,
       aiChat,
       aiConfigures,
       webSearch,

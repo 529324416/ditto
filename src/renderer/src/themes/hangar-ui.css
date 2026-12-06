@@ -4266,7 +4266,8 @@
 }
 
 :root[data-theme='hangar'] .version-rail,
-:root[data-theme='hangar'] .version-stage {
+:root[data-theme='hangar'] .version-stage,
+:root[data-theme='hangar'] .version-detail.is-pinned {
   border: 0;
   border-radius: 6px;
   background: var(--hg-paper);
@@ -4353,6 +4354,19 @@
 }
 
 :root[data-theme='hangar'] .version-drawmode button.is-active {
+  background: var(--hg-accent);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .version-detailmode {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detailmode.is-active {
   background: var(--hg-accent);
   color: var(--hg-paper);
 }
@@ -4460,4 +4474,11 @@
   border: 0;
   background: transparent;
   color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__group {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
 }

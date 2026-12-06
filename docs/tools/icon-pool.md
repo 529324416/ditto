@@ -14,7 +14,7 @@ The Icon Pool is the application-wide icon library shared by every module and wo
 
 ## Picker
 
-`src/renderer/src/components/IconPicker.vue` is the reusable "icon dropdown" for forms (tag templates next). It is an anchored popup, not a modal: user icons first, search across id/name/keywords, 120 results per page, arrow keys + Enter, Esc / outside click close, and a `MANAGE ICONS` link to the tool page. `z-index: 160` keeps it above modal overlays (130) so it can be used inside the tag-template editor later.
+`src/renderer/src/components/IconPicker.vue` is the reusable "icon dropdown" for forms, including the tag-template editor. It is an anchored popup, not a modal: user icons first, search across id/name/keywords, 120 results per page, arrow keys + Enter, Esc / outside click close, and a `MANAGE ICONS` link to the tool page. It is teleported to `<body>` at `z-index: 380` — the shared popover layer, above base (320) and confirm (350) modal overlays — so it stays clickable inside nested modals such as TAG TEMPLATES.
 
 ## Tool surfaces and routes
 

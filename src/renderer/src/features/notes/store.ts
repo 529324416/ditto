@@ -788,6 +788,8 @@ export async function loadNote(path: string): Promise<boolean> {
 export interface OpenNoteOptions {
   /** Open the document in a new side-by-side panel. */
   newPanel?: boolean
+  /** Panel index for a new panel; ignored when the focused panel is replaced. */
+  insertIndex?: number
 }
 
 /**
@@ -838,7 +840,12 @@ async function openDocumentPanel(
     preview: false,
     modeOverride: null
   }
-  workspaceTabs.tabs.push(tab)
+  const requested = options.insertIndex
+  const index =
+    typeof requested === 'number'
+      ? Math.max(0, Math.min(workspaceTabs.tabs.length, requested))
+      : workspaceTabs.tabs.length
+  workspaceTabs.tabs.splice(index, 0, tab)
   workspaceTabs.panes.a.activeId = tab.id
   workspaceTabs.activePaneId = 'a'
   afterOpen?.()

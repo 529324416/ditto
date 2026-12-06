@@ -222,3 +222,45 @@ export function mergeNotesPdfRefs(
 
   return merge(entries, '')
 }
+
+/* ----- panel drag payload -------------------------------------------------- */
+
+/** MIME a file-tree row writes when dragged onto a panel title bar. */
+export const NOTES_PANEL_DRAG_MIME = 'application/x-ditto-notes-panel'
+
+export interface NotesPanelDragPayload {
+  kind: 'note' | 'pdf'
+  /** Notes-relative path; empty for a PDF. */
+  path: string
+  /** Files blob id; null for a note. */
+  fileId: string | null
+  title: string
+}
+
+/**
+ * Parses the payload a file-tree row puts on the drag. Folder rows leave it
+ * empty and malformed JSON is ignored, so a title bar can accept only real
+ * documents without knowing the tree's internal drag state.
+ */
+export function parseNotesPanelDrag(
+  raw: string | null | undefined
+): NotesPanelDragPayload | null {
+  if (!raw) return null
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!value || typeof value !== 'object') return null
+  const record = value as Record<string, unknown>
+  const title = typeof record.title === 'string' ? record.title : ''
+  if (record.kind === 'pdf') {
+    const fileId = typeof record.fileId === 'string' ? record.fileId : ''
+    if (!fileId) return null
+    return { kind: 'pdf', path: '', fileId, title: title || 'PDF' }
+  }
+  const path = typeof record.path === 'string' ? record.path : ''
+  if (!path) return null
+  return { kind: 'note', path, fileId: null, title: title || path }
+}

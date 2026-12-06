@@ -11,9 +11,11 @@ import {
 } from '@lucide/vue'
 import { isNotesCanvasPath, type NotesEditorMode } from '@shared/notes'
 import {
+  NOTES_PANEL_DRAG_MIME,
   notesBreadcrumbs,
   notesOutline,
   notesWordStats,
+  parseNotesPanelDrag,
   type NotesOutlineItem
 } from '@renderer/features/notes/model'
 import {
@@ -22,6 +24,8 @@ import {
   noteName,
   notesActivePanelId,
   notesPanels,
+  openNote,
+  openPdf,
   panelDocument,
   setMode,
   setTabMode,
@@ -244,6 +248,53 @@ function closePanel(): void {
   void closeTab(props.panelId)
 }
 
+/* ----- title-bar drop (open beside this panel) ---------------------------- */
+
+const headDropSide = ref<'before' | 'after' | null>(null)
+
+function hasPanelDrag(event: DragEvent): boolean {
+  return Boolean(event.dataTransfer?.types.includes(NOTES_PANEL_DRAG_MIME))
+}
+
+function onHeadDragOver(event: DragEvent): void {
+  if (!hasPanelDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  headDropSide.value = event.clientX < rect.left + rect.width / 2 ? 'before' : 'after'
+}
+
+function onHeadDragLeave(event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  headDropSide.value = null
+}
+
+/**
+ * Dropping a file-tree row on this panel's title bar opens the document in a new
+ * panel inserted on the half where the pointer was released, so "insert left" and
+ * "insert right" are explicit instead of appending at the end of the row.
+ */
+async function onHeadDrop(event: DragEvent): Promise<void> {
+  if (!hasPanelDrag(event)) return
+  event.preventDefault()
+  event.stopPropagation()
+  const side = headDropSide.value ?? 'after'
+  headDropSide.value = null
+  const payload = parseNotesPanelDrag(event.dataTransfer?.getData(NOTES_PANEL_DRAG_MIME))
+  if (!payload) return
+  const index = notesPanels.value.findIndex((item) => item.id === props.panelId)
+  if (index < 0) return
+  const insertIndex = side === 'before' ? index : index + 1
+  if (payload.kind === 'pdf' && payload.fileId) {
+    await openPdf(payload.fileId, payload.title, { newPanel: true, insertIndex })
+    return
+  }
+  await openNote(payload.path, { newPanel: true, insertIndex })
+}
+
 function applyMarkdownReplacement(
   oldText: string,
   newText: string
@@ -316,7 +367,17 @@ function onDocumentPaneClick(event: MouseEvent): void {
         <span>{{ isPdf ? 'FILES / PDF' : activeParent ? `NOTES / ${activeParent}` : 'NOTES' }}</span>
         <h1>{{ activeTitle }}</h1>
       </div>
-      <header v-if="!zen" class="notes-doc-head">
+      <header
+        v-if="!zen"
+        class="notes-doc-head"
+        :class="{
+          'is-drop-before': headDropSide === 'before',
+          'is-drop-after': headDropSide === 'after'
+        }"
+        @dragover="onHeadDragOver"
+        @dragleave="onHeadDragLeave"
+        @drop="onHeadDrop"
+      >
         <button
           v-if="notesState.treeCollapsed"
           type="button"
@@ -413,6 +474,8 @@ function onDocumentPaneClick(event: MouseEvent): void {
           :key="doc.id"
           :file-id="doc.fileId"
           :title="doc.title"
+          :panel-id="props.panelId"
+          :focused="isFocused"
         />
         <template v-else-if="activeFile && activePath">
           <NotesCanvasView

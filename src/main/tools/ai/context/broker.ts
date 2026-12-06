@@ -2,10 +2,15 @@ import type { WebContents } from 'electron'
 import {
   AI_CONTEXT_MAX_DRAFT_BYTES,
   AI_CONTEXT_MAX_OPEN_NOTES,
+  AI_CONTEXT_MAX_OPEN_PDFS,
+  AI_CONTEXT_MAX_PDF_SELECTION_CHARS,
   type AiActiveNoteContext,
   type AiContextUpdate,
-  type AiOpenNote
+  type AiOpenNote,
+  type AiOpenPdf,
+  type AiPdfSelection
 } from '../../../../shared/ai-context'
+import { isFilesId } from '../../../../shared/files'
 import { isNotesFilePath, normalizeNotesPath } from '../../../../shared/notes'
 
 interface ContextEntry {
@@ -13,6 +18,7 @@ interface ContextEntry {
   workspaceId: string
   active: AiActiveNoteContext | null
   openNotes: AiOpenNote[]
+  pdfs: AiOpenPdf[]
   updatedAt: number
 }
 
@@ -69,6 +75,57 @@ function cleanActive(value: unknown): AiActiveNoteContext | null {
   }
 }
 
+function clampPage(value: unknown, pageCount: number): number {
+  const numeric = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 1
+  return Math.min(Math.max(1, numeric), pageCount)
+}
+
+function cleanPdfSelection(value: unknown, pageCount: number): AiPdfSelection | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Record<string, unknown>
+  const text = typeof raw.text === 'string' ? raw.text.trim() : ''
+  if (!text) return null
+  const page = clampPage(raw.page, pageCount)
+  const pageEnd = clampPage(raw.pageEnd, pageCount)
+  return {
+    text: text.slice(0, AI_CONTEXT_MAX_PDF_SELECTION_CHARS),
+    page: Math.min(page, pageEnd),
+    pageEnd: Math.max(page, pageEnd)
+  }
+}
+
+/** PDF panels published by the reader; a fileId appears once, newest state wins. */
+function cleanPdfs(value: unknown): AiOpenPdf[] {
+  if (!Array.isArray(value)) return []
+  const pdfs: AiOpenPdf[] = []
+  const seen = new Set<string>()
+  for (const entry of value) {
+    if (pdfs.length >= AI_CONTEXT_MAX_OPEN_PDFS) break
+    if (!entry || typeof entry !== 'object') continue
+    const raw = entry as Record<string, unknown>
+    const fileId = typeof raw.fileId === 'string' ? raw.fileId.trim() : ''
+    if (!isFilesId(fileId) || seen.has(fileId)) continue
+    const pageCount = Math.floor(Number(raw.pageCount))
+    if (!Number.isFinite(pageCount) || pageCount < 1) continue
+    seen.add(fileId)
+    pdfs.push({
+      fileId,
+      title:
+        typeof raw.title === 'string' && raw.title.trim()
+          ? raw.title.trim().slice(0, 200)
+          : fileId,
+      page: clampPage(raw.page, pageCount),
+      pageCount,
+      updatedAt: Number.isFinite(Number(raw.updatedAt))
+        ? Math.floor(Number(raw.updatedAt))
+        : Date.now(),
+      focused: raw.focused === true,
+      selection: cleanPdfSelection(raw.selection, pageCount)
+    })
+  }
+  return pdfs
+}
+
 /**
  * Latest Notes editor context per window.
  *
@@ -103,6 +160,7 @@ export class AiContextBroker {
       workspaceId,
       active,
       openNotes,
+      pdfs: cleanPdfs(raw.pdfs),
       updatedAt: Date.now()
     })
   }
@@ -159,6 +217,57 @@ export class AiContextBroker {
     return latest?.active
       ? { webContents: latest.webContents, context: { ...latest.active } }
       : null
+  }
+
+  /** Every PDF the reader has open, focused first and newest first. */
+  listOpenPdfs(): AiOpenPdf[] {
+    const workspaceId = this.getWorkspaceId()
+    const byFileId = new Map<string, AiOpenPdf>()
+    for (const entry of this.entries.values()) {
+      if (entry.webContents.isDestroyed()) continue
+      if (workspaceId && entry.workspaceId !== workspaceId) continue
+      for (const pdf of entry.pdfs) {
+        const current = byFileId.get(pdf.fileId)
+        if (
+          !current ||
+          pdf.updatedAt > current.updatedAt ||
+          (pdf.focused && !current.focused)
+        ) {
+          byFileId.set(pdf.fileId, { ...pdf })
+        }
+      }
+    }
+    return [...byFileId.values()]
+      .sort(
+        (a, b) =>
+          Number(b.focused) - Number(a.focused) ||
+          b.updatedAt - a.updatedAt ||
+          a.title.localeCompare(b.title)
+      )
+      .slice(0, AI_CONTEXT_MAX_OPEN_PDFS)
+  }
+
+  /**
+   * The window that can answer a PDF request. The window that reported the
+   * document wins; otherwise the most recent context window is used, because its
+   * renderer can open any Files blob on demand.
+   */
+  pdfWindow(fileId?: string | null): WebContents | null {
+    const workspaceId = this.getWorkspaceId()
+    let matched: { webContents: WebContents; at: number } | null = null
+    let fallback: { webContents: WebContents; at: number } | null = null
+    for (const entry of this.entries.values()) {
+      if (entry.webContents.isDestroyed()) continue
+      if (workspaceId && entry.workspaceId !== workspaceId) continue
+      const pdf = fileId ? entry.pdfs.find((item) => item.fileId === fileId) : undefined
+      if (pdf && (!matched || pdf.updatedAt > matched.at)) {
+        matched = { webContents: entry.webContents, at: pdf.updatedAt }
+      }
+      if (!fallback || entry.updatedAt > fallback.at) {
+        fallback = { webContents: entry.webContents, at: entry.updatedAt }
+      }
+    }
+    return (matched ?? fallback)?.webContents ?? null
   }
 
   patchDraft(webContentsId: number, path: string, content: string): void {

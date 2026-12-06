@@ -1900,6 +1900,18 @@
   background: rgb(255 255 255 / 3%);
 }
 
+/* The docked version detail carries dense text, so it needs real glass rather
+   than the rail's 3% tint: the theme wallpaper showed through and the panel was
+   unreadable. */
+:root[data-theme='techwear'] .version-detail.is-pinned {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
+}
+
 :root[data-theme='techwear'] .version-rail__project,
 :root[data-theme='techwear'] .version-rail__head,
 :root[data-theme='techwear'] .version-stage__bar,
@@ -1909,11 +1921,21 @@
 }
 
 :root[data-theme='techwear'] .version-task,
-:root[data-theme='techwear'] .version-chip,
-:root[data-theme='techwear'] .version-block {
+:root[data-theme='techwear'] .version-chip {
   border: 1px solid rgb(255 255 255 / 9%);
   border-radius: 2px;
   background: rgb(255 255 255 / 4%);
+}
+
+/* Version blocks carry dense release notes, so they use the Kanban column
+   glass instead of the 4% tint of the small chips. */
+:root[data-theme='techwear'] .version-block {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass);
+  box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
 }
 
 :root[data-theme='techwear'] .version-block.is-active {
@@ -1951,10 +1973,17 @@
   color: var(--tw-neon);
 }
 
+:root[data-theme='techwear'] .version-detailmode.is-active {
+  border-color: var(--tw-neon);
+  color: var(--tw-neon);
+}
+
 :root[data-theme='techwear'] .version-detail {
   border-left: 1px solid var(--tw-hair);
-  background: rgb(10 12 15 / 96%);
+  background: var(--tw-glass);
   box-shadow: var(--tw-shadow-panel);
+  backdrop-filter: blur(20px) saturate(138%);
+  -webkit-backdrop-filter: blur(20px) saturate(138%);
 }
 
 :root[data-theme='techwear'] .version-detail__head {
@@ -2015,4 +2044,10 @@
 :root[data-theme='techwear'] .version-detail__toggle.is-on::after {
   background: var(--tw-on-surface);
   opacity: 1;
+}
+
+:root[data-theme='techwear'] .version-detail__group {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: rgb(255 255 255 / 4%);
 }

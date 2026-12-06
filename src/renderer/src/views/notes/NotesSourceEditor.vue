@@ -7,6 +7,7 @@ import type { EditorState, Range } from '@codemirror/state'
 import {
   Decoration,
   ViewPlugin,
+  keymap,
   type DecorationSet,
   type ViewUpdate
 } from '@codemirror/view'
@@ -62,6 +63,29 @@ function onPaste(event: ClipboardEvent): void {
   event.stopPropagation()
   void insertClipboardImageMarkdown()
 }
+
+/** Wraps the selection with Markdown delimiters and keeps it selected. */
+function wrapSourceSelection(view: EditorView, before: string, after: string): boolean {
+  const range = view.state.selection.main
+  if (range.empty) return false
+  const text = view.state.sliceDoc(range.from, range.to)
+  view.dispatch({
+    changes: { from: range.from, to: range.to, insert: `${before}${text}${after}` },
+    selection: {
+      anchor: range.from + before.length,
+      head: range.from + before.length + text.length
+    },
+    scrollIntoView: true
+  })
+  view.focus()
+  return true
+}
+
+/** Ctrl/Cmd+E = inline code, Ctrl/Cmd+Shift+E = inline math, matching WYSIWYG. */
+const notesInlineShortcuts = keymap.of([
+  { key: 'Mod-e', run: (view) => wrapSourceSelection(view, '`', '`') },
+  { key: 'Mod-Shift-e', run: (view) => wrapSourceSelection(view, '$', '$') }
+])
 
 async function insertClipboardImageMarkdown(): Promise<void> {
   if (!view) return
@@ -164,6 +188,7 @@ onMounted(() => {
       markdown(),
       syntaxHighlighting(notesHighlight),
       sourceCodeFont,
+      notesInlineShortcuts,
       EditorView.lineWrapping,
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return

@@ -780,6 +780,7 @@
 
 .notes-tree-head,
 .notes-doc-head {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   gap: 10px;
@@ -791,6 +792,35 @@
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.1em;
+}
+
+/*
+ * A file-tree row dropped on a title bar opens a new panel on that half. The
+ * 3px accent edge marks the insertion side; the tint is a secondary hint that
+ * themed headers may cover.
+ */
+.notes-doc-head.is-drop-before,
+.notes-doc-head.is-drop-after {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.notes-doc-head.is-drop-before::after,
+.notes-doc-head.is-drop-after::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
+  content: '';
+  pointer-events: none;
+}
+
+.notes-doc-head.is-drop-before::after {
+  left: 0;
+}
+
+.notes-doc-head.is-drop-after::after {
+  right: 0;
 }
 
 .notes-tree-head {
@@ -3641,10 +3671,52 @@ body.notes-ditto-card-dragging {
   overflow: hidden;
 }
 
+.notes-pdf__sheet {
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+
 .notes-pdf__page canvas {
   display: block;
   background: #fff;
   box-shadow: 0 1px 8px rgb(0 0 0 / 22%);
+}
+
+/*
+ * pdf.js text layer: transparent spans positioned by the layer itself. Keeping
+ * the container sized to the canvas makes selection align with the rendered
+ * glyphs at every zoom level.
+ */
+.notes-pdf-text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+  cursor: text;
+  user-select: text;
+}
+
+.notes-pdf-text-layer span,
+.notes-pdf-text-layer br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.notes-pdf-text-layer span[role='img'] {
+  cursor: default;
+  user-select: none;
+}
+
+.notes-pdf-text-layer ::selection {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
 .notes-pdf__state {

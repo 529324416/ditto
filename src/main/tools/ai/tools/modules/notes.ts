@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   AiNotesEditResult,
-  AiOpenNote
+  AiOpenNote,
+  AiOpenPdf
 } from '../../../../../shared/ai-context'
 import {
   isFilesId,
@@ -34,6 +35,8 @@ export interface NotesToolNotesHost {
 export interface NotesToolContextHost {
   listOpenNotes(): AiOpenNote[]
   findActive(path: string): { context: { draft: string } } | null
+  /** PDF readers currently open; MCP / headless hosts may omit it. */
+  listOpenPdfs?: () => AiOpenPdf[]
 }
 
 export interface NotesToolEditHost {
@@ -162,11 +165,12 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'open',
           description:
-            'Get the Markdown notes currently open in Ditto. Returns an object with ' +
-            "{'result':[{'name':string,'path':string}],'success':boolean,'error_message':string}. " +
-            "The current active note and the external draft window (when open) are included. " +
-            "Use `notes_read` with a returned path to read the note, then `notes_diff` to " +
-            "track what changed.",
+            'Get the Markdown notes and PDFs currently open in Ditto. Returns an object with ' +
+            "{'result':{'notes':[{'name':string,'path':string}],'pdfs':[{'title':string,'fileId':string,'page':number,'pageCount':number,'selection':boolean}]},'success':boolean,'error_message':string}. " +
+            'The current active note and the external draft window (when open) are included. ' +
+            'Use `notes_read` with a returned path to read the note, then `notes_diff` to ' +
+            'track what changed. For a PDF entry, use `pdf_read` with its fileId (or no ' +
+            'arguments for the PDF being read) and `pdf_view_page` for the page image.',
           inputSchema: { type: 'object', properties: {}, required: [] },
           annotations: { readOnlyHint: true, idempotentHint: true }
         },
@@ -175,7 +179,14 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             .listOpenNotes()
             .filter((note) => isMarkdownPath(note.path))
             .map((note) => ({ name: note.name, path: note.path }))
-          return success(notesList)
+          const pdfs = (context.listOpenPdfs?.() ?? []).map((pdf) => ({
+            title: pdf.title,
+            fileId: pdf.fileId,
+            page: pdf.page,
+            pageCount: pdf.pageCount,
+            selection: Boolean(pdf.selection)
+          }))
+          return success({ notes: notesList, pdfs })
         }
       },
       {

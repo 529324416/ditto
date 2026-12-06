@@ -20,21 +20,26 @@ the same app, dressed in seven switchable themes.
   versions and recurring tasks (including stackable daily increments), with
   EDIT, Kanban, Version (roadmap), Stats, Gantt, Calendar, Loop and Flow views.
 - **Version roadmap** — project-scoped release codes with release notes and
-  optional due dates, a day-snapped timeline with NORMAL / DETAIL drawing
-  modes, drag scheduling, and a detail drawer that completes, reopens, edits and
-  copies the version's tasks without leaving the roadmap.
+  optional due dates, a day-snapped timeline with DAY / 3 DAY to YEAR density
+  and BRIEF / NORMAL / DETAIL drawing modes, drag scheduling, tasks grouped by
+  TaskGroup (ungrouped under ROOT, regrouped by dragging in the drawer), and a
+  detail drawer that completes, reopens, edits and copies the version's tasks
+  without leaving the roadmap.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
-  to four, same file in two views, draggable widths), PDFs referenced from the
-  file library as tree rows, read-only PDF viewing, WYSIWYG and source modes,
-  KaTeX, syntax-highlighted code blocks, image / video / file attachments and
-  Obsidian-compatible `.canvas` boards.
+  to four, same file in two views, draggable widths, drag a tree row onto a panel
+  title bar to open beside it), PDFs referenced from the file library as tree
+  rows, selectable read-only PDF viewing, WYSIWYG and source modes with inline
+  code / formula shortcuts, KaTeX, syntax-highlighted code blocks, image / video /
+  file attachments and Obsidian-compatible `.canvas` boards.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
   commands with global shortcuts; approved scripts can call the local
   MessageBox API.
 - **AI tools** — chat with local or remote providers, sessions named from the
-  first round, web search, an MCP route for external clients, and a media viewer.
+  first round, web search, an MCP route for external clients, a media viewer, and
+  PDF reading: the assistant can read the page and the text selection you are
+  viewing in Notes.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;

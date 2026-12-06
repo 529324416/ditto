@@ -18,10 +18,15 @@ import {
 } from '@renderer/features/todo/version-timeline'
 import { useTodoStore } from '@renderer/features/todo/store'
 import { useTodoBrowseMode } from '@renderer/features/todo/browse-mode'
-import { todoVersionTasks } from '@renderer/features/todo/version'
+import {
+  todoVersionTasks,
+  todoVersionTaskSections,
+  type TodoVersionTaskSection
+} from '@renderer/features/todo/version'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
+import { ChevronLeft, ChevronRight, GripVertical } from '@lucide/vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 
@@ -30,7 +35,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  addTask: [projectId: string, versionId: string | null]
+  addTask: [projectId: string, versionId: string | null, groupId?: string | null]
 }>()
 
 const store = useTodoStore()
@@ -43,9 +48,21 @@ let clock: ReturnType<typeof setInterval> | null = null
 let lastVersionDragAt = 0
 
 const scale = ref<TodoVersionScale>('month')
-type TodoVersionDrawMode = 'normal' | 'detail'
+type TodoVersionDrawMode = 'normal' | 'detail' | 'brief'
+const VERSION_DRAW_MODES: readonly { value: TodoVersionDrawMode; label: string }[] = [
+  { value: 'normal', label: 'NORMAL' },
+  { value: 'detail', label: 'DETAIL' },
+  { value: 'brief', label: 'BRIEF' }
+]
 const drawMode = ref<TodoVersionDrawMode>('normal')
 const projectId = ref<string | null>(null)
+
+type TodoVersionDetailMode = 'floating' | 'pinned'
+/** The detail drawer floats over the timeline or is docked as a third column. */
+const detailMode = ref<TodoVersionDetailMode>('floating')
+/** Docked mode only: collapses the detail column to a narrow strip. */
+const detailCollapsed = ref(false)
+const railCollapsed = ref(false)
 
 const timelineScroll = ref<HTMLElement | null>(null)
 const timelineContent = ref<HTMLElement | null>(null)
@@ -70,84 +87,76 @@ const projectOptions = computed(() => {
 })
 
 const VERSION_PROJECT_KEY = 'ditto:tasks:version-project:'
+const VERSION_SCALE_KEY = 'ditto:tasks:version-scale:'
+const VERSION_DRAWMODE_KEY = 'ditto:tasks:version-drawmode:'
+const VERSION_RAIL_KEY = 'ditto:tasks:version-rail:'
+const VERSION_DETAIL_MODE_KEY = 'ditto:tasks:version-detail-mode:'
+const VERSION_DETAIL_COLLAPSED_KEY = 'ditto:tasks:version-detail-collapsed:'
 
-function rememberVersionProject(id: string | null): void {
+/** View preferences are machine-local and per Workspace; a failed read just falls back. */
+function readVersionPref(key: string): string | null {
+  const workspace = workspaceId.value
+  if (!workspace) return null
+  try {
+    return localStorage.getItem(`${key}${workspace}`)
+  } catch {
+    return null
+  }
+}
+
+function writeVersionPref(key: string, value: string | null): void {
   const workspace = workspaceId.value
   if (!workspace) return
   try {
-    if (id && store.projectById.value.has(id)) {
-      localStorage.setItem(`${VERSION_PROJECT_KEY}${workspace}`, id)
-    } else {
-      localStorage.removeItem(`${VERSION_PROJECT_KEY}${workspace}`)
-    }
+    if (value === null) localStorage.removeItem(`${key}${workspace}`)
+    else localStorage.setItem(`${key}${workspace}`, value)
   } catch {
-    // localStorage can be unavailable; the view then falls back to the active Project.
+    // View preference only; ignoring a failed write is safe.
   }
+}
+
+function rememberVersionProject(id: string | null): void {
+  writeVersionPref(VERSION_PROJECT_KEY, id && store.projectById.value.has(id) ? id : null)
 }
 
 function resolveInitialVersionProject(): string | null {
-  const workspace = workspaceId.value
-  if (workspace) {
-    try {
-      const saved = localStorage.getItem(`${VERSION_PROJECT_KEY}${workspace}`)
-      if (saved && store.projectById.value.has(saved)) return saved
-    } catch {
-      // Fall through to the active Project.
-    }
-  }
+  const saved = readVersionPref(VERSION_PROJECT_KEY)
+  if (saved && store.projectById.value.has(saved)) return saved
   return store.activeProject.value?.id ?? store.activeProjects.value[0]?.id ?? null
 }
 
-const VERSION_SCALE_KEY = 'ditto:tasks:version-scale:'
-
 function rememberVersionScale(value: TodoVersionScale): void {
-  const workspace = workspaceId.value
-  if (!workspace) return
-  try {
-    localStorage.setItem(`${VERSION_SCALE_KEY}${workspace}`, value)
-  } catch {
-    // View preference only; ignoring a failed write is safe.
-  }
+  writeVersionPref(VERSION_SCALE_KEY, value)
 }
 
 function resolveInitialVersionScale(): TodoVersionScale {
-  const workspace = workspaceId.value
-  if (workspace) {
-    try {
-      const saved = localStorage.getItem(`${VERSION_SCALE_KEY}${workspace}`)
-      if (TODO_VERSION_SCALES.some((option) => option.value === saved)) {
-        return saved as TodoVersionScale
-      }
-    } catch {
-      // Fall through to the default scale.
-    }
-  }
-  return 'month'
+  const saved = readVersionPref(VERSION_SCALE_KEY)
+  return TODO_VERSION_SCALES.some((option) => option.value === saved)
+    ? (saved as TodoVersionScale)
+    : 'month'
 }
 
-const VERSION_DRAWMODE_KEY = 'ditto:tasks:version-drawmode:'
-
 function rememberVersionDrawMode(value: TodoVersionDrawMode): void {
-  const workspace = workspaceId.value
-  if (!workspace) return
-  try {
-    localStorage.setItem(`${VERSION_DRAWMODE_KEY}${workspace}`, value)
-  } catch {
-    // View preference only; ignoring a failed write is safe.
-  }
+  writeVersionPref(VERSION_DRAWMODE_KEY, value)
 }
 
 function resolveInitialVersionDrawMode(): TodoVersionDrawMode {
-  const workspace = workspaceId.value
-  if (workspace) {
-    try {
-      const saved = localStorage.getItem(`${VERSION_DRAWMODE_KEY}${workspace}`)
-      if (saved === 'normal' || saved === 'detail') return saved
-    } catch {
-      // Fall through to NORMAL.
-    }
-  }
-  return 'normal'
+  const saved = readVersionPref(VERSION_DRAWMODE_KEY)
+  return VERSION_DRAW_MODES.some((option) => option.value === saved)
+    ? (saved as TodoVersionDrawMode)
+    : 'normal'
+}
+
+function resolveInitialRailCollapsed(): boolean {
+  return readVersionPref(VERSION_RAIL_KEY) === 'collapsed'
+}
+
+function resolveInitialDetailMode(): TodoVersionDetailMode {
+  return readVersionPref(VERSION_DETAIL_MODE_KEY) === 'pinned' ? 'pinned' : 'floating'
+}
+
+function resolveInitialDetailCollapsed(): boolean {
+  return readVersionPref(VERSION_DETAIL_COLLAPSED_KEY) === 'collapsed'
 }
 
 function openProjectInEdit(): void {
@@ -168,36 +177,65 @@ const timeline = computed(() =>
 )
 
 const BLOCK_TASK_PREVIEW = 3
+const BLOCK_GROUP_ROW = 24
 const measuredHeights = ref<Record<string, number>>({})
+
+/**
+ * Splits the Tasks a block actually shows by their TaskGroup. Empty groups are
+ * dropped: a roadmap block only lists groups that carry visible work. BRIEF shows
+ * no Tasks at all, so it produces no sections.
+ */
+function blockSections(block: TodoVersionBlock): TodoVersionTaskSection[] {
+  if (drawMode.value === 'brief') return []
+  const shown =
+    drawMode.value === 'detail' ? block.tasks : block.tasks.slice(0, BLOCK_TASK_PREVIEW)
+  return todoVersionTaskSections(shown, store.state.items, block.version.projectId).filter(
+    (section) => section.tasks.length > 0
+  )
+}
 
 /**
  * Estimated layout: blocks of one side never overlap. A block pushed down keeps
  * its axis anchor, and the connector becomes a diagonal line to that date.
  */
 const laidOutBlocks = computed(() => {
-  const detailed = drawMode.value === 'detail'
   const bySide: Record<'left' | 'right', TodoVersionBlock[]> = { left: [], right: [] }
   for (const block of timeline.value.blocks) bySide[block.side].push(block)
 
-  const layouts = new Map<string, { top: number; height: number; linkY: number; tasks: TodoTask[]; more: number }>()
+  const layouts = new Map<
+    string,
+    {
+      top: number
+      height: number
+      linkY: number
+      sections: TodoVersionTaskSection[]
+      more: number
+    }
+  >()
   for (const side of ['left', 'right'] as const) {
     let cursor = 0
     for (const block of bySide[side].slice().sort((a, b) => a.y - b.y)) {
-      const tasks = detailed ? block.tasks : block.tasks.slice(0, BLOCK_TASK_PREVIEW)
-      const more = block.total - tasks.length
+      const brief = drawMode.value === 'brief'
+      const sections = blockSections(block)
+      const shown = sections.reduce((count, section) => count + section.tasks.length, 0)
+      const more = brief ? 0 : block.total - shown
+      const headings = sections.filter((section) => section.title !== '').length
       const descriptionLines = block.version.description
         ? Math.min(3, Math.max(1, Math.ceil(block.version.description.length / 42)))
         : 0
-      let estimated = 68
+      let estimated = brief ? 48 : 68
       if (descriptionLines) estimated += descriptionLines * 16 + 5
-      if (tasks.length) estimated += tasks.length * 18 + 5
-      else estimated += 12
-      if (block.completeDate) estimated += 14
-      if (more > 0) estimated += 10
+      if (!brief) {
+        if (shown) estimated += shown * 18 + 5
+        else estimated += 12
+        if (headings) estimated += headings * BLOCK_GROUP_ROW
+        if (block.completeDate) estimated += 14
+        if (more > 0) estimated += 10
+      }
       const height = Math.max(estimated, measuredHeights.value[block.version.id] ?? 0)
       const top = Math.max(block.y - height / 2, cursor)
       const linkY = Math.min(Math.max(block.y, top + 12), top + height - 12)
-      layouts.set(block.version.id, { top, height, linkY, tasks, more })
+      layouts.set(block.version.id, { top, height, linkY, sections, more })
       cursor = top + height + 10
     }
   }
@@ -228,7 +266,7 @@ const laidOutBlockList = computed(() =>
       block,
       top: layout?.top ?? block.y,
       linkY: layout?.linkY ?? block.y,
-      tasks: layout?.tasks ?? block.tasks,
+      sections: layout?.sections ?? [],
       more: layout?.more ?? 0
     }
   })
@@ -286,6 +324,10 @@ const selectedVersion = computed(
   () =>
     projectVersions.value.find((version) => version.id === selectedVersionId.value) ?? null
 )
+/** A docked detail column stays on screen; the floating drawer only shows a selection. */
+const detailVisible = computed(
+  () => detailMode.value === 'pinned' || Boolean(selectedVersion.value)
+)
 const versionTasks = computed(() => {
   if (!selectedVersion.value) return []
   return todoVersionTasks(selectedVersion.value.id, store.state.items)
@@ -312,6 +354,24 @@ const selectedCompleteDate = computed(() => {
     : null
 })
 
+/**
+ * The drawer groups the version's Tasks by their owning TaskGroup, the same split
+ * the roadmap block shows. A Project without groups yields one unnamed section,
+ * so the flat list stays unchanged there.
+ */
+const versionTaskSections = computed(() => {
+  const version = selectedVersion.value
+  if (!version) return []
+  return todoVersionTaskSections(versionTasks.value, store.state.items, version.projectId)
+})
+/** Only groups that actually hold a Task of this version are rendered. */
+const drawerSections = computed(() =>
+  versionTaskSections.value.filter((section) => section.tasks.length > 0)
+)
+const versionHasGroups = computed(() =>
+  versionTaskSections.value.some((section) => section.groupId !== null)
+)
+
 const versionTitleDraft = ref('')
 const versionDescriptionDraft = ref('')
 const versionError = ref<string | null>(null)
@@ -330,7 +390,20 @@ function syncVersionDrafts(): void {
 function selectVersion(version: TodoVersion): void {
   if (Date.now() - lastVersionDragAt < 250) return
   selectedVersionId.value = version.id
+  // A collapsed docked panel opens on demand when the user picks a version.
+  if (detailMode.value === 'pinned' && detailCollapsed.value) detailCollapsed.value = false
   syncVersionDrafts()
+}
+
+/** A docked panel is persistent; only the floating drawer dismisses on an outside click. */
+function onVersionBodyClick(): void {
+  if (detailMode.value === 'floating') closeVersionDetail()
+}
+
+function toggleDetailMode(): void {
+  detailMode.value = detailMode.value === 'pinned' ? 'floating' : 'pinned'
+  // Entering docked mode shows the panel rather than a remembered collapsed strip.
+  if (detailMode.value === 'pinned') detailCollapsed.value = false
 }
 
 function closeVersionDetail(): void {
@@ -457,6 +530,12 @@ function addTaskToRoadmap(): void {
   emit('addTask', projectId.value, selectedVersionId.value)
 }
 
+/** Creates a Task already inside the version and the given TaskGroup (`null` = ROOT). */
+function addTaskToGroup(groupId: string | null): void {
+  if (!projectId.value || !selectedVersionId.value || archived.value) return
+  emit('addTask', projectId.value, selectedVersionId.value, groupId)
+}
+
 const PRIORITY_RANK: Record<TodoPriority, number> = { high: 0, normal: 1, low: 2 }
 
 function compareRailTasks(a: TodoTask, b: TodoTask): number {
@@ -514,7 +593,7 @@ function contentY(event: DragEvent): number {
 }
 
 function dateAtY(y: number): string {
-  const days = Math.round(y / timeline.value.pxPerDay)
+  const days = Math.round((y - timeline.value.topInset) / timeline.value.pxPerDay)
   return addTodoVersionDays(timeline.value.startDate, days)
 }
 
@@ -575,7 +654,9 @@ function onTimelineDragOver(event: DragEvent): void {
   const center = contentY(event) - versionGrabOffset.value
   const date = clampDate(dateAtY(center))
   dropPreviewDate.value = date
-  dropPreviewY.value = todoVersionDayDiff(timeline.value.startDate, date) * timeline.value.pxPerDay
+  dropPreviewY.value =
+    timeline.value.topInset +
+    todoVersionDayDiff(timeline.value.startDate, date) * timeline.value.pxPerDay
 }
 
 function onTimelineDragLeave(event: DragEvent): void {
@@ -620,6 +701,90 @@ function onBlockDrop(version: TodoVersion, event: DragEvent): void {
   store.updateNode(taskId, { versionId: version.id })
 }
 
+/* Task-group drag (detail drawer) ------------------------------------------ */
+
+const groupDragTaskId = ref<string | null>(null)
+const groupDropTargetKey = ref<string | null>(null)
+
+function groupKey(groupId: string | null): string {
+  return groupId ?? 'root'
+}
+
+function clearGroupDrag(): void {
+  groupDragTaskId.value = null
+  groupDropTargetKey.value = null
+}
+
+/**
+ * Empty groups are hidden when the drawer opens. If the version has no ungrouped
+ * Task, ROOT has no header either, so a trailing drop row keeps "remove from
+ * group" reachable without showing an empty heading up front.
+ */
+const showRootDrop = computed(
+  () =>
+    groupDragTaskId.value !== null &&
+    !versionTaskSections.value.some(
+      (section) => section.groupId === null && section.tasks.length > 0
+    )
+)
+
+/** Marks the section the dragged Task currently belongs to. */
+function isSectionOrigin(section: TodoVersionTaskSection): boolean {
+  if (!groupDragTaskId.value || !versionHasGroups.value) return false
+  const task = store.nodeById.value.get(groupDragTaskId.value)
+  return (task?.parentId ?? null) === section.groupId
+}
+
+/** The grip is a separate drag payload, so it never assigns the Task to a version. */
+function onGroupDragStart(task: TodoTask, event: DragEvent): void {
+  if (archived.value || !versionHasGroups.value) {
+    event.preventDefault()
+    return
+  }
+  groupDragTaskId.value = task.id
+  groupDropTargetKey.value = null
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('application/x-ditto-task-group', task.id)
+    event.dataTransfer.setData('text/plain', task.title)
+  }
+}
+
+function onGroupDragEnd(): void {
+  clearGroupDrag()
+}
+
+function onGroupDragOver(groupId: string | null, event: DragEvent): void {
+  if (!groupDragTaskId.value || archived.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  groupDropTargetKey.value = groupKey(groupId)
+}
+
+function onGroupDragLeave(groupId: string | null, event: DragEvent): void {
+  const current = event.currentTarget as HTMLElement | null
+  const related = event.relatedTarget as Node | null
+  if (current && related && current.contains(related)) return
+  if (groupDropTargetKey.value === groupKey(groupId)) groupDropTargetKey.value = null
+}
+
+/**
+ * Moves the dragged Task into `groupId` (`null` = ROOT). The store keeps the tree
+ * order, dependency sanitize, save and undo behaviour.
+ */
+function onGroupDrop(groupId: string | null, event: DragEvent): void {
+  if (!groupDragTaskId.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  const taskId = groupDragTaskId.value
+  clearGroupDrag()
+  if (!taskId || archived.value) return
+  const task = store.nodeById.value.get(taskId)
+  if (!task || task.parentId === groupId) return
+  store.moveNode(taskId, groupId)
+}
+
 /* Scroll ------------------------------------------------------------------- */
 
 function scrollToToday(): void {
@@ -635,6 +800,9 @@ watch(
     projectId.value = resolveInitialVersionProject()
     scale.value = resolveInitialVersionScale()
     drawMode.value = resolveInitialVersionDrawMode()
+    railCollapsed.value = resolveInitialRailCollapsed()
+    detailMode.value = resolveInitialDetailMode()
+    detailCollapsed.value = resolveInitialDetailCollapsed()
     selectedVersionId.value = null
     newVersionOpen.value = false
     versionError.value = null
@@ -649,6 +817,18 @@ watch(scale, (value) => {
 
 watch(drawMode, (value) => {
   rememberVersionDrawMode(value)
+})
+
+watch(railCollapsed, (collapsed) => {
+  writeVersionPref(VERSION_RAIL_KEY, collapsed ? 'collapsed' : 'open')
+})
+
+watch(detailMode, (mode) => {
+  writeVersionPref(VERSION_DETAIL_MODE_KEY, mode)
+})
+
+watch(detailCollapsed, (collapsed) => {
+  writeVersionPref(VERSION_DETAIL_COLLAPSED_KEY, collapsed ? 'collapsed' : 'open')
 })
 
 watch(
@@ -736,10 +916,32 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="version-body" @click="closeVersionDetail">
-      <aside class="version-rail">
-        <div class="version-rail__project">
-          <span>PROJECT</span>
+    <div class="version-body" @click="onVersionBodyClick">
+      <aside class="version-rail" :class="{ 'is-collapsed': railCollapsed }">
+        <button
+          v-if="railCollapsed"
+          type="button"
+          class="version-rail__strip"
+          title="Expand the project / backlog rail"
+          aria-label="Expand the project and backlog rail"
+          @click.stop="railCollapsed = false"
+        >
+          <ChevronRight :size="14" :stroke-width="1.6" />
+          <span>PROJECT / BACKLOG</span>
+        </button>
+        <div v-show="!railCollapsed" class="version-rail__project">
+          <div class="version-rail__label">
+            <span>PROJECT</span>
+            <button
+              type="button"
+              class="version-rail__collapse"
+              title="Collapse the project / backlog rail"
+              aria-label="Collapse the project and backlog rail"
+              @click.stop="railCollapsed = true"
+            >
+              <ChevronLeft :size="14" :stroke-width="1.6" />
+            </button>
+          </div>
           <div class="version-rail__project-row">
             <div class="version-rail__select">
               <TodoSelect
@@ -762,12 +964,12 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="version-rail__head">
+        <div v-show="!railCollapsed" class="version-rail__head">
           <span>BACKLOG</span>
           <em>{{ railTasks.length }} UNASSIGNED</em>
         </div>
 
-        <div class="version-rail__list">
+        <div v-show="!railCollapsed" class="version-rail__list">
           <article
             v-for="task in railTasks"
             :key="task.id"
@@ -789,10 +991,12 @@ onBeforeUnmount(() => {
           </p>
         </div>
 
-        <p v-if="archived" class="version-rail__archived">
-          ARCHIVED PROJECT · VERSION PLANNING IS VIEW ONLY
-        </p>
-        <p v-else class="version-rail__hint">DRAG A TASK INTO A VERSION BLOCK</p>
+        <template v-if="!railCollapsed">
+          <p v-if="archived" class="version-rail__archived">
+            ARCHIVED PROJECT · VERSION PLANNING IS VIEW ONLY
+          </p>
+          <p v-else class="version-rail__hint">DRAG A TASK INTO A VERSION BLOCK</p>
+        </template>
       </aside>
 
       <div class="version-stage">
@@ -811,22 +1015,30 @@ onBeforeUnmount(() => {
           </div>
           <div class="version-drawmode" role="group" aria-label="Version block details">
             <button
+              v-for="option in VERSION_DRAW_MODES"
+              :key="option.value"
               type="button"
-              :class="{ 'is-active': drawMode === 'normal' }"
-              :aria-pressed="drawMode === 'normal'"
-              @click="drawMode = 'normal'"
+              :class="{ 'is-active': drawMode === option.value }"
+              :aria-pressed="drawMode === option.value"
+              @click="drawMode = option.value"
             >
-              NORMAL
-            </button>
-            <button
-              type="button"
-              :class="{ 'is-active': drawMode === 'detail' }"
-              :aria-pressed="drawMode === 'detail'"
-              @click="drawMode = 'detail'"
-            >
-              DETAIL
+              {{ option.label }}
             </button>
           </div>
+          <button
+            type="button"
+            class="version-detailmode"
+            :class="{ 'is-active': detailMode === 'pinned' }"
+            :aria-pressed="detailMode === 'pinned'"
+            :title="
+              detailMode === 'pinned'
+                ? 'Detail panel is docked next to the timeline — click to float it again'
+                : 'Detail panel floats over the timeline — click to dock it'
+            "
+            @click="toggleDetailMode"
+          >
+            {{ detailMode === 'pinned' ? 'DETAIL DOCKED' : 'DETAIL FLOATING' }}
+          </button>
           <div class="version-actions">
             <button
               type="button"
@@ -896,7 +1108,7 @@ onBeforeUnmount(() => {
             ref="timelineContent"
             class="version-timeline"
             :style="{ height: `${contentHeight}px` }"
-            @click="closeVersionDetail"
+            @click="onVersionBodyClick"
             @dragover="onTimelineDragOver"
             @dragleave="onTimelineDragLeave"
             @drop="onTimelineDrop"
@@ -960,36 +1172,49 @@ onBeforeUnmount(() => {
               >
                 <header>
                   <strong>{{ entry.block.version.title }}</strong>
-                  <span class="version-block__status">{{ statusLabel(entry.block) }}</span>
+                  <span
+                    v-if="drawMode !== 'brief'"
+                    class="version-block__status"
+                  >{{ statusLabel(entry.block) }}</span>
                 </header>
-                <div class="version-block__meta">
+                <div v-if="drawMode !== 'brief'" class="version-block__meta">
                   <span>{{ formatVersionDate(entry.block.version.dueDate) }}</span>
                   <span>{{ entry.block.done }} / {{ entry.block.total }} DONE</span>
                 </div>
                 <p v-if="entry.block.version.description" class="version-block__desc">
                   {{ entry.block.version.description }}
                 </p>
-                <ul v-if="entry.tasks.length" class="version-block__tasks">
-                  <li
-                    v-for="task in entry.tasks"
-                    :key="task.id"
-                    :class="{ 'is-done': task.status === 'done' }"
-                  >
-                    <button
-                      type="button"
-                      @click.stop="selectVersion(entry.block.version)"
+                <template v-if="drawMode !== 'brief'">
+                  <ul v-if="entry.sections.length" class="version-block__tasks">
+                    <template
+                      v-for="section in entry.sections"
+                      :key="section.groupId ?? 'root'"
                     >
-                      {{ task.title }}
-                    </button>
-                  </li>
-                </ul>
-                <p v-else class="version-block__empty">NO TASKS YET</p>
-                <span v-if="entry.more > 0" class="version-block__more">
-                  +{{ entry.more }} MORE
-                </span>
-                <em v-if="entry.block.completeDate" class="version-block__complete">
-                  COMPLETED {{ formatVersionDate(entry.block.completeDate) }}
-                </em>
+                      <li v-if="section.title" class="version-block__group" :title="section.path">
+                        {{ section.path }}
+                      </li>
+                      <li
+                        v-for="task in section.tasks"
+                        :key="task.id"
+                        :class="{ 'is-done': task.status === 'done' }"
+                      >
+                        <button
+                          type="button"
+                          @click.stop="selectVersion(entry.block.version)"
+                        >
+                          {{ task.title }}
+                        </button>
+                      </li>
+                    </template>
+                  </ul>
+                  <p v-else class="version-block__empty">NO TASKS YET</p>
+                  <span v-if="entry.more > 0" class="version-block__more">
+                    +{{ entry.more }} MORE
+                  </span>
+                  <em v-if="entry.block.completeDate" class="version-block__complete">
+                    COMPLETED {{ formatVersionDate(entry.block.completeDate) }}
+                  </em>
+                </template>
               </article>
             </template>
 
@@ -1010,124 +1235,213 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </div>
+      </div>
 
-        <aside v-if="selectedVersion" class="version-detail" @click.stop>
-          <header class="version-detail__head">
+      <aside
+        v-if="detailVisible"
+        class="version-detail"
+        :class="{
+          'is-floating': detailMode === 'floating',
+          'is-pinned': detailMode === 'pinned',
+          'is-collapsed': detailMode === 'pinned' && detailCollapsed
+        }"
+        @click.stop
+      >
+        <button
+          v-if="detailMode === 'pinned' && detailCollapsed"
+          type="button"
+          class="version-detail__strip"
+          title="Expand the version detail panel"
+          aria-label="Expand the version detail panel"
+          @click="detailCollapsed = false"
+        >
+          <ChevronLeft :size="14" :stroke-width="1.6" />
+          <span>VERSION DETAIL</span>
+        </button>
+        <header class="version-detail__head">
+          <div>
+            <span>VERSION DETAIL</span>
+            <strong>{{ selectedVersion ? selectedVersion.title : 'NO VERSION' }}</strong>
+          </div>
+          <button
+            v-if="detailMode === 'floating'"
+            type="button"
+            class="version-detail__close"
+            @click="closeVersionDetail"
+          >
+            CLOSE
+          </button>
+          <button
+            v-else
+            type="button"
+            class="version-detail__close"
+            title="Collapse the detail panel"
+            @click="detailCollapsed = true"
+          >
+            COLLAPSE
+          </button>
+        </header>
+        <div v-if="selectedVersion" class="version-detail__body">
+          <label class="version-detail__field">
+            <span>VERSION CODE</span>
+            <input
+              v-model="versionTitleDraft"
+              type="text"
+              maxlength="40"
+              spellcheck="false"
+              :disabled="archived"
+              @keydown.enter.prevent="commitVersionTitle"
+              @blur="commitVersionTitle"
+            />
+          </label>
+
+          <div class="version-detail__meta">
+            <span>{{ formatVersionDate(selectedVersion.dueDate) }}</span>
+            <span>{{ selectedVersionStatus }}</span>
+            <span>{{ versionTasks.length }} TASKS</span>
+          </div>
+          <em v-if="selectedCompleteDate" class="version-detail__complete">
+            COMPLETED {{ formatVersionDate(selectedCompleteDate) }}
+          </em>
+
+          <label class="version-detail__field">
+            <span>DESCRIPTION</span>
+            <textarea
+              v-model="versionDescriptionDraft"
+              rows="4"
+              maxlength="2000"
+              spellcheck="false"
+              :disabled="archived"
+              placeholder="Release notes shown on the roadmap block."
+              @blur="commitVersionDescription"
+            />
+          </label>
+
+          <p v-if="versionError" class="version-detail__error">{{ versionError }}</p>
+
+          <div class="version-detail__tasks-head">
+            <span>TASKS</span>
             <div>
-              <span>VERSION DETAIL</span>
-              <strong>{{ selectedVersion.title }}</strong>
-            </div>
-            <button type="button" class="version-detail__close" @click="closeVersionDetail">
-              CLOSE
-            </button>
-          </header>
-          <div class="version-detail__body">
-            <label class="version-detail__field">
-              <span>VERSION CODE</span>
-              <input
-                v-model="versionTitleDraft"
-                type="text"
-                maxlength="40"
-                spellcheck="false"
-                :disabled="archived"
-                @keydown.enter.prevent="commitVersionTitle"
-                @blur="commitVersionTitle"
-              />
-            </label>
-
-            <div class="version-detail__meta">
-              <span>{{ formatVersionDate(selectedVersion.dueDate) }}</span>
-              <span>{{ selectedVersionStatus }}</span>
-              <span>{{ versionTasks.length }} TASKS</span>
-            </div>
-            <em v-if="selectedCompleteDate" class="version-detail__complete">
-              COMPLETED {{ formatVersionDate(selectedCompleteDate) }}
-            </em>
-
-            <label class="version-detail__field">
-              <span>DESCRIPTION</span>
-              <textarea
-                v-model="versionDescriptionDraft"
-                rows="4"
-                maxlength="2000"
-                spellcheck="false"
-                :disabled="archived"
-                placeholder="Release notes shown on the roadmap block."
-                @blur="commitVersionDescription"
-              />
-            </label>
-
-            <p v-if="versionError" class="version-detail__error">{{ versionError }}</p>
-
-            <div class="version-detail__tasks-head">
-              <span>TASKS</span>
-              <div>
-                <em>{{ versionTasks.length }}</em>
-                <button
-                  type="button"
-                  class="version-detail__copy"
-                  :disabled="!versionTasks.length"
-                  @click="copyVersionTasks"
-                >
-                  COPY
-                </button>
-                <button
-                  type="button"
-                  class="version-detail__add"
-                  :disabled="archived"
-                  @click="addTaskToRoadmap"
-                >
-                  + TASK
-                </button>
-              </div>
-            </div>
-            <ul v-if="versionTasks.length" class="version-detail__tasks">
-              <li
-                v-for="task in versionTasks"
-                :key="task.id"
-                :class="{ 'is-done': task.status === 'done' }"
+              <em>{{ versionTasks.length }}</em>
+              <button
+                type="button"
+                class="version-detail__copy"
+                :disabled="!versionTasks.length"
+                @click="copyVersionTasks"
               >
-                <span class="version-detail__task">
-                  <i />
+                COPY
+              </button>
+              <button
+                type="button"
+                class="version-detail__add"
+                :disabled="archived"
+                @click="addTaskToRoadmap"
+              >
+                + TASK
+              </button>
+            </div>
+          </div>
+          <div v-if="versionTasks.length" class="version-detail__groups">
+            <section
+              v-for="section in drawerSections"
+              :key="section.groupId ?? 'root'"
+              class="version-detail__group-section"
+              :class="{
+                'is-drop-target': groupDropTargetKey === (section.groupId ?? 'root'),
+                'is-origin': isSectionOrigin(section)
+              }"
+              @dragover="onGroupDragOver(section.groupId, $event)"
+              @dragleave="onGroupDragLeave(section.groupId, $event)"
+              @drop="onGroupDrop(section.groupId, $event)"
+            >
+              <div v-if="section.title" class="version-detail__group" :title="section.path">
+                <span class="version-detail__group-title">{{ section.path }}</span>
+                <span class="version-detail__group-side">
+                  <em>{{ section.tasks.length }}</em>
                   <button
                     type="button"
-                    class="version-detail__task-link"
-                    :title="`Open task details: ${task.title}`"
-                    @click.stop="openTaskDetails(task)"
+                    class="version-detail__group-add"
+                    :disabled="archived"
+                    :title="`New task in ${section.path}`"
+                    :aria-label="`New task in ${section.path}`"
+                    @click.stop="addTaskToGroup(section.groupId)"
                   >
-                    {{ task.title }}
+                    +
                   </button>
                 </span>
-                <button
-                  type="button"
-                  class="version-detail__toggle"
-                  :class="{ 'is-on': task.status === 'done' }"
-                  role="switch"
-                  :aria-checked="task.status === 'done'"
-                  :aria-label="
-                    task.status === 'done'
-                      ? `Reopen ${task.title}`
-                      : `Complete ${task.title}`
-                  "
-                  :title="task.status === 'done' ? 'Reopen task' : 'Complete task'"
-                  :disabled="archived"
-                  @click.stop="toggleVersionTask(task)"
-                />
-                <button
-                  type="button"
-                  class="version-detail__remove"
-                  title="Remove task from version"
-                  :disabled="archived"
-                  @click="removeTaskFromVersion(task)"
+              </div>
+              <ul class="version-detail__tasks">
+                <li
+                  v-for="task in section.tasks"
+                  :key="task.id"
+                  :class="{ 'is-done': task.status === 'done' }"
                 >
-                  ✕
-                </button>
-              </li>
-            </ul>
-            <p v-else class="version-detail__empty">NO TASKS IN THIS VERSION</p>
+                  <span
+                    v-if="versionHasGroups"
+                    class="version-detail__grip"
+                    draggable="true"
+                    aria-hidden="true"
+                    :title="`Drag ${task.title} into another task group`"
+                    @dragstart="onGroupDragStart(task, $event)"
+                    @dragend="onGroupDragEnd"
+                  >
+                    <GripVertical :size="12" :stroke-width="1.8" />
+                  </span>
+                  <span class="version-detail__task">
+                    <i />
+                    <button
+                      type="button"
+                      class="version-detail__task-link"
+                      :title="`Open task details: ${task.title}`"
+                      @click.stop="openTaskDetails(task)"
+                    >
+                      {{ task.title }}
+                    </button>
+                  </span>
+                  <button
+                    type="button"
+                    class="version-detail__toggle"
+                    :class="{ 'is-on': task.status === 'done' }"
+                    role="switch"
+                    :aria-checked="task.status === 'done'"
+                    :aria-label="
+                      task.status === 'done'
+                        ? `Reopen ${task.title}`
+                        : `Complete ${task.title}`
+                    "
+                    :title="task.status === 'done' ? 'Reopen task' : 'Complete task'"
+                    :disabled="archived"
+                    @click.stop="toggleVersionTask(task)"
+                  />
+                  <button
+                    type="button"
+                    class="version-detail__remove"
+                    title="Remove task from version"
+                    :disabled="archived"
+                    @click="removeTaskFromVersion(task)"
+                  >
+                    ✕
+                  </button>
+                </li>
+              </ul>
+            </section>
           </div>
-        </aside>
-      </div>
+          <p v-else class="version-detail__empty">NO TASKS IN THIS VERSION</p>
+          <div
+            v-if="showRootDrop"
+            class="version-detail__root-drop"
+            :class="{ 'is-drop-target': groupDropTargetKey === 'root' }"
+            @dragover="onGroupDragOver(null, $event)"
+            @dragleave="onGroupDragLeave(null, $event)"
+            @drop="onGroupDrop(null, $event)"
+          >
+            MOVE TO ROOT
+          </div>
+        </div>
+        <p v-else class="version-detail__empty-panel">
+          SELECT A VERSION BLOCK TO EDIT ITS CODE, NOTES AND TASKS
+        </p>
+      </aside>
     </div>
 
     <TodoTaskSettingsModal
@@ -1234,9 +1548,9 @@ onBeforeUnmount(() => {
 }
 
 .version-body {
-  display: grid;
+  position: relative;
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
   min-height: 0;
@@ -1244,12 +1558,44 @@ onBeforeUnmount(() => {
 
 .version-rail {
   display: flex;
+  flex: 0 0 260px;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.version-rail.is-collapsed {
+  flex-basis: 36px;
+}
+
+.version-rail__strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.version-rail__strip span {
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  writing-mode: vertical-rl;
+}
+
+.version-rail__strip:hover {
+  color: var(--accent);
 }
 
 .version-rail__project {
@@ -1261,11 +1607,36 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--line-soft);
 }
 
-.version-rail__project > span {
+.version-rail__label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.version-rail__label > span {
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.06em;
+}
+
+.version-rail__collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.version-rail__collapse:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--accent);
 }
 
 .version-rail__project-row {
@@ -1412,6 +1783,7 @@ onBeforeUnmount(() => {
 .version-stage {
   position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -1434,6 +1806,7 @@ onBeforeUnmount(() => {
 
 .version-scale {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
 }
 
@@ -1469,6 +1842,29 @@ onBeforeUnmount(() => {
 }
 
 .version-drawmode button.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--text);
+}
+
+/* Single toggle: off = floating drawer, on = docked detail column. */
+.version-detailmode {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.version-detailmode:hover {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.version-detailmode.is-active {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--text);
@@ -1850,6 +2246,27 @@ onBeforeUnmount(() => {
   list-style: none;
 }
 
+/* Group heading inside a block: the same TaskGroup split as the detail drawer.
+   Deliberately larger than the Task rows so a section reads as a heading. */
+.version-block__group {
+  margin-top: 4px;
+  padding: 3px 5px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-soft);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.version-block__tasks > .version-block__group:first-child {
+  margin-top: 0;
+}
+
 .version-block__tasks button {
   width: 100%;
   overflow: hidden;
@@ -1941,17 +2358,79 @@ onBeforeUnmount(() => {
 }
 
 .version-detail {
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+}
+
+/* Render mode 1: floats over the timeline and dismisses on an outside click. */
+.version-detail.is-floating {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
   width: min(360px, 92%);
-  border-left: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-popover);
+}
+
+/* Render mode 2: docked third column, same card material as the project rail. */
+.version-detail.is-pinned {
+  flex: 0 0 340px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+}
+
+.version-detail.is-pinned.is-collapsed {
+  flex-basis: 36px;
+}
+
+.version-detail__strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.version-detail__strip span {
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.14em;
+  writing-mode: vertical-rl;
+}
+
+.version-detail__strip:hover {
+  color: var(--accent);
+}
+
+.version-detail.is-collapsed .version-detail__head,
+.version-detail.is-collapsed .version-detail__body,
+.version-detail.is-collapsed .version-detail__empty-panel {
+  display: none;
+}
+
+.version-detail__empty-panel {
+  flex: 1;
+  margin: 0;
+  padding: 18px 14px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  line-height: 1.7;
 }
 
 .version-detail__head {
@@ -2158,6 +2637,138 @@ onBeforeUnmount(() => {
   opacity: 0.34;
 }
 
+.version-detail__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.version-detail__group-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.version-detail__group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 9px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.version-detail__group-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.version-detail__group em {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+.version-detail__group-side {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 7px;
+  align-items: center;
+}
+
+/* Per-group NEW TASK: prefills VERSION + this TaskGroup in the shared modal. */
+.version-detail__group-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.version-detail__group-add:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.version-detail__group-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+/* Outline + tint instead of a border, so per-theme border materials survive. */
+.version-detail__group-section.is-drop-target .version-detail__group {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text);
+}
+
+.version-detail__group-section.is-origin .version-detail__group {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+/* Drag-only ROOT target: empty groups have no header while the drawer is idle. */
+.version-detail__root-drop {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 8px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.version-detail__root-drop.is-drop-target {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+}
+
+.version-detail__grip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 22px;
+  color: var(--text-faint);
+  cursor: grab;
+}
+
+.version-detail__grip:hover {
+  color: var(--accent);
+}
+
+.version-detail__grip:active {
+  cursor: grabbing;
+}
+
 .version-detail__tasks {
   display: flex;
   flex-direction: column;
@@ -2315,6 +2926,7 @@ onBeforeUnmount(() => {
 
 .todo-version.is-scifi .version-rail,
 .todo-version.is-scifi .version-stage,
+.todo-version.is-scifi .version-detail,
 .todo-version.is-scifi .version-block,
 .todo-version.is-scifi .version-chip,
 .todo-version.is-scifi .version-task {
@@ -2343,23 +2955,36 @@ onBeforeUnmount(() => {
     display: none;
   }
 
-  .version-detail {
+  .version-rail {
+    flex-basis: 220px;
+  }
+
+  .version-detail.is-floating {
     width: min(340px, 96%);
   }
 
-  .version-body {
-    grid-template-columns: minmax(190px, 230px) minmax(0, 1fr);
+  .version-detail.is-pinned {
+    flex-basis: 300px;
   }
 }
 
 @media (max-width: 900px) {
   .version-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(160px, 32%) minmax(0, 1fr);
+    flex-direction: column;
   }
 
-  .version-detail {
+  .version-rail {
+    flex: 0 0 auto;
+    max-height: 32%;
+  }
+
+  .version-detail.is-floating {
     width: 100%;
+  }
+
+  .version-detail.is-pinned {
+    flex: 0 0 auto;
+    max-height: 46%;
   }
 }
 </style>

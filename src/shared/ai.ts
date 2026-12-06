@@ -1,7 +1,9 @@
 import type {
   AiContextUpdate,
   AiNotesEditRequest,
-  AiNotesEditResult
+  AiNotesEditResult,
+  AiPdfRequest,
+  AiPdfResponse
 } from './ai-context'
 
 /**
@@ -411,6 +413,10 @@ export interface AiTool {
   onNotesEditRequest(callback: (request: AiNotesEditRequest) => void): () => void
   /** Complete a main-process editor replacement request. */
   respondNotesEdit(result: AiNotesEditResult): Promise<void>
+  /** Subscribe to main-process PDF page text / image requests. */
+  onPdfRequest(callback: (request: AiPdfRequest) => void): () => void
+  /** Complete a main-process PDF request. */
+  respondPdf(result: AiPdfResponse): Promise<void>
   /** Insert Markdown at the current cursor in the active note. */
   insertIntoActiveNote(text: string): Promise<boolean>
 }

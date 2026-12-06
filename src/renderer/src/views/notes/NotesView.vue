@@ -36,7 +36,21 @@ import {
   type NotesEntry
 } from '@shared/notes'
 import type { FilesEntry } from '@shared/files'
-import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
+import type {
+  AiNotesEditRequest,
+  AiOpenNote,
+  AiOpenPdf,
+  AiPdfRequest
+} from '@shared/ai-context'
+import {
+  AI_CONTEXT_MAX_OPEN_PDFS,
+  AI_CONTEXT_MAX_PDF_SELECTION_CHARS
+} from '@shared/ai-context'
+import { readPdfPages, renderPdfPage } from '@renderer/features/notes/pdf-service'
+import {
+  notesPdfViewRevision,
+  notesPdfViews
+} from '@renderer/features/notes/pdf-view-state'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notesEntryLabel } from '@renderer/features/notes/model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
@@ -1159,6 +1173,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 let aiContextTimer: ReturnType<typeof setTimeout> | null = null
 let stopAiEditRequest: (() => void) | null = null
+let stopAiPdfRequest: (() => void) | null = null
 
 function activeAiOpenNotes(): AiOpenNote[] {
   const seen = new Set<string>()
@@ -1179,6 +1194,37 @@ const openTabSignature = computed(() =>
   notesPanels.value.map((panel) => panel.documentId ?? '').join('|')
 )
 
+/** PDF readers currently on screen, deduped by Files id, focused first. */
+function activeAiOpenPdfs(): AiOpenPdf[] {
+  const seen = new Set<string>()
+  const result: AiOpenPdf[] = []
+  const views = Object.values(notesPdfViews)
+    .filter((view) => view.fileId && view.pageCount > 0)
+    .sort(
+      (a, b) => Number(b.focused) - Number(a.focused) || b.updatedAt - a.updatedAt
+    )
+  for (const view of views) {
+    if (seen.has(view.fileId)) continue
+    seen.add(view.fileId)
+    result.push({
+      fileId: view.fileId,
+      title: view.title,
+      page: view.page,
+      pageCount: view.pageCount,
+      updatedAt: view.updatedAt,
+      focused: view.focused,
+      selection: view.selection
+        ? {
+            ...view.selection,
+            text: view.selection.text.slice(0, AI_CONTEXT_MAX_PDF_SELECTION_CHARS)
+          }
+        : null
+    })
+    if (result.length >= AI_CONTEXT_MAX_OPEN_PDFS) break
+  }
+  return result
+}
+
 function publishAiContext(): void {
   const workspaceId = workspaceStore.current.value?.id
   if (!workspaceId || !window.ditto?.ai) return
@@ -1193,7 +1239,12 @@ function publishAiContext(): void {
         }
       : null
   void window.ditto.ai
-    .updateContext({ workspaceId, active, openNotes: activeAiOpenNotes() })
+    .updateContext({
+      workspaceId,
+      active,
+      openNotes: activeAiOpenNotes(),
+      pdfs: activeAiOpenPdfs()
+    })
     .catch(() => undefined)
 }
 
@@ -1209,8 +1260,22 @@ function clearAiContext(): void {
   const workspaceId = workspaceStore.current.value?.id
   if (!workspaceId || !window.ditto?.ai) return
   void window.ditto.ai
-    .updateContext({ workspaceId, active: null, openNotes: [] })
+    .updateContext({ workspaceId, active: null, openNotes: [], pdfs: [] })
     .catch(() => undefined)
+}
+
+/**
+ * The AI runtime asks this window to read PDF pages or render a page image:
+ * pdf.js, its worker and the CMaps only exist in the renderer.
+ */
+async function handleAiPdfRequest(request: AiPdfRequest): Promise<void> {
+  const bridge = window.ditto?.ai
+  if (!bridge) return
+  const result =
+    request.kind === 'read'
+      ? await readPdfPages(request)
+      : await renderPdfPage(request)
+  await bridge.respondPdf(result).catch(() => undefined)
 }
 
 async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
@@ -1268,11 +1333,18 @@ watch(
   }
 )
 
+// Page, focus and text selection of every PDF reader feed the AI context.
+watch(notesPdfViewRevision, scheduleAiContext)
+
 onMounted(() => {
   void hydrateNotesStore()
   stopAiEditRequest =
     window.ditto?.ai?.onNotesEditRequest((request) => {
       void handleAiEditRequest(request)
+    }) ?? null
+  stopAiPdfRequest =
+    window.ditto?.ai?.onPdfRequest((request) => {
+      void handleAiPdfRequest(request)
     }) ?? null
   publishAiContext()
   refreshThemeBaseLightness()
@@ -1316,6 +1388,8 @@ onBeforeUnmount(() => {
   paneObserver = null
   stopAiEditRequest?.()
   stopAiEditRequest = null
+  stopAiPdfRequest?.()
+  stopAiPdfRequest = null
   stopAppearanceApplied?.()
   stopAppearanceApplied = null
   if (aiContextTimer) clearTimeout(aiContextTimer)

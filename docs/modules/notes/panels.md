@@ -17,6 +17,13 @@ document, has its own title bar and can sit beside up to three other panels.
 - Opening a document that is already visible in another panel is allowed; the
   two panels share one document buffer (draft, save state, conflicts) but have
   independent scroll positions.
+- Dragging a file-tree row onto an existing panel's title bar opens that document
+  in a new panel inserted on the half of the title bar where it is dropped: the
+  left half inserts before that panel, the right half after it. Markdown / Canvas
+  rows send their Notes path and PDF-reference rows send their Files id, so a PDF
+  opens as a read-only panel; folder rows carry no payload and are ignored. The
+  new panel becomes focused, the 4-panel limit still applies, and the title bar
+  shows a 3px accent edge on the insertion side while dragging.
 - The panel limit is 4. `OPEN IN NEW PANEL` at the limit shows a warning and
   leaves the layout unchanged.
 
@@ -95,6 +102,8 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 ## Files
 
 - `features/notes/store.ts` — panel list, open / close / move, v4 persistence
+- `features/notes/model.ts` — panel drag payload (`NOTES_PANEL_DRAG_MIME`,
+  `parseNotesPanelDrag`) shared by the tree and the title bar
 - `views/notes/NotesView.vue` — panel row, divider drag / reset, overflow
   calculation, context menu item, keyboard bindings
 - `views/notes/NotesDocumentPane.vue` — title bar, close button, collapsed strip
