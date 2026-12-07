@@ -11,7 +11,7 @@ Seven active theme experiences share one host contract: a theme supplies composi
 - Techwear — dark-only tactical-glass Dashboard with a replaceable backdrop; shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool restyled by `techwear-pages.css`, and the Business TODO page under Techwear tokens; Notes and Files use the shared pages with `techwear-ui.css` overrides.
 - Studio — dual-mode rounded flat business Dashboard; shared Library / Settings / Module Shell fall back to the Business pages, while Tasks / Notes / Files use the shared pages with `studio-ui.css` and the shared primitives with `themes/ui/studio.css`.
 - Echo — dark-only deep-space print Dashboard; shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool restyled by `echo-pages.css`, and the Business TODO page under Echo tokens; Notes and Files use the shared pages with `echo-ui.css` overrides.
-- Paper — light-only paper / drafting Dashboard; shared Library / Settings / Module Shell fall back to Business under Paper tokens; Tasks / Notes / Files use the shared pages with `themes/ui/paper.css`, `paper-ui.css` and `paper-pages.css`.
+- Paper — dual-mode paper / drafting Dashboard; shared Library / Settings / Module Shell fall back to Business under Paper tokens; Tasks / Notes / Files use the shared pages with `themes/ui/paper.css`, `paper-ui.css` and `paper-pages.css`.
 
 The five checkpoint themes remain in the repository, but their CSS, fonts and Dashboard components are no longer imported by the active renderer entry. They are not part of the active bundle and cannot be selected at runtime. Generations are recorded in [theme generations](../THEME-GENERATIONS.md).
 
@@ -176,20 +176,22 @@ material lives in `src/renderer/src/styles/ui.css`; the Vue primitives live in
 - Typography: Anton display, Space Grotesk body, IBM Plex Mono labels. Notes body / code fall back to the theme snapshots; the editor contenteditable must not inherit the global focus outline.
 - The single-theme gate is `npm run qa:echo` (main 1440×920 all surfaces, 1120×720 Dashboard + Tasks, Notes 1440×920). It is dark-only and never renders or screenshots the other themes. `capture.mjs` and `notes.mjs` include `echo` in their allow-lists; `theme-matrix.mjs` includes it for future full runs.
 
-## Paper (light-only)
+## Paper (light + dark)
 
-- `src/shared/theme.ts` registers `paper` with `modes: ['light']` and
-  `generation: 8`. A dark request is sanitized to light. There is no feature
-  flag: removing the registry entry plus its CSS, Dashboard, experience mapping
-  and the main-process background entry is the rollback.
-- Palette: paper `#f1f0ea` (`--paper-sheet`), panel `#f7f6f1`, sunken
+- `src/shared/theme.ts` registers `paper` with `modes: ['light', 'dark']` and
+  `generation: 8`. Both modes survive sanitize. There is no feature flag:
+  removing the registry entry plus its CSS, Dashboard, experience mapping and
+  the main-process background entries is the rollback.
+- Light palette: paper `#f1f0ea` (`--paper-sheet`), panel `#f7f6f1`, sunken
   `#e7e5dc`, ink `#1c1d19` (`--paper-ink`), signal `#a4492f`
-  (`--paper-signal`). `--accent` maps to ink; `--danger` / `--health-low` map to
-  signal.
-- Material: `paper.css` owns tokens, the single 24px page grid, HeaderBar /
-  StatusBar, theme popovers and the shared shell. `themes/ui/paper.css` owns
-  primitive material: no outlines, fill + soft shadow, 6px panel / 3px control /
-  2px chip. `--line` is deliberately near-invisible.
+  (`--paper-signal`). Dark palette: warm charcoal `#161614`, panel `#1d1d1a`,
+  raised `#24241f`, contrast paper `#ece9e0`, signal `#c76a4c`. `--accent` maps
+  to ink; `--danger` / `--health-low` map to signal.
+- Material: `paper.css` owns tokens, the single 24px page grid, mode-aware
+  chrome / shadows / chart / thumb tokens, HeaderBar / StatusBar and popovers.
+  `themes/ui/paper.css` owns primitive material: no outlines, fill + soft
+  shadow, 6px panel / 3px control / 2px chip. `--line` is deliberately
+  near-invisible.
 - `views/dashboards/PaperDashboard.vue` is the bespoke Dashboard: hero +
   technical schematic, an ink completion tile, stat strip, TASK FOCUS, 7-day
   activity, recent files / notes and the module matrix, using real store data.

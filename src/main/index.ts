@@ -233,7 +233,8 @@ const THEME_BACKGROUNDS: Record<string, string> = {
   'studio.dark': '#08090c',
   'studio.light': '#ffffff',
   'echo.dark': '#060607',
-  'paper.light': '#f1f0ea'
+  'paper.light': '#f1f0ea',
+  'paper.dark': '#161614'
 }
 
 function windowBackground(settings: AppSettings): string {

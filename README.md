@@ -53,6 +53,9 @@ the same app, dressed in eight switchable themes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
   translation cards, alarms and other tools can coexist.
 - **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
+  Paper is a light / dark drafting theme built on borderless paper surfaces, soft
+  shadows and a single 24px grid; the dark mode keeps the warm paper metaphor
+  with a charcoal sheet and a light contrast block.
 
 ## Screenshots
 

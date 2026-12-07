@@ -1,13 +1,14 @@
 /*
- * Paper — light-only paper / drafting theme.
+ * Paper — light and dark paper / drafting theme.
  *
  * The material is paper, graphite ink and a single oxide-red signal. There are
  * no hard component borders: blocks are separated by tone and soft shadow. The
  * engineering-drawing layer lives in the page grid and the Dashboard schematic,
  * not on component edges.
  *
- * The theme is intentionally light-only. `sanitizeSettings` resolves a dark
- * request back to light, so this file has no dark block.
+ * Light is warm paper; dark is a warm charcoal board with the same ink language
+ * inverted. Mode-aware chrome / grid / chart / thumb values are tokens so the
+ * workflow layers stay token-only.
  */
 
 :root[data-theme='paper'] {
@@ -27,6 +28,21 @@
   --paper-sunken: #e7e5dc;
   --paper-ink: #1c1d19;
   --paper-signal: #a4492f;
+
+  --paper-chrome: rgb(241 240 234 / 86%);
+  --paper-chrome-shadow: 0 16px 32px -32px rgb(24 25 20 / 38%);
+  --paper-chrome-shadow-up: 0 -16px 32px -32px rgb(24 25 20 / 38%);
+  --paper-grid-soft: rgb(28 29 25 / 2.4%);
+  --paper-chart-fill: rgb(28 29 25 / 5%);
+  --paper-inset-shadow: inset 0 1px 2px rgb(24 25 20 / 8%);
+  --paper-primary-shadow: 0 6px 18px -8px rgb(24 25 20 / 55%);
+  --paper-primary-shadow-hover: 0 10px 26px -10px rgb(24 25 20 / 60%);
+  --paper-ink-shadow:
+    0 2px 3px rgb(24 25 20 / 12%),
+    0 30px 60px -34px rgb(24 25 20 / 62%);
+  --paper-thumb:
+    repeating-linear-gradient(135deg, rgb(28 29 25 / 12%) 0 1px, transparent 1px 7px),
+    linear-gradient(150deg, #eeede7, #dedcd3);
 
   --paper-shadow-control:
     0 1px 1px rgb(24 25 20 / 5%),
@@ -85,6 +101,87 @@
     0 30px 70px -30px rgb(24 25 20 / 45%);
 }
 
+/*
+ * Dark Paper: warm charcoal sheet, light paper-ink as the contrast block /
+ * primary action, oxide-red signal brightened for small text. Not a neutral
+ * blue-black theme; the paper metaphor stays warm.
+ */
+:root[data-theme='paper'][data-mode='dark'] {
+  --paper-sheet: #161614;
+  --paper-panel: #1d1d1a;
+  --paper-raised: #24241f;
+  --paper-sunken: #111110;
+  --paper-ink: #ece9e0;
+  --paper-signal: #c76a4c;
+
+  --paper-chrome: rgb(22 22 20 / 88%);
+  --paper-chrome-shadow: 0 16px 32px -32px rgb(0 0 0 / 70%);
+  --paper-chrome-shadow-up: 0 -16px 32px -32px rgb(0 0 0 / 70%);
+  --paper-grid-soft: rgb(236 233 224 / 2.4%);
+  --paper-chart-fill: rgb(236 233 224 / 6%);
+  --paper-inset-shadow: inset 0 1px 2px rgb(0 0 0 / 40%);
+  --paper-primary-shadow: 0 6px 18px -8px rgb(0 0 0 / 55%);
+  --paper-primary-shadow-hover: 0 10px 26px -10px rgb(0 0 0 / 65%);
+  --paper-ink-shadow:
+    0 2px 3px rgb(0 0 0 / 30%),
+    0 30px 60px -34px rgb(0 0 0 / 70%);
+  --paper-thumb:
+    repeating-linear-gradient(135deg, rgb(236 233 224 / 8%) 0 1px, transparent 1px 7px),
+    linear-gradient(150deg, #24241f, #1a1a17);
+
+  --paper-shadow-control:
+    0 1px 1px rgb(0 0 0 / 32%),
+    0 5px 12px -8px rgb(0 0 0 / 50%);
+  --paper-shadow-panel:
+    0 1px 1px rgb(0 0 0 / 25%),
+    0 18px 40px -28px rgb(0 0 0 / 75%);
+  --paper-shadow-raise:
+    0 2px 3px rgb(0 0 0 / 30%),
+    0 30px 70px -30px rgb(0 0 0 / 85%);
+
+  --bg: var(--paper-sheet);
+  --bg-glow: #1c1c18;
+  --grid-line: rgb(236 233 224 / 3.2%);
+  --grid-opacity: 1;
+
+  --surface: var(--paper-panel);
+  --surface-hover: #262620;
+  --surface-raised: var(--paper-raised);
+  --surface-sunken: var(--paper-sunken);
+  --surface-inverse: var(--paper-ink);
+
+  --line: rgb(236 233 224 / 7%);
+  --line-soft: rgb(236 233 224 / 4%);
+  --line-strong: rgb(236 233 224 / 16%);
+
+  --text: #e9e6dd;
+  --text-soft: #b9b6ad;
+  --text-muted: #8f8d84;
+  --text-faint: #6c6b63;
+
+  --accent: #ece9e0;
+  --accent-fill: #ece9e0;
+  --accent-fill-hover: #f7f5ef;
+  --accent-soft: rgb(236 233 224 / 8%);
+  --accent-focus: #f0ede5;
+  --on-accent: #1a1b17;
+
+  --warm: #d8b77a;
+  --warm-hover: #e2c48d;
+  --warm-ink: #1a1b17;
+  --warm-muted: #a88e62;
+
+  --success: #8fbf9a;
+  --danger: #d47a5f;
+  --health-low: #d47a5f;
+  --health-high: #8fbf9a;
+
+  --overlay: rgb(0 0 0 / 55%);
+  --shadow-popover:
+    0 2px 4px rgb(0 0 0 / 30%),
+    0 30px 70px -30px rgb(0 0 0 / 80%);
+}
+
 :root[data-theme='paper'] body {
   background:
     radial-gradient(circle at 12% -20%, var(--bg-glow), transparent 48%),
@@ -110,8 +207,8 @@
 
 :root[data-theme='paper'] .titlebar {
   border-bottom: 0;
-  background: rgb(241 240 234 / 86%);
-  box-shadow: 0 16px 32px -32px rgb(24 25 20 / 38%);
+  background: var(--paper-chrome);
+  box-shadow: var(--paper-chrome-shadow);
   backdrop-filter: blur(16px);
 }
 
@@ -162,8 +259,8 @@
 
 :root[data-theme='paper'] .statusbar {
   border-top: 0;
-  background: rgb(241 240 234 / 86%);
-  box-shadow: 0 -16px 32px -32px rgb(24 25 20 / 38%);
+  background: var(--paper-chrome);
+  box-shadow: var(--paper-chrome-shadow-up);
   backdrop-filter: blur(16px);
 }
 

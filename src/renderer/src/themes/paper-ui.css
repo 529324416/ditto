@@ -279,8 +279,8 @@
  */
 :root[data-theme='paper'] .notes-editor__scroll {
   background-image:
-    linear-gradient(to right, rgb(28 29 25 / 2.4%) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(28 29 25 / 2.4%) 1px, transparent 1px);
+    linear-gradient(to right, var(--paper-grid-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-grid-soft) 1px, transparent 1px);
   background-size:
     24px 24px,
     24px 24px;
@@ -363,8 +363,8 @@
 
 :root[data-theme='paper'] .ai-chat__messages {
   background-image:
-    linear-gradient(to right, rgb(28 29 25 / 2.4%) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(28 29 25 / 2.4%) 1px, transparent 1px);
+    linear-gradient(to right, var(--paper-grid-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-grid-soft) 1px, transparent 1px);
   background-size:
     24px 24px,
     24px 24px;
@@ -420,7 +420,7 @@
 
 :root[data-theme='paper'] .ai-chat__send.is-stop {
   background: var(--danger);
-  color: #fff;
+  color: var(--paper-sheet);
 }
 
 :root[data-theme='paper'] .ai-message__bubble {

@@ -138,7 +138,7 @@ export const THEMES: readonly ThemeDefinition[] = [
     label: 'Paper',
     caption: 'Paper / Drafting',
     status: 'available',
-    modes: ['light'],
+    modes: ['light', 'dark'],
     generation: 8
   }
 ]

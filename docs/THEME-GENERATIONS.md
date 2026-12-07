@@ -17,7 +17,7 @@ Eight themes are available in the UI:
 | Techwear | New | Dark | Dedicated Dashboard with a replaceable backdrop; themed HeaderBar, full Tasks workflow and shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool surfaces via `techwear-pages.css` |
 | Studio | Next | Dark / Light | Dedicated rounded / flat business Dashboard; shared Business pages with `studio.css`, `themes/ui/studio.css`, `studio-ui.css` and `studio-pages.css` |
 | Echo | New | Dark | Dedicated deep-space print Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool via `echo-pages.css`; Tasks / Notes / Files / AI chat via `echo-ui.css` and `themes/ui/echo.css` |
-| Paper | New | Light | Dedicated paper / drafting Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
+| Paper | New | Light / Dark | Dedicated paper / drafting Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -251,14 +251,17 @@ type, scale, hairlines and a single accent rather than glass or shadows.
 
 ## Generation 08 / Paper Drafting
 
-Paper is the light-only generation-8 theme, built from the borderless paper
+Paper is the dual-mode generation-8 theme, built from the borderless paper
 specimen:
 
-- Palette: paper `#f1f0ea`, panel `#f7f6f1`, sunken `#e7e5dc`, ink `#1c1d19`,
-  signal `#a4492f`; `--accent` is ink and `--danger` is signal.
+- Light palette: paper `#f1f0ea`, panel `#f7f6f1`, sunken `#e7e5dc`, ink
+  `#1c1d19`, signal `#a4492f`. Dark palette: warm charcoal `#161614`, panel
+  `#1d1d1a`, raised `#24241f`, contrast paper `#ece9e0`, signal `#c76a4c`.
+  `--accent` is ink and `--danger` is signal in both modes.
 - Material: no component borders; fill tone + soft shadow; 6px card / 3px
   control / 2px chip. The single 24px page grid and the Dashboard schematic
-  carry the engineering-drawing cue.
+  carry the engineering-drawing cue. Dark keeps the paper metaphor: chrome,
+  shadows, chart fill and file thumbs are mode-aware tokens.
 - `PaperDashboard.vue` uses real task / note / file / module data: hero +
   schematic, ink completion tile, stat strip, task focus, 7-day activity and
   recent files / notes.

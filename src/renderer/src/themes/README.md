@@ -23,7 +23,7 @@ theme-specific composition at the route level; shared data and state stay common
 | 05 | `techwear` | available | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
 | 06 | `studio` | available / new | dark / light | Rounded flat business: near-black / pure-white ground, 12px cards / 6px controls / 2px small buttons, primary / accent / secondary palette; dedicated Dashboard; shared Library / Settings pages; Tasks / Notes / Files through `studio-ui.css` |
 | 07 | `echo` | available / new | dark | Deep-space print: void `#060607`, print `#e9e4db`, one dusty-magenta signal `#ba466b`, 0px geometry, Anton display / Space Grotesk body / IBM Plex Mono labels; dedicated Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool through `echo-pages.css`; Tasks / Notes / Files / AI chat through `echo-ui.css` |
-| 08 | `paper` | available / new | light | Paper / drafting: `#f1f0ea` paper, `#f7f6f1` panel, `#1c1d19` ink, `#a4492f` signal; borderless fill + soft shadow; dedicated Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
+| 08 | `paper` | available / new | light / dark | Paper / drafting: `#f1f0ea` paper, `#f7f6f1` panel, `#1c1d19` ink, `#a4492f` signal; dark warm charcoal `#161614` / contrast paper `#ece9e0` / signal `#c76a4c`; borderless fill + soft shadow; dedicated Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -219,10 +219,12 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 
 ## Paper
 
-- Light-only generation-8 theme. Palette: paper `#f1f0ea`, panel `#f7f6f1`,
-  sunken `#e7e5dc`, ink `#1c1d19`, signal `#a4492f`. `--accent` maps to ink,
-  `--danger` / `--health-low` to signal; `--success` / `--health-high` stay a
-  muted green for small status marks only.
+- Dual-mode generation-8 theme. Light: paper `#f1f0ea`, panel `#f7f6f1`,
+  sunken `#e7e5dc`, ink `#1c1d19`, signal `#a4492f`. Dark: warm charcoal
+  `#161614`, panel `#1d1d1a`, raised `#24241f`, contrast paper `#ece9e0`,
+  signal `#c76a4c`. `--accent` maps to ink, `--danger` / `--health-low` to
+  signal; `--success` / `--health-high` stay a muted green for small status
+  marks only.
 - Material: no component outlines. Surfaces form from fill tone + soft shadow;
   6px card / 3px control / 2px chip. `paper.css` owns tokens, the single 24px
   page grid and chrome; `themes/ui/paper.css` owns shared primitives.

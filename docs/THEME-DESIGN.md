@@ -174,10 +174,10 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
   - 用绿色表达成功 / 健康：Echo 没有绿色，完成与健康都用米白层级。
   - 让小号洋红文字落在 4.0:1 以下：`#ba466b` 只用于填充 / 大字号；小号状态字优先 `#cf6083`。
 
-### Paper（纸面 / 工程制图，单 Light）
+### Paper（纸面 / 工程制图，Light + Dark）
 
-- 单 Light，generation 8。`modes: ['light']`，暗色请求回落 light；切换器 / 状态栏显示 `LIGHT ONLY`。
-- 三档纸色 + 石墨 ink + 氧化红信号：`#f1f0ea` / `#f7f6f1` / `#e7e5dc`、`#1c1d19`、`#a4492f`。ink 是唯一通用强调色；红色只用于危险 / 超期。
+- Light / Dark，generation 8。`modes: ['light', 'dark']`；两个模式都可切换，状态栏显示 `PAPER.LIGHT` / `PAPER.DARK`。
+- Light：三档纸色 + 石墨 ink + 氧化红信号：`#f1f0ea` / `#f7f6f1` / `#e7e5dc`、`#1c1d19`、`#a4492f`。Dark：暖炭纸面 `#161614` / 面板 `#1d1d1a` / raised `#24241f` / 对比亮纸 `#ece9e0` / 提亮信号 `#c76a4c`。ink 是唯一通用强调色；红色只用于危险 / 超期。
 - **无组件边框**：面板、按钮、输入、菜单、Modal 只靠纸色明度差 + 软阴影；6px 面板 / 3px 控件 / 2px chip。`--line` 接近不可见，`--line-strong` 只留给滚动条等结构。
 - 工程制图感：单规格 24px 网格（3.2% ink）；Notes WYSIWYG 与 AI chat messages 内部用同规格 24px、2.4% ink 的淡网格；Dashboard 的 SVG 圆心 / 尺寸线 / barcode / mono 标注只做装饰，不变成组件边线。
 - 字体：Space Grotesk + IBM Plex Mono。

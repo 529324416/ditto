@@ -38,6 +38,8 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
 - **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
 - **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
 - **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio、Echo、Paper。
+  Paper 是明 / 暗双模式的纸面制图主题：无组件边框、软阴影、单规格 24px 网格；
+  暗色模式保留暖纸隐喻，用暖炭纸面与亮纸对比块。
 
 ## 截图
 

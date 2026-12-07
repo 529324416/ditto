@@ -471,7 +471,7 @@ watch(
               </text>
             </g>
 
-            <path :d="activityArea" fill="rgba(28,29,25,.05)" />
+            <path :d="activityArea" class="paper-chart__area" />
             <path
               :d="activityLine"
               stroke="currentColor"
@@ -955,13 +955,13 @@ watch(
 
 .paper-btn--primary {
   background: var(--paper-ink);
-  box-shadow: 0 6px 18px -8px rgb(24 25 20 / 55%);
+  box-shadow: var(--paper-primary-shadow);
   color: var(--on-accent);
 }
 
 .paper-btn--primary:hover {
   background: var(--accent-fill-hover);
-  box-shadow: 0 10px 26px -10px rgb(24 25 20 / 60%);
+  box-shadow: var(--paper-primary-shadow-hover);
 }
 
 /* Ink tile --------------------------------------------------------------- */
@@ -974,7 +974,7 @@ watch(
   padding: 17px 18px 16px;
   border-radius: var(--radius-card);
   background: var(--paper-ink);
-  box-shadow: 0 2px 3px rgb(24 25 20 / 12%), 0 30px 60px -34px rgb(24 25 20 / 62%);
+  box-shadow: var(--paper-ink-shadow);
   color: var(--on-accent);
 }
 
@@ -982,8 +982,8 @@ watch(
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgb(247 246 241 / 4.5%) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(247 246 241 / 4.5%) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--on-accent) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--on-accent) 4.5%, transparent) 1px, transparent 1px);
   background-size: 22px 22px;
   content: '';
   mask-image: linear-gradient(180deg, #000 0%, transparent 82%);
@@ -1007,11 +1007,11 @@ watch(
 }
 
 .paper-ink__head .paper-micro {
-  color: rgb(247 246 241 / 52%);
+  color: color-mix(in srgb, var(--on-accent) 52%, transparent);
 }
 
 .paper-ink__head .paper-ref {
-  color: rgb(247 246 241 / 36%);
+  color: color-mix(in srgb, var(--on-accent) 36%, transparent);
 }
 
 .paper-ink__value {
@@ -1025,13 +1025,13 @@ watch(
 }
 
 .paper-ink__value span {
-  color: rgb(247 246 241 / 50%);
+  color: color-mix(in srgb, var(--on-accent) 50%, transparent);
   font-size: 22px;
 }
 
 .paper-ink__label {
   margin: 6px 0 0;
-  color: rgb(247 246 241 / 46%);
+  color: color-mix(in srgb, var(--on-accent) 46%, transparent);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.12em;
@@ -1042,7 +1042,7 @@ watch(
   margin-top: 22px;
   overflow: hidden;
   border-radius: 1px;
-  background: rgb(247 246 241 / 14%);
+  background: color-mix(in srgb, var(--on-accent) 14%, transparent);
 }
 
 .paper-ink__bar span {
@@ -1056,7 +1056,7 @@ watch(
   display: flex;
   justify-content: space-between;
   margin-top: 5px;
-  color: rgb(247 246 241 / 30%);
+  color: color-mix(in srgb, var(--on-accent) 30%, transparent);
   font-family: var(--font-mono);
   font-size: 7.5px;
   letter-spacing: 0.06em;
@@ -1066,7 +1066,7 @@ watch(
   display: flex;
   justify-content: space-between;
   margin-top: 14px;
-  color: rgb(247 246 241 / 55%);
+  color: color-mix(in srgb, var(--on-accent) 55%, transparent);
   font-family: var(--font-mono);
   font-size: 8px;
   letter-spacing: 0.08em;
@@ -1182,7 +1182,7 @@ watch(
   height: 16px;
   border-radius: 2px;
   background: var(--surface-sunken);
-  box-shadow: inset 0 1px 2px rgb(24 25 20 / 8%);
+  box-shadow: var(--paper-inset-shadow);
 }
 
 .paper-task__body {
@@ -1247,6 +1247,10 @@ watch(
   color: var(--text);
 }
 
+.paper-chart__area {
+  fill: var(--paper-chart-fill);
+}
+
 .paper-legend {
   display: flex;
   gap: 14px;
@@ -1295,9 +1299,7 @@ watch(
   height: 78px;
   overflow: hidden;
   border-radius: 4px;
-  background:
-    repeating-linear-gradient(135deg, rgb(28 29 25 / 12%) 0 1px, transparent 1px 7px),
-    linear-gradient(150deg, #eeede7, #dedcd3);
+  background: var(--paper-thumb);
   box-shadow: var(--paper-shadow-control);
   color: var(--text-muted);
   place-items: center;
