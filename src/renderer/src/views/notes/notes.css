@@ -3789,6 +3789,7 @@ body.notes-ditto-card-dragging {
 /* PDF viewer -------------------------------------------------------------- */
 
 .notes-pdf {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -3968,6 +3969,138 @@ body.notes-ditto-card-dragging {
   50% {
     opacity: 1;
   }
+}
+
+.notes-pdf__outline-open.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+.notes-pdf__scrim {
+  position: absolute;
+  z-index: 2;
+  top: 36px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.notes-pdf__outline.notes-outline {
+  position: absolute;
+  z-index: 3;
+  top: 36px;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 82%);
+  max-height: none;
+  border-top: 0;
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-left: 0;
+  border-radius: 0;
+  box-shadow: var(--shadow-popover);
+}
+
+.notes-pdf__outline-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.notes-pdf__outline-close:hover {
+  border-color: var(--line);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-pdf__outline-row {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.notes-pdf__outline-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  min-height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+}
+
+.notes-pdf__outline-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.notes-pdf__outline-spacer {
+  flex: 0 0 auto;
+  width: 18px;
+}
+
+.notes-pdf__outline-item {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding: 6px;
+}
+
+.notes-pdf__outline-item .notes-outline__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-pdf__outline-item.is-active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.notes-pdf__outline-page {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+}
+
+.notes-pdf__outline-state {
+  margin: 0;
+  padding: 18px 12px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.notes-pdf__outline-note {
+  margin: 0 0 6px;
+  padding: 0 2px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+.notes-pdf__outline-state.is-error {
+  color: var(--danger);
 }
 @media print {
   .notes-panes .notes-pane:not(.is-focused) {

@@ -22,6 +22,7 @@ import {
   FILES_MAX_FILE_BYTES,
   FILES_MAX_WORKSPACE_BYTES,
   FILES_META_MAX_BYTES,
+  FILES_META_SCHEMA_VERSION,
   FILES_NORMAL_MAX_BYTES,
   filesStorageTier,
   isFilesHash,
@@ -590,7 +591,8 @@ async function validateFilesDirectory(directory: string, expectedFiles: number):
   const manifestPath = join(directory, '.ditto', 'files.json')
   if (!(await isFile(manifestPath))) throw new Error('Workspace archive is missing the Files manifest')
   const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as Record<string, unknown>
-  if (raw.schemaVersion !== 1 && raw.schemaVersion !== 2) {
+  const version = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0
+  if (version < 1 || version > FILES_META_SCHEMA_VERSION) {
     throw new Error('Workspace archive has an unsupported Files schema')
   }
   if (

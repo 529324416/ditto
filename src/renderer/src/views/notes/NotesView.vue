@@ -1082,7 +1082,7 @@ async function onDropPdfFiles(files: File[], parentPath: string): Promise<void> 
     try {
       const path = window.ditto?.files?.pathForFile(file)
       if (!path) continue
-      const result = await window.ditto!.files.importPaths([path], null)
+      const result = await window.ditto!.files.importPaths([path], null, 'hidden')
       const imported = result.files[0]
       if (!imported) continue
       if (await addPdfReference(imported.id, imported.name, parentPath)) {
@@ -1387,7 +1387,7 @@ async function onPdfDrop(event: DragEvent): Promise<void> {
     try {
       const path = window.ditto?.files?.pathForFile(file)
       if (!path) continue
-      const result = await window.ditto!.files.importPaths([path], null)
+      const result = await window.ditto!.files.importPaths([path], null, 'hidden')
       const imported = result.files[0]
       if (imported) await openPdf(imported.id, imported.name)
     } catch (error) {

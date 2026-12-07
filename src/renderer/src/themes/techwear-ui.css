@@ -1640,6 +1640,9 @@
 :root[data-theme='techwear'] .files-trash-row__icon { border: 1px solid var(--tw-hair); color: var(--text-soft); }
 :root[data-theme='techwear'] .files-trash-row__actions button { border: 1px solid var(--tw-hair); border-radius: 2px; background: transparent; color: var(--text-muted); }
 :root[data-theme='techwear'] .files-trash-row__actions button.is-danger { color: var(--tw-alert); }
+:root[data-theme='techwear'] .files-attachments-row { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass-soft); }
+:root[data-theme='techwear'] .files-attachments-row__preview { border: 1px solid var(--tw-hair); }
+:root[data-theme='techwear'] .files-attachments-row__actions button { border: 1px solid var(--tw-hair); border-radius: 2px; background: transparent; color: var(--text-muted); }
 
 :root[data-theme='techwear'] .file-card__icon.has-preview { border: 1px solid var(--tw-hair); border-radius: 2px; background: var(--tw-glass-soft); }
 :root[data-theme='techwear'] .files-details__preview { border: 1px solid var(--tw-hair); border-radius: 12px 2px 12px 2px; corner-shape: bevel; background: var(--tw-glass-soft); }

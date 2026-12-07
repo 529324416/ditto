@@ -68,8 +68,8 @@ files/ref/<id>.<ext>
 - videos are not representable as clipboard bitmaps: the Files entry is materialized as a real file with its display name (hard link, copy fallback) and put on the clipboard as a Windows file-drop list via `Set-Clipboard -LiteralPath`; Explorer and chat clients then receive the video file itself
 - the renderer only sends file ids / PNG bytes; the main process resolves the Files manifest and validates the payload, so the renderer never holds a host path
 - text copy is untouched: the handler only intercepts a `NodeSelection` of `fileImage` / `fileVideo`. Success and failure are reported through the shared notice bus
-- **pasting an image** (a copied web image / screenshot with no host path) goes through `clipboard` → `FilesStore.importBytes`: the main process reads the current clipboard bitmap, writes it as a normal content-addressed PNG (or the clipboard's image MIME), creates a `pasted-image-<timestamp>.<ext>` Files entry with `origin: 'paste'`, and returns the `files/ref` node. WYSIWYG / Canvas card paste inserts the image atom; SOURCE paste inserts the equivalent `![alt](files/ref/...)` Markdown
-- the image is never embedded as a base64 data URL, so Markdown stays content-addressed, the Files library sees the asset, thumbnails / references work, and deletion still goes through the Files trash. Clipboard images with a real host path keep the existing path-import route
+- **pasting an image** (a copied web image / screenshot with no host path) goes through `clipboard` → `FilesStore.importBytes`: the main process reads the current clipboard bitmap, writes it as a normal content-addressed PNG (or the clipboard's image MIME), creates a `pasted-image-<timestamp>.<ext>` entry in the **hidden Notes attachment scope**, and returns the `files/ref` node. WYSIWYG / Canvas card paste inserts the image atom; SOURCE paste inserts the equivalent `![alt](files/ref/...)` Markdown
+- the image is never embedded as a base64 data URL, so Markdown stays content-addressed and deletion still goes through the Files store; the hidden entry is not listed in the Files page / FilePicker, but `ditto-file`, thumbnails and `refs()` resolve it. Clipboard images with a real host path keep the existing path-import route
 
 ## Drag, drop and paste
 
@@ -80,9 +80,10 @@ files/ref/<id>.<ext>
   `fileVideo`, and other files a `FilesLink` text link.
 - A Files drag carries `application/x-ditto-files` plus
   `application/x-ditto-files-meta`; the metadata avoids a manifest round-trip.
-  OS file drops are imported into the Files library root first
-  (`files.importPaths`), then referenced; a copied `files/ref` is resolved
-  through the Files manifest for its display name.
+  OS file drops are imported into the **hidden Notes attachment scope**
+  (`files.importPaths(..., 'hidden')`), then referenced; a copied `files/ref` is
+  resolved through the Files manifest for its display name. A drop whose content
+  already exists as a library entry reuses it and stays visible in Files.
 - WYSIWYG drop inserts at the pointer position; paste inserts at the caret.
   `hasMediaTransfer` only intercepts real media so normal text / HTML paste and
   ProseMirror's own drop handling remain unchanged.
@@ -96,4 +97,5 @@ files/ref/<id>.<ext>
 ## Toolbar media buttons
 
 - the toolbar has `IMAGE`, `VIDEO` and `FILE` buttons that open the shared [FilePicker](../files/file-picker.md) (`mode="image"` for images, locked `video` type for video, file mode for attachments)
-- the FilePicker picks entries from the workspace [Files library](../files/overview.md); the chosen `files/ref` ids are what the three extensions persist
+- the FilePicker picks entries from the workspace [Files library](../files/overview.md); the chosen `files/ref` ids are what the three extensions persist. Picking an existing library file adds no copy, and the file stays visible in Files; only OS drops / clipboard images create hidden Notes attachments
+- the hidden attachments are browsable read-only from the Files page rail (`NOTES ATTACHMENTS`); there is no rename / move / delete there. Removing the reference from the Markdown / Canvas source is the delete action: the entry leaves the viewer on the next reconcile and is removed after the 24 hour orphan window

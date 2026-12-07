@@ -30,13 +30,16 @@ the same app, dressed in seven switchable themes.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
   to four, same file in two views, draggable widths, drag a tree row onto a panel
   title bar to open beside it), PDFs referenced from the file library as tree
-  rows, selectable read-only PDF viewing, WYSIWYG and source modes with inline
-  code / formula shortcuts, KaTeX, syntax-highlighted code blocks, image / video /
-  file attachments, an in-note find / replace bar and Obsidian-compatible
-  `.canvas` boards. Named saved views restore a panel set, its widths, editor
-  modes, Zen and the AI sidebar in one click.
+  rows, selectable read-only PDF viewing with an outline drawer, WYSIWYG and
+  source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
+  code blocks, image / video / file attachments, an in-note find / replace bar
+  and Obsidian-compatible `.canvas` boards. Named saved views restore a panel
+  set, its widths, editor modes, Zen and the AI sidebar in one click.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
-  picker, stable `files/ref` links and a recycle bin.
+  picker, stable `files/ref` links and a recycle bin. Identical content is stored
+  and listed once; media inserted from Notes stays in a hidden attachment scope
+  with a read-only viewer, so the library does not fill up with note images and
+  videos. Removing the note reference deletes the attachment automatically.
 - **Scripts** — Python scripts stored in the Workspace and deployable as
   commands with global shortcuts; approved scripts can call the local
   MessageBox API.

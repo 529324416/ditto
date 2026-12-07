@@ -59,8 +59,10 @@ import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
 import type {
   FilesFile,
   FilesFolder,
+  FilesHiddenAttachment,
   FilesImportResult,
   FilesReference,
+  FilesRemoveResult,
   FilesTrashEntry,
   FilesTree
 } from '../shared/files'
@@ -241,16 +243,26 @@ const bridge: DittoBridge = {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.filesList) as Promise<FilesTree>,
     listTrash: () =>
       ipcRenderer.invoke(IPC_CHANNELS.filesTrash) as Promise<FilesTrashEntry[]>,
+    listHidden: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesHidden) as Promise<FilesHiddenAttachment[]>,
+    names: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.filesNames) as Promise<Record<string, string>>,
     scanThumbnails: () =>
       ipcRenderer.invoke(IPC_CHANNELS.filesScanThumbnails) as Promise<number>,
     pathForFile: (file: unknown) => webUtils.getPathForFile(file as File),
     importFiles: (folderId: string | null) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesImport, folderId) as Promise<FilesImportResult>,
-    importPaths: (paths: string[], folderId: string | null) =>
-      ipcRenderer.invoke(IPC_CHANNELS.filesImportPaths, paths, folderId) as Promise<FilesImportResult>,
-    importClipboardImage: () =>
+    importPaths: (paths: string[], folderId: string | null, scope?: 'library' | 'hidden') =>
       ipcRenderer.invoke(
-        IPC_CHANNELS.filesImportClipboardImage
+        IPC_CHANNELS.filesImportPaths,
+        paths,
+        folderId,
+        scope
+      ) as Promise<FilesImportResult>,
+    importClipboardImage: (scope?: 'library' | 'hidden') =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.filesImportClipboardImage,
+        scope
       ) as Promise<FilesImportResult>,
     createFolder: (parentId: string | null, name: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesCreateFolder, parentId, name) as Promise<FilesFolder>,
@@ -261,7 +273,7 @@ const bridge: DittoBridge = {
     move: (ids: string[], folderId: string | null) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesMove, ids, folderId) as Promise<void>,
     remove: (ids: string[]) =>
-      ipcRenderer.invoke(IPC_CHANNELS.filesRemove, ids) as Promise<void>,
+      ipcRenderer.invoke(IPC_CHANNELS.filesRemove, ids) as Promise<FilesRemoveResult>,
     restore: (trashId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.filesRestore, trashId) as Promise<void>,
     deletePermanently: (trashId: string) =>

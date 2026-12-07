@@ -9,7 +9,7 @@ import {
   shallowRef,
   watch
 } from 'vue'
-import { ChevronLeft, ChevronRight, Minus, Plus } from '@lucide/vue'
+import { ChevronDown, ChevronLeft, ChevronRight, ListTree, Minus, Plus, X } from '@lucide/vue'
 import * as pdfjs from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { AI_CONTEXT_MAX_PDF_SELECTION_CHARS, type AiPdfSelection } from '@shared/ai-context'
@@ -18,6 +18,7 @@ import {
   removeNotesPdfView,
   updateNotesPdfView
 } from '@renderer/features/notes/pdf-view-state'
+import { openExternalUrl } from '@renderer/tools/external'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerSrc, import.meta.url).href
 
@@ -56,6 +57,39 @@ const fit = ref<FitMode>('width')
 const currentPage = ref(1)
 const renderedPages = reactive(new Set<number>())
 
+interface PdfOutlineItem {
+  key: string
+  title: string
+  page: number | null
+  url: string | null
+  depth: number
+  children: PdfOutlineItem[]
+}
+
+interface PdfOutlineRow {
+  item: PdfOutlineItem
+  hasChildren: boolean
+  expanded: boolean
+}
+
+const outline = ref<PdfOutlineItem[]>([])
+const nativeOutline = ref<PdfOutlineItem[]>([])
+const outlineExpanded = reactive(new Set<string>())
+const outlineOpen = ref(false)
+const outlineLoading = ref(false)
+const outlineError = ref('')
+const outlineBody = ref<HTMLElement | null>(null)
+const docPages = ref(0)
+const outlineScanning = ref(false)
+const outlineBuilt = ref(false)
+const outlineNote = ref('')
+
+const MAX_OUTLINE_ITEMS = 2000
+const MAX_OUTLINE_DEPTH = 12
+/** Heading scans are immutable per Files blob; keep a few for panel remounts. */
+const SYNTHETIC_OUTLINE_CACHE_LIMIT = 3
+const syntheticOutlineCache = new Map<string, PdfOutlineItem[]>()
+
 const renderingPages = new Set<number>()
 const renderTasks = new Map<number, pdfjs.RenderTask>()
 /** Selectable text layer per rendered page (pdf.js owns the positioning). */
@@ -71,6 +105,64 @@ const percent = computed(() => Math.round(scale.value * 100))
 const storageKey = computed(() => `${PDF_STATE_PREFIX}${props.fileId}`)
 /** Dev serves `public/pdfjs` over HTTP; the packaged renderer uses its protocol. */
 const assetBase = pdfAssetBase
+
+function countOutlineItems(items: readonly PdfOutlineItem[]): number {
+  let count = 0
+  for (const item of items) count += 1 + countOutlineItems(item.children)
+  return count
+}
+
+function maxOutlinePage(items: readonly PdfOutlineItem[]): number {
+  let max = 0
+  for (const item of items) {
+    if (item.page !== null) max = Math.max(max, item.page)
+    max = Math.max(max, maxOutlinePage(item.children))
+  }
+  return max
+}
+
+const outlineCount = computed(() => countOutlineItems(outline.value))
+
+/** A native outline that does not reach most of the document is incomplete. */
+const outlineNeedsScan = computed(() => {
+  if (docPages.value <= 40) return false
+  if (countOutlineItems(nativeOutline.value) === 0) return true
+  return maxOutlinePage(nativeOutline.value) < docPages.value * 0.5
+})
+
+const outlineRows = computed<PdfOutlineRow[]>(() => {
+  const rows: PdfOutlineRow[] = []
+  const walk = (items: readonly PdfOutlineItem[]): void => {
+    for (const item of items) {
+      const expanded = outlineExpanded.has(item.key)
+      rows.push({ item, hasChildren: item.children.length > 0, expanded })
+      if (expanded && item.children.length) walk(item.children)
+    }
+  }
+  walk(outline.value)
+  return rows
+})
+
+const outlineFlat = computed<Array<{ key: string; page: number | null }>>(() => {
+  const flat: Array<{ key: string; page: number | null }> = []
+  const walk = (items: readonly PdfOutlineItem[]): void => {
+    for (const item of items) {
+      flat.push({ key: item.key, page: item.page })
+      if (item.children.length) walk(item.children)
+    }
+  }
+  walk(outline.value)
+  return flat
+})
+
+/** Last outline entry at or before the current page; highlights the section. */
+const activeOutlineKey = computed(() => {
+  let active = ''
+  for (const entry of outlineFlat.value) {
+    if (entry.page !== null && entry.page <= currentPage.value) active = entry.key
+  }
+  return active
+})
 
 function clampScale(value: number): number {
   if (!Number.isFinite(value)) return 1
@@ -325,6 +417,328 @@ function nextPage(): void {
   goToPage(Math.min(pageCount.value || 1, currentPage.value + 1))
 }
 
+/* Outline -------------------------------------------------------------------- */
+
+async function outlinePageFromDest(
+  pdf: pdfjs.PDFDocumentProxy,
+  dest: unknown
+): Promise<number | null> {
+  let resolved: unknown = dest
+  if (typeof resolved === 'string') {
+    try {
+      resolved = await pdf.getDestination(resolved)
+    } catch {
+      return null
+    }
+  }
+  if (!Array.isArray(resolved) || resolved.length === 0) return null
+  const first = resolved[0] as unknown
+  try {
+    // Some destinations use a zero-based page number instead of a reference.
+    if (typeof first === 'number' && Number.isFinite(first)) {
+      return Math.max(1, Math.floor(first) + 1)
+    }
+    const index = await pdf.getPageIndex(
+      first as Parameters<pdfjs.PDFDocumentProxy['getPageIndex']>[0]
+    )
+    return Math.max(1, index + 1)
+  } catch {
+    return null
+  }
+}
+
+type RawOutlineNode = {
+  title?: unknown
+  dest?: unknown
+  url?: unknown
+  items?: unknown
+}
+
+async function readOutline(pdf: pdfjs.PDFDocumentProxy): Promise<PdfOutlineItem[]> {
+  const raw = await pdf.getOutline()
+  if (!raw) return []
+  let count = 0
+  const walk = async (
+    nodes: ReadonlyArray<RawOutlineNode>,
+    depth: number,
+    prefix: string
+  ): Promise<PdfOutlineItem[]> => {
+    const items: PdfOutlineItem[] = []
+    for (let index = 0; index < nodes.length; index += 1) {
+      if (count >= MAX_OUTLINE_ITEMS) break
+      const node = nodes[index]
+      if (!node) continue
+      count += 1
+      const key = prefix ? `${prefix}.${index}` : String(index)
+      const title =
+        typeof node.title === 'string' && node.title.trim() ? node.title.trim() : 'Untitled'
+      const page = node.dest ? await outlinePageFromDest(pdf, node.dest) : null
+      const url = typeof node.url === 'string' && node.url ? node.url : null
+      const children =
+        depth < MAX_OUTLINE_DEPTH && Array.isArray(node.items)
+          ? await walk(node.items as RawOutlineNode[], depth + 1, key)
+          : []
+      items.push({ key, title, page, url, depth, children })
+    }
+    return items
+  }
+  return walk(raw as RawOutlineNode[], 0, '')
+}
+
+async function loadOutline(pdf: pdfjs.PDFDocumentProxy): Promise<void> {
+  outline.value = []
+  nativeOutline.value = []
+  outlineExpanded.clear()
+  outlineError.value = ''
+  outlineLoading.value = true
+  outlineScanning.value = false
+  outlineBuilt.value = false
+  outlineNote.value = ''
+  try {
+    const items = await readOutline(pdf)
+    if (disposed || doc.value !== pdf) return
+    nativeOutline.value = items
+    outline.value = items
+  } catch {
+    if (disposed || doc.value !== pdf) return
+    outlineError.value = 'COULD NOT READ THE OUTLINE'
+  } finally {
+    if (!disposed && doc.value === pdf) {
+      outlineLoading.value = false
+      maybeBuildSyntheticOutline()
+    }
+  }
+}
+
+/**
+ * Fallback for PDFs whose own bookmark tree stops early (common in translated /
+ * rebuilt documents): scan page text for large-font numbered headings and build
+ * a section tree. Only runs when the native outline is clearly incomplete.
+ */
+async function readSyntheticOutline(
+  pdf: pdfjs.PDFDocumentProxy
+): Promise<PdfOutlineItem[]> {
+  const lines: Array<{ page: number; height: number; text: string }> = []
+  const heights = new Map<string, number>()
+  const bodyHeights = new Map<string, number>()
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    if (disposed) return []
+    const page = await pdf.getPage(pageNumber)
+    const content = await page.getTextContent()
+    const groups = new Map<
+      number,
+      { y: number; items: Array<{ str: string; x: number; height: number }> }
+    >()
+    for (const item of content.items) {
+      if (!('str' in item) || typeof item.str !== 'string') continue
+      if (!Array.isArray(item.transform)) continue
+      const key = Math.round(item.transform[5] / 3)
+      const group =
+        groups.get(key) ??
+        ({
+          y: item.transform[5],
+          items: [] as Array<{ str: string; x: number; height: number }>
+        })
+      group.items.push({
+        str: item.str,
+        x: item.transform[4],
+        height: item.height ?? 0
+      })
+      groups.set(key, group)
+    }
+    for (const group of groups.values()) {
+      const sorted = group.items.sort((a, b) => a.x - b.x)
+      const text = sorted
+        .map((item) => item.str)
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim()
+      if (!text) continue
+      const height = Math.max(...sorted.map((item) => item.height))
+      lines.push({ page: pageNumber, height, text })
+      const bucket = height.toFixed(1)
+      heights.set(bucket, (heights.get(bucket) ?? 0) + 1)
+      // Long lines are body text; their mode is a safer base size than every
+      // annotation / equation fragment on the page.
+      if (text.length >= 16) {
+        bodyHeights.set(bucket, (bodyHeights.get(bucket) ?? 0) + 1)
+      }
+    }
+  }
+  if (!lines.length) return []
+
+  const bodyBucket =
+    [...bodyHeights.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ??
+    [...heights.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  const bodyHeight = Number(bodyBucket ?? 10)
+  const threshold = bodyHeight * 1.12 + 0.5
+  const entries: Array<{ page: number; number: string; title: string }> = []
+  const seen = new Set<string>()
+  for (const line of lines) {
+    if (line.height < threshold || line.text.length > 120) continue
+    const match = line.text.match(/^(\d+(?:\.\d+){0,3})[.\s]/)
+    if (!match?.[1]) continue
+    if (Number(match[1].split('.')[0]) > 100) continue
+    const dedupe = `${line.page}|${line.text}`
+    if (seen.has(dedupe)) continue
+    seen.add(dedupe)
+    entries.push({ page: line.page, number: match[1], title: line.text })
+    if (entries.length >= MAX_OUTLINE_ITEMS) break
+  }
+  if (!entries.length) return []
+
+  interface DraftNode {
+    title: string
+    page: number
+    parts: number[]
+    children: DraftNode[]
+  }
+  const roots: DraftNode[] = []
+  const byPath = new Map<string, DraftNode>()
+  const ensure = (parts: number[], page: number): DraftNode => {
+    let list = roots
+    let path = ''
+    let node: DraftNode | null = null
+    for (let index = 0; index < parts.length; index += 1) {
+      path = path ? `${path}.${parts[index]}` : String(parts[index])
+      let next = byPath.get(path)
+      if (!next) {
+        next = {
+          title: index === 0 ? `第 ${parts[0]} 章` : path,
+          page,
+          parts: parts.slice(0, index + 1),
+          children: []
+        }
+        byPath.set(path, next)
+        list.push(next)
+      }
+      node = next
+      list = next.children
+    }
+    return node as DraftNode
+  }
+  for (const entry of entries) {
+    const parts = entry.number.split('.').map(Number)
+    if (!parts.length || parts.some((part) => !Number.isFinite(part))) continue
+    const node = ensure(parts, entry.page)
+    node.title = entry.title
+    node.page = entry.page
+  }
+
+  const toItems = (nodes: readonly DraftNode[], depth: number): PdfOutlineItem[] =>
+    nodes
+      .slice()
+      .sort((a, b) => {
+        for (let index = 0; index < Math.max(a.parts.length, b.parts.length); index += 1) {
+          const diff = (a.parts[index] ?? 0) - (b.parts[index] ?? 0)
+          if (diff !== 0) return diff
+        }
+        return 0
+      })
+      .map((node) => ({
+        key: `auto:${node.parts.join('.')}`,
+        title: node.title,
+        page: node.page,
+        url: null,
+        depth,
+        children: toItems(node.children, depth + 1)
+      }))
+  return toItems(roots, 0)
+}
+
+/** Keep the native bookmarks, append synthetic chapter roots they do not cover. */
+function mergeOutline(
+  native: readonly PdfOutlineItem[],
+  synthetic: readonly PdfOutlineItem[]
+): { items: PdfOutlineItem[]; added: number } {
+  if (!synthetic.length) return { items: [...native], added: 0 }
+  const nativePages: number[] = []
+  const collect = (items: readonly PdfOutlineItem[]): void => {
+    for (const item of items) {
+      if (item.page !== null) nativePages.push(item.page)
+      collect(item.children)
+    }
+  }
+  collect(native)
+  const added: PdfOutlineItem[] = []
+  for (let index = 0; index < synthetic.length; index += 1) {
+    const chapter = synthetic[index]
+    if (!chapter) continue
+    const start = chapter.page ?? 0
+    const next = synthetic[index + 1]?.page ?? Number.POSITIVE_INFINITY
+    if (!nativePages.some((page) => page >= start && page < next)) added.push(chapter)
+  }
+  return { items: [...native, ...added], added: added.length }
+}
+
+async function buildSyntheticOutline(): Promise<void> {
+  const pdf = doc.value
+  if (!pdf || outlineScanning.value || outlineBuilt.value) return
+  outlineScanning.value = true
+  outlineNote.value = ''
+  try {
+    let synthetic = syntheticOutlineCache.get(props.fileId)
+    if (!synthetic) {
+      synthetic = await readSyntheticOutline(pdf)
+      if (disposed || doc.value !== pdf) return
+      syntheticOutlineCache.set(props.fileId, synthetic)
+      while (syntheticOutlineCache.size > SYNTHETIC_OUTLINE_CACHE_LIMIT) {
+        const oldest = syntheticOutlineCache.keys().next().value
+        if (!oldest) break
+        syntheticOutlineCache.delete(oldest)
+      }
+    }
+    if (disposed || doc.value !== pdf) return
+    outlineBuilt.value = true
+    const merged = mergeOutline(nativeOutline.value, synthetic)
+    outline.value = merged.items
+    if (merged.added > 0) {
+      outlineNote.value =
+        'PDF BOOKMARKS ARE INCOMPLETE — LATER CHAPTERS BUILT FROM PAGE HEADINGS'
+    }
+  } catch {
+    if (disposed || doc.value !== pdf) return
+    outlineBuilt.value = true
+    outlineNote.value = 'COULD NOT BUILD SECTIONS FROM PAGE HEADINGS'
+  } finally {
+    if (!disposed && doc.value === pdf) outlineScanning.value = false
+  }
+}
+
+function maybeBuildSyntheticOutline(): void {
+  if (outlineLoading.value) return
+  if (!outlineOpen.value || outlineBuilt.value || outlineScanning.value) return
+  if (!outlineNeedsScan.value || !doc.value) return
+  void buildSyntheticOutline()
+}
+
+function outlineAncestors(key: string): string[] {
+  const parts = key.split('.')
+  const ancestors: string[] = []
+  for (let length = 1; length < parts.length; length += 1) {
+    ancestors.push(parts.slice(0, length).join('.'))
+  }
+  return ancestors
+}
+
+function toggleOutline(key: string): void {
+  if (outlineExpanded.has(key)) outlineExpanded.delete(key)
+  else outlineExpanded.add(key)
+}
+
+function activateOutline(item: PdfOutlineItem): void {
+  for (const key of outlineAncestors(item.key)) outlineExpanded.add(key)
+  if (item.page !== null) {
+    goToPage(item.page)
+    return
+  }
+  if (item.url) {
+    void openExternalUrl(item.url)
+    return
+  }
+  if (item.children.length) toggleOutline(item.key)
+}
+
 function zoomBy(factor: number): void {
   fit.value = 'custom'
   scale.value = clampScale(scale.value * factor)
@@ -367,6 +781,15 @@ function cleanupDocument(): void {
 async function load(): Promise<void> {
   loading.value = true
   error.value = ''
+  outline.value = []
+  nativeOutline.value = []
+  outlineExpanded.clear()
+  outlineError.value = ''
+  outlineLoading.value = false
+  outlineScanning.value = false
+  outlineBuilt.value = false
+  outlineNote.value = ''
+  docPages.value = 0
   cleanupDocument()
   pageHosts.value = []
   canvases.value = []
@@ -387,6 +810,8 @@ async function load(): Promise<void> {
       return
     }
     doc.value = pdf
+    docPages.value = pdf.numPages
+    void loadOutline(pdf)
     const collected: Array<{ width: number; height: number }> = []
     for (let index = 1; index <= pdf.numPages; index += 1) {
       const page = await pdf.getPage(index)
@@ -489,6 +914,26 @@ watch(currentPage, () => publishViewState())
 watch(pageCount, () => publishViewState())
 watch(() => props.focused, () => publishViewState())
 
+function scrollActiveOutlineIntoView(): void {
+  const key = activeOutlineKey.value
+  if (!key) return
+  void nextTick(() => {
+    const target = outlineBody.value?.querySelector<HTMLElement>(
+      `[data-outline-key="${key}"]`
+    )
+    target?.scrollIntoView({ block: 'nearest' })
+  })
+}
+
+watch(activeOutlineKey, () => {
+  if (outlineOpen.value) scrollActiveOutlineIntoView()
+})
+watch(outlineOpen, (open) => {
+  if (!open) return
+  maybeBuildSyntheticOutline()
+  scrollActiveOutlineIntoView()
+})
+
 onMounted(() => {
   void load()
   document.addEventListener('selectionchange', onSelectionChange)
@@ -518,6 +963,17 @@ onBeforeUnmount(() => {
 <template>
   <div class="notes-pdf">
     <div class="notes-pdf__bar">
+      <button
+        type="button"
+        class="notes-pdf__outline-open"
+        :class="{ 'is-active': outlineOpen }"
+        :aria-expanded="outlineOpen"
+        aria-label="Table of contents"
+        title="Table of contents"
+        @click="outlineOpen = !outlineOpen"
+      >
+        <ListTree :size="13" :stroke-width="1.8" />
+      </button>
       <button type="button" title="Previous page" :disabled="currentPage <= 1" @click="prevPage">
         <ChevronLeft :size="13" :stroke-width="1.8" />
       </button>
@@ -559,6 +1015,85 @@ onBeforeUnmount(() => {
         FIT P
       </button>
     </div>
+
+    <button
+      v-if="outlineOpen"
+      type="button"
+      class="notes-pdf__scrim"
+      aria-label="Close outline"
+      @click="outlineOpen = false"
+    />
+    <aside v-if="outlineOpen" class="notes-outline notes-pdf__outline" aria-label="PDF outline">
+      <header class="notes-outline__head">
+        <div class="notes-outline__title">
+          OUTLINE
+          <small>{{ outlineCount }}</small>
+        </div>
+        <button
+          type="button"
+          class="notes-pdf__outline-close"
+          title="Close outline"
+          aria-label="Close outline"
+          @click="outlineOpen = false"
+        >
+          <X :size="13" :stroke-width="1.8" />
+        </button>
+      </header>
+      <div ref="outlineBody" class="notes-outline__body">
+        <p v-if="outlineLoading || loading" class="notes-pdf__outline-state">
+          LOADING OUTLINE…
+        </p>
+        <p v-else-if="outlineError" class="notes-pdf__outline-state is-error">
+          {{ outlineError }}
+        </p>
+        <template v-else>
+          <p v-if="outlineScanning" class="notes-pdf__outline-state">
+            SCANNING PAGE HEADINGS…
+          </p>
+          <p v-else-if="outlineNote" class="notes-pdf__outline-note">{{ outlineNote }}</p>
+          <p
+            v-if="outlineRows.length === 0 && !outlineScanning"
+            class="notes-outline__empty"
+          >
+            NO OUTLINE IN THIS PDF
+          </p>
+          <template v-else-if="outlineRows.length > 0">
+            <div
+              v-for="row in outlineRows"
+            :key="row.item.key"
+            class="notes-pdf__outline-row"
+            :style="{ paddingLeft: `${row.item.depth * 14}px` }"
+          >
+            <button
+              v-if="row.hasChildren"
+              type="button"
+              class="notes-pdf__outline-toggle"
+              :aria-expanded="row.expanded"
+              :title="row.expanded ? 'Collapse' : 'Expand'"
+              @click="toggleOutline(row.item.key)"
+            >
+              <ChevronDown v-if="row.expanded" :size="12" :stroke-width="1.8" />
+              <ChevronRight v-else :size="12" :stroke-width="1.8" />
+            </button>
+            <span v-else class="notes-pdf__outline-spacer" />
+            <button
+              type="button"
+              class="notes-outline__item notes-pdf__outline-item"
+              :class="{ 'is-active': activeOutlineKey === row.item.key }"
+              :data-outline-key="row.item.key"
+              :title="row.item.title"
+              @click="activateOutline(row.item)"
+            >
+              <span class="notes-outline__text">{{ row.item.title }}</span>
+              <span v-if="row.item.page" class="notes-pdf__outline-page">
+                p.{{ row.item.page }}
+              </span>
+            </button>
+          </div>
+          </template>
+        </template>
+      </div>
+    </aside>
 
     <div ref="scroller" class="notes-pdf__scroll" @scroll="onScroll">
       <div v-if="loading" class="notes-pdf__state">

@@ -1452,6 +1452,9 @@
 :root[data-theme='retro-futurism'] .files-trash-row__icon { border: 1px solid var(--rtf-ink); color: var(--rtf-red); }
 :root[data-theme='retro-futurism'] .files-trash-row__actions button { border: 1px solid var(--rtf-ink); border-radius: 0; background: transparent; color: var(--rtf-ink); }
 :root[data-theme='retro-futurism'] .files-trash-row__actions button.is-danger { color: var(--rtf-red); }
+:root[data-theme='retro-futurism'] .files-attachments-row { border: 1px solid var(--rtf-ink); border-radius: 0; }
+:root[data-theme='retro-futurism'] .files-attachments-row__preview { border: 1px solid var(--rtf-ink); border-radius: 0; }
+:root[data-theme='retro-futurism'] .files-attachments-row__actions button { border: 1px solid var(--rtf-ink); border-radius: 0; background: transparent; color: var(--rtf-ink); }
 
 :root[data-theme='retro-futurism'] .file-card__icon.has-preview { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-lo); }
 :root[data-theme='retro-futurism'] .files-details__preview { border: 1px solid var(--rtf-ink); border-radius: 0; background: var(--rtf-paper-lo); }

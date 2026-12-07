@@ -14,17 +14,20 @@ that points at a Files blob — without copying it into `notes/`. See
 - A PDF reference row in the file tree → click / `Enter`, or
   `OPEN IN NEW PANEL` from its context menu.
 - Drag a PDF from the OS onto the Notes page. The drop is captured before the
-  editor sees it, the file is imported with `files.importPaths`
-  (content-addressed, deduplicated by hash) and the imported `FilesFile` opens in
-  the focused panel. Notes does not open arbitrary paths; the copy in Files is
-  the source of truth.
+  editor sees it, the file is imported into the **hidden Notes attachment
+  scope** with `files.importPaths(..., 'hidden')` (content-addressed,
+  deduplicated by `(sha256, ext)`) and the imported `FilesFile` opens in the
+  focused panel. Notes does not open arbitrary paths; the copy in Files is the
+  source of truth. A library PDF picked through `OPEN IN NOTES` / the tree
+  picker stays visible in Files.
 - Drag a PDF from the OS onto the **file tree** (root, empty space, or a folder
-  row) imports it into Files, then creates a reference in that folder and opens
-  the first imported PDF. The page-level drop handler ignores drops inside the
-  tree.
-- A PDF panel is persisted by `fileId` and restored only while the Files manifest
-  still contains that id; a missing blob drops the panel on the next restore /
-  reload.
+  row) imports it into the hidden Notes scope, then creates a reference in that
+  folder and opens the first imported PDF. The page-level drop handler ignores
+  drops inside the tree.
+- a PDF panel is persisted by `fileId` and restored only while the Files manifest
+  still contains that id; the display name comes from the lightweight Files name
+  index (`files.names()`, library + hidden, any folder depth), so moving the PDF
+  in Files does not drop a saved view or a restored panel
 
 ## Tree references
 
@@ -103,6 +106,22 @@ that points at a Files blob — without copying it into `notes/`. See
 - toolbar: previous / next page, `page / total`, zoom out / in, `FIT W` (fit
   width) and `FIT P` (fit whole page). Zoom is clamped to 25–400%; device pixel
   ratio is capped at 2 for crisp but bounded canvases.
+- outline drawer: the `OUTLINE` toolbar button toggles a left drawer over the
+  reader. The tree comes from `pdf.getOutline()`; each destination is resolved
+  to a 1-based page (`getDestination` / `getPageIndex`), nested items expand and
+  collapse, and clicking a row calls the same `goToPage` used by the toolbar.
+  URL-only rows go through the allow-listed `openExternalUrl`. The active row
+  follows the current page and is scrolled into view. A PDF without bookmarks
+  shows `NO OUTLINE IN THIS PDF`. The drawer reuses the `.notes-outline`
+  material and only adds positioning / row styles under `notes-pdf__outline*`.
+- incomplete bookmarks fallback: some translated / rebuilt PDFs carry a bookmark
+  tree (and printed TOC) that stops after the first chapter. When the native
+  outline has no entries or does not reach half of the document, opening the
+  drawer scans page text for large-font numbered headings (`2.1 …`), builds a
+  section tree and merges in the synthetic chapter roots the native bookmarks do
+  not cover. Synthetic chapter nodes are labelled `第 N 章` and the drawer shows a
+  `PDF BOOKMARKS ARE INCOMPLETE …` note. The scan result is cached per Files blob
+  for the session; it never replaces a complete native outline.
 - read state (`scale`, `fit`, `page`) is stored per blob in
   `localStorage["ditto:notes:pdf:<fileId>"]`; it is machine-level and never
   enters the Workspace. Two panels showing the same PDF share that key, so the
@@ -110,9 +129,16 @@ that points at a Files blob — without copying it into `notes/`. See
 
 ## Known limits
 
-- no in-app `Ctrl+F`, outline, thumbnails or annotations yet (the text layer is
-  selectable, and the browser's native find can see it, but it does not drive the
-  viewer)
+- no in-app `Ctrl+F`, thumbnails, annotations or in-page destination offsets yet
+  (the outline jumps to the page start; the text layer is selectable, and the
+  browser's native find can see it, but it does not drive the viewer)
+- outline rows with only an external URL open the browser; they cannot jump
+  inside the document
+- the synthetic heading scan is heuristic: it relies on a body / heading
+  font-size gap and a `1.2.3 title` pattern. Multi-column PDFs, PDFs that render
+  headings as images, or unnumbered headings may produce fewer or merged rows.
+  It only runs when the native outline is sparse; the native tree is always
+  kept
 - no rotation, page spread or continuous-horizontal mode
 - the page toolbar is inside the viewer, so PDF export (Markdown-only) is
   disabled while a PDF is focused
@@ -126,9 +152,12 @@ that points at a Files blob — without copying it into `notes/`. See
 
 ## Files
 
-- `views/notes/NotesPdfView.vue` — viewer, text layer, page / selection publishing
+- `views/notes/NotesPdfView.vue` — viewer, text layer, outline drawer (native
+  bookmarks + synthetic heading fallback), page / selection publishing
 - `views/notes/NotesDocumentPane.vue` — PDF branch, `READ ONLY` title bar, no
   outline / mode switch, panel close button
+- `views/notes/notes.css` — `notes-pdf__outline*` positioning and row styles;
+  the drawer body / rows reuse `.notes-outline*`
 - `views/notes/NotesTree.vue` — reference rows, tree-head picker, OS PDF drop
 - `views/notes/NotesView.vue` — reference picker, menu items, confirm copy, AI
   context publishing and the renderer side of the AI PDF bridge
@@ -138,7 +167,8 @@ that points at a Files blob — without copying it into `notes/`. See
   [ai-pdf-tools](../../tools/ai-pdf-tools.md))
 - `features/notes/model.ts` — `mergeNotesPdfRefs`, synthetic reference entries
 - `features/notes/store.ts` — `openPdf`, `pdfDocumentId`, `activeDocumentId`,
-  reference CRUD, v4 panel persistence, Files-name lookup on restore
+  reference CRUD, v4 panel persistence, Files-name lookup on restore (via
+  `files.names()`, which covers library + hidden at any folder depth)
 - `features/notes/open-in-main.ts` — `openPdfInMain`, `referencePdfInMain`
 - `views/files/FilesView.vue` — `OPEN IN NOTES`, `REFERENCE IN NOTES`
 - `src/main/tools/notes-store.ts` — `pdfRefs` metadata CRUD

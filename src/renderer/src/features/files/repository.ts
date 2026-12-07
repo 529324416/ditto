@@ -2,8 +2,11 @@ import type {
   FilesBridge,
   FilesFile,
   FilesFolder,
+  FilesHiddenAttachment,
   FilesImportResult,
   FilesReference,
+  FilesRemoveResult,
+  FilesScope,
   FilesTree,
   FilesTrashEntry
 } from '@shared/files'
@@ -22,6 +25,14 @@ export function listFilesTrash(): Promise<FilesTrashEntry[]> {
   return filesBridge().listTrash()
 }
 
+export function listFilesHidden(): Promise<FilesHiddenAttachment[]> {
+  return filesBridge().listHidden()
+}
+
+export function listFilesNames(): Promise<Record<string, string>> {
+  return filesBridge().names()
+}
+
 export function scanFilesThumbnails(): Promise<number> {
   return filesBridge().scanThumbnails()
 }
@@ -32,9 +43,10 @@ export function importFiles(folderId: string | null): Promise<FilesImportResult>
 
 export function importFilesPaths(
   paths: string[],
-  folderId: string | null
+  folderId: string | null,
+  scope?: FilesScope
 ): Promise<FilesImportResult> {
-  return filesBridge().importPaths(paths, folderId)
+  return filesBridge().importPaths(paths, folderId, scope)
 }
 
 export function createFilesFolder(parentId: string | null, name: string): Promise<FilesFolder> {
@@ -53,7 +65,7 @@ export function moveFilesEntries(ids: string[], folderId: string | null): Promis
   return filesBridge().move(ids, folderId)
 }
 
-export function removeFilesEntries(ids: string[]): Promise<void> {
+export function removeFilesEntries(ids: string[]): Promise<FilesRemoveResult> {
   return filesBridge().remove(ids)
 }
 

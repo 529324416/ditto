@@ -18,7 +18,7 @@
 export const FILES_DIR_NAME = 'files'
 export const FILES_META_DIR_NAME = '.ditto'
 export const FILES_META_FILE_NAME = 'files.json'
-export const FILES_META_SCHEMA_VERSION = 2
+export const FILES_META_SCHEMA_VERSION = 3
 export const FILES_META_MAX_BYTES = 16 * 1024 * 1024
 export const FILES_TMP_DIR_NAME = 'tmp'
 export const FILES_BLOB_DIR_NAME = 'blobs'
@@ -44,6 +44,8 @@ export const FILES_MAX_NAME_LENGTH = 120
 export const FILES_TRASH_RETENTION_DAYS = 30
 export const FILES_TRASH_MAX_ENTRIES = 200
 export const FILES_SPACE_RESERVE_MS = 24 * 60 * 60 * 1000
+/** Orphaned hidden (Notes attachment) entries are cleaned up after this window. */
+export const FILES_HIDDEN_ORPHAN_RETENTION_MS = 24 * 60 * 60 * 1000
 
 export const FILES_HASH_PATTERN = /^[a-f0-9]{64}$/
 export const FILES_ID_PATTERN =
@@ -53,6 +55,12 @@ export type FilesStorageTier = 'blob' | 'lfs'
 export type FilesEntryKind = 'file' | 'folder'
 export type FilesOrigin = 'upload' | 'import' | 'paste' | 'drop'
 export type FilesThumbnailKind = 'image' | 'video' | 'pdf'
+/**
+ * `library` entries appear in the Files page / picker. `hidden` entries are
+ * Notes attachments: they resolve through `files/ref` and `ditto-file`, but the
+ * library UI never lists them.
+ */
+export type FilesScope = 'library' | 'hidden'
 
 export interface FilesFolder {
   id: string
@@ -72,6 +80,12 @@ export interface FilesFile {
   hash: string
   tier: FilesStorageTier
   origin: FilesOrigin
+  scope: FilesScope
+  /**
+   * Set the first time GC observes this hidden entry without any consumer
+   * reference; cleared when a reference appears again or it is promoted.
+   */
+  orphanedAt: string | null
   /** Upload time as a Unix timestamp in seconds; synced with the manifest. */
   uploadedAt: number
   createdAt: string
@@ -121,16 +135,34 @@ export interface FilesTree {
 }
 
 export interface FilesImportResult {
+  /** Files returned to the caller; includes reused entries. */
   imported: number
+  /** How many of `imported` already existed (content dedupe / promotion). */
+  reused?: number
   files: FilesFile[]
   skipped: string[]
   canceled: boolean
+}
+
+export interface FilesRemoveResult {
+  /** Entries moved to the module trash. */
+  trashed: number
+  /** Referenced entries that were detached into the hidden Notes scope. */
+  hidden: number
 }
 
 export interface FilesReference {
   moduleId: string
   path: string
   count: number
+}
+
+/** Read-only projection of a hidden Notes attachment for the viewer. */
+export interface FilesHiddenAttachment {
+  file: FilesFile
+  /** Derived availability of the machine-local thumbnail. */
+  thumbnail: boolean
+  references: FilesReference[]
 }
 
 export interface FilesBlobInfo {
@@ -142,17 +174,24 @@ export interface FilesBlobInfo {
 export interface FilesBridge {
   list(): Promise<FilesTree>
   listTrash(): Promise<FilesTrashEntry[]>
+  listHidden(): Promise<FilesHiddenAttachment[]>
+  /** Lightweight id → display name index over live files in every scope. */
+  names(): Promise<Record<string, string>>
   scanThumbnails(): Promise<number>
   pathForFile(file: unknown): string
   importFiles(folderId: string | null): Promise<FilesImportResult>
-  importPaths(paths: string[], folderId: string | null): Promise<FilesImportResult>
+  importPaths(
+    paths: string[],
+    folderId: string | null,
+    scope?: FilesScope
+  ): Promise<FilesImportResult>
   /** Imports the system clipboard bitmap as a PNG asset (clipboard images have no host path). */
-  importClipboardImage(): Promise<FilesImportResult>
+  importClipboardImage(scope?: FilesScope): Promise<FilesImportResult>
   createFolder(parentId: string | null, name: string): Promise<FilesFolder>
   renameFile(id: string, name: string): Promise<FilesFile>
   renameFolder(id: string, name: string): Promise<FilesFolder>
   move(ids: string[], folderId: string | null): Promise<void>
-  remove(ids: string[]): Promise<void>
+  remove(ids: string[]): Promise<FilesRemoveResult>
   restore(trashId: string): Promise<void>
   deletePermanently(trashId: string): Promise<void>
   emptyTrash(): Promise<void>
@@ -460,8 +499,13 @@ function normalizeEntries(
           ? Math.floor(raw.size)
           : -1
       if (size < 0 || size > FILES_MAX_FILE_BYTES) continue
+      const scope: FilesScope = raw.scope === 'hidden' ? 'hidden' : 'library'
       const folderId =
-        typeof raw.folderId === 'string' && folderIds.has(raw.folderId) ? raw.folderId : null
+        scope === 'hidden'
+          ? null
+          : typeof raw.folderId === 'string' && folderIds.has(raw.folderId)
+            ? raw.folderId
+            : null
       const ext = filesExtension(name)
       const mime =
         typeof raw.mime === 'string' && raw.mime.trim()
@@ -477,8 +521,10 @@ function normalizeEntries(
           ? Math.floor(raw.uploadedAt)
           : Math.floor(new Date(createdAt).getTime() / 1000)
       const used = usedNames(folderId)
-      const unique = uniqueFilesName(used, name, 'file')
-      used.add(unique.toLowerCase())
+      // Hidden attachment names never appear in the library tree, so they must
+      // not force a visible sibling to be suffixed.
+      const unique = scope === 'hidden' ? name : uniqueFilesName(used, name, 'file')
+      if (scope !== 'hidden') used.add(unique.toLowerCase())
       fileIds.add(raw.id)
       files.push({
         id: raw.id,
@@ -495,6 +541,13 @@ function normalizeEntries(
           raw.origin === 'drop'
             ? raw.origin
             : 'upload',
+        scope,
+        orphanedAt:
+          scope === 'hidden' &&
+          typeof raw.orphanedAt === 'string' &&
+          raw.orphanedAt.length > 0
+            ? normalizeDate(raw.orphanedAt, now)
+            : null,
         uploadedAt,
         createdAt,
         updatedAt: normalizeDate(raw.updatedAt, now)
@@ -544,7 +597,8 @@ export function sanitizeFilesDocument(
   if (typeof raw.schemaVersion === 'number' && raw.schemaVersion > FILES_META_SCHEMA_VERSION) {
     throw new Error('Files document was created by a newer version of Ditto')
   }
-  if (raw.schemaVersion !== 1 && raw.schemaVersion !== FILES_META_SCHEMA_VERSION) {
+  const version = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0
+  if (version < 1 || version > FILES_META_SCHEMA_VERSION) {
     return emptyFilesDocument()
   }
   const entries = normalizeEntries(raw.folders, raw.files, now)
@@ -592,8 +646,9 @@ export function filesFolderPath(
 }
 
 export function buildFilesTree(document: FilesDocument): FilesTree {
+  const visibleFiles = document.files.filter((file) => file.scope !== 'hidden')
   const filesByFolder = new Map<string, FilesFile[]>()
-  for (const file of document.files) {
+  for (const file of visibleFiles) {
     const key = siblingKey(file.folderId)
     const list = filesByFolder.get(key) ?? []
     list.push(file)
@@ -657,8 +712,8 @@ export function buildFilesTree(document: FilesDocument): FilesTree {
 
   return {
     entries: build(null, 0),
-    totalFiles: document.files.length,
-    totalBytes: document.files.reduce((sum, file) => sum + file.size, 0)
+    totalFiles: visibleFiles.length,
+    totalBytes: visibleFiles.reduce((sum, file) => sum + file.size, 0)
   }
 }
 
@@ -690,8 +745,9 @@ export function findFilesEntry(
 
 export function searchFiles(document: FilesDocument, query: string): FilesFile[] {
   const needle = query.trim().toLowerCase()
-  if (!needle) return document.files.slice()
-  return document.files
+  const visible = document.files.filter((file) => file.scope !== 'hidden')
+  if (!needle) return visible.slice()
+  return visible
     .filter((file) => {
       if (file.name.toLowerCase().includes(needle)) return true
       if (file.ext.toLowerCase() === needle) return true

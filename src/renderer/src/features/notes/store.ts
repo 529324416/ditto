@@ -1,4 +1,6 @@
 import { computed, reactive, type ComputedRef } from 'vue'
+import { flattenFilesEntries } from '@shared/files'
+import { listFilesNames } from '@renderer/features/files/repository'
 import {
   NOTES_CANVAS_EXTENSION,
   findNotesEntry,
@@ -1859,9 +1861,20 @@ function resetWorkspaceTabs(): void {
 async function loadFilesNames(): Promise<Map<string, string>> {
   const names = new Map<string, string>()
   try {
+    // The lightweight index includes hidden Notes attachments, which the
+    // library tree intentionally omits.
+    const index = await listFilesNames()
+    for (const [id, name] of Object.entries(index)) names.set(id, name)
+    if (names.size > 0) return names
+  } catch {
+    // Fall back to the tree listing below.
+  }
+  try {
     const tree = await window.ditto?.files?.list()
     if (tree) {
-      for (const entry of tree.entries) {
+      // PDFs may live in any Files folder; walking only the root would drop a
+      // saved view after the PDF is moved into a folder.
+      for (const entry of flattenFilesEntries(tree.entries)) {
         if (entry.kind === 'file') names.set(entry.id, entry.name)
       }
     }

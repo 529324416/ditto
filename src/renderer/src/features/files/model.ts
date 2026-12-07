@@ -65,8 +65,7 @@ export function filesDateLabel(value: string): string {
   return `${year}-${month}-${day} ${hour}:${minute}`
 }
 
-export function filesIconKind(entry: FilesEntry): FilesIconKind {
-  if (entry.kind === 'folder') return 'folder'
+export function filesIconKind(entry: FilesEntry): FilesIconKind {  if (entry.kind === 'folder') return 'folder'
   const mime = entry.mime.toLowerCase()
   const ext = entry.ext.toLowerCase()
   if (mime.startsWith('image/')) return 'image'
@@ -197,6 +196,25 @@ export function filesSelectionStat(entries: readonly FilesEntry[]): FilesSelecti
     }
   }
   return { folders, files, bytes }
+}
+
+/** Project a stored manifest file into the tree-entry shape used by UI helpers. */
+export function filesFileEntry(file: FilesFile, thumbnail = false): FilesEntry {
+  return {
+    id: file.id,
+    kind: 'file',
+    name: file.name,
+    parentId: file.folderId,
+    createdAt: file.createdAt,
+    updatedAt: file.updatedAt,
+    size: file.size,
+    ext: file.ext,
+    mime: file.mime,
+    hash: file.hash,
+    tier: file.tier,
+    uploadedAt: file.uploadedAt,
+    thumbnail
+  }
 }
 
 export function filesRefLabel(file: FilesEntry | FilesFile): string {

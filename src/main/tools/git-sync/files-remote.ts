@@ -3,6 +3,7 @@ import {
   FILES_MAX_FILE_BYTES,
   FILES_MAX_WORKSPACE_BYTES,
   FILES_META_MAX_BYTES,
+  FILES_META_SCHEMA_VERSION,
   FILES_NORMAL_MAX_BYTES,
   filesStorageTier,
   isFilesHash,
@@ -98,7 +99,8 @@ export async function validateRemoteFiles(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     invalid('The remote Files manifest is not an object.')
   }
-  if (raw.schemaVersion !== 1 && raw.schemaVersion !== 2) {
+  const version = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0
+  if (version < 1 || version > FILES_META_SCHEMA_VERSION) {
     invalid('The remote Files manifest has an unsupported schema version.')
   }
   if (

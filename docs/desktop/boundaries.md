@@ -16,7 +16,7 @@ Feature layer
   Notes (implemented)
     └─ <workspace>/notes/ native Markdown tree (no JSON module document)
   Files (page + data layer + Folder cloud / Git sync implemented)
-    ├─ files/.ditto/files.json (schema 2 manifest)
+    ├─ files/.ditto/files.json (schema 3 manifest)
     └─ files/blobs + files/lfs (content-addressed binaries)
   Scripts (implemented)
     ├─ <workspace>/scripts/ tree (definitions + managed code)

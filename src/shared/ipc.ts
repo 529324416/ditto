@@ -82,6 +82,8 @@ export const IPC_CHANNELS = {
   notesExportPdf: 'ditto:notes:export-pdf',
   filesList: 'ditto:files:list',
   filesTrash: 'ditto:files:trash',
+  filesHidden: 'ditto:files:hidden',
+  filesNames: 'ditto:files:names',
   filesScanThumbnails: 'ditto:files:scan-thumbnails',
   filesImport: 'ditto:files:import',
   filesImportPaths: 'ditto:files:import-paths',

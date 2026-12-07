@@ -3712,6 +3712,9 @@
 :root[data-theme='hangar'] .files-trash-row__icon { border: 0; border-radius: 4px; background: var(--hg-ink); color: var(--hg-paper); }
 :root[data-theme='hangar'] .files-trash-row__actions button { border: 0; background: var(--hg-paper); box-shadow: var(--hg-shadow-control); color: var(--hg-ink); }
 :root[data-theme='hangar'] .files-trash-row__actions button.is-danger { color: var(--hg-alert); }
+:root[data-theme='hangar'] .files-attachments-row { border: 0; background: var(--hg-soft-2); box-shadow: var(--hg-shadow-control); }
+:root[data-theme='hangar'] .files-attachments-row__preview { border: 0; border-radius: 4px; background: var(--hg-paper); }
+:root[data-theme='hangar'] .files-attachments-row__actions button { border: 0; background: var(--hg-paper); box-shadow: var(--hg-shadow-control); color: var(--hg-ink); }
 
 :root[data-theme='hangar'] .file-card__icon.has-preview { border: 0; border-radius: 6px; background: var(--hg-soft-2); }
 :root[data-theme='hangar'] .files-details__preview { border: 0; border-radius: 6px; background: var(--hg-soft-2); box-shadow: var(--hg-shadow-control); }

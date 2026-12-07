@@ -80,7 +80,7 @@ paths under `<userData>/workspaces/` are owned by the
       main.py              # managed entry + helper files
   files/                   # Files module asset store (page + data layer; not yet exported)
     .ditto/
-      files.json           # logical tree (schema 2; includes uploadedAt)
+      files.json           # logical tree (schema 3; includes uploadedAt / scope / orphanedAt)
     blobs/
       <2 hex>/<sha256>     # immutable blobs <= 5 MB
     lfs/

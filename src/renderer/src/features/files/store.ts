@@ -263,10 +263,19 @@ async function applyImportResult(result: FilesImportResult): Promise<void> {
   if (result.canceled) return
   await reloadFilesStore()
   if (result.files[0]) selectEntry(result.files[0].id)
-  if (result.imported > 0) {
+  const reused = result.reused ?? 0
+  const added = Math.max(0, result.imported - reused)
+  if (added > 0) {
     notify({
       level: 'success',
-      title: `${result.imported} FILE${result.imported === 1 ? '' : 'S'} ADDED`,
+      title: `${added} FILE${added === 1 ? '' : 'S'} ADDED`,
+      source: 'FILES'
+    })
+  } else if (reused > 0) {
+    notify({
+      level: 'info',
+      title: 'ALREADY IN THE LIBRARY',
+      message: 'The existing entry was reused instead of storing a duplicate.',
       source: 'FILES'
     })
   }
@@ -358,14 +367,30 @@ export async function removeEntries(entries: FilesEntry[]): Promise<boolean> {
   state.busy = true
   state.error = null
   try {
-    await removeFilesEntries(ids)
+    const result = await removeFilesEntries(ids)
     await reloadFilesStore()
     state.selectedId = null
-    notify({
-      level: 'info',
-      title: ids.length === 1 ? 'MOVED TO TRASH' : `${ids.length} ITEMS MOVED TO TRASH`,
-      source: 'FILES'
-    })
+    if (result.hidden > 0 && result.trashed > 0) {
+      notify({
+        level: 'info',
+        title: `${result.trashed} TRASHED · ${result.hidden} KEPT FOR NOTES`,
+        message: 'Referenced files stay available to Notes but leave the library.',
+        source: 'FILES'
+      })
+    } else if (result.hidden > 0) {
+      notify({
+        level: 'info',
+        title: `${result.hidden} FILE${result.hidden === 1 ? '' : 'S'} KEPT FOR NOTES`,
+        message: 'Still referenced by notes; hidden from the library.',
+        source: 'FILES'
+      })
+    } else {
+      notify({
+        level: 'info',
+        title: ids.length === 1 ? 'MOVED TO TRASH' : `${ids.length} ITEMS MOVED TO TRASH`,
+        source: 'FILES'
+      })
+    }
     return true
   } catch (error) {
     fail(error, 'FILES / DELETE')

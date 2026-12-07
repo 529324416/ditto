@@ -31,6 +31,9 @@ arrangement without reopening documents one by one.
   layout: Markdown paths must still exist in the tree, PDFs must still be in the
   Files manifest. Missing documents are dropped and reported; when nothing is
   left, the current layout is kept.
+- PDF names come from the Files name index (`files.names()`), which covers the
+  library and hidden Notes attachments at any folder depth. Moving a PDF inside
+  Files therefore does not invalidate a saved view.
 - Open notes are flushed first. An unresolved conflict or a failed save blocks
   the switch, so the new layout can never discard a draft.
 - The focused panel, per-panel editor modes and (when the count matches) panel

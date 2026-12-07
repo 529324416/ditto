@@ -18,6 +18,7 @@ import { pipeline } from 'node:stream/promises'
 import {
   FILES_BLOB_DIR_NAME,
   FILES_DIR_NAME,
+  FILES_HIDDEN_ORPHAN_RETENTION_MS,
   FILES_LFS_DIR_NAME,
   FILES_MAX_FILE_BYTES,
   FILES_MAX_NAME_LENGTH,
@@ -36,6 +37,7 @@ import {
   filesThumbnailKind,
   guessFilesMime,
   isFilesHash,
+  isFilesId,
   normalizeFilesName,
   pruneExpiredFilesTrash,
   sanitizeFilesDocument,
@@ -46,8 +48,12 @@ import {
   type FilesEntry,
   type FilesFile,
   type FilesFolder,
+  type FilesHiddenAttachment,
   type FilesImportResult,
+  type FilesOrigin,
   type FilesReference,
+  type FilesRemoveResult,
+  type FilesScope,
   type FilesStorageTier,
   type FilesThumbnailKind,
   type FilesTree,
@@ -302,6 +308,14 @@ export class FilesStore {
     return document.trash.slice()
   }
 
+  /** Id → name for every live file (library and hidden); used by PDF panels. */
+  async names(): Promise<Record<string, string>> {
+    const document = await this.load()
+    const names: Record<string, string> = {}
+    for (const file of document.files) names[file.id] = file.name
+    return names
+  }
+
   /**
    * Reconcile the machine-local thumbnail cache with the manifest. Existing
    * thumbnails are reused; new previewable files get one; removed files lose
@@ -509,13 +523,19 @@ export class FilesStore {
     return this.importPaths(paths, folderId)
   }
 
-  async importPaths(paths: string[], folderId: string | null): Promise<FilesImportResult> {    const document = await this.load()
-    const folder = folderId ? this.requireFolder(document, folderId) : null
+  async importPaths(
+    paths: string[],
+    folderId: string | null,
+    scope: FilesScope = 'library'
+  ): Promise<FilesImportResult> {
+    const document = await this.load()
+    const folder =
+      scope === 'library' && folderId ? this.requireFolder(document, folderId) : null
     const targetId = folder?.id ?? null
-    const used = this.usedNames(document, targetId)
     let total = totalFilesBytes(document)
     const imported: FilesFile[] = []
     const skipped: string[] = []
+    let reused = 0
 
     for (const source of paths) {
       try {
@@ -530,10 +550,6 @@ export class FilesStore {
         }
         if (sourceInfo.size > FILES_MAX_FILE_BYTES) {
           skipped.push(`${basename(source)}: exceeds the 2 GB limit`)
-          continue
-        }
-        if (total + sourceInfo.size > FILES_MAX_WORKSPACE_BYTES) {
-          skipped.push(`${basename(source)}: workspace storage limit reached`)
           continue
         }
 
@@ -552,27 +568,27 @@ export class FilesStore {
           await rename(hashed.temp, target)
         }
 
-        const name = uniqueFilesName(used, basename(source), 'file')
-        used.add(name.toLowerCase())
-        const ext = filesExtension(name)
-        const timestamp = nowISO()
-        const file: FilesFile = {
-          id: randomUUID(),
-          folderId: targetId,
-          name,
+        const ext = filesExtension(basename(source))
+        const existing = this.findLiveByContent(document, hashed.hash, ext)
+        if (!existing && total + hashed.size > FILES_MAX_WORKSPACE_BYTES) {
+          skipped.push(`${basename(source)}: workspace storage limit reached`)
+          continue
+        }
+
+        const result = this.upsertImportedFile(document, {
+          hash: hashed.hash,
+          size: hashed.size,
+          tier,
+          name: basename(source),
           ext,
           mime: guessFilesMime(ext),
-          size: hashed.size,
-          hash: hashed.hash,
-          tier,
           origin: 'upload',
-          uploadedAt: Math.floor(Date.now() / 1000),
-          createdAt: timestamp,
-          updatedAt: timestamp
-        }
-        document.files.push(file)
-        imported.push(file)
-        total += hashed.size
+          folderId: targetId,
+          scope
+        })
+        if (result.reused) reused += 1
+        else total += hashed.size
+        imported.push(result.file)
       } catch (error) {
         skipped.push(
           `${basename(source)}: ${error instanceof Error ? error.message : 'import failed'}`
@@ -586,7 +602,7 @@ export class FilesStore {
         console.warn('[ditto] files thumbnails could not be generated after import', error)
       })
     }
-    return { imported: imported.length, files: imported, skipped, canceled: false }
+    return { imported: imported.length, reused, files: imported, skipped, canceled: false }
   }
 
   /**
@@ -597,23 +613,23 @@ export class FilesStore {
     bytes: Buffer,
     name: string,
     mime: string,
-    folderId: string | null = null
+    folderId: string | null = null,
+    scope: FilesScope = 'library'
   ): Promise<FilesImportResult> {
     const document = await this.load()
-    const folder = folderId ? this.requireFolder(document, folderId) : null
+    const folder =
+      scope === 'library' && folderId ? this.requireFolder(document, folderId) : null
     const targetId = folder?.id ?? null
-    const used = this.usedNames(document, targetId)
     let total = totalFilesBytes(document)
     const imported: FilesFile[] = []
     const skipped: string[] = []
     const label = normalizeFilesName(name) ?? `pasted-image-${Date.now()}.png`
+    let reused = 0
 
     if (bytes.length === 0) {
       skipped.push(`${label}: empty clipboard image`)
     } else if (bytes.length > FILES_MAX_FILE_BYTES) {
       skipped.push(`${label}: exceeds the 2 GB limit`)
-    } else if (total + bytes.length > FILES_MAX_WORKSPACE_BYTES) {
-      skipped.push(`${label}: workspace storage limit reached`)
     } else {
       const hash = createHash('sha256').update(bytes).digest('hex')
       const tier = bytes.length > FILES_NORMAL_MAX_BYTES ? 'lfs' : 'blob'
@@ -621,27 +637,26 @@ export class FilesStore {
       await mkdir(dirname(target), { recursive: true })
       if (!(await pathExists(target))) await writeFile(target, bytes)
 
-      const unique = uniqueFilesName(used, label, 'file')
-      used.add(unique.toLowerCase())
-      const ext = filesExtension(unique)
-      const timestamp = nowISO()
-      const file: FilesFile = {
-        id: randomUUID(),
-        folderId: targetId,
-        name: unique,
-        ext,
-        mime: mime || guessFilesMime(ext),
-        size: bytes.length,
-        hash,
-        tier,
-        origin: 'paste',
-        uploadedAt: Math.floor(Date.now() / 1000),
-        createdAt: timestamp,
-        updatedAt: timestamp
+      const ext = filesExtension(label)
+      const existing = this.findLiveByContent(document, hash, ext)
+      if (existing || total + bytes.length <= FILES_MAX_WORKSPACE_BYTES) {
+        const result = this.upsertImportedFile(document, {
+          hash,
+          size: bytes.length,
+          tier,
+          name: label,
+          ext,
+          mime: mime || guessFilesMime(ext),
+          origin: 'paste',
+          folderId: targetId,
+          scope
+        })
+        if (result.reused) reused += 1
+        else total += bytes.length
+        imported.push(result.file)
+      } else {
+        skipped.push(`${label}: workspace storage limit reached`)
       }
-      document.files.push(file)
-      imported.push(file)
-      total += bytes.length
     }
 
     if (imported.length > 0) {
@@ -650,35 +665,63 @@ export class FilesStore {
         console.warn('[ditto] files thumbnails could not be generated after paste', error)
       })
     }
-    return { imported: imported.length, files: imported, skipped, canceled: false }
+    return { imported: imported.length, reused, files: imported, skipped, canceled: false }
   }
 
-  async remove(ids: string[]): Promise<void> {
+  /**
+   * Deletes files / folders. A library file that is still referenced by Notes
+   * (or another module) is detached into the hidden attachment scope instead of
+   * being trashed, so existing `files/ref` links keep resolving.
+   */
+  async remove(ids: string[]): Promise<FilesRemoveResult> {
     const document = await this.load()
+    const references = await this.scanReferenceIndex()
+    let trashed = 0
+    let hidden = 0
+
+    const detach = (file: FilesFile): void => {
+      const timestamp = nowISO()
+      file.scope = 'hidden'
+      file.folderId = null
+      file.orphanedAt = null
+      file.updatedAt = timestamp
+      hidden += 1
+    }
+
     for (const id of ids) {
       const fileIndex = document.files.findIndex((item) => item.id === id)
       if (fileIndex >= 0) {
-        const [file] = document.files.splice(fileIndex, 1)
-        if (file) {
-          document.trash.unshift({
-            id: randomUUID(),
-            kind: 'file',
-            parentId: file.folderId,
-            deletedAt: nowISO(),
-            folders: [],
-            files: [file]
-          })
+        const file = document.files[fileIndex] as FilesFile
+        if (file.scope === 'hidden') continue
+        if (references.has(file.id)) {
+          detach(file)
+          continue
         }
+        document.files.splice(fileIndex, 1)
+        document.trash.unshift({
+          id: randomUUID(),
+          kind: 'file',
+          parentId: file.folderId,
+          deletedAt: nowISO(),
+          folders: [],
+          files: [file]
+        })
+        trashed += 1
         continue
       }
       const folder = document.folders.find((item) => item.id === id)
       if (!folder) continue
       const subtree = this.collectSubtree(document, folder.id)
+      const trashedFiles: FilesFile[] = []
+      for (const file of subtree.files) {
+        if (file.scope === 'library' && references.has(file.id)) detach(file)
+        else trashedFiles.push(file)
+      }
       document.folders = document.folders.filter(
         (item) => !subtree.folders.some((removed) => removed.id === item.id)
       )
       document.files = document.files.filter(
-        (item) => !subtree.files.some((removed) => removed.id === item.id)
+        (item) => !trashedFiles.some((removed) => removed.id === item.id)
       )
       document.trash.unshift({
         id: randomUUID(),
@@ -686,11 +729,13 @@ export class FilesStore {
         parentId: folder.parentId,
         deletedAt: nowISO(),
         folders: subtree.folders,
-        files: subtree.files
+        files: trashedFiles
       })
+      trashed += trashedFiles.length
     }
     document.trash = document.trash.slice(0, 200)
     await this.save(document)
+    return { trashed, hidden }
   }
 
   async restore(trashId: string): Promise<void> {
@@ -814,29 +859,50 @@ export class FilesStore {
   async refs(id: string): Promise<FilesReference[]> {
     const document = await this.load()
     const file = this.requireFile(document, id)
-    const needle = `${FILES_REF_PREFIX}${file.id}`.toLowerCase()
-    const root = this.getWorkspaceRoot()
-    const references: FilesReference[] = []
+    const index = await this.scanReferenceIndex()
+    return index.get(file.id) ?? []
+  }
 
-    const scan = async (moduleId: string, filePath: string): Promise<void> => {
+  /**
+   * One pass over the consumer documents: Notes Markdown / Canvas content,
+   * module JSON and the Notes metadata sidecar (which owns `pdfRefs`). The
+   * result is a map from file id to the documents that reference it.
+   */
+  private async scanReferenceIndex(): Promise<Map<string, FilesReference[]>> {
+    const root = this.getWorkspaceRoot()
+    const index = new Map<string, FilesReference[]>()
+    const pattern = new RegExp(
+      `${FILES_REF_PREFIX.replace(/\//g, '\\/')}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`,
+      'gi'
+    )
+
+    const addRef = (
+      moduleId: string,
+      relativePath: string,
+      id: string,
+      count: number
+    ): void => {
+      const list = index.get(id) ?? []
+      list.push({ moduleId, path: relativePath, count })
+      index.set(id, list)
+    }
+
+    const scanText = (moduleId: string, relativePath: string, text: string): void => {
+      const counts = new Map<string, number>()
+      for (const match of text.toLowerCase().matchAll(pattern)) {
+        const id = match[1]
+        if (!id) continue
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
+      for (const [id, count] of counts) addRef(moduleId, relativePath, id, count)
+    }
+
+    const scanFile = async (moduleId: string, filePath: string): Promise<void> => {
       try {
         const info = await stat(filePath)
         if (!info.isFile() || info.size > 8 * 1024 * 1024) return
-        const text = await readFile(filePath, 'utf8')
-        const haystack = text.toLowerCase()
-        let count = 0
-        let cursor = haystack.indexOf(needle)
-        while (cursor >= 0) {
-          count += 1
-          cursor = haystack.indexOf(needle, cursor + needle.length)
-        }
-        if (count > 0) {
-          references.push({
-            moduleId,
-            path: filePath.slice(root.length + 1).split(sep).join('/'),
-            count
-          })
-        }
+        const relativePath = filePath.slice(root.length + 1).split(sep).join('/')
+        scanText(moduleId, relativePath, await readFile(filePath, 'utf8'))
       } catch {
         // A missing / unreadable consumer document is not a reason to fail refs().
       }
@@ -854,8 +920,8 @@ export class FilesStore {
           continue
         }
         if (!dirent.isFile()) continue
-        if (!/\.(md|markdown)$/i.test(dirent.name)) continue
-        await scan('notes', absolute)
+        if (!/\.(md|markdown|canvas)$/i.test(dirent.name)) continue
+        await scanFile('notes', absolute)
       }
     }
     await walkNotes(join(root, 'notes'), 0)
@@ -863,9 +929,32 @@ export class FilesStore {
     const modules = await readdir(join(root, 'modules'), { withFileTypes: true }).catch(() => [])
     for (const dirent of modules) {
       if (!dirent.isFile() || !dirent.name.endsWith('.json')) continue
-      await scan(dirent.name.slice(0, -'.json'.length), join(root, 'modules', dirent.name))
+      await scanFile(dirent.name.slice(0, -'.json'.length), join(root, 'modules', dirent.name))
     }
-    return references
+
+    try {
+      const metaPath = join(root, 'notes', '.ditto', 'notes.json')
+      const info = await stat(metaPath)
+      if (info.isFile() && info.size <= 8 * 1024 * 1024) {
+        const parsed = JSON.parse(await readFile(metaPath, 'utf8')) as Record<string, unknown>
+        const pdfRefs = Array.isArray(parsed.pdfRefs) ? parsed.pdfRefs : []
+        const counts = new Map<string, number>()
+        for (const value of pdfRefs) {
+          if (!value || typeof value !== 'object') continue
+          const fileId = (value as Record<string, unknown>).fileId
+          if (typeof fileId !== 'string' || !isFilesId(fileId)) continue
+          const id = fileId.toLowerCase()
+          counts.set(id, (counts.get(id) ?? 0) + 1)
+        }
+        for (const [id, count] of counts) {
+          addRef('notes', 'notes/.ditto/notes.json', id, count)
+        }
+      }
+    } catch {
+      // Notes metadata is optional; a malformed sidecar simply yields no refs.
+    }
+
+    return index
   }
 
   async readBlob(id: string): Promise<{ file: FilesFile; path: string }> {
@@ -875,9 +964,116 @@ export class FilesStore {
     return { file, path: this.blobPath(file.hash, file.tier) }
   }
 
-  /** Remove unreferenced blobs after a grace period. Safe to call repeatedly. */
+  /**
+   * Read-only projection of the hidden Notes attachments that still have at
+   * least one consumer reference. Orphaned entries are excluded immediately
+   * (and cleaned up after the retention window).
+   */
+  async listHidden(): Promise<FilesHiddenAttachment[]> {
+    const document = await this.load()
+    if (!document.files.some((file) => file.scope === 'hidden')) return []
+    const references = await this.scanReferenceIndex()
+    const reconcile = this.reconcileHiddenEntries(document, references, Date.now())
+    if (reconcile.changed) {
+      await this.save(document)
+      if (reconcile.removedIds.length > 0) {
+        await this.removeThumbnails(reconcile.removedIds)
+        await this.collectUnreferencedBlobs(document, Date.now())
+      }
+    }
+    const available = await this.availableThumbnailIds(document)
+    return document.files
+      .filter((file) => file.scope === 'hidden' && file.orphanedAt === null)
+      .map((file) => ({
+        file,
+        thumbnail: available.has(file.id),
+        references: references.get(file.id) ?? []
+      }))
+      .sort((a, b) => a.file.name.localeCompare(b.file.name))
+  }
+
+  /**
+   * Called after Notes mutations: attachments that lost every reference stop
+   * being listed immediately and are removed once the retention window passes.
+   */
+  async reconcileHiddenAttachments(now = Date.now()): Promise<number> {
+    const document = await this.load()
+    if (!document.files.some((file) => file.scope === 'hidden')) return 0
+    const references = await this.scanReferenceIndex()
+    const reconcile = this.reconcileHiddenEntries(document, references, now)
+    if (reconcile.changed) {
+      await this.save(document)
+      if (reconcile.removedIds.length > 0) {
+        await this.removeThumbnails(reconcile.removedIds)
+        await this.collectUnreferencedBlobs(document, now)
+      }
+    }
+    return reconcile.removedIds.length
+  }
+
+  private reconcileHiddenEntries(
+    document: FilesDocument,
+    references: Map<string, FilesReference[]>,
+    now: number
+  ): { changed: boolean; removedIds: string[] } {
+    const cutoff = now - FILES_HIDDEN_ORPHAN_RETENTION_MS
+    let changed = false
+    const removedIds: string[] = []
+    const kept: FilesFile[] = []
+    for (const file of document.files) {
+      if (file.scope !== 'hidden') {
+        kept.push(file)
+        continue
+      }
+      if (references.has(file.id)) {
+        if (file.orphanedAt !== null) {
+          file.orphanedAt = null
+          changed = true
+        }
+        kept.push(file)
+        continue
+      }
+      if (file.orphanedAt === null) {
+        file.orphanedAt = nowISO()
+        changed = true
+        kept.push(file)
+        continue
+      }
+      const orphanedTime = new Date(file.orphanedAt).getTime()
+      if (Number.isNaN(orphanedTime) || orphanedTime > cutoff) {
+        kept.push(file)
+        continue
+      }
+      removedIds.push(file.id)
+      changed = true
+    }
+    if (removedIds.length > 0) document.files = kept
+    return { changed, removedIds }
+  }
+
+  /**
+   * Reconcile hidden attachments, then remove unreferenced blobs after the
+   * existing 24 hour grace period. Safe to call repeatedly.
+   */
   async collectGarbage(now = Date.now()): Promise<number> {
     const document = await this.load()
+    if (document.files.some((file) => file.scope === 'hidden')) {
+      const references = await this.scanReferenceIndex()
+      const reconcile = this.reconcileHiddenEntries(document, references, now)
+      if (reconcile.changed) {
+        await this.save(document)
+        if (reconcile.removedIds.length > 0) {
+          await this.removeThumbnails(reconcile.removedIds)
+        }
+      }
+    }
+    return this.collectUnreferencedBlobs(document, now)
+  }
+
+  private async collectUnreferencedBlobs(
+    document: FilesDocument,
+    now: number
+  ): Promise<number> {
     const referenced = new Set<string>()
     for (const file of document.files) referenced.add(file.hash)
     for (const entry of document.trash) {
@@ -927,6 +1123,78 @@ export class FilesStore {
     if (info.size !== file.size) throw new Error('File content is incomplete')
   }
 
+  private findLiveByContent(
+    document: FilesDocument,
+    hash: string,
+    ext: string
+  ): FilesFile | undefined {
+    const normalized = ext.toLowerCase()
+    return document.files.find(
+      (file) => file.hash === hash && file.ext.toLowerCase() === normalized
+    )
+  }
+
+  /**
+   * One live entry per `(sha256, ext)`. Re-importing the same content reuses the
+   * entry; a hidden Notes attachment is promoted back into the library when the
+   * user explicitly uploads it. A library entry is never demoted by a Notes
+   * insertion, so notes can reference visible library files without hiding them.
+   */
+  private upsertImportedFile(
+    document: FilesDocument,
+    input: {
+      hash: string
+      size: number
+      tier: FilesStorageTier
+      name: string
+      ext: string
+      mime: string
+      origin: FilesOrigin
+      folderId: string | null
+      scope: FilesScope
+    }
+  ): { file: FilesFile; reused: boolean } {
+    const timestamp = nowISO()
+    const existing = this.findLiveByContent(document, input.hash, input.ext)
+    if (existing) {
+      if (input.scope === 'library' && existing.scope === 'hidden') {
+        const used = this.usedNames(document, input.folderId, existing.id)
+        existing.scope = 'library'
+        existing.orphanedAt = null
+        existing.folderId = input.folderId
+        existing.name = uniqueFilesName(used, input.name, 'file')
+        existing.ext = filesExtension(existing.name)
+        existing.mime = input.mime || guessFilesMime(existing.ext)
+        existing.origin = input.origin
+        existing.uploadedAt = Math.floor(Date.now() / 1000)
+        existing.updatedAt = timestamp
+      }
+      return { file: existing, reused: true }
+    }
+
+    const used = this.usedNames(document, input.folderId)
+    const name = uniqueFilesName(used, input.name, 'file')
+    const ext = filesExtension(name)
+    const file: FilesFile = {
+      id: randomUUID(),
+      folderId: input.folderId,
+      name,
+      ext,
+      mime: input.mime || guessFilesMime(ext),
+      size: input.size,
+      hash: input.hash,
+      tier: input.tier,
+      origin: input.origin,
+      scope: input.scope,
+      orphanedAt: null,
+      uploadedAt: Math.floor(Date.now() / 1000),
+      createdAt: timestamp,
+      updatedAt: timestamp
+    }
+    document.files.push(file)
+    return { file, reused: false }
+  }
+
   private usedNames(
     document: FilesDocument,
     parentId: string | null,
@@ -939,7 +1207,7 @@ export class FilesStore {
       }
     }
     for (const file of document.files) {
-      if (file.folderId === parentId && file.id !== excludeId) {
+      if (file.scope !== 'hidden' && file.folderId === parentId && file.id !== excludeId) {
         used.add(file.name.toLowerCase())
       }
     }
@@ -963,7 +1231,10 @@ export class FilesStore {
     }
     return {
       folders: document.folders.filter((folder) => folderIds.has(folder.id)),
-      files: document.files.filter((file) => file.folderId && folderIds.has(file.folderId))
+      files: document.files.filter(
+        (file) =>
+          file.scope !== 'hidden' && Boolean(file.folderId) && folderIds.has(file.folderId!)
+      )
     }
   }
 

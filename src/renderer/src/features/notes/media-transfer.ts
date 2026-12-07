@@ -141,7 +141,7 @@ async function importDroppedFiles(data: DataTransfer): Promise<MediaFile[]> {
     }
   }
   if (paths.length === 0) return []
-  const result = await window.ditto!.files.importPaths(paths, null)
+  const result = await window.ditto!.files.importPaths(paths, null, 'hidden')
   return result.files.map((file) => toMediaFile(file)).filter((file): file is MediaFile => Boolean(file))
 }
 
@@ -198,7 +198,7 @@ export function hasClipboardImage(data: DataTransfer | null): boolean {
 export async function importClipboardImageFiles(): Promise<MediaFile[]> {
   let result
   try {
-    result = await window.ditto?.files?.importClipboardImage?.()
+    result = await window.ditto?.files?.importClipboardImage?.('hidden')
   } catch (error) {
     notify({
       level: 'error',

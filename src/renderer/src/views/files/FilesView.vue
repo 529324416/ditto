@@ -1,18 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   ChevronRight,
   Copy,
   Download,
   ExternalLink,
-  File,
-  FileArchive,
-  FileAudio,
-  FileCode2,
-  FileImage,
-  FileSpreadsheet,
   FileText,
-  FileVideo,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -21,6 +14,7 @@ import {
   Link2,
   List,
   Maximize2,
+  Paperclip,
   Pencil,
   RefreshCw,
   Search,
@@ -28,19 +22,18 @@ import {
   Upload,
   X
 } from '@lucide/vue'
-import type { FilesEntry, FilesReference } from '@shared/files'
+import type { FilesEntry, FilesHiddenAttachment, FilesReference } from '@shared/files'
 import { mediaViewerKind } from '@shared/media'
 import {
   filesDateLabel,
-  filesIconKind,
+  filesFileEntry,
   filesItemLabel,
   filesKindLabel,
   filesPreviewUrl,
   filesRefLabel,
   filesSizeLabel,
   filesTrashCount,
-  findFilesEntry,
-  type FilesIconKind
+  findFilesEntry
 } from '@renderer/features/files/model'
 import {
   createFolder,
@@ -67,12 +60,15 @@ import {
   state as filesState,
   useFilesStore
 } from '@renderer/features/files/store'
+import { listFilesHidden } from '@renderer/features/files/repository'
 import { copyDittoLink } from '@renderer/tools/ditto-links/clipboard'
 import { notify } from '@renderer/stores/notices'
 import { openPdfInMain, referencePdfInMain } from '@renderer/features/notes/open-in-main'
 import FilesPromptModal from './FilesPromptModal.vue'
 import FilesConfirmModal from './FilesConfirmModal.vue'
 import FilesTrashModal from './FilesTrashModal.vue'
+import FilesAttachmentsModal from './FilesAttachmentsModal.vue'
+import { filesIconFor as iconFor } from './files-icon'
 import UiButton from '@renderer/ui/UiButton.vue'
 import UiCard from '@renderer/ui/UiCard.vue'
 import UiNavRow from '@renderer/ui/UiNavRow.vue'
@@ -119,6 +115,9 @@ const refs = reactive<{
   loading: false,
   items: []
 })
+const attachmentsOpen = ref(false)
+const attachmentsLoading = ref(false)
+const attachments = ref<FilesHiddenAttachment[]>([])
 const failedPreviews = reactive(new Set<string>())
 const draggingId = ref<string | null>(null)
 const dropTarget = ref<string | null>(null)
@@ -158,19 +157,6 @@ const selectionFiles = computed(() =>
   selectedEntries.value.filter((entry) => entry.kind === 'file').length
 )
 const selectionFolders = computed(() => selectionCount.value - selectionFiles.value)
-
-const ICONS: Record<FilesIconKind, Component> = {
-  folder: Folder,
-  image: FileImage,
-  video: FileVideo,
-  audio: FileAudio,
-  pdf: FileText,
-  sheet: FileSpreadsheet,
-  doc: FileText,
-  archive: FileArchive,
-  code: FileCode2,
-  file: File
-}
 
 const trashCount = computed(() => filesTrashCount(filesState.trash))
 const currentFolderName = computed(
@@ -221,9 +207,9 @@ const confirmMessage = computed(() => {
   const entries = confirm.entries
   if (entries.length === 0) return ''
   if (entries.length === 1) {
-    return `"${entries[0].name}" will move to the Files trash. You can restore it for 30 days.`
+    return `"${entries[0].name}" will move to the Files trash. If notes still use it, it stays hidden for those notes instead. Trashed files can be restored for 30 days.`
   }
-  return `${entries.length} selected items will move to the Files trash. You can restore them for 30 days.`
+  return `${entries.length} selected items will move to the Files trash. Items still used by notes stay hidden for those notes instead. Trashed files can be restored for 30 days.`
 })
 const confirmLabel = computed(() => {
   if (confirm.action === 'trash-empty') return 'EMPTY TRASH'
@@ -246,10 +232,6 @@ function setViewMode(mode: 'grid' | 'list'): void {
   } catch {
     // UI preference only.
   }
-}
-
-function iconFor(entry: FilesEntry): Component {
-  return ICONS[filesIconKind(entry)]
 }
 
 function previewUrl(entry: FilesEntry): string | null {
@@ -641,8 +623,38 @@ async function showRefs(): Promise<void> {
   refs.loading = false
 }
 
+/** Read-only viewer: hidden files stay alive as long as a note references them. */
+async function openAttachments(): Promise<void> {
+  attachmentsOpen.value = true
+  attachmentsLoading.value = true
+  try {
+    attachments.value = await listFilesHidden()
+  } catch (error) {
+    attachments.value = []
+    notify({
+      level: 'error',
+      title: 'ATTACHMENTS UNAVAILABLE',
+      message:
+        error instanceof Error ? error.message : 'Could not read the note attachments.',
+      source: 'FILES'
+    })
+  } finally {
+    attachmentsLoading.value = false
+  }
+}
+
+function openAttachment(item: FilesHiddenAttachment): void {
+  void openEntry(filesFileEntry(item.file, item.thumbnail))
+}
+
 function modalOpen(): boolean {
-  return prompt.open || confirm.open || trashOpen.value || refs.open
+  return (
+    prompt.open ||
+    confirm.open ||
+    trashOpen.value ||
+    refs.open ||
+    attachmentsOpen.value
+  )
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -878,6 +890,13 @@ onBeforeUnmount(() => {
             <em>{{ folderChildCount(folder.id) }}</em>
           </UiNavRow>
           <p v-if="folderOptions.length === 0" class="files-rail__empty">NO FOLDERS YET</p>
+          <UiNavRow
+            class="files-rail-row files-rail-row--attachments"
+            @click="openAttachments"
+          >
+            <Paperclip :size="15" :stroke-width="1.6" />
+            <span>NOTES ATTACHMENTS</span>
+          </UiNavRow>
         </div>
         <div class="files-rail__foot">
           <span>{{ stats.files }} FILES / {{ stats.folders }} FOLDERS</span>
@@ -1254,6 +1273,13 @@ onBeforeUnmount(() => {
       @restore="restoreTrash"
       @delete="askTrashDelete"
       @empty="askEmptyTrash"
+    />
+    <FilesAttachmentsModal
+      :open="attachmentsOpen"
+      :items="attachments"
+      :loading="attachmentsLoading"
+      @close="attachmentsOpen = false"
+      @open-file="openAttachment"
     />
     <!-- Keep the confirmation last so it also stacks above the trash modal. -->
     <FilesConfirmModal

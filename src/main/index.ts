@@ -841,17 +841,26 @@ function registerIpc(
 
   ipcMain.handle(IPC_CHANNELS.filesList, () => files.list())
   ipcMain.handle(IPC_CHANNELS.filesTrash, () => files.listTrash())
+  ipcMain.handle(IPC_CHANNELS.filesHidden, () => files.listHidden())
+  ipcMain.handle(IPC_CHANNELS.filesNames, () => files.names())
   ipcMain.handle(IPC_CHANNELS.filesScanThumbnails, () => files.scanThumbnails())
   ipcMain.handle(IPC_CHANNELS.filesImport, (_event, folderId: unknown) =>
     files.importFiles(typeof folderId === 'string' ? folderId : null)
   )
-  ipcMain.handle(IPC_CHANNELS.filesImportPaths, (_event, paths: unknown, folderId: unknown) => {
-    const list = Array.isArray(paths)
-      ? paths.filter((value): value is string => typeof value === 'string').slice(0, 200)
-      : []
-    return files.importPaths(list, typeof folderId === 'string' ? folderId : null)
-  })
-  ipcMain.handle(IPC_CHANNELS.filesImportClipboardImage, async () => {
+  ipcMain.handle(
+    IPC_CHANNELS.filesImportPaths,
+    (_event, paths: unknown, folderId: unknown, scope: unknown) => {
+      const list = Array.isArray(paths)
+        ? paths.filter((value): value is string => typeof value === 'string').slice(0, 200)
+        : []
+      return files.importPaths(
+        list,
+        typeof folderId === 'string' ? folderId : null,
+        scope === 'hidden' ? 'hidden' : 'library'
+      )
+    }
+  )
+  ipcMain.handle(IPC_CHANNELS.filesImportClipboardImage, async (_event, scope: unknown) => {
     const items = await clipboard.read()
     const item = items.find((entry) =>
       entry.types.some((type) => type.toLowerCase().startsWith('image/'))
@@ -877,7 +886,13 @@ function registerIpc(
       .toISOString()
       .replace(/[:.]/g, '-')
       .replace(/Z$/, '')}.${extension}`
-    return files.importBytes(bytes, name, mime)
+    return files.importBytes(
+      bytes,
+      name,
+      mime,
+      null,
+      scope === 'hidden' ? 'hidden' : 'library'
+    )
   })
   ipcMain.handle(IPC_CHANNELS.filesCreateFolder, (_event, parentId: unknown, name: unknown) =>
     files.createFolder(typeof parentId === 'string' ? parentId : null, name)
@@ -2229,10 +2244,14 @@ if (!singleInstance) {
       onScriptsChanged: () => workspace.touchCurrent()
     })
     await scripts.load()
+    let notesChanged: (() => void) | null = null
     const notes = new NotesStore({
       getWorkspaceRoot: () => workspace.getCurrentRootPath(),
       trashItem: qaHooks.permanentDelete ? qaTrashItem : (absolutePath) => shell.trashItem(absolutePath),
-      onNotesChanged: () => workspace.touchCurrent()
+      onNotesChanged: () => {
+        workspace.touchCurrent()
+        notesChanged?.()
+      }
     })
     const filesThumbnailer = new FilesThumbnailer(FILES_THUMBNAIL_MAX_SIZE, (id) =>
       filesProtocolUrl(id)
@@ -2273,6 +2292,16 @@ if (!singleInstance) {
       createThumbnail: (sourcePath, targetPath, kind, file) =>
         createFilesThumbnail(sourcePath, targetPath, kind, file, filesThumbnailer)
     })
+    let hiddenAttachmentsTimer: ReturnType<typeof setTimeout> | null = null
+    notesChanged = () => {
+      if (hiddenAttachmentsTimer) clearTimeout(hiddenAttachmentsTimer)
+      hiddenAttachmentsTimer = setTimeout(() => {
+        hiddenAttachmentsTimer = null
+        void files.reconcileHiddenAttachments().catch((error) => {
+          console.warn('[ditto] notes attachments could not be reconciled', error)
+        })
+      }, 5000)
+    }
     const webSearchConfig = new WebSearchConfigStore(userDataPath)
     const ai = new AiService(userDataPath)
     const webSearch = new WebSearchService({
