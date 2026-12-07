@@ -758,6 +758,27 @@ function modeState(mode: 'light' | 'dark'): string {
   background: #514c47;
 }
 
+.appearance-theme__swatch--paper {
+  border-color: rgb(28 29 25 / 10%);
+  background: #f1f0ea;
+}
+
+.appearance-theme__swatch--paper i {
+  background: #1c1d19;
+}
+
+.appearance-theme__swatch--paper i:nth-child(2) {
+  background: #a4492f;
+}
+
+.appearance-theme__swatch--paper i:nth-child(3) {
+  background: #e7e5dc;
+}
+
+.appearance-theme__swatch--paper i:nth-child(4) {
+  background: #7b7d73;
+}
+
 .appearance-theme__copy {
   display: flex;
   flex-direction: column;

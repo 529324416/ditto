@@ -41,7 +41,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 回退是纯源码操作：没有 Workspace / schema 变更；还原 `files.css`、三个
   `*-ui.css` 的 Files 段和 `main.ts` 的导入即可。
 
-## 七个主题的设计逻辑
+## 八个主题的设计逻辑
 
 ### Business（默认）
 
@@ -173,6 +173,16 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
   - 在正文 / 每张卡片上铺 scanline / 噪点：纹理只属于背景与 Dashboard。
   - 用绿色表达成功 / 健康：Echo 没有绿色，完成与健康都用米白层级。
   - 让小号洋红文字落在 4.0:1 以下：`#ba466b` 只用于填充 / 大字号；小号状态字优先 `#cf6083`。
+
+### Paper（纸面 / 工程制图，单 Light）
+
+- 单 Light，generation 8。`modes: ['light']`，暗色请求回落 light；切换器 / 状态栏显示 `LIGHT ONLY`。
+- 三档纸色 + 石墨 ink + 氧化红信号：`#f1f0ea` / `#f7f6f1` / `#e7e5dc`、`#1c1d19`、`#a4492f`。ink 是唯一通用强调色；红色只用于危险 / 超期。
+- **无组件边框**：面板、按钮、输入、菜单、Modal 只靠纸色明度差 + 软阴影；6px 面板 / 3px 控件 / 2px chip。`--line` 接近不可见，`--line-strong` 只留给滚动条等结构。
+- 工程制图感：单规格 24px 网格（3.2% ink）；Notes WYSIWYG 与 AI chat messages 内部用同规格 24px、2.4% ink 的淡网格；Dashboard 的 SVG 圆心 / 尺寸线 / barcode / mono 标注只做装饰，不变成组件边线。
+- 字体：Space Grotesk + IBM Plex Mono。
+- 覆盖位置：`themes/paper.css`（tokens / body / chrome）、`themes/ui/paper.css`（共享原语）、`paper-ui.css`（Tasks / Notes / Files / AI chat）、`paper-pages.css`（Library / Settings / WorkerHub / AI Console / Icon Pool）、`views/dashboards/PaperDashboard.vue`。Tasks / Notes / Files / Settings 使用 shared pages + Paper tokens；实机与截图 QA 未跑，不能把当前状态当作最终验收。
+- 验证：Paper 尚未进入 `qa:themes` 的 allow-list；当前用 `npm run typecheck` / `npm run build`，Dashboard 实机看 1440×920 / 1120×720。
 
 ## 新页面 / 新视图检查表（强制）
 
@@ -329,7 +339,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Module Library / Settings | 共享 | 专属 | `hangar-pages.css` | `retro-futurism-pages.css`（黑标题条 / 白纸卡片 / 红图标块） | `techwear-pages.css`（玻璃卡片 / 中性图标块） |
 | Settings center：常驻左侧导航 / Appearance / Commands / Configure / Data & Storage / System & About / Git modal | 共享 `styles/settings.css` + 语义 token；字号与控件高度不随主题缩小；Configure 复用 settings-card / settings-button，仅新增两列网格；Commands 行复用 `settings-command*` + `settings-badge`，只走 token（Business / Sci-Fi 与 1120 已验证；Hangar / Retro / Techwear / Studio 另有页面材质） | 共享面板 + SciFi shell；token 方角 / 红色 active / 黑色 panel head | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；nav active 淡蓝） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作 / hard shadow Modal） | `techwear-pages.css`（玻璃 / 2px 控制 / 中性 active 线 / 仅主操作 `--tw-neon`；Modal 切角） |
 | Settings → Appearance → Interface font（BODY / MONO × FONT + FALLBACK + CLEAR） | 共享 `settings.css` 行布局 + `UiFontPicker`；只覆盖 UI `--font-body` / `--font-mono`，Notes 编辑器使用主题快照 | 共享 token（方角 / 单红信号） | `themes/ui/hangar.css`（白纸 / 软阴影 / 蓝色选中） | `themes/ui/retro-futurism.css`（纸面 / 墨线 / 方角 / 红选中） | `themes/ui/techwear.css`（玻璃 / hairline / 2px / 中性选中） |
-| External panel window（Notes draft）：38px Header / Body / 30px Footer | 共享 `styles/panel.css` + 语义 token；不加载 ThemeAtmosphere / 壁纸；不透明方形窗口，原生阴影、无外边框 | 共享 token（方角 / 单一强调色） | `hangar-ui.css`：黑标题条 + paper 文字 / 图标，无 header 边框；body / footer 仍为白纸 | 共享 token；纸面 / 墨线材质 | 共享 token；玻璃材质在 `--bg` 不透明底上合成，不显示壁纸 |
+| External panel window（Notes Draft）：38px Header / Body / 30px Footer | 共享 `styles/panel.css` + 语义 token；不加载 ThemeAtmosphere / 壁纸；不透明方形窗口，原生阴影、无外边框 | 共享 token（方角 / 单一强调色） | `hangar-ui.css`：黑标题条 + paper 文字 / 图标，无 header 边框；body / footer 仍为白纸 | 共享 token；纸面 / 墨线材质 | 共享 token；玻璃材质在 `--bg` 不透明底上合成，不显示壁纸 |
 | External panel window（AI chat）：Header / session drawer / message body / input / approval / float toolbar | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped 语义 token；唯一 glass 面板：Windows 11 Acrylic BrowserWindow（不设置 transparent，以保留原生圆角与阴影）+ `--ai-chat-panel-alpha` 只调 shell / body 背景，文字、header / footer 与内容保持不透明；Markdown 用 marked 且禁用 raw HTML；Provider / Model / Thinking 为自定义弹层并复用 `.ai-chat__context` 材质；WEB 为 Footer 内的两态开关；drawer 内 CONFIGURE 行复用抽屉行材质；composer 不画 focus ring；float toolbar 半透明 + backdrop blur | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（黑标题条 / 白纸 drawer / 6px / 软阴影 / 蓝选中 / 无边框输入 + 上向软阴影分隔；附件图与消息操作按钮同样无边框 + 软阴影；composer focus 无蓝环） | `retro-futurism-ui.css`（黑头条 / 纸面 / 1px 墨线 / 方角 / 硬阴影 / 红色主操作；composer focus 无红环；float 半透明纸面） | `techwear-ui.css`（玻璃 drawer / hairline / 2px / 中性选中 / 仅主操作与审批用 `--tw-neon`；composer focus 无描边；float 半透明玻璃） |
 | External panel window（AI chat settings）：Header / 大标题 section / 字体行 / 字号滑杆 / AI tools 分段开关 / Panel 背景 alpha / footer | 共享 `styles/panel.css` + `AiChatSettingsPanel.vue` scoped token；section 组用 `--surface-raised` / `--line`，字体 / 滑杆 / 按钮原语来自 `themes/ui/*`；不加载 ThemeAtmosphere | 共享 token（方角 / 红信号 / Light 反色） | PanelShell 黑标题条 + 白纸组 / 6px / 软阴影；`themes/ui/hangar.css` 控件 | 纸面 / 1px 墨线组 / 方角；`themes/ui/retro-futurism.css` 控件 | 玻璃组 / hairline / 2px；`themes/ui/techwear.css` 控件，仅主操作 `--tw-neon` |
 | Git cloud Settings 面板 / 连接 Modal / auth method cards / SSH public key / host key / NETWORK PROXY / Workspace CLOUD badge | 共享 token；面板先用语义 token 成立 | 共享 token（方角 / 红色主操作 / 方角输入） | `hangar-pages.css`（白板 / 黑头条 / 6px / 软阴影 / 蓝色主操作；Modal 同材质；public-key 代码块白纸；proxy input 方角） | `retro-futurism-pages.css`（纸面 / 1px 墨线 / 黑头条 / 方角 / 红主操作；Modal 硬偏移阴影；public-key 纸面；proxy input 墨线） | `techwear-pages.css`（玻璃 / 切角 Modal / 中性控制 / 仅主操作 `--tw-neon`；public-key 玻璃；proxy input 玻璃） |
@@ -358,7 +368,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Message Box 设置页 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；页面无模块专用覆盖 |
 | Scripts 模块 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；CodeMirror 高亮走 token；页面无模块专用覆盖 |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/studio.css` 的 6px / 12px / 2px 圆角与三色 token |
-| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，DRAFT / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
+| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，Draft / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 | AI chat external panel（Header / session drawer / message body / input / approval / float toolbar） | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped token；Markdown 用 marked 且禁用 raw HTML；12px 卡片 / 6px 控件 / 2px 小按钮；Provider / Model / Thinking 弹层复用 `.ai-chat__context` 材质；WEB 为 Footer 两态开关；drawer CONFIGURE 行 6px；composer 无 focus ring；float toolbar 半透明 + blur |
 | AI chat settings external panel（header / numbered sections / font picker / ranges / AI tools segmented switch / footer） | 共享 PanelShell + `UiFontPicker` / `UiRange` / `UiButton` + `AiChatSettingsPanel.vue` token；12px 组 / 6px 控件 / 2px 小按钮；组底走 studio token；不加载 ThemeAtmosphere |
 
@@ -375,7 +385,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `echo-pages.css`；设置导航、卡片、主题槽、Worker / AI 面板方角化，选中走洋红 tint + 左线 |
 | Python Environment / Web Search / Local Server / Message Box / Scripts | 共享原语 + `themes/ui/echo.css`；token-only，无模块专用规则；CodeMirror 高亮只走语义 token |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/echo.css` 的方角与洋红 focus；Echo swatch 走 `#060607 / #ba466b / #e9e4db / #514c47` |
-| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Echo token；`panel/main.ts` / `message-box/main.ts` 加载 `echo.css` / `themes/ui/echo.css` / `echo-ui.css`；舞台保持黑底，DRAFT / AI chat 面板方角化 |
+| Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Echo token；`panel/main.ts` / `message-box/main.ts` 加载 `echo.css` / `themes/ui/echo.css` / `echo-ui.css`；舞台保持黑底，Draft / AI chat 面板方角化 |
 | Notes Zen | 共享 token + `echo.css` / `echo-ui.css`；Zen 只保留 token 化拖拽条与阅读栏，不复制页面 |
 
 Echo 是 dark-only 主题，`npm run qa:echo` 覆盖 main 1440×920 全表面、1120×720 Dashboard + Tasks、Notes 1440×920；它不会渲染其他主题。`qa:themes` / `qa:notes` 已把 Echo 加入 allow-list，未来全量门禁可以覆盖，但单主题开发时只跑 `qa:echo`。

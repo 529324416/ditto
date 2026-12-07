@@ -7,7 +7,7 @@
 Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工具收进同一个窗口：
 任务管理、Markdown 笔记、资产库、Python 脚本和 AI 助手。它面向个人使用设计——
 没有账号，也没有托管服务；内容保存在你自己选择的 Workspace 文件夹里。界面提供
-七套可切换主题。
+八套可切换主题。
 
 > Ditto 是个人项目，仍在持续开发中；界面和数据格式可能随版本变化。
 
@@ -37,7 +37,7 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
   流，以及阅读 PDF：助手可以读取你在笔记里正在看的那一页和选中的文字。
 - **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
 - **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
-- **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio、Echo。
+- **主题** — Business、Sci-Fi、Hangar、Retro-Futurism、Techwear、Studio、Echo、Paper。
 
 ## 截图
 

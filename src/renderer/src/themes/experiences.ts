@@ -6,6 +6,7 @@ import RetroFuturismDashboard from '@renderer/views/dashboards/RetroFuturismDash
 import TechwearDashboard from '@renderer/views/dashboards/TechwearDashboard.vue'
 import StudioDashboard from '@renderer/views/dashboards/StudioDashboard.vue'
 import EchoDashboard from '@renderer/views/dashboards/EchoDashboard.vue'
+import PaperDashboard from '@renderer/views/dashboards/PaperDashboard.vue'
 import SciFiDashboard from '@renderer/views/dashboards/SciFiDashboard.vue'
 import SciFiModuleLibrary from '@renderer/views/scifi/SciFiModuleLibrary.vue'
 import SciFiSettings from '@renderer/views/scifi/SciFiSettings.vue'
@@ -70,6 +71,11 @@ const ECHO_EXPERIENCE: ThemeExperience = {
   homeLabel: 'Signal'
 }
 
+const PAPER_EXPERIENCE: ThemeExperience = {
+  dashboard: PaperDashboard,
+  homeLabel: 'Paper'
+}
+
 const FALLBACK_EXPERIENCE = BUSINESS_EXPERIENCE
 
 const THEME_EXPERIENCES: Partial<Record<ThemeId, ThemeExperience>> = {
@@ -79,7 +85,8 @@ const THEME_EXPERIENCES: Partial<Record<ThemeId, ThemeExperience>> = {
   'retro-futurism': RETRO_FUTURISM_EXPERIENCE,
   techwear: TECHWEAR_EXPERIENCE,
   studio: STUDIO_EXPERIENCE,
-  echo: ECHO_EXPERIENCE
+  echo: ECHO_EXPERIENCE,
+  paper: PAPER_EXPERIENCE
 }
 
 export function themeExperience(themeId: ThemeId): ThemeExperience {

@@ -1,0 +1,151 @@
+/*
+ * Paper material for the shared Module Library and Settings pages, plus the
+ * WorkerHub / AI Console / Icon Pool cards. The DOM and state stay shared; only
+ * surfaces, radius and selection change.
+ */
+
+:root[data-theme='paper'] .library-view .page-head,
+:root[data-theme='paper'] .settings-view .page-head {
+  border-bottom-color: transparent;
+}
+
+:root[data-theme='paper'] .library-view .module-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-panel);
+}
+
+:root[data-theme='paper'] .library-view .module-card::before {
+  display: none;
+}
+
+:root[data-theme='paper'] .library-view .module-card:hover {
+  border-color: transparent;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+  transform: translateY(-1px);
+}
+
+:root[data-theme='paper'] .library-view .module-card__icon {
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .library-view .search {
+  border: 0;
+  border-radius: 3px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .library-view .reserved-slot {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] :is(
+  .library-view .module-card__tags span,
+  .library-view .toolbar__badge
+) {
+  border-radius: 2px;
+}
+
+:root[data-theme='paper'] .settings-nav,
+:root[data-theme='paper'] .settings-panel {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-panel);
+}
+
+:root[data-theme='paper'] .settings-nav__link {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .settings-nav__link.is-active {
+  border-color: transparent;
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--text);
+}
+
+:root[data-theme='paper'] .settings-nav__link.is-active svg {
+  color: var(--text);
+}
+
+:root[data-theme='paper'] .settings-panel__head {
+  border-bottom-color: transparent;
+}
+
+:root[data-theme='paper'] .settings-section + .settings-section {
+  border-top-color: transparent;
+}
+
+:root[data-theme='paper'] .settings-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .settings-card.is-active {
+  border-color: transparent;
+  background: var(--accent-soft);
+  box-shadow:
+    0 0 0 2px var(--accent-soft),
+    var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .settings-button {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .settings-badge,
+  .settings-command__key,
+  .settings-command__icon
+) {
+  border-radius: 2px;
+}
+
+:root[data-theme='paper'] .appearance-theme__swatch {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .appearance-mode,
+  .appearance-backdrop
+) {
+  border-radius: 6px;
+}
+
+:root[data-theme='paper'] .appearance-backdrop__preview {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .worker-card,
+  .provider-card,
+  .ai-panel,
+  .mount-panel,
+  .worker-modal,
+  .icon-pool-page__preview
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-panel);
+}
+
+:root[data-theme='paper'] :is(
+  .worker-card__icon,
+  .icon-pool-page__stat
+) {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .worker-card__open {
+  border-radius: 2px;
+}

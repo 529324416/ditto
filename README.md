@@ -7,7 +7,7 @@
 Ditto is a local-first desktop app that puts the small tools I use every day into
 one window. It is built for personal use — no account, no hosted service. Tasks,
 Markdown notes, a file library, Python scripts and an AI assistant all live in
-the same app, dressed in seven switchable themes.
+the same app, dressed in eight switchable themes.
 
 > Ditto is a personal project under active development. Interfaces and data
 > formats may change between versions.
@@ -52,7 +52,7 @@ the same app, dressed in seven switchable themes.
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
   translation cards, alarms and other tools can coexist.
-- **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo.
+- **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
 
 ## Screenshots
 

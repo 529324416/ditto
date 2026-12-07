@@ -1,0 +1,214 @@
+/*
+ * Paper — light-only paper / drafting theme.
+ *
+ * The material is paper, graphite ink and a single oxide-red signal. There are
+ * no hard component borders: blocks are separated by tone and soft shadow. The
+ * engineering-drawing layer lives in the page grid and the Dashboard schematic,
+ * not on component edges.
+ *
+ * The theme is intentionally light-only. `sanitizeSettings` resolves a dark
+ * request back to light, so this file has no dark block.
+ */
+
+:root[data-theme='paper'] {
+  --radius-card: 6px;
+  --radius-control: 3px;
+  --radius-chip: 2px;
+
+  --font-display: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-theme-body: 'Space Grotesk', 'Inter', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  --font-theme-mono: 'IBM Plex Mono', 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-body: var(--font-theme-body);
+  --font-mono: var(--font-theme-mono);
+
+  --paper-sheet: #f1f0ea;
+  --paper-panel: #f7f6f1;
+  --paper-raised: #fbfaf6;
+  --paper-sunken: #e7e5dc;
+  --paper-ink: #1c1d19;
+  --paper-signal: #a4492f;
+
+  --paper-shadow-control:
+    0 1px 1px rgb(24 25 20 / 5%),
+    0 5px 12px -8px rgb(24 25 20 / 24%);
+  --paper-shadow-panel:
+    0 1px 1px rgb(24 25 20 / 3.5%),
+    0 18px 40px -28px rgb(24 25 20 / 22%);
+  --paper-shadow-raise:
+    0 2px 3px rgb(24 25 20 / 4.5%),
+    0 30px 70px -30px rgb(24 25 20 / 32%);
+
+  --card-shadow: var(--paper-shadow-panel);
+
+  --bg: var(--paper-sheet);
+  --bg-glow: #f4f3ed;
+  --grid-line: rgb(28 29 25 / 3.2%);
+  --grid-opacity: 1;
+
+  --surface: var(--paper-panel);
+  --surface-hover: #efeee7;
+  --surface-raised: var(--paper-raised);
+  --surface-sunken: var(--paper-sunken);
+  --surface-inverse: var(--paper-ink);
+
+  /* Borders are deliberately near-invisible. Surfaces form from fill + shadow;
+   * --line-strong remains for scrollbar thumbs and the rare structural rule. */
+  --line: rgb(28 29 25 / 6%);
+  --line-soft: rgb(28 29 25 / 3.5%);
+  --line-strong: rgb(28 29 25 / 15%);
+
+  --text: #23241f;
+  --text-soft: #55574e;
+  --text-muted: #7b7d73;
+  --text-faint: #a0a198;
+
+  --accent: #2a2c26;
+  --accent-fill: #2a2c26;
+  --accent-fill-hover: #141510;
+  --accent-soft: rgb(42 44 38 / 7.5%);
+  --accent-focus: #5d5f55;
+  --on-accent: #f7f6f1;
+
+  --warm: #e5e0d3;
+  --warm-hover: #ddd7c8;
+  --warm-ink: #1c1d19;
+  --warm-muted: #7b7568;
+
+  --success: #466b4e;
+  --danger: #a4492f;
+  --health-low: #a4492f;
+  --health-high: #466b4e;
+
+  --overlay: rgb(24 25 20 / 30%);
+  --shadow-popover:
+    0 2px 4px rgb(24 25 20 / 5%),
+    0 30px 70px -30px rgb(24 25 20 / 45%);
+}
+
+:root[data-theme='paper'] body {
+  background:
+    radial-gradient(circle at 12% -20%, var(--bg-glow), transparent 48%),
+    var(--paper-sheet);
+}
+
+/*
+ * A single 24px working grid. The prototype's 120px major lines are removed:
+ * the sheet stays even, without a second visual rhythm every five cells.
+ */
+:root[data-theme='paper'] body::before {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    24px 24px;
+  mask-image: none;
+  opacity: 1;
+}
+
+/* Chrome ------------------------------------------------------------------ */
+
+:root[data-theme='paper'] .titlebar {
+  border-bottom: 0;
+  background: rgb(241 240 234 / 86%);
+  box-shadow: 0 16px 32px -32px rgb(24 25 20 / 38%);
+  backdrop-filter: blur(16px);
+}
+
+:root[data-theme='paper'] .ticker__item {
+  border-left-color: transparent;
+}
+
+:root[data-theme='paper'] .ticker__key {
+  color: var(--text-muted);
+}
+
+:root[data-theme='paper'] .brand-word {
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+:root[data-theme='paper'] .brand-mark i {
+  background: var(--text-faint);
+}
+
+:root[data-theme='paper'] .brand-mark i.is-lit {
+  background: var(--paper-signal);
+}
+
+:root[data-theme='paper'] .window-controls {
+  border-left-color: transparent;
+}
+
+:root[data-theme='paper'] .user__avatar {
+  border-color: transparent;
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .command-trigger {
+  border-color: transparent;
+}
+
+:root[data-theme='paper'] .command-trigger:hover {
+  border-color: transparent;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .command-trigger kbd {
+  border-color: transparent;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .statusbar {
+  border-top: 0;
+  background: rgb(241 240 234 / 86%);
+  box-shadow: 0 -16px 32px -32px rgb(24 25 20 / 38%);
+  backdrop-filter: blur(16px);
+}
+
+:root[data-theme='paper'] .theme-trigger,
+:root[data-theme='paper'] .workspace-trigger {
+  border-color: transparent;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .theme-trigger:hover,
+:root[data-theme='paper'] .workspace-trigger:hover {
+  border-color: transparent;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .theme-panel,
+:root[data-theme='paper'] .workspace-panel {
+  border: 0;
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .theme-panel__head,
+:root[data-theme='paper'] .theme-panel__foot,
+:root[data-theme='paper'] .workspace-panel__head,
+:root[data-theme='paper'] .workspace-actions {
+  border-color: transparent;
+}
+
+:root[data-theme='paper'] .theme-group + .theme-group {
+  border-top-color: transparent;
+}
+
+:root[data-theme='paper'] .theme-row,
+:root[data-theme='paper'] .workspace-row {
+  border-color: transparent;
+}
+
+:root[data-theme='paper'] .notice-box {
+  border: 0;
+  box-shadow: var(--paper-shadow-raise);
+}
+
+/* The page-level atmosphere is opt-in per theme. Paper keeps the sheet clean. */
+:root[data-theme='paper'] .theme-atmosphere {
+  display: none;
+}

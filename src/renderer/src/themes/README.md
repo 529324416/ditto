@@ -23,6 +23,7 @@ theme-specific composition at the route level; shared data and state stay common
 | 05 | `techwear` | available | dark | Neutral armored-plate theme across Dashboard, Header / Footer, all Tasks modes / modals, Library / Settings / WorkerHub / AI Console / Icon Pool; global localStorage backdrop; green limited to primary buttons and active lines |
 | 06 | `studio` | available / new | dark / light | Rounded flat business: near-black / pure-white ground, 12px cards / 6px controls / 2px small buttons, primary / accent / secondary palette; dedicated Dashboard; shared Library / Settings pages; Tasks / Notes / Files through `studio-ui.css` |
 | 07 | `echo` | available / new | dark | Deep-space print: void `#060607`, print `#e9e4db`, one dusty-magenta signal `#ba466b`, 0px geometry, Anton display / Space Grotesk body / IBM Plex Mono labels; dedicated Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool through `echo-pages.css`; Tasks / Notes / Files / AI chat through `echo-ui.css` |
+| 08 | `paper` | available / new | light | Paper / drafting: `#f1f0ea` paper, `#f7f6f1` panel, `#1c1d19` ink, `#a4492f` signal; borderless fill + soft shadow; dedicated Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
 
 `AVAILABLE_THEMES` is the UI-facing set. Reserved themes remain implemented as
 checkpoints but are not imported into the active renderer entry, so they are not
@@ -216,12 +217,28 @@ Sci-Fi Dashboard covers the access menu, boot panel, dither matrix and terrain H
 - `AGENTS.md` and `docs/THEME-DESIGN.md` own the surface matrix; do not fork
   Tasks / Notes / Files pages for Echo.
 
+## Paper
+
+- Light-only generation-8 theme. Palette: paper `#f1f0ea`, panel `#f7f6f1`,
+  sunken `#e7e5dc`, ink `#1c1d19`, signal `#a4492f`. `--accent` maps to ink,
+  `--danger` / `--health-low` to signal; `--success` / `--health-high` stay a
+  muted green for small status marks only.
+- Material: no component outlines. Surfaces form from fill tone + soft shadow;
+  6px card / 3px control / 2px chip. `paper.css` owns tokens, the single 24px
+  page grid and chrome; `themes/ui/paper.css` owns shared primitives.
+- `views/dashboards/PaperDashboard.vue` is the dedicated paper / drafting
+  Dashboard: hero + technical schematic, ink completion tile, stat strip, task
+  focus, 7-day activity, recent files / notes and the module matrix.
+- Tasks / Notes / Files use `paper-ui.css`; Library / Settings / WorkerHub / AI
+  Console / Icon Pool use `paper-pages.css`. Paper is not in the `qa:themes`
+  allow-list yet.
+
 ## Add a theme
 
 1. Add its id, metadata, generation, supported modes and `available / reserved`
-   state to `src/shared/theme.ts`. Generations 1–7 are used; add a new
+   state to `src/shared/theme.ts`. Generations 1–8 are used; add a new
    generation to `ThemeGeneration`, the switcher labels and this table before
-   registering an eighth slot.
+   registering a ninth slot.
 2. Create `src/renderer/src/themes/<id>.css` with one block per supported mode.
 3. Import the stylesheet in `src/renderer/src/main.ts`; for a themed Tasks
    surface add a second `<id>-ui.css` imported after the token file. The

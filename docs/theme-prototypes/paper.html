@@ -1,0 +1,4510 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DITTO — Paper / LIGHT SPECIMEN</title>
+    <!--
+      Paper — light-only theme specimen.
+      Standalone: open this file directly in a browser. No build, no dependencies.
+      Rules: no component borders, no outlines except focus; blocks are formed by
+      fill tone + soft shadow + spacing. Engineering-drawing cues stay decorative
+      (paper grid, rulers, registration marks, schematic linework).
+    -->
+    <style>
+      /* ---------------------------------------------------------------------
+         Tokens
+      --------------------------------------------------------------------- */
+      :root {
+        --paper: #f1f0ea;
+        --paper-deep: #e9e7df;
+        --panel: #f7f6f1;
+        --panel-raised: #fbfaf6;
+        --panel-sunken: #e7e5dc;
+        --ink: #1c1d19;
+        --ink-2: #2b2d27;
+        --text: #23241f;
+        --text-soft: #55574e;
+        --text-muted: #7b7d73;
+        --text-faint: #9fa197;
+        --line: rgba(28, 29, 25, 0.13);
+        --line-soft: rgba(28, 29, 25, 0.065);
+        --signal: #a4492f;
+        --signal-soft: rgba(164, 73, 47, 0.11);
+        --success: #466b4e;
+        --success-soft: rgba(70, 107, 78, 0.11);
+        --accent: #2a2c26;
+        --accent-soft: rgba(42, 44, 38, 0.075);
+        --accent-focus: rgba(42, 44, 38, 0.18);
+        --on-accent: #f7f6f1;
+        --radius-panel: 6px;
+        --radius-control: 3px;
+        --radius-chip: 2px;
+        --shadow-panel: 0 1px 1px rgba(24, 25, 20, 0.035), 0 18px 40px -28px rgba(24, 25, 20, 0.22);
+        --shadow-raise: 0 2px 3px rgba(24, 25, 20, 0.045), 0 30px 70px -30px rgba(24, 25, 20, 0.32);
+        --shadow-control: 0 1px 1px rgba(24, 25, 20, 0.05), 0 5px 12px -8px rgba(24, 25, 20, 0.24);
+        --font-body: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", Arial, "Noto Sans SC",
+          "Microsoft YaHei", sans-serif;
+        --font-display: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Arial,
+          "Noto Sans SC", "Microsoft YaHei", sans-serif;
+        --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular",
+          "Liberation Mono", monospace;
+      }
+
+      /* ---------------------------------------------------------------------
+         Reset / paper field
+      --------------------------------------------------------------------- */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--text);
+        background-color: var(--paper);
+        background-image:
+          linear-gradient(to right, rgba(28, 29, 25, 0.032) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(28, 29, 25, 0.032) 1px, transparent 1px);
+        background-size:
+          24px 24px,
+          24px 24px;
+        background-attachment: fixed;
+        font-family: var(--font-body);
+        font-size: 13px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background: radial-gradient(130% 90% at 50% -10%, transparent 55%, rgba(28, 29, 25, 0.045));
+      }
+
+      ::selection {
+        background: rgba(42, 44, 38, 0.16);
+      }
+
+      ::-webkit-scrollbar {
+        width: 9px;
+        height: 9px;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        border-radius: 9px;
+        background: rgba(28, 29, 25, 0.18);
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+
+      button {
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      svg {
+        display: block;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+
+      .icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .icon--sm {
+        width: 11px;
+        height: 11px;
+      }
+
+      .icon--lg {
+        width: 18px;
+        height: 18px;
+        stroke-width: 1.15;
+      }
+
+      /* ---------------------------------------------------------------------
+         Drafting table marks
+      --------------------------------------------------------------------- */
+      .sheet-marks {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+        opacity: 0.5;
+      }
+
+      .sheet-marks span {
+        position: absolute;
+      }
+
+      .sheet-marks span::before {
+        content: "";
+        position: absolute;
+        top: -7px;
+        left: 0;
+        width: 11px;
+        height: 11px;
+        background:
+          linear-gradient(currentColor, currentColor) center / 11px 1px no-repeat,
+          linear-gradient(currentColor, currentColor) center / 1px 11px no-repeat;
+        opacity: 0.5;
+      }
+
+      .sheet-marks .m-tl {
+        top: 18px;
+        left: 20px;
+      }
+
+      .sheet-marks .m-tr {
+        top: 18px;
+        right: 20px;
+      }
+
+      .sheet-marks .m-bl {
+        bottom: 16px;
+        left: 20px;
+      }
+
+      .sheet-marks .m-br {
+        bottom: 16px;
+        right: 20px;
+      }
+
+      .sheet-marks .m-tr::before,
+      .sheet-marks .m-br::before {
+        right: 0;
+        left: auto;
+      }
+
+      /* ---------------------------------------------------------------------
+         Top bar
+      --------------------------------------------------------------------- */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(241, 240, 234, 0.9);
+        background: color-mix(in srgb, var(--paper) 86%, transparent);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 20px 40px -38px rgba(24, 25, 20, 0.5);
+      }
+
+      .topbar__inner {
+        display: flex;
+        align-items: center;
+        gap: 26px;
+        width: min(1560px, 100%);
+        height: 64px;
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+        min-width: 186px;
+      }
+
+      .brand__mark {
+        display: grid;
+        width: 17px;
+        height: 17px;
+        color: var(--ink);
+        place-items: center;
+      }
+
+      .brand__name {
+        font-family: var(--font-display);
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: 0.16em;
+        line-height: 1;
+      }
+
+      .brand__meta {
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.13em;
+        color: var(--text-faint);
+        white-space: nowrap;
+      }
+
+      .topnav {
+        display: flex;
+        gap: 1px;
+        align-items: center;
+      }
+
+      .topnav__item {
+        display: inline-flex;
+        align-items: center;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 2px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        transition:
+          color 140ms ease,
+          background-color 140ms ease;
+      }
+
+      .topnav__item:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .topnav__item.is-active {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .topbar__actions {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        margin-left: auto;
+      }
+
+      .search {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        height: 34px;
+        padding: 0 9px 0 11px;
+        border-radius: var(--radius-control);
+        background: var(--panel-sunken);
+        color: var(--text-muted);
+        transition:
+          background-color 140ms ease,
+          box-shadow 140ms ease;
+      }
+
+      .search:focus-within {
+        background: var(--panel-raised);
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          var(--shadow-control);
+      }
+
+      .search input {
+        width: 142px;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 9px;
+      }
+
+      .search input::placeholder {
+        color: var(--text-faint);
+      }
+
+      .search kbd,
+      .task-add kbd {
+        padding: 1px 4px;
+        border-radius: 2px;
+        background: rgba(28, 29, 25, 0.06);
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        line-height: 1.4;
+      }
+
+      .status {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.11em;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+
+      .status i {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--success);
+      }
+
+      .clock {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.08em;
+        color: var(--text-soft);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .avatar {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: var(--on-accent);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.04em;
+        place-items: center;
+      }
+
+      /* ---------------------------------------------------------------------
+         Shell / rail
+      --------------------------------------------------------------------- */
+      .shell {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 202px minmax(0, 1fr);
+        gap: 0;
+        width: min(1560px, 100%);
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+
+      .rail {
+        position: sticky;
+        top: 64px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        align-self: start;
+        height: calc(100vh - 64px);
+        padding: 26px 18px 18px 0;
+        overflow-y: auto;
+      }
+
+      .rail__block {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .rail__block--bottom {
+        margin-top: auto;
+      }
+
+      .workspace {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        padding: 9px;
+        border-radius: 4px;
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-control);
+        text-align: left;
+      }
+
+      .workspace:hover {
+        box-shadow: var(--shadow-raise);
+      }
+
+      .workspace__badge {
+        display: grid;
+        width: 26px;
+        height: 26px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        font-family: var(--font-display);
+        font-size: 12px;
+        font-weight: 600;
+        place-items: center;
+      }
+
+      .workspace__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .workspace__copy strong {
+        overflow: hidden;
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        font-weight: 500;
+        letter-spacing: 0.09em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .workspace__copy small {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.08em;
+      }
+
+      .workspace > .icon {
+        margin-left: auto;
+        color: var(--text-faint);
+      }
+
+      .rail__nav {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .rail__nav > .micro {
+        margin-bottom: 7px;
+      }
+
+      .navrow {
+        position: relative;
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        height: 32px;
+        padding: 0 9px 0 16px;
+        border-radius: 3px;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.07em;
+        text-align: left;
+        transition:
+          background-color 130ms ease,
+          color 130ms ease;
+      }
+
+      .navrow:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .navrow.is-active {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .navrow.is-active::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 4px;
+        width: 4px;
+        height: 4px;
+        background: var(--ink);
+        transform: translateY(-50%);
+      }
+
+      .navrow .icon {
+        width: 13px;
+        height: 13px;
+        color: var(--text-muted);
+      }
+
+      .navrow.is-active .icon {
+        color: var(--ink);
+      }
+
+      .navrow em {
+        margin-left: auto;
+        color: var(--text-faint);
+        font-size: 7.5px;
+        font-style: normal;
+      }
+
+      .rail__meter {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px;
+        border-radius: 4px;
+        background: var(--panel);
+      }
+
+      .rail__meter .meter__meta {
+        display: flex;
+        justify-content: space-between;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.08em;
+      }
+
+      .rail__note {
+        margin-top: 2px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.13em;
+      }
+
+      /* ---------------------------------------------------------------------
+         Main column
+      --------------------------------------------------------------------- */
+      .main {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+        padding: 20px 0 44px 4px;
+      }
+
+      .viewbar {
+        display: flex;
+        gap: 16px;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 2px 2px 0;
+      }
+
+      .viewbar__id {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+
+      .viewbar__sub {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.1em;
+      }
+
+      .viewbar__meta {
+        display: flex;
+        gap: 13px;
+        align-items: center;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+      }
+
+      .ref {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+      }
+
+      .micro {
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.13em;
+        line-height: 1.3;
+        text-transform: uppercase;
+      }
+
+      .micro--faint {
+        color: var(--text-faint);
+        font-size: 7px;
+      }
+
+      .display {
+        font-family: var(--font-display);
+        font-weight: 500;
+        letter-spacing: -0.04em;
+        line-height: 0.98;
+      }
+
+      /* ---------------------------------------------------------------------
+         Panels
+      --------------------------------------------------------------------- */
+      .panel {
+        position: relative;
+        min-width: 0;
+        border-radius: var(--radius-panel);
+        background: var(--panel);
+        box-shadow: var(--shadow-panel);
+      }
+
+      .panel--raised {
+        background: var(--panel-raised);
+      }
+
+      .panel-head {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+        justify-content: space-between;
+        padding: 15px 17px 0;
+      }
+
+      .panel-title {
+        margin-top: 3px;
+        font-family: var(--font-display);
+        font-size: 16px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+
+      .panel-title--lg {
+        font-size: 19px;
+      }
+
+      .panel-body {
+        padding: 13px 17px 17px;
+      }
+
+      .panel-head__actions {
+        position: relative;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .panel-foot {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 12px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+      }
+
+      .link {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        transition: color 130ms ease;
+      }
+
+      .link:hover {
+        color: var(--text);
+      }
+
+      .icon-btn {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        border-radius: 3px;
+        color: var(--text-muted);
+        place-items: center;
+        transition:
+          background-color 130ms ease,
+          color 130ms ease;
+      }
+
+      .icon-btn:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      /* ---------------------------------------------------------------------
+         Hero row
+      --------------------------------------------------------------------- */
+      .hero-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.62fr) minmax(286px, 0.72fr);
+        gap: 14px;
+      }
+
+      .panel--hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.04fr) minmax(250px, 0.96fr);
+        overflow: hidden;
+        background: var(--panel-raised);
+      }
+
+      .hero__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 26px 28px 24px;
+      }
+
+      .hero__kicker {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .hero__kicker::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--line) 0 1px,
+          transparent 1px 7px
+        );
+        opacity: 0.6;
+      }
+
+      .hero__title {
+        max-width: 520px;
+        font-size: clamp(38px, 3.6vw, 53px);
+      }
+
+      .hero__title span {
+        color: var(--text-muted);
+      }
+
+      .hero__lede {
+        max-width: 42ch;
+        color: var(--text-soft);
+        font-size: 12.5px;
+        line-height: 1.65;
+      }
+
+      .hero__actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding-top: 2px;
+      }
+
+      .hero__hint {
+        margin-left: 4px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.1em;
+      }
+
+      .hero__stats {
+        display: flex;
+        gap: 0;
+        margin-top: auto;
+        padding-top: 18px;
+      }
+
+      .hero__stats > div {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding-right: 22px;
+      }
+
+      .hero__stats > div + div {
+        padding-left: 22px;
+      }
+
+      .hero__stats strong {
+        font-family: var(--font-display);
+        font-size: 25px;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hero__stats strong small {
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .hero__stats span {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.1em;
+      }
+
+      .hero__figure {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 270px;
+        padding: 14px;
+        background: var(--panel-sunken);
+        color: var(--text-muted);
+      }
+
+      .schematic {
+        width: 100%;
+        max-width: 400px;
+        height: auto;
+        color: var(--text-muted);
+      }
+
+      .svg-mono {
+        fill: currentColor;
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+        opacity: 0.62;
+      }
+
+      .fig-label {
+        position: absolute;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.12em;
+      }
+
+      .fig-label--tl {
+        top: 16px;
+        left: 18px;
+      }
+
+      .fig-label--br {
+        right: 18px;
+        bottom: 16px;
+      }
+
+      /* ---------------------------------------------------------------------
+         Ink tile
+      --------------------------------------------------------------------- */
+      .stat-dark {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        padding: 17px 18px 16px;
+        border-radius: var(--radius-panel);
+        background: var(--ink);
+        color: var(--on-accent);
+        box-shadow: 0 2px 3px rgba(24, 25, 20, 0.12), 0 30px 60px -34px rgba(24, 25, 20, 0.62);
+      }
+
+      .stat-dark::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(247, 246, 241, 0.045) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(247, 246, 241, 0.045) 1px, transparent 1px);
+        background-size: 22px 22px;
+        mask-image: linear-gradient(180deg, #000 0%, transparent 82%);
+        pointer-events: none;
+      }
+
+      .stat-dark__head,
+      .stat-dark__value,
+      .stat-dark__label,
+      .stat-dark__bar,
+      .stat-dark__ticks,
+      .stat-dark__foot,
+      .stat-dark__spark {
+        position: relative;
+        z-index: 1;
+      }
+
+      .stat-dark__head {
+        display: flex;
+        justify-content: space-between;
+        color: rgba(247, 246, 241, 0.52);
+      }
+
+      .stat-dark__head .micro {
+        color: rgba(247, 246, 241, 0.52);
+      }
+
+      .stat-dark__head .ref {
+        color: rgba(247, 246, 241, 0.36);
+      }
+
+      .stat-dark__value {
+        margin-top: 20px;
+        font-family: var(--font-display);
+        font-size: 54px;
+        font-weight: 500;
+        letter-spacing: -0.055em;
+        line-height: 0.92;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stat-dark__value span {
+        font-size: 22px;
+        color: rgba(247, 246, 241, 0.5);
+      }
+
+      .stat-dark__label {
+        margin-top: 6px;
+        color: rgba(247, 246, 241, 0.46);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.12em;
+      }
+
+      .stat-dark__bar {
+        height: 7px;
+        margin-top: 22px;
+        overflow: hidden;
+        border-radius: 1px;
+        background: rgba(247, 246, 241, 0.14);
+      }
+
+      .stat-dark__bar span {
+        display: block;
+        height: 100%;
+        border-radius: 1px;
+        background: var(--on-accent);
+      }
+
+      .stat-dark__ticks {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 5px;
+        color: rgba(247, 246, 241, 0.3);
+        font-family: var(--font-mono);
+        font-size: 6px;
+        letter-spacing: 0.06em;
+      }
+
+      .stat-dark__foot {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 14px;
+        color: rgba(247, 246, 241, 0.55);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.08em;
+      }
+
+      .stat-dark__spark {
+        width: 100%;
+        height: 34px;
+        margin-top: auto;
+        padding-top: 12px;
+        opacity: 0.45;
+      }
+
+      /* ---------------------------------------------------------------------
+         Stat strip
+      --------------------------------------------------------------------- */
+      .stats-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .stat {
+        display: flex;
+        flex-direction: column;
+        min-height: 96px;
+        padding: 14px 16px 13px;
+        border-radius: var(--radius-panel);
+        background: var(--panel);
+        box-shadow: var(--shadow-panel);
+        transition:
+          box-shadow 160ms ease,
+          transform 160ms ease;
+      }
+
+      .stat:hover {
+        box-shadow: var(--shadow-raise);
+        transform: translateY(-1px);
+      }
+
+      .stat__head {
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .stat__value {
+        margin-top: auto;
+        font-family: var(--font-display);
+        font-size: 30px;
+        font-weight: 500;
+        letter-spacing: -0.05em;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stat__value small {
+        margin-left: 2px;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .stat__foot {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 8px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.07em;
+      }
+
+      .dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--text-faint);
+      }
+
+      .dot--signal {
+        background: var(--signal);
+      }
+
+      .dot--ok {
+        background: var(--success);
+      }
+
+      /* ---------------------------------------------------------------------
+         Content rows
+      --------------------------------------------------------------------- */
+      .content-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.28fr);
+        gap: 14px;
+      }
+
+      .content-row--three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      /* Segmented control */
+      .seg {
+        display: inline-flex;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 4px;
+        background: var(--panel-sunken);
+      }
+
+      .seg button {
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 2px;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+        transition:
+          background-color 120ms ease,
+          color 120ms ease,
+          box-shadow 120ms ease;
+      }
+
+      .seg button:hover {
+        color: var(--text);
+      }
+
+      .seg button.is-active {
+        background: var(--panel-raised);
+        color: var(--text);
+        box-shadow: 0 1px 2px rgba(24, 25, 20, 0.12);
+      }
+
+      .seg--separated {
+        gap: 4px;
+        padding: 0;
+        background: transparent;
+      }
+
+      .seg--separated button {
+        height: 27px;
+        padding: 0 10px;
+        background: var(--panel-sunken);
+      }
+
+      .seg--separated button.is-active {
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-control);
+      }
+
+      /* Task list */
+      .task-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .task {
+        position: relative;
+        display: grid;
+        grid-template-columns: 18px minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+        padding: 9px 8px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: background-color 120ms ease;
+      }
+
+      .task:hover {
+        background: var(--panel-sunken);
+      }
+
+      .task__input {
+        position: absolute;
+        width: 0;
+        height: 0;
+        opacity: 0;
+      }
+
+      .task__check {
+        display: grid;
+        width: 16px;
+        height: 16px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.08);
+        color: transparent;
+        place-items: center;
+        transition:
+          background-color 120ms ease,
+          color 120ms ease,
+          box-shadow 120ms ease;
+      }
+
+      .task__check .icon {
+        width: 10px;
+        height: 10px;
+        stroke-width: 2;
+      }
+
+      .task__input:focus-visible + .task__check {
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.08);
+      }
+
+      .task__input:checked + .task__check {
+        background: var(--ink);
+        color: var(--on-accent);
+      }
+
+      .task__body {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .task__title {
+        overflow: hidden;
+        color: var(--text);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: -0.005em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        transition: color 120ms ease;
+      }
+
+      .task:has(.task__input:checked) .task__title {
+        color: var(--text-muted);
+        text-decoration: line-through;
+        text-decoration-color: var(--text-faint);
+      }
+
+      .task__meta {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+
+      .tag {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        height: 18px;
+        padding: 0 6px;
+        border-radius: var(--radius-chip);
+        background: var(--panel-sunken);
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .tag--signal {
+        background: var(--signal-soft);
+        color: var(--signal);
+      }
+
+      .tag--ink {
+        background: var(--ink);
+        color: var(--on-accent);
+      }
+
+      .tag--line {
+        background: rgba(28, 29, 25, 0.04);
+        color: var(--text-muted);
+      }
+
+      .task__prio {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.06em;
+      }
+
+      .task__prio.is-p1 {
+        color: var(--signal);
+      }
+
+      .task-add {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        height: 34px;
+        margin-top: 6px;
+        padding: 0 9px;
+        border-radius: 3px;
+        background: transparent;
+        color: var(--text-faint);
+        transition: background-color 130ms ease;
+      }
+
+      .task-add:focus-within {
+        background: var(--panel-sunken);
+      }
+
+      .task-add input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font-size: 11px;
+      }
+
+      .task-add input::placeholder {
+        color: var(--text-faint);
+      }
+
+      .task-add kbd {
+        opacity: 0;
+        transition: opacity 130ms ease;
+      }
+
+      .task-add:focus-within kbd {
+        opacity: 1;
+      }
+
+      /* Chart */
+      .chart {
+        position: relative;
+        margin-top: 2px;
+      }
+
+      .chart svg {
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+
+      .legend {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.07em;
+      }
+
+      .legend span {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+
+      .legend i {
+        display: block;
+        width: 16px;
+        height: 1px;
+        background: var(--ink);
+      }
+
+      .legend i.is-soft {
+        background: repeating-linear-gradient(
+          90deg,
+          var(--text-muted) 0 3px,
+          transparent 3px 6px
+        );
+      }
+
+      /* ---------------------------------------------------------------------
+         Files
+      --------------------------------------------------------------------- */
+      .file-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .file-card {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        min-width: 0;
+        text-align: left;
+      }
+
+      .file-card__thumb {
+        position: relative;
+        display: grid;
+        height: 82px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: var(--panel-sunken);
+        box-shadow: var(--shadow-control);
+        color: var(--text-muted);
+        place-items: center;
+        transition:
+          transform 160ms ease,
+          box-shadow 160ms ease;
+      }
+
+      .file-card:hover .file-card__thumb {
+        box-shadow: var(--shadow-raise);
+        transform: translateY(-2px);
+      }
+
+      .file-card__thumb::after {
+        content: attr(data-type);
+        position: absolute;
+        right: 7px;
+        bottom: 6px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.1em;
+      }
+
+      .thumb--a {
+        background:
+          repeating-linear-gradient(
+            135deg,
+            rgba(28, 29, 25, 0.12) 0 1px,
+            transparent 1px 7px
+          ),
+          linear-gradient(150deg, #eeede7, #dedcd3);
+      }
+
+      .thumb--b {
+        background:
+          radial-gradient(circle at 50% 45%, transparent 21px, rgba(28, 29, 25, 0.14) 22px 23px, transparent 24px),
+          linear-gradient(to right, rgba(28, 29, 25, 0.06) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(28, 29, 25, 0.06) 1px, transparent 1px),
+          #e9e7df;
+        background-size:
+          auto,
+          12px 12px,
+          12px 12px,
+          auto;
+      }
+
+      .thumb--c {
+        background:
+          linear-gradient(180deg, rgba(247, 246, 241, 0.09), transparent),
+          repeating-linear-gradient(
+            90deg,
+            rgba(247, 246, 241, 0.12) 0 1px,
+            transparent 1px 9px
+          ),
+          #22231f;
+      }
+
+      .thumb--c::after {
+        color: rgba(247, 246, 241, 0.45);
+      }
+
+      .thumb--d {
+        background:
+          linear-gradient(120deg, transparent 48%, rgba(28, 29, 25, 0.1) 49% 50%, transparent 51%),
+          #e3e0d6;
+      }
+
+      .file-card__name {
+        overflow: hidden;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.03em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-card__meta {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.06em;
+      }
+
+      /* ---------------------------------------------------------------------
+         Notes
+      --------------------------------------------------------------------- */
+      .note-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .note-row {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) 16px;
+        gap: 10px;
+        align-items: center;
+        width: 100%;
+        padding: 9px 8px;
+        border-radius: 3px;
+        text-align: left;
+        transition: background-color 120ms ease;
+      }
+
+      .note-row:hover {
+        background: var(--panel-sunken);
+      }
+
+      .note-row.is-active {
+        background: var(--panel-sunken);
+      }
+
+      .note-row__date {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.04em;
+      }
+
+      .note-row__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 0;
+      }
+
+      .note-row__title {
+        overflow: hidden;
+        color: var(--text);
+        font-size: 11.5px;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .note-row__path {
+        overflow: hidden;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.05em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .note-row > .icon {
+        color: var(--text-faint);
+      }
+
+      /* ---------------------------------------------------------------------
+         Modules
+      --------------------------------------------------------------------- */
+      .module-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px;
+      }
+
+      .module {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        min-width: 0;
+        padding: 8px;
+        border-radius: 3px;
+        text-align: left;
+        transition: background-color 120ms ease;
+      }
+
+      .module:hover {
+        background: var(--panel-sunken);
+      }
+
+      .module__icon {
+        display: grid;
+        flex: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        color: var(--text-soft);
+        place-items: center;
+      }
+
+      .module:hover .module__icon {
+        background: var(--panel-raised);
+      }
+
+      .module__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+
+      .module__name {
+        overflow: hidden;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.05em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .module__count {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.05em;
+      }
+
+      .module > .icon {
+        margin-left: auto;
+        color: var(--text-faint);
+      }
+
+      /* ---------------------------------------------------------------------
+         Specimen sheet
+      --------------------------------------------------------------------- */
+      .specimen {
+        margin-top: 18px;
+      }
+
+      .section-head {
+        display: flex;
+        gap: 30px;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 4px 2px 14px;
+      }
+
+      .section-title {
+        margin-top: 6px;
+        font-size: clamp(27px, 2.6vw, 38px);
+      }
+
+      .section-note {
+        max-width: 390px;
+        color: var(--text-soft);
+        font-size: 11.5px;
+        line-height: 1.6;
+        text-align: right;
+      }
+
+      .spec-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+
+      .spec {
+        min-height: 100%;
+        padding: 15px 16px 16px;
+        border-radius: var(--radius-panel);
+        background: var(--panel);
+        box-shadow: var(--shadow-panel);
+      }
+
+      .spec__head {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+
+      .spec__title {
+        margin-top: 3px;
+        font-family: var(--font-display);
+        font-size: 14px;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+      }
+
+      .spec__body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 13px;
+      }
+
+      .spec__note {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.06em;
+        line-height: 1.5;
+      }
+
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        gap: 7px;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        padding: 0 13px;
+        border-radius: var(--radius-control);
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-control);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        white-space: nowrap;
+        transition:
+          transform 140ms ease,
+          box-shadow 140ms ease,
+          background-color 140ms ease,
+          color 140ms ease;
+      }
+
+      .btn:hover {
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-raise);
+        transform: translateY(-1px);
+      }
+
+      .btn:active {
+        transform: translateY(0);
+        box-shadow: var(--shadow-control);
+      }
+
+      .btn--primary {
+        background: var(--ink);
+        box-shadow: 0 6px 18px -8px rgba(24, 25, 20, 0.55);
+        color: var(--on-accent);
+      }
+
+      .btn--primary:hover {
+        background: var(--ink-2);
+        box-shadow: 0 10px 26px -10px rgba(24, 25, 20, 0.6);
+      }
+
+      .btn--ghost {
+        background: transparent;
+        box-shadow: none;
+        color: var(--text-soft);
+      }
+
+      .btn--ghost:hover {
+        background: var(--panel-sunken);
+        box-shadow: none;
+      }
+
+      .btn--danger {
+        background: var(--signal-soft);
+        box-shadow: none;
+        color: var(--signal);
+      }
+
+      .btn--danger:hover {
+        background: rgba(164, 73, 47, 0.16);
+        box-shadow: none;
+      }
+
+      .btn--sm {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 7.5px;
+      }
+
+      .btn--icon {
+        width: 34px;
+        padding: 0;
+      }
+
+      .btn:disabled {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+
+      .btn:focus-visible,
+      .icon-btn:focus-visible,
+      .avatar:focus-visible,
+      .navrow:focus-visible,
+      .topnav__item:focus-visible {
+        outline: 0;
+        box-shadow:
+          0 0 0 2px var(--paper),
+          0 0 0 4px var(--accent-focus);
+      }
+
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      /* Inputs */
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .field-label {
+        display: flex;
+        justify-content: space-between;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+
+      .field-label em {
+        color: var(--text-faint);
+        font-style: normal;
+        letter-spacing: 0.04em;
+      }
+
+      .input,
+      .textarea {
+        width: 100%;
+        border: 0;
+        border-radius: var(--radius-control);
+        outline: 0;
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.055);
+        color: var(--text);
+        font-size: 11.5px;
+        transition:
+          background-color 140ms ease,
+          box-shadow 140ms ease;
+      }
+
+      .input {
+        height: 34px;
+        padding: 0 11px;
+      }
+
+      .textarea {
+        min-height: 78px;
+        padding: 9px 11px;
+        line-height: 1.55;
+        resize: vertical;
+      }
+
+      .input::placeholder,
+      .textarea::placeholder {
+        color: var(--text-faint);
+      }
+
+      .input:focus,
+      .textarea:focus {
+        background: var(--panel-raised);
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.045);
+      }
+
+      .search--spec {
+        width: 100%;
+      }
+
+      .search--spec input {
+        width: auto;
+        flex: 1;
+      }
+
+      /* Select + combobox */
+      .select-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+      }
+
+      .select {
+        width: 100%;
+        height: 34px;
+        padding: 0 30px 0 11px;
+        border: 0;
+        border-radius: var(--radius-control);
+        outline: 0;
+        appearance: none;
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.055);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+      }
+
+      .select:focus {
+        background: var(--panel-raised);
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.045);
+      }
+
+      .select-wrap > .icon {
+        position: absolute;
+        right: 10px;
+        color: var(--text-faint);
+        pointer-events: none;
+      }
+
+      .combo {
+        position: relative;
+      }
+
+      .combo__trigger {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        height: 34px;
+        padding: 0 10px 0 11px;
+        border-radius: var(--radius-control);
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.055);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+        text-align: left;
+        transition:
+          background-color 140ms ease,
+          box-shadow 140ms ease;
+      }
+
+      .combo.is-open .combo__trigger,
+      .combo__trigger:focus-visible {
+        outline: 0;
+        background: var(--panel-raised);
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.045);
+      }
+
+      .combo__label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .combo__trigger .icon {
+        color: var(--text-faint);
+        transition: transform 140ms ease;
+      }
+
+      .combo.is-open .combo__trigger .icon {
+        transform: rotate(180deg);
+      }
+
+      .combo__panel {
+        position: static;
+        display: none;
+        flex-direction: column;
+        gap: 3px;
+        margin-top: 7px;
+        padding: 6px;
+        border-radius: 5px;
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-raise);
+      }
+
+      .combo.is-open .combo__panel {
+        display: flex;
+      }
+
+      .combo__search {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        height: 29px;
+        padding: 0 8px;
+        border-radius: 3px;
+        background: var(--panel-sunken);
+        color: var(--text-faint);
+      }
+
+      .combo__search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 8px;
+      }
+
+      .combo__search input::placeholder {
+        color: var(--text-faint);
+      }
+
+      .combo__option {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        width: 100%;
+        padding: 7px 8px;
+        border-radius: 3px;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.03em;
+        text-align: left;
+      }
+
+      .combo__option:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .combo__option.is-selected {
+        background: var(--accent-soft);
+        color: var(--text);
+      }
+
+      .combo__option .icon {
+        margin-left: auto;
+        color: var(--text-faint);
+        opacity: 0;
+      }
+
+      .combo__option.is-selected .icon {
+        color: var(--accent);
+        opacity: 1;
+      }
+
+      .combo__count {
+        margin-left: auto;
+        color: var(--text-faint);
+        font-size: 7px;
+      }
+
+      .combo__option.is-selected .combo__count {
+        display: none;
+      }
+
+      .combo__empty {
+        padding: 9px 8px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 8px;
+      }
+
+      /* Switch */
+      .switch {
+        display: inline-flex;
+        gap: 9px;
+        align-items: center;
+        cursor: pointer;
+      }
+
+      .switch input {
+        position: absolute;
+        width: 0;
+        height: 0;
+        opacity: 0;
+      }
+
+      .switch__track {
+        position: relative;
+        flex: none;
+        width: 36px;
+        height: 19px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.09);
+        transition: background-color 140ms ease;
+      }
+
+      .switch__track::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 15px;
+        height: 15px;
+        border-radius: 1px;
+        background: var(--panel-raised);
+        box-shadow: 0 1px 3px rgba(24, 25, 20, 0.18);
+        transition:
+          transform 160ms ease,
+          background-color 160ms ease;
+      }
+
+      .switch input:checked + .switch__track {
+        background: var(--ink);
+      }
+
+      .switch input:checked + .switch__track::after {
+        background: var(--on-accent);
+        transform: translateX(17px);
+      }
+
+      .switch input:focus-visible + .switch__track {
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.09);
+      }
+
+      .switch input:disabled + .switch__track {
+        opacity: 0.4;
+      }
+
+      .switch__label {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .switch__label strong {
+        font-family: var(--font-mono);
+        font-size: 8px;
+        font-weight: 500;
+        letter-spacing: 0.05em;
+      }
+
+      .switch__label small {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.05em;
+      }
+
+      .switch-row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 0;
+      }
+
+      /* Checkbox / radio */
+      .check {
+        position: relative;
+        display: inline-flex;
+        gap: 9px;
+        align-items: center;
+        cursor: pointer;
+        color: var(--text-soft);
+        font-size: 11px;
+      }
+
+      .check input {
+        position: absolute;
+        width: 0;
+        height: 0;
+        opacity: 0;
+      }
+
+      .check__box {
+        display: grid;
+        flex: none;
+        width: 15px;
+        height: 15px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        box-shadow: inset 0 1px 2px rgba(24, 25, 20, 0.08);
+        color: transparent;
+        place-items: center;
+      }
+
+      .check__box--radio {
+        border-radius: 50%;
+      }
+
+      .check__box .icon {
+        width: 9px;
+        height: 9px;
+        stroke-width: 2.2;
+      }
+
+      .check input:checked + .check__box {
+        background: var(--ink);
+        color: var(--on-accent);
+      }
+
+      .check input:focus-visible + .check__box {
+        box-shadow:
+          0 0 0 3px var(--accent-soft),
+          inset 0 1px 2px rgba(24, 25, 20, 0.08);
+      }
+
+      .check input:disabled + .check__box {
+        opacity: 0.4;
+      }
+
+      .check-group {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+
+      /* Range */
+      .range-row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .range {
+        width: 100%;
+        height: 4px;
+        margin: 8px 0;
+        border-radius: 2px;
+        outline: 0;
+        appearance: none;
+        background: var(--panel-sunken);
+      }
+
+      .range::-webkit-slider-thumb {
+        width: 14px;
+        height: 14px;
+        border: 0;
+        border-radius: 50%;
+        appearance: none;
+        background: var(--ink);
+        box-shadow:
+          0 0 0 3px var(--panel),
+          0 2px 5px rgba(24, 25, 20, 0.24);
+        cursor: grab;
+      }
+
+      .range:focus-visible::-webkit-slider-thumb {
+        box-shadow:
+          0 0 0 3px var(--panel),
+          0 0 0 6px var(--accent-soft);
+      }
+
+      .range__value {
+        width: 38px;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.05em;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Progress */
+      .progress {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .progress__meta {
+        display: flex;
+        justify-content: space-between;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 7px;
+        letter-spacing: 0.07em;
+      }
+
+      .progress__meta strong {
+        color: var(--text-soft);
+        font-weight: 500;
+      }
+
+      .progress__track {
+        height: 7px;
+        overflow: hidden;
+        border-radius: 1px;
+        background: var(--panel-sunken);
+      }
+
+      .progress__track span {
+        display: block;
+        height: 100%;
+        border-radius: 1px;
+        background: var(--ink);
+      }
+
+      .progress__track span.is-soft {
+        background: var(--text-faint);
+      }
+
+      .progress__track span.is-signal {
+        background: var(--signal);
+      }
+
+      .progress__ticks {
+        display: flex;
+        justify-content: space-between;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6px;
+        letter-spacing: 0.04em;
+      }
+
+      .ring-wrap {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+      }
+
+      .ring {
+        position: relative;
+        flex: none;
+        width: 92px;
+        height: 92px;
+        border-radius: 50%;
+        background: conic-gradient(var(--ink) calc(var(--p) * 1%), var(--panel-sunken) 0);
+      }
+
+      .ring::before {
+        content: "";
+        position: absolute;
+        inset: 9px;
+        border-radius: 50%;
+        background: var(--panel);
+      }
+
+      .ring__value {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        color: var(--text);
+        font-family: var(--font-display);
+        font-size: 21px;
+        font-weight: 500;
+        letter-spacing: -0.04em;
+        place-items: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .ring__value small {
+        font-size: 10px;
+        color: var(--text-muted);
+      }
+
+      .steps {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        width: 100%;
+      }
+
+      .steps i {
+        flex: 1;
+        height: 5px;
+        border-radius: 1px;
+        background: var(--panel-sunken);
+      }
+
+      .steps i.is-on {
+        background: var(--ink);
+      }
+
+      /* Menu */
+      .menu-stage {
+        position: relative;
+        min-height: 226px;
+      }
+
+      .menu {
+        position: absolute;
+        z-index: 50;
+        display: none;
+        width: 220px;
+        padding: 6px;
+        border-radius: 5px;
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-raise);
+      }
+
+      .menu.is-open {
+        display: block;
+      }
+
+      .menu--head {
+        top: calc(100% + 8px);
+        right: 0;
+      }
+
+      .menu__label {
+        padding: 9px 8px 5px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.11em;
+      }
+
+      .menu__item {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        width: 100%;
+        padding: 7px 8px;
+        border-radius: 3px;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 8.5px;
+        letter-spacing: 0.03em;
+        text-align: left;
+      }
+
+      .menu__item:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .menu__item.is-danger {
+        color: var(--signal);
+      }
+
+      .menu__item.is-danger:hover {
+        background: var(--signal-soft);
+      }
+
+      .menu__item .icon {
+        color: var(--text-faint);
+      }
+
+      .menu__item kbd {
+        margin-left: auto;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+      }
+
+      .menu__check {
+        margin-left: auto;
+        color: var(--accent);
+      }
+
+      .menu__item.is-danger .menu__check,
+      .menu__item.is-danger .icon {
+        color: var(--signal);
+      }
+
+      /* Tags / status */
+      .tag-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .status-row {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .status-line {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 5px 0;
+        color: var(--text-soft);
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        letter-spacing: 0.04em;
+      }
+
+      .status-line em {
+        margin-left: auto;
+        color: var(--text-faint);
+        font-style: normal;
+      }
+
+      /* Table */
+      .table {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .table__head,
+      .table__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) 0.78fr 0.62fr 0.72fr;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .table__head {
+        padding: 5px 8px;
+        border-radius: 2px;
+        background: var(--panel-sunken);
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .table__row {
+        padding: 7px 8px;
+        border-radius: 2px;
+        color: var(--text-soft);
+        font-size: 10.5px;
+      }
+
+      .table__row:nth-child(odd) {
+        background: rgba(28, 29, 25, 0.022);
+      }
+
+      .table__row:hover {
+        background: var(--panel-sunken);
+      }
+
+      .table__row span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .table__mono {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.04em;
+      }
+
+      .table__bar {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+
+      .table__bar i {
+        flex: 1;
+        height: 3px;
+        border-radius: 1px;
+        background: var(--panel-sunken);
+      }
+
+      .table__bar i b {
+        display: block;
+        height: 100%;
+        border-radius: 1px;
+        background: var(--ink);
+      }
+
+      .table__bar em {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6px;
+        font-style: normal;
+      }
+
+      /* Notice / tooltip */
+      .notice {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 11px;
+        border-radius: 4px;
+        background: var(--panel-raised);
+        box-shadow: var(--shadow-control);
+      }
+
+      .notice__icon {
+        display: grid;
+        flex: none;
+        width: 27px;
+        height: 27px;
+        border-radius: 2px;
+        background: var(--success-soft);
+        color: var(--success);
+        place-items: center;
+      }
+
+      .notice__copy {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+      }
+
+      .notice__copy strong {
+        font-size: 11px;
+        font-weight: 500;
+      }
+
+      .notice__copy small {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.05em;
+      }
+
+      .notice__action {
+        margin-left: auto;
+        color: var(--text-muted);
+      }
+
+      .tooltip-demo {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding-top: 2px;
+      }
+
+      [data-tip] {
+        position: relative;
+      }
+
+      [data-tip]::after {
+        content: attr(data-tip);
+        position: absolute;
+        bottom: calc(100% + 7px);
+        left: 50%;
+        padding: 5px 7px;
+        border-radius: 2px;
+        background: var(--ink);
+        box-shadow: 0 8px 20px -8px rgba(24, 25, 20, 0.5);
+        color: var(--on-accent);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.07em;
+        white-space: nowrap;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateX(-50%) translateY(3px);
+        transition:
+          opacity 130ms ease,
+          transform 130ms ease;
+      }
+
+      [data-tip]:hover::after {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* Empty */
+      .empty {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 8px 4px;
+        text-align: center;
+      }
+
+      .empty__mark {
+        width: 54px;
+        height: 54px;
+        color: var(--text-faint);
+        opacity: 0.8;
+      }
+
+      .empty strong {
+        font-family: var(--font-mono);
+        font-size: 7.5px;
+        font-weight: 500;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+      }
+
+      .empty p {
+        max-width: 30ch;
+        color: var(--text-faint);
+        font-size: 10px;
+        line-height: 1.5;
+      }
+
+      /* Tokens */
+      .tokens {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+      }
+
+      .swatch {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .swatch i {
+        display: block;
+        height: 30px;
+        border-radius: 3px;
+      }
+
+      .swatch span {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6px;
+        letter-spacing: 0.06em;
+      }
+
+      .token-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 4px 0;
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 6.8px;
+        letter-spacing: 0.04em;
+      }
+
+      .token-line em {
+        color: var(--text-faint);
+        font-style: normal;
+      }
+
+      .type-line {
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+        justify-content: space-between;
+        padding: 3px 0;
+      }
+
+      .type-line .big {
+        font-family: var(--font-display);
+        font-size: 29px;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        line-height: 1;
+      }
+
+      .type-line .body-sample {
+        color: var(--text-soft);
+        font-size: 12px;
+      }
+
+      .type-line .mono-sample {
+        font-family: var(--font-mono);
+        font-size: 9px;
+        letter-spacing: 0.06em;
+      }
+
+      /* ---------------------------------------------------------------------
+         Footer
+      --------------------------------------------------------------------- */
+      .footer {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 24px;
+        padding: 20px 2px 4px;
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 6.5px;
+        letter-spacing: 0.09em;
+      }
+
+      .footer__group {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+      }
+
+      .barcode {
+        width: 104px;
+        height: 15px;
+        opacity: 0.32;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--ink) 0 1px,
+          transparent 1px 3px,
+          var(--ink) 3px 4px,
+          transparent 4px 8px
+        );
+      }
+
+      /* ---------------------------------------------------------------------
+         Modal / toast
+      --------------------------------------------------------------------- */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        padding: 24px;
+        background: rgba(24, 25, 20, 0.28);
+        -webkit-backdrop-filter: blur(5px);
+        backdrop-filter: blur(5px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 170ms ease;
+        place-items: center;
+      }
+
+      .overlay.is-open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        width: min(500px, 100%);
+        padding: 22px;
+        border-radius: 8px;
+        background: var(--panel-raised);
+        box-shadow: 0 50px 120px -30px rgba(24, 25, 20, 0.55);
+        transform: translateY(8px) scale(0.985);
+        transition: transform 190ms ease;
+      }
+
+      .overlay.is-open .modal {
+        transform: translateY(0) scale(1);
+      }
+
+      .modal__head {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        justify-content: space-between;
+      }
+
+      .modal__title {
+        margin-top: 4px;
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 500;
+        letter-spacing: -0.035em;
+        line-height: 1.05;
+      }
+
+      .modal__close {
+        display: grid;
+        flex: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 3px;
+        color: var(--text-muted);
+        place-items: center;
+      }
+
+      .modal__close:hover {
+        background: var(--panel-sunken);
+        color: var(--text);
+      }
+
+      .modal__body {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        color: var(--text-soft);
+        font-size: 11.5px;
+        line-height: 1.6;
+      }
+
+      .modal__actions {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: flex-end;
+        padding-top: 2px;
+      }
+
+      .toast {
+        position: fixed;
+        right: 22px;
+        bottom: 22px;
+        z-index: 120;
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        padding: 11px 13px;
+        border-radius: 4px;
+        background: var(--ink);
+        box-shadow: 0 24px 50px -18px rgba(24, 25, 20, 0.6);
+        color: var(--on-accent);
+        font-family: var(--font-mono);
+        font-size: 8px;
+        letter-spacing: 0.06em;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(8px);
+        transition:
+          opacity 170ms ease,
+          transform 170ms ease;
+      }
+
+      .toast.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .toast .icon {
+        color: var(--success);
+      }
+
+      /* ---------------------------------------------------------------------
+         Readability pass — functional text stays readable; only coordinates,
+         refs and drafting annotations remain micro.
+      --------------------------------------------------------------------- */
+      .brand__meta { font-size: 8px; }
+      .topnav__item { font-size: 9.5px; }
+      .search input { font-size: 10px; }
+      .search kbd { font-size: 8px; }
+      .status { font-size: 8px; }
+      .clock { font-size: 10px; }
+
+      .rail__nav > .micro,
+      .rail__block > .micro { font-size: 9px; }
+      .navrow { font-size: 10px; }
+      .navrow .icon { width: 14px; height: 14px; }
+      .navrow em { font-size: 8.5px; }
+      .workspace__copy strong { font-size: 9.5px; }
+      .workspace__copy small { font-size: 8px; }
+      .rail__meter .meter__meta { font-size: 8px; }
+      .rail__note { font-size: 7.5px; }
+
+      .viewbar__sub,
+      .viewbar__meta { font-size: 8.5px; }
+      .micro { font-size: 9px; }
+      .micro--faint { font-size: 8px; }
+      .ref { font-size: 8px; }
+      .panel-foot { font-size: 8.5px; }
+      .legend { font-size: 8px; }
+
+      .hero__lede { font-size: 13.5px; }
+      .hero__hint { font-size: 8px; }
+      .hero__stats span { font-size: 8.5px; }
+      .stat__foot { font-size: 8px; }
+      .stat-dark__label { font-size: 8px; }
+      .stat-dark__ticks { font-size: 7.5px; }
+      .stat-dark__foot { font-size: 8px; }
+
+      .task__title { font-size: 13px; }
+      .task__meta { font-size: 8px; }
+      .tag { font-size: 8px; }
+      .task__prio { font-size: 8px; }
+
+      .file-card__name { font-size: 9.5px; }
+      .file-card__meta { font-size: 8px; }
+      .note-row__title { font-size: 12.5px; }
+      .note-row__date,
+      .note-row__path { font-size: 8px; }
+      .module__name { font-size: 9px; }
+      .module__count { font-size: 7.5px; }
+
+      .svg-mono { font-size: 8.5px; }
+      .fig-label { font-size: 7.5px; }
+
+      .btn { font-size: 9.5px; }
+      .btn--sm { font-size: 8.5px; }
+      .field-label { font-size: 8.5px; }
+      .input,
+      .textarea { font-size: 12px; }
+      .select { font-size: 9.5px; }
+      .combo__trigger { font-size: 9.5px; }
+      .combo__search input { font-size: 9px; }
+      .combo__option { font-size: 10px; }
+      .combo__empty { font-size: 9px; }
+      .switch__label strong { font-size: 9px; }
+      .switch__label small { font-size: 7.5px; }
+      .check { font-size: 12px; }
+      .progress__meta { font-size: 8px; }
+      .progress__ticks { font-size: 7px; }
+      .menu__label { font-size: 7.5px; }
+      .menu__item { font-size: 10px; }
+      .menu__item kbd { font-size: 7.5px; }
+      .status-line { font-size: 8.5px; }
+      .table__head { font-size: 7.5px; }
+      .table__row { font-size: 11px; }
+      .table__mono { font-size: 7.5px; }
+      .notice__copy strong { font-size: 12px; }
+      .notice__copy small { font-size: 7.5px; }
+      .spec__note { font-size: 8.5px; }
+      .section-note { font-size: 12.5px; }
+      .token-line { font-size: 7.5px; }
+      .swatch span { font-size: 7px; }
+      .footer { font-size: 8px; }
+      .toast { font-size: 9px; }
+      .empty strong { font-size: 9px; }
+      .empty p { font-size: 11px; }
+      .modal__body { font-size: 12.5px; }
+      .type-line .body-sample { font-size: 13px; }
+      .type-line .mono-sample { font-size: 10px; }
+
+      /* ---------------------------------------------------------------------
+         Responsive
+      --------------------------------------------------------------------- */
+      @media (max-width: 1280px) {
+        .brand {
+          min-width: 170px;
+        }
+
+        .topnav__item {
+          padding: 0 8px;
+        }
+
+        .search input {
+          width: 110px;
+        }
+      }
+
+      @media (max-width: 1180px) {
+        .hero-row,
+        .content-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .stats-row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .content-row--three {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .content-row--three > :last-child {
+          grid-column: 1 / -1;
+        }
+
+        .spec-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .topnav {
+          display: none;
+        }
+      }
+
+      @media (max-width: 900px) {
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .rail {
+          display: none;
+        }
+
+        .main {
+          padding-left: 0;
+        }
+
+        .topbar__actions .search,
+        .topbar__actions .status {
+          display: none;
+        }
+
+        .brand__meta {
+          display: none;
+        }
+
+        .hero-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .panel--hero {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .hero__figure {
+          min-height: 230px;
+        }
+
+        .stats-row,
+        .content-row--three,
+        .spec-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .content-row--three > :last-child {
+          grid-column: auto;
+        }
+
+        .section-head {
+          flex-direction: column;
+          gap: 10px;
+          align-items: flex-start;
+        }
+
+        .section-note {
+          text-align: left;
+        }
+
+        .viewbar {
+          flex-direction: column;
+          gap: 6px;
+          align-items: flex-start;
+        }
+
+        .footer {
+          flex-direction: column;
+          gap: 10px;
+          align-items: flex-start;
+        }
+
+        .sheet-marks {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="i-cross" viewBox="0 0 24 24">
+        <path d="M12 3v18M3 12h18" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m20 20-4.4-4.4" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.4" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M7 17 17 7M8 7h9v9" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12 5 5 9-10" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6" height="6" rx="1" />
+        <rect x="14" y="4" width="6" height="6" rx="1" />
+        <rect x="4" y="14" width="6" height="6" rx="1" />
+        <rect x="14" y="14" width="6" height="6" rx="1" />
+      </symbol>
+      <symbol id="i-task" viewBox="0 0 24 24">
+        <path d="M9 6h11M9 12h11M9 18h11" />
+        <path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
+      </symbol>
+      <symbol id="i-note" viewBox="0 0 24 24">
+        <path d="M5 4h14v16H5z" />
+        <path d="M8 8h8M8 12h8M8 16h5" />
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24">
+        <path d="M3 7h7l2 2h9v10H3z" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path d="M6 3h8l4 4v14H6z" />
+        <path d="M14 3v4h4" />
+      </symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24">
+        <rect x="7" y="7" width="10" height="10" rx="1" />
+        <path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4" />
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <path d="m12 3 9 5-9 5-9-5z" />
+        <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24">
+        <rect x="4" y="5" width="16" height="16" rx="1" />
+        <path d="M4 9h16M8 3v4M16 3v4" />
+      </symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24">
+        <path d="M3 5h18l-7 8v6l-4 2v-8z" />
+      </symbol>
+      <symbol id="i-command" viewBox="0 0 24 24">
+        <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />
+      </symbol>
+      <symbol id="i-maximize" viewBox="0 0 24 24">
+        <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+      </symbol>
+    </svg>
+
+    <div class="sheet-marks" aria-hidden="true">
+      <span class="m-tl">DITTO / Paper</span>
+      <span class="m-tr">SHEET 01 — LIGHT ONLY</span>
+      <span class="m-bl">SCALE 1:1 / 24 PX GRID</span>
+      <span class="m-br">1440 × 920</span>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar__inner">
+        <a class="brand" href="#top" aria-label="Ditto home">
+          <span class="brand__mark"><svg class="icon icon--lg"><use href="#i-cross" /></svg></span>
+          <span class="brand__name">DITTO</span>
+          <span class="brand__meta">Paper / LIGHT 01</span>
+        </a>
+
+        <nav class="topnav" aria-label="Primary">
+          <a class="topnav__item is-active" href="#top">Dashboard</a>
+          <a class="topnav__item" href="#tasks">Tasks</a>
+          <a class="topnav__item" href="#notes">Notes</a>
+          <a class="topnav__item" href="#files">Files</a>
+          <a class="topnav__item" href="#modules">AI</a>
+          <a class="topnav__item" href="#specimen">Settings</a>
+        </nav>
+
+        <div class="topbar__actions">
+          <label class="search">
+            <svg class="icon icon--sm"><use href="#i-search" /></svg>
+            <input type="search" placeholder="Search workspace" aria-label="Search workspace" />
+            <kbd>⌘K</kbd>
+          </label>
+          <span class="status"><i></i>LOCAL / SYNCED</span>
+          <span class="clock" id="clock">09:41</span>
+          <button class="avatar" type="button" aria-label="Profile">PB</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell" id="top">
+      <aside class="rail" aria-label="Workspace navigation">
+        <div class="rail__block">
+          <p class="micro">Workspace</p>
+          <button class="workspace" type="button">
+            <span class="workspace__badge">P</span>
+            <span class="workspace__copy">
+              <strong>PERSONAL</strong>
+              <small>LOCAL / 2.4 GB</small>
+            </span>
+            <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+          </button>
+        </div>
+
+        <nav class="rail__nav" aria-label="Modules">
+          <p class="micro">Modules</p>
+          <a class="navrow is-active" href="#top">
+            <svg class="icon"><use href="#i-grid" /></svg>
+            <span>Dashboard</span>
+            <em>01</em>
+          </a>
+          <a class="navrow" href="#tasks">
+            <svg class="icon"><use href="#i-task" /></svg>
+            <span>Tasks</span>
+            <em>12</em>
+          </a>
+          <a class="navrow" href="#notes">
+            <svg class="icon"><use href="#i-note" /></svg>
+            <span>Notes</span>
+            <em>48</em>
+          </a>
+          <a class="navrow" href="#files">
+            <svg class="icon"><use href="#i-file" /></svg>
+            <span>Files</span>
+            <em>126</em>
+          </a>
+          <a class="navrow" href="#specimen">
+            <svg class="icon"><use href="#i-cpu" /></svg>
+            <span>AI Console</span>
+            <em>AI</em>
+          </a>
+          <a class="navrow" href="#specimen">
+            <svg class="icon"><use href="#i-layers" /></svg>
+            <span>Worker Hub</span>
+            <em>02</em>
+          </a>
+        </nav>
+
+        <div class="rail__block rail__block--bottom">
+          <p class="micro">System</p>
+          <a class="navrow" href="#specimen">
+            <svg class="icon"><use href="#i-settings" /></svg>
+            <span>Settings</span>
+          </a>
+          <a class="navrow" href="#specimen">
+            <svg class="icon"><use href="#i-folder" /></svg>
+            <span>Module Library</span>
+          </a>
+          <div class="rail__meter">
+            <div class="meter__meta"><span>WORKSPACE</span><span>2.4 / 50 GB</span></div>
+            <div class="progress__track" style="height: 4px"><span style="width: 5%"></span></div>
+          </div>
+          <p class="rail__note">LOCAL-FIRST / NO ACCOUNT</p>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="viewbar">
+          <div class="viewbar__id">
+            <span class="ref">[ 01 ]</span>
+            <span class="micro">Dashboard</span>
+            <span class="viewbar__sub">PERSONAL COMMAND CENTER</span>
+          </div>
+          <div class="viewbar__meta">
+            <span>MON / 07 DEC 2026</span>
+            <span class="status"><i></i>SYNCED 09:41</span>
+            <span>Paper.LIGHT</span>
+          </div>
+        </div>
+
+        <section class="hero-row" aria-label="Overview">
+          <article class="panel panel--hero">
+            <div class="hero__copy">
+              <div class="hero__kicker">
+                <span class="ref">FIG. 01</span>
+                <span class="micro">Overview</span>
+              </div>
+              <h1 class="hero__title display">A quieter<br /><span>command center.</span></h1>
+              <p class="hero__lede">
+                Tasks, notes, files and tools on one sheet. No hard edges, no noise — just paper,
+                ink and a soft shadow.
+              </p>
+              <div class="hero__actions">
+                <button class="btn btn--primary" type="button">
+                  Open Tasks
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+                <button class="btn" type="button">
+                  New Note
+                  <svg class="icon icon--sm"><use href="#i-plus" /></svg>
+                </button>
+                <span class="hero__hint">⌘K TO JUMP</span>
+              </div>
+              <div class="hero__stats">
+                <div><strong>12</strong><span>OPEN</span></div>
+                <div><strong>03</strong><span>DUE TODAY</span></div>
+                <div><strong>68<small>%</small></strong><span>COMPLETE</span></div>
+              </div>
+            </div>
+
+            <div class="hero__figure" aria-hidden="true">
+              <span class="fig-label fig-label--tl">FIG. 01 / ORIGIN</span>
+              <span class="fig-label fig-label--br">SCALE 1:1</span>
+
+              <svg class="schematic" viewBox="0 0 480 320" fill="none">
+                <defs>
+                  <pattern id="dotgrid" width="12" height="12" patternUnits="userSpaceOnUse">
+                    <circle cx="1" cy="1" r="0.7" fill="currentColor" opacity="0.18" />
+                  </pattern>
+                </defs>
+                <rect width="480" height="320" fill="url(#dotgrid)" opacity="0.28" />
+
+                <g stroke="currentColor" opacity="0.34">
+                  <path d="M18 42h16M26 34v16M446 278h16M454 270v16" />
+                </g>
+
+                <g stroke="currentColor" opacity="0.55">
+                  <circle cx="292" cy="148" r="94" />
+                  <circle cx="292" cy="148" r="67" stroke-dasharray="2 5" opacity="0.72" />
+                  <path d="M170 148h244M292 26v244" opacity="0.32" />
+                </g>
+
+                <g stroke="currentColor" opacity="0.48">
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(0 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(30 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(60 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(90 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(120 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(150 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(180 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(210 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(240 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(270 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(300 292 148)" />
+                  <line x1="292" y1="48" x2="292" y2="55" transform="rotate(330 292 148)" />
+                </g>
+
+                <g stroke="currentColor" opacity="0.5">
+                  <path d="M198 278h188" />
+                  <path d="M198 272v12M386 272v12" />
+                  <path d="m204 278-6 3 6 3M380 278l6 3-6 3" />
+                  <path d="M150 54v188" />
+                  <path d="M144 54h12M144 242h12" />
+                </g>
+
+                <g stroke="currentColor" opacity="0.42">
+                  <path d="M292 148 398 92" stroke-dasharray="2 4" />
+                  <circle cx="292" cy="148" r="2.5" fill="currentColor" stroke="none" />
+                  <circle cx="292" cy="148" r="7" />
+                </g>
+
+                <rect x="92" y="90" width="18" height="18" fill="currentColor" opacity="0.08" />
+                <rect x="98" y="96" width="6" height="6" fill="currentColor" opacity="0.6" />
+
+                <g fill="currentColor" opacity="0.32">
+                  <circle cx="58" cy="258" r="1.1" />
+                  <circle cx="66" cy="258" r="1.1" />
+                  <circle cx="74" cy="258" r="1.1" />
+                  <circle cx="82" cy="258" r="1.1" />
+                  <circle cx="58" cy="266" r="1.1" />
+                  <circle cx="66" cy="266" r="1.1" />
+                  <circle cx="74" cy="266" r="1.1" />
+                  <circle cx="82" cy="266" r="1.1" />
+                  <circle cx="58" cy="274" r="1.1" />
+                  <circle cx="66" cy="274" r="1.1" />
+                  <circle cx="74" cy="274" r="1.1" />
+                  <circle cx="82" cy="274" r="1.1" />
+                </g>
+
+                <g fill="currentColor" opacity="0.42">
+                  <rect x="412" y="64" width="1" height="116" />
+                  <rect x="416" y="64" width="3" height="116" />
+                  <rect x="422" y="64" width="1" height="116" />
+                  <rect x="426" y="64" width="2" height="116" />
+                  <rect x="431" y="64" width="1" height="116" />
+                  <rect x="435" y="64" width="3" height="116" />
+                  <rect x="441" y="64" width="1" height="116" />
+                  <rect x="445" y="64" width="2" height="116" />
+                </g>
+
+                <text x="30" y="30" class="svg-mono">FIG. 01 / SCALE 1:1</text>
+                <text x="292" y="304" text-anchor="middle" class="svg-mono">Ø 188 / REF</text>
+                <text x="398" y="88" class="svg-mono">ORIGIN / 0,0</text>
+                <text x="30" y="238" class="svg-mono">240</text>
+                <text x="292" y="318" text-anchor="middle" class="svg-mono">
+                  DITTO / LOCAL / 127.0.0.1
+                </text>
+              </svg>
+            </div>
+          </article>
+
+          <article class="stat-dark" aria-label="Weekly completion">
+            <div class="stat-dark__head">
+              <span class="micro">WEEK 49</span>
+              <span class="ref">[ 02 ]</span>
+            </div>
+            <div class="stat-dark__value">68<span>%</span></div>
+            <p class="stat-dark__label">TASK COMPLETION</p>
+            <div class="stat-dark__bar"><span style="width: 68%"></span></div>
+            <div class="stat-dark__ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+            <div class="stat-dark__foot"><span>184 / 271</span><span>+12 THIS WEEK</span></div>
+            <svg class="stat-dark__spark" viewBox="0 0 240 34" preserveAspectRatio="none" fill="none">
+              <path
+                d="M0 26 20 22 40 24 60 16 80 19 100 11 120 14 140 8 160 12 180 6 200 10 220 4 240 7"
+                stroke="currentColor"
+                stroke-width="1"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+          </article>
+        </section>
+
+        <section class="stats-row" aria-label="Workspace stats">
+          <article class="stat">
+            <div class="stat__head"><span class="micro">Open tasks</span><span class="ref">[ 03 ]</span></div>
+            <div class="stat__value">12</div>
+            <div class="stat__foot"><span class="dot dot--signal"></span>3 DUE TODAY</div>
+          </article>
+          <article class="stat">
+            <div class="stat__head"><span class="micro">Completed</span><span class="ref">[ 04 ]</span></div>
+            <div class="stat__value">184</div>
+            <div class="stat__foot"><span class="dot dot--ok"></span>+12 THIS WEEK</div>
+          </article>
+          <article class="stat">
+            <div class="stat__head"><span class="micro">Notes</span><span class="ref">[ 05 ]</span></div>
+            <div class="stat__value">48</div>
+            <div class="stat__foot"><span class="dot"></span>6 EDITED TODAY</div>
+          </article>
+          <article class="stat">
+            <div class="stat__head"><span class="micro">Files</span><span class="ref">[ 06 ]</span></div>
+            <div class="stat__value">126</div>
+            <div class="stat__foot"><span class="dot"></span>2.4 GB / 50 GB</div>
+          </article>
+        </section>
+
+        <section class="content-row" aria-label="Focus and activity">
+          <article class="panel" id="tasks">
+            <div class="panel-head">
+              <div>
+                <span class="micro">Task focus / 03</span>
+                <h2 class="panel-title">Today</h2>
+              </div>
+              <div class="panel-head__actions">
+                <div class="seg" role="group" aria-label="Task range">
+                  <button type="button" class="is-active">Today</button>
+                  <button type="button">Week</button>
+                </div>
+                <button
+                  class="icon-btn"
+                  type="button"
+                  data-menu-toggle="task-menu"
+                  aria-label="Task options"
+                  aria-expanded="false"
+                >
+                  <svg class="icon"><use href="#i-more" /></svg>
+                </button>
+                <div class="menu menu--head" data-menu="task-menu">
+                  <div class="menu__label">VIEW</div>
+                  <button class="menu__item" type="button">
+                    <svg class="icon icon--sm"><use href="#i-filter" /></svg>
+                    Filter completed
+                  </button>
+                  <button class="menu__item" type="button">
+                    <svg class="icon icon--sm"><use href="#i-calendar" /></svg>
+                    Group by due date
+                    <svg class="icon icon--sm menu__check"><use href="#i-check" /></svg>
+                  </button>
+                  <button class="menu__item" type="button">
+                    <svg class="icon icon--sm"><use href="#i-maximize" /></svg>
+                    Focus mode
+                    <kbd>F</kbd>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-body">
+              <div class="task-list">
+                <label class="task">
+                  <input class="task__input" type="checkbox" checked />
+                  <span class="task__check"><svg class="icon"><use href="#i-check" /></svg></span>
+                  <span class="task__body">
+                    <span class="task__title">Rebuild the theme specimen</span>
+                    <span class="task__meta"><span class="tag">DITTO / UI</span>DUE 14:00</span>
+                  </span>
+                  <span class="task__prio is-p1">P1</span>
+                </label>
+
+                <label class="task">
+                  <input class="task__input" type="checkbox" />
+                  <span class="task__check"><svg class="icon"><use href="#i-check" /></svg></span>
+                  <span class="task__body">
+                    <span class="task__title">Review Files dedupe pass</span>
+                    <span class="task__meta"><span class="tag">FILES</span>DUE 16:30</span>
+                  </span>
+                  <span class="task__prio is-p1">P1</span>
+                </label>
+
+                <label class="task">
+                  <input class="task__input" type="checkbox" />
+                  <span class="task__check"><svg class="icon"><use href="#i-check" /></svg></span>
+                  <span class="task__body">
+                    <span class="task__title">Write release notes 0.1.2</span>
+                    <span class="task__meta"><span class="tag">RELEASE</span>TOMORROW</span>
+                  </span>
+                  <span class="task__prio">P2</span>
+                </label>
+
+                <label class="task">
+                  <input class="task__input" type="checkbox" />
+                  <span class="task__check"><svg class="icon"><use href="#i-check" /></svg></span>
+                  <span class="task__body">
+                    <span class="task__title">Trace PDF outline fallback</span>
+                    <span class="task__meta"><span class="tag">NOTES / PDF</span>FRI</span>
+                  </span>
+                  <span class="task__prio">P2</span>
+                </label>
+              </div>
+
+              <div class="task-add">
+                <svg class="icon icon--sm"><use href="#i-plus" /></svg>
+                <input type="text" placeholder="Add a task..." aria-label="Add a task" />
+                <kbd>⏎</kbd>
+              </div>
+
+              <div class="panel-foot">
+                <span>4 OF 12 SHOWN</span>
+                <button class="link" type="button">
+                  Open tasks
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" id="activity">
+            <div class="panel-head">
+              <div>
+                <span class="micro">Activity / 04</span>
+                <h2 class="panel-title">Completion rhythm</h2>
+              </div>
+              <div class="legend">
+                <span><i></i>DONE</span>
+                <span><i class="is-soft"></i>CREATED</span>
+              </div>
+            </div>
+
+            <div class="panel-body">
+              <div class="chart">
+                <svg viewBox="0 0 640 236" fill="none" aria-label="Completed and created tasks, last 14 days">
+                  <g stroke="currentColor" opacity="0.12" stroke-dasharray="2 5">
+                    <path d="M36 200h568M36 160h568M36 120h568M36 80h568M36 40h568" />
+                  </g>
+
+                  <g class="svg-mono" text-anchor="start" opacity="0.55">
+                    <text x="6" y="203">0</text>
+                    <text x="6" y="163">8</text>
+                    <text x="6" y="123">15</text>
+                    <text x="6" y="83">23</text>
+                    <text x="6" y="43">30</text>
+                  </g>
+
+                  <path
+                    d="M36 200 36 153.2 84 132.4 132 142.8 180 106.4 228 122 276 75.2 324 101.2 372 127.2 420 90.8 468 111.6 516 80.4 564 96 564 200Z"
+                    fill="rgba(28,29,25,.05)"
+                  />
+                  <path
+                    d="M36 153.2 84 132.4 132 142.8 180 106.4 228 122 276 75.2 324 101.2 372 127.2 420 90.8 468 111.6 516 80.4 564 96"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linejoin="round"
+                    vector-effect="non-scaling-stroke"
+                  />
+                  <path
+                    d="M36 163.6 84 153.2 132 158.4 180 137.6 228 148 276 122 324 132.4 372 142.8 420 127.2 468 137.6 516 116.8 564 132.4"
+                    stroke="currentColor"
+                    stroke-width="1"
+                    stroke-dasharray="3 4"
+                    opacity="0.42"
+                    vector-effect="non-scaling-stroke"
+                  />
+
+                  <g fill="currentColor">
+                    <circle cx="36" cy="153.2" r="1.7" />
+                    <circle cx="84" cy="132.4" r="1.7" />
+                    <circle cx="132" cy="142.8" r="1.7" />
+                    <circle cx="180" cy="106.4" r="1.7" />
+                    <circle cx="228" cy="122" r="1.7" />
+                    <circle cx="324" cy="101.2" r="1.7" />
+                    <circle cx="372" cy="127.2" r="1.7" />
+                    <circle cx="420" cy="90.8" r="1.7" />
+                    <circle cx="468" cy="111.6" r="1.7" />
+                    <circle cx="516" cy="80.4" r="1.7" />
+                    <circle cx="564" cy="96" r="1.7" />
+                  </g>
+
+                  <g>
+                    <circle cx="276" cy="75.2" r="8" stroke="currentColor" stroke-width="1" opacity="0.5" />
+                    <circle cx="276" cy="75.2" r="3" fill="currentColor" />
+                    <path d="M276 75.2 306 46h88" stroke="currentColor" stroke-width="1" opacity="0.4" />
+                    <text x="310" y="42" class="svg-mono" opacity="0.8">PEAK 24 / WED</text>
+                  </g>
+
+                  <g class="svg-mono" text-anchor="middle" opacity="0.5">
+                    <text x="36" y="220">24</text>
+                    <text x="180" y="220">28</text>
+                    <text x="324" y="220">02</text>
+                    <text x="468" y="220">05</text>
+                    <text x="564" y="220">07</text>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="panel-foot">
+                <span>LAST 14 DAYS</span>
+                <span>184 COMPLETED / 96 CREATED</span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="content-row content-row--three" aria-label="Library, notes and modules">
+          <article class="panel" id="files">
+            <div class="panel-head">
+              <div>
+                <span class="micro">Files / 05</span>
+                <h2 class="panel-title">Recent</h2>
+              </div>
+              <button class="link" type="button">
+                Library
+                <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="file-grid">
+                <button class="file-card" type="button">
+                  <span class="file-card__thumb thumb--a" data-type="PDF">
+                    <svg class="icon icon--lg"><use href="#i-file" /></svg>
+                  </span>
+                  <span class="file-card__name">theme-spec.pdf</span>
+                  <span class="file-card__meta">PDF / 2.1 MB / 12.07</span>
+                </button>
+                <button class="file-card" type="button">
+                  <span class="file-card__thumb thumb--b" data-type="FIG">
+                    <svg class="icon icon--lg"><use href="#i-grid" /></svg>
+                  </span>
+                  <span class="file-card__name">ditto-ui.fig</span>
+                  <span class="file-card__meta">FIG / 18 MB / 12.06</span>
+                </button>
+                <button class="file-card" type="button">
+                  <span class="file-card__thumb thumb--c" data-type="MD">
+                    <svg class="icon icon--lg"><use href="#i-note" /></svg>
+                  </span>
+                  <span class="file-card__name">notes-export.md</span>
+                  <span class="file-card__meta">MD / 42 KB / 12.06</span>
+                </button>
+                <button class="file-card" type="button">
+                  <span class="file-card__thumb thumb--d" data-type="ZIP">
+                    <svg class="icon icon--lg"><use href="#i-folder" /></svg>
+                  </span>
+                  <span class="file-card__name">workspace.zip</span>
+                  <span class="file-card__meta">ZIP / 1.2 GB / 12.05</span>
+                </button>
+              </div>
+              <div class="panel-foot">
+                <span>126 FILES / 2.4 GB</span>
+                <button class="link" type="button">Open files</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" id="notes">
+            <div class="panel-head">
+              <div>
+                <span class="micro">Notes / 06</span>
+                <h2 class="panel-title">Recent edits</h2>
+              </div>
+              <button class="link" type="button">
+                All notes
+                <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="note-list">
+                <button class="note-row is-active" type="button">
+                  <span class="note-row__date">12.07</span>
+                  <span class="note-row__copy">
+                    <span class="note-row__title">Theme direction — Paper</span>
+                    <span class="note-row__path">notes/design/theme-direction.md</span>
+                  </span>
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+                <button class="note-row" type="button">
+                  <span class="note-row__date">12.06</span>
+                  <span class="note-row__copy">
+                    <span class="note-row__title">Files attachment scope</span>
+                    <span class="note-row__path">notes/modules/files/scope.md</span>
+                  </span>
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+                <button class="note-row" type="button">
+                  <span class="note-row__date">12.06</span>
+                  <span class="note-row__copy">
+                    <span class="note-row__title">PDF outline fallback</span>
+                    <span class="note-row__path">notes/modules/notes/pdf.md</span>
+                  </span>
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+                <button class="note-row" type="button">
+                  <span class="note-row__date">12.05</span>
+                  <span class="note-row__copy">
+                    <span class="note-row__title">中文排版测试 — 主题草稿</span>
+                    <span class="note-row__path">notes/design/typography-cjk.md</span>
+                  </span>
+                  <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                </button>
+              </div>
+              <div class="panel-foot">
+                <span>48 NOTES</span>
+                <button class="link" type="button">New note</button>
+              </div>
+            </div>
+          </article>
+
+          <article class="panel" id="modules">
+            <div class="panel-head">
+              <div>
+                <span class="micro">Modules / 07</span>
+                <h2 class="panel-title">Workspace</h2>
+              </div>
+              <button class="link" type="button">
+                Library
+                <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="module-grid">
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-task" /></svg></span>
+                  <span class="module__copy"><span class="module__name">Tasks</span><span class="module__count">12 OPEN</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-note" /></svg></span>
+                  <span class="module__copy"><span class="module__name">Notes</span><span class="module__count">48 FILES</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-folder" /></svg></span>
+                  <span class="module__copy"><span class="module__name">Files</span><span class="module__count">126 ASSETS</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-cpu" /></svg></span>
+                  <span class="module__copy"><span class="module__name">AI Console</span><span class="module__count">4 PROVIDERS</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-layers" /></svg></span>
+                  <span class="module__copy"><span class="module__name">Worker Hub</span><span class="module__count">2 RUNNING</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+                <button class="module" type="button">
+                  <span class="module__icon"><svg class="icon"><use href="#i-settings" /></svg></span>
+                  <span class="module__copy"><span class="module__name">Settings</span><span class="module__count">LOCAL</span></span>
+                  <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                </button>
+              </div>
+              <div class="panel-foot">
+                <span>2.4 GB / 50 GB</span>
+                <span>LOCAL-FIRST</span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section class="specimen" id="specimen" aria-label="Component specimen">
+          <div class="section-head">
+            <div>
+              <span class="micro">02 / Component specimen</span>
+              <h2 class="section-title display">The parts, on one sheet.</h2>
+            </div>
+            <p class="section-note">
+              No borders. Surfaces separate by tone, shadow and spacing. Hover, focus, open and
+              disabled states are live — use them to tune weight, contrast and density.
+            </p>
+          </div>
+
+          <div class="spec-grid">
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">01 / Type &amp; labels</span>
+                  <h3 class="spec__title">Paper voice</h3>
+                </div>
+                <span class="ref">[ A ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="type-line">
+                  <span class="big">Aa</span>
+                  <span class="micro">DISPLAY / 29</span>
+                </div>
+                <div class="type-line">
+                  <span class="display" style="font-size: 21px">Quietly capable.</span>
+                  <span class="ref">TITLE</span>
+                </div>
+                <div class="type-line">
+                  <span class="body-sample">正文与界面文字，13px，行高 1.55。</span>
+                  <span class="ref">BODY</span>
+                </div>
+                <div class="type-line">
+                  <span class="mono-sample">0.618 / 1.414 / 3.141</span>
+                  <span class="ref">MONO</span>
+                </div>
+                <p class="micro micro--faint">MICRO LABEL / 8PX / +0.13EM / UPPERCASE</p>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">02 / Buttons</span>
+                  <h3 class="spec__title">One action, one block</h3>
+                </div>
+                <span class="ref">[ B ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="btn-row">
+                  <button class="btn btn--primary" type="button">
+                    Primary
+                    <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+                  </button>
+                  <button class="btn" type="button">Secondary</button>
+                  <button class="btn btn--ghost" type="button">Ghost</button>
+                  <button class="btn btn--danger" type="button">Delete</button>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn--sm" type="button">Small</button>
+                  <button class="btn btn--sm btn--primary" type="button">Small primary</button>
+                  <button class="btn btn--icon" type="button" aria-label="Add">
+                    <svg class="icon"><use href="#i-plus" /></svg>
+                  </button>
+                  <button class="btn btn--ghost" type="button" disabled>Disabled</button>
+                </div>
+                <p class="spec__note">PRIMARY = INK FILL / SECONDARY = PAPER + SHADOW / GHOST = NO FILL.</p>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">03 / Inputs</span>
+                  <h3 class="spec__title">Writing surfaces</h3>
+                </div>
+                <span class="ref">[ C ]</span>
+              </div>
+              <div class="spec__body">
+                <label class="field">
+                  <span class="field-label">Task title <em>REQUIRED</em></span>
+                  <input class="input" type="text" value="Rebuild the theme specimen" />
+                </label>
+                <label class="search search--spec">
+                  <svg class="icon icon--sm"><use href="#i-search" /></svg>
+                  <input type="search" placeholder="Search notes, tasks, files..." />
+                  <kbd>⌘K</kbd>
+                </label>
+                <label class="field">
+                  <span class="field-label">Description <em>OPTIONAL</em></span>
+                  <textarea class="textarea" rows="2">A light-only drafting theme. No borders, soft shadows, paper tones.</textarea>
+                </label>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">04 / Select &amp; combobox</span>
+                  <h3 class="spec__title">Pick one</h3>
+                </div>
+                <span class="ref">[ D ]</span>
+              </div>
+              <div class="spec__body">
+                <label class="field">
+                  <span class="field-label">Simple select</span>
+                  <span class="select-wrap">
+                    <select class="select">
+                      <option>All files</option>
+                      <option>Images</option>
+                      <option>Documents</option>
+                      <option>Media</option>
+                    </select>
+                    <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                  </span>
+                </label>
+
+                <div class="field">
+                  <span class="field-label">Filter by type <em>OPEN</em></span>
+                  <div class="combo is-open" data-combo>
+                    <button class="combo__trigger" type="button" data-combo-trigger aria-expanded="true">
+                      <span class="combo__label">All files</span>
+                      <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                    </button>
+                    <div class="combo__panel">
+                      <label class="combo__search">
+                        <svg class="icon icon--sm"><use href="#i-search" /></svg>
+                        <input type="text" placeholder="Filter..." data-combo-search />
+                      </label>
+                      <button class="combo__option is-selected" type="button" data-value="All files">
+                        All files
+                        <span class="combo__count">126</span>
+                        <svg class="icon icon--sm"><use href="#i-check" /></svg>
+                      </button>
+                      <button class="combo__option" type="button" data-value="Images">
+                        Images
+                        <span class="combo__count">42</span>
+                        <svg class="icon icon--sm"><use href="#i-check" /></svg>
+                      </button>
+                      <button class="combo__option" type="button" data-value="Documents">
+                        Documents
+                        <span class="combo__count">61</span>
+                        <svg class="icon icon--sm"><use href="#i-check" /></svg>
+                      </button>
+                      <button class="combo__option" type="button" data-value="Media">
+                        Media
+                        <span class="combo__count">23</span>
+                        <svg class="icon icon--sm"><use href="#i-check" /></svg>
+                      </button>
+                      <div class="combo__empty" hidden>No type matches this filter.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">05 / Toggle &amp; segmented</span>
+                  <h3 class="spec__title">State and mode</h3>
+                </div>
+                <span class="ref">[ E ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="switch-row">
+                  <span class="switch__label"><strong>SYNC ON STARTUP</strong><small>FOLDER CLOUD</small></span>
+                  <label class="switch">
+                    <input type="checkbox" checked />
+                    <span class="switch__track"></span>
+                  </label>
+                </div>
+                <div class="switch-row">
+                  <span class="switch__label"><strong>SHOW GRID</strong><small>DRAFTING PAPER</small></span>
+                  <label class="switch">
+                    <input type="checkbox" />
+                    <span class="switch__track"></span>
+                  </label>
+                </div>
+                <div class="switch-row">
+                  <span class="switch__label"><strong>EXPERIMENTAL</strong><small>DISABLED STATE</small></span>
+                  <label class="switch">
+                    <input type="checkbox" disabled />
+                    <span class="switch__track"></span>
+                  </label>
+                </div>
+
+                <div class="field" style="margin-top: 2px">
+                  <span class="field-label">Browse mode</span>
+                  <div class="seg" role="group" aria-label="Browse mode">
+                    <button type="button" class="is-active">Edit</button>
+                    <button type="button">Kanban</button>
+                    <button type="button">Version</button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <span class="field-label">Appearance <em>LIGHT ONLY</em></span>
+                  <div class="seg seg--separated" role="group" aria-label="Appearance">
+                    <button type="button" class="is-active">Light</button>
+                    <button type="button" disabled>Dark</button>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">06 / Check, radio, range</span>
+                  <h3 class="spec__title">Small decisions</h3>
+                </div>
+                <span class="ref">[ F ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="check-group">
+                  <label class="check">
+                    <input type="checkbox" checked />
+                    <span class="check__box"><svg class="icon"><use href="#i-check" /></svg></span>
+                    Include archived projects
+                  </label>
+                  <label class="check">
+                    <input type="checkbox" />
+                    <span class="check__box"><svg class="icon"><use href="#i-check" /></svg></span>
+                    Show completed tasks
+                  </label>
+                </div>
+
+                <div class="check-group">
+                  <label class="check">
+                    <input type="radio" name="paper-mode" checked />
+                    <span class="check__box check__box--radio"></span>
+                    Paper light
+                  </label>
+                  <label class="check">
+                    <input type="radio" name="paper-mode" disabled />
+                    <span class="check__box check__box--radio"></span>
+                    Dark (light-only theme)
+                  </label>
+                </div>
+
+                <div class="field">
+                  <span class="field-label">Density <em id="density-out">62%</em></span>
+                  <div class="range-row">
+                    <input class="range" id="density" type="range" min="0" max="100" value="62" aria-label="Density" />
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">07 / Progress &amp; meters</span>
+                  <h3 class="spec__title">Measured, not shouted</h3>
+                </div>
+                <span class="ref">[ G ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="progress">
+                  <div class="progress__meta"><span>BACKLOG</span><strong>24%</strong></div>
+                  <div class="progress__track"><span class="is-soft" style="width: 24%"></span></div>
+                  <div class="progress__ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+                </div>
+                <div class="progress">
+                  <div class="progress__meta"><span>THIS WEEK</span><strong>68%</strong></div>
+                  <div class="progress__track"><span style="width: 68%"></span></div>
+                  <div class="progress__ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+                </div>
+                <div class="progress">
+                  <div class="progress__meta"><span>OVERDUE</span><strong>08%</strong></div>
+                  <div class="progress__track"><span class="is-signal" style="width: 8%"></span></div>
+                </div>
+
+                <div class="ring-wrap">
+                  <div class="ring" style="--p: 68">
+                    <span class="ring__value">68<small>%</small></span>
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 8px; flex: 1">
+                    <span class="micro micro--faint">STEP 03 / 05</span>
+                    <div class="steps">
+                      <i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i></i><i></i>
+                    </div>
+                    <span class="ref">184 OF 271 TASKS</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">08 / Menu</span>
+                  <h3 class="spec__title">Actions, anchored</h3>
+                </div>
+                <span class="ref">[ H ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="menu-stage">
+                  <button class="btn" type="button" data-menu-toggle="spec-menu" aria-expanded="true">
+                    Project actions
+                    <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+                  </button>
+                  <div class="menu is-open" data-menu="spec-menu" style="top: 42px; left: 0">
+                    <div class="menu__label">PROJECT</div>
+                    <button class="menu__item" type="button">
+                      <svg class="icon icon--sm"><use href="#i-task" /></svg>
+                      Open in Tasks
+                      <kbd>⏎</kbd>
+                    </button>
+                    <button class="menu__item" type="button">
+                      <svg class="icon icon--sm"><use href="#i-note" /></svg>
+                      Add a note
+                    </button>
+                    <button class="menu__item" type="button">
+                      <svg class="icon icon--sm"><use href="#i-layers" /></svg>
+                      Duplicate
+                      <svg class="icon icon--sm menu__check"><use href="#i-check" /></svg>
+                    </button>
+                    <div class="menu__label">DANGER</div>
+                    <button class="menu__item is-danger" type="button">
+                      <svg class="icon icon--sm"><use href="#i-x" /></svg>
+                      Delete project
+                    </button>
+                  </div>
+                </div>
+                <p class="spec__note">MENUS FLOAT ON SHADOW ONLY — NO OUTLINE, NO DIVIDERS.</p>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">09 / Tags &amp; status</span>
+                  <h3 class="spec__title">Quiet signals</h3>
+                </div>
+                <span class="ref">[ I ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="tag-row">
+                  <span class="tag tag--ink">P1</span>
+                  <span class="tag">DUE TODAY</span>
+                  <span class="tag tag--signal">OVERDUE</span>
+                  <span class="tag tag--line">TAG / DESIGN</span>
+                  <span class="tag">MILESTONE</span>
+                </div>
+                <div class="status-row">
+                  <div class="status-line"><span class="dot dot--ok"></span>Local server<em>RUNNING</em></div>
+                  <div class="status-line"><span class="dot"></span>Folder cloud<em>IDLE</em></div>
+                  <div class="status-line"><span class="dot dot--signal"></span>3 overdue tasks<em>REVIEW</em></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">10 / Table</span>
+                  <h3 class="spec__title">Dense, still calm</h3>
+                </div>
+                <span class="ref">[ J ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="table">
+                  <div class="table__head"><span>Task</span><span>Project</span><span>Due</span><span>Progress</span></div>
+                  <div class="table__row">
+                    <span>Theme specimen</span><span class="table__mono">DITTO</span><span class="table__mono">14:00</span>
+                    <span class="table__bar"><i><b style="width: 68%"></b></i><em>68%</em></span>
+                  </div>
+                  <div class="table__row">
+                    <span>Files dedupe</span><span class="table__mono">FILES</span><span class="table__mono">16:30</span>
+                    <span class="table__bar"><i><b style="width: 40%"></b></i><em>40%</em></span>
+                  </div>
+                  <div class="table__row">
+                    <span>Release notes</span><span class="table__mono">RELEASE</span><span class="table__mono">FRI</span>
+                    <span class="table__bar"><i><b style="width: 20%"></b></i><em>20%</em></span>
+                  </div>
+                  <div class="table__row">
+                    <span>PDF outline</span><span class="table__mono">NOTES</span><span class="table__mono">12.11</span>
+                    <span class="table__bar"><i><b style="width: 84%"></b></i><em>84%</em></span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">11 / Notice &amp; tooltip</span>
+                  <h3 class="spec__title">Feedback, softly</h3>
+                </div>
+                <span class="ref">[ K ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="notice">
+                  <span class="notice__icon"><svg class="icon"><use href="#i-check" /></svg></span>
+                  <span class="notice__copy"><strong>Workspace synced</strong><small>FOLDER CLOUD / 2 MIN AGO</small></span>
+                  <button class="icon-btn notice__action" type="button" aria-label="Dismiss">
+                    <svg class="icon icon--sm"><use href="#i-x" /></svg>
+                  </button>
+                </div>
+                <div class="tooltip-demo">
+                  <button class="btn btn--sm" type="button" data-tip="COPY PATH">Hover me</button>
+                  <button class="btn btn--sm" type="button" data-toast>Show toast</button>
+                  <span class="spec__note">NOTICE = PAPER / TOAST = INK.</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">12 / Modal</span>
+                  <h3 class="spec__title">A sheet on top</h3>
+                </div>
+                <span class="ref">[ L ]</span>
+              </div>
+              <div class="spec__body">
+                <p class="spec__note">
+                  OVERLAY = PAPER BLUR + 28% INK. MODAL IS A RAISED SHEET; HEAD / BODY / ACTIONS
+                  SEPARATE BY SPACING, NOT RULES.
+                </p>
+                <button class="btn" type="button" data-open-modal>
+                  Open modal
+                  <svg class="icon icon--sm"><use href="#i-maximize" /></svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">13 / Empty state</span>
+                  <h3 class="spec__title">Nothing, composed</h3>
+                </div>
+                <span class="ref">[ M ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="empty">
+                  <svg class="empty__mark" viewBox="0 0 64 64" fill="none" stroke="currentColor">
+                    <circle cx="32" cy="32" r="19" stroke-width="1" />
+                    <circle cx="32" cy="32" r="27" stroke-width="1" stroke-dasharray="2 5" opacity="0.55" />
+                    <path d="M32 6v8M32 50v8M6 32h8M50 32h8" stroke-width="1" />
+                    <rect x="27" y="27" width="10" height="10" stroke-width="1" opacity="0.6" />
+                  </svg>
+                  <strong>NO FILES IN THIS FOLDER</strong>
+                  <p>Drop a file anywhere to add it, or create a note first.</p>
+                  <button class="btn btn--sm" type="button">Upload</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="spec">
+              <div class="spec__head">
+                <div>
+                  <span class="micro">14 / Tokens</span>
+                  <h3 class="spec__title">Paper, ink, signal</h3>
+                </div>
+                <span class="ref">[ N ]</span>
+              </div>
+              <div class="spec__body">
+                <div class="tokens">
+                  <span class="swatch"><i style="background: #f1f0ea"></i><span>PAPER</span></span>
+                  <span class="swatch"><i style="background: #f7f6f1"></i><span>PANEL</span></span>
+                  <span class="swatch"><i style="background: #e7e5dc"></i><span>SUNKEN</span></span>
+                  <span class="swatch"><i style="background: #1c1d19"></i><span>INK</span></span>
+                  <span class="swatch"><i style="background: #55574e"></i><span>TEXT SOFT</span></span>
+                  <span class="swatch"><i style="background: #a4492f"></i><span>SIGNAL</span></span>
+                </div>
+                <div class="token-line"><span>PANEL RADIUS</span><em>6 PX</em></div>
+                <div class="token-line"><span>CONTROL RADIUS</span><em>3 PX</em></div>
+                <div class="token-line"><span>PANEL SHADOW</span><em>18 / 40</em></div>
+                <div class="token-line"><span>DISPLAY</span><em>SEGOE UI VARIABLE</em></div>
+                <div class="token-line"><span>MONO</span><em>CASCADIA / CONSOLAS</em></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <footer class="footer">
+          <div class="footer__group">
+            <span class="barcode" aria-hidden="true"></span>
+            <span>DITTO / Paper — LIGHT THEME SPECIMEN</span>
+          </div>
+          <div class="footer__group">
+            <span>LOCAL-FIRST / NO ACCOUNT</span>
+            <span>BUILD 0.1.2</span>
+            <span>1440 × 920</span>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div class="overlay" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-hidden="true">
+      <div class="modal">
+        <div class="modal__head">
+          <div>
+            <span class="micro">New project / 04</span>
+            <h2 class="modal__title" id="modal-title">Start a project</h2>
+          </div>
+          <button class="modal__close" type="button" data-close-modal aria-label="Close">
+            <svg class="icon"><use href="#i-x" /></svg>
+          </button>
+        </div>
+        <div class="modal__body">
+          <p>Projects hold tasks, collections and release versions. Everything stays on this device.</p>
+          <label class="field">
+            <span class="field-label">Project name</span>
+            <input class="input" type="text" value="Paper theme" />
+          </label>
+          <label class="field">
+            <span class="field-label">Collection</span>
+            <span class="select-wrap">
+              <select class="select">
+                <option>Design</option>
+                <option>Engineering</option>
+                <option>Personal</option>
+              </select>
+              <svg class="icon icon--sm"><use href="#i-chevron" /></svg>
+            </span>
+          </label>
+        </div>
+        <div class="modal__actions">
+          <button class="btn btn--ghost" type="button" data-close-modal>Cancel</button>
+          <button class="btn btn--primary" type="button" data-close-modal>
+            Create project
+            <svg class="icon icon--sm"><use href="#i-arrow" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status">
+      <svg class="icon icon--sm"><use href="#i-check" /></svg>
+      WORKSPACE SYNCED / 12:35
+    </div>
+
+    <script>
+      (() => {
+        const $ = (selector, root = document) => root.querySelector(selector)
+        const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
+
+        /* Clock -------------------------------------------------------------- */
+        const clock = $('#clock')
+        const tick = () => {
+          const now = new Date()
+          clock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+        }
+        tick()
+        window.setInterval(tick, 30000)
+
+        /* Segmented controls ------------------------------------------------- */
+        $$('.seg').forEach((group) => {
+          group.addEventListener('click', (event) => {
+            const button = event.target.closest('button')
+            if (!button || !group.contains(button) || button.disabled) return
+            $$('button', group).forEach((item) => item.classList.toggle('is-active', item === button))
+          })
+        })
+
+        /* Menus -------------------------------------------------------------- */
+        const closeMenus = (except) => {
+          $$('[data-menu]').forEach((menu) => {
+            if (menu !== except) menu.classList.remove('is-open')
+          })
+          $$('[data-menu-toggle]').forEach((trigger) => {
+            const menu = $(`[data-menu="${trigger.dataset.menuToggle}"]`)
+            trigger.setAttribute('aria-expanded', String(Boolean(menu && menu.classList.contains('is-open'))))
+          })
+        }
+
+        $$('[data-menu-toggle]').forEach((trigger) => {
+          trigger.addEventListener('click', (event) => {
+            event.stopPropagation()
+            const menu = $(`[data-menu="${trigger.dataset.menuToggle}"]`)
+            if (!menu) return
+            const isOpen = menu.classList.contains('is-open')
+            closeMenus()
+            if (!isOpen) menu.classList.add('is-open')
+            trigger.setAttribute('aria-expanded', String(!isOpen))
+          })
+        })
+
+        document.addEventListener('click', (event) => {
+          if (!event.target.closest('.menu') && !event.target.closest('[data-menu-toggle]')) closeMenus()
+          if (!event.target.closest('.combo')) closeCombos()
+        })
+
+        /* Comboboxes --------------------------------------------------------- */
+        const closeCombos = (except) => {
+          $$('[data-combo]').forEach((combo) => {
+            if (combo !== except) {
+              combo.classList.remove('is-open')
+              const trigger = $('[data-combo-trigger]', combo)
+              if (trigger) trigger.setAttribute('aria-expanded', 'false')
+            }
+          })
+        }
+
+        $$('[data-combo]').forEach((combo) => {
+          const trigger = $('[data-combo-trigger]', combo)
+          const search = $('[data-combo-search]', combo)
+          const label = $('.combo__label', combo)
+          const options = $$('.combo__option', combo)
+          const empty = $('.combo__empty', combo)
+
+          trigger.addEventListener('click', (event) => {
+            event.stopPropagation()
+            const isOpen = combo.classList.contains('is-open')
+            closeCombos(combo)
+            combo.classList.toggle('is-open', !isOpen)
+            trigger.setAttribute('aria-expanded', String(!isOpen))
+            if (!isOpen) window.setTimeout(() => search && search.focus(), 0)
+          })
+
+          if (search) {
+            search.addEventListener('input', () => {
+              const query = search.value.trim().toLowerCase()
+              let visible = 0
+              options.forEach((option) => {
+                const match = option.textContent.toLowerCase().includes(query)
+                option.hidden = !match
+                if (match) visible += 1
+              })
+              if (empty) empty.hidden = visible > 0
+            })
+          }
+
+          options.forEach((option) => {
+            option.addEventListener('click', () => {
+              options.forEach((item) => item.classList.toggle('is-selected', item === option))
+              label.textContent = option.dataset.value || option.textContent.trim()
+              combo.classList.remove('is-open')
+              trigger.setAttribute('aria-expanded', 'false')
+            })
+          })
+        })
+
+        /* Slider ------------------------------------------------------------- */
+        const density = $('#density')
+        const densityOut = $('#density-out')
+        if (density && densityOut) {
+          density.addEventListener('input', () => {
+            densityOut.textContent = `${density.value}%`
+          })
+        }
+
+        /* Modal -------------------------------------------------------------- */
+        const modal = $('#modal')
+        const setModal = (open) => {
+          modal.classList.toggle('is-open', open)
+          modal.setAttribute('aria-hidden', String(!open))
+          document.body.style.overflow = open ? 'hidden' : ''
+        }
+        $$('[data-open-modal]').forEach((button) => {
+          button.addEventListener('click', () => setModal(true))
+        })
+        $$('[data-close-modal]').forEach((button) => {
+          button.addEventListener('click', () => setModal(false))
+        })
+        modal.addEventListener('click', (event) => {
+          if (event.target === modal) setModal(false)
+        })
+
+        /* Toast -------------------------------------------------------------- */
+        const toast = $('#toast')
+        let toastTimer
+        $$('[data-toast]').forEach((button) => {
+          button.addEventListener('click', () => {
+            toast.classList.add('is-visible')
+            window.clearTimeout(toastTimer)
+            toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 3000)
+          })
+        })
+
+        /* Escape ------------------------------------------------------------- */
+        document.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape') return
+          closeMenus()
+          closeCombos()
+          setModal(false)
+        })
+      })()
+    </script>
+  </body>
+</html>

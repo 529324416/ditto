@@ -61,6 +61,7 @@
     "test": "npm run test:build && node --test --test-isolation=none \".test-build/tests/*.test.js\"",
     "test:module": "npm run test:build && node scripts/test-module.mjs",
     "test:studio": "npm run test:module -- studio",
+    "test:paper": "tsc -p tsconfig.paper-test.json && node --test --test-isolation=none \".test-build/tests/paper-theme.test.js\"",
     "qa:fixture": "node scripts/qa/fixture.mjs",
     "qa:shots": "node scripts/qa/capture.mjs",
     "qa:shots:scifi": "node scripts/qa/capture.mjs --theme=scifi",

@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.test.json",
+  "include": [
+    "tests/helpers/setup.ts",
+    "tests/paper-theme.test.ts",
+    "src/shared/theme.ts",
+    "src/shared/settings.ts",
+    "src/shared/fonts.ts"
+  ]
+}

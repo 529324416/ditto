@@ -1,0 +1,464 @@
+/*
+ * Paper — material layer for Tasks, Notes, Files, AI chat and the external draft
+ * panel. Layout and state stay in the module views; primitives live in
+ * themes/ui/paper.css.
+ *
+ * Paper has no component outlines. Cards use fill + soft shadow, rows use a
+ * hover / selection tint, and popovers float on shadow only.
+ */
+
+/* Tasks — outer cards ----------------------------------------------------- */
+
+:root[data-theme='paper'] :is(
+  .todo-editor,
+  .todo-progress,
+  .todo-list,
+  .project-rail,
+  .project-health,
+  .stats-board,
+  .gantt-card,
+  .loop-card,
+  .calendar-panel,
+  .batch-panel,
+  .todo-gsearch,
+  .todo-repo,
+  .flow-inspector,
+  .date-focus
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-panel);
+}
+
+:root[data-theme='paper'] :is(
+  .todo-gsearch__detail,
+  .todo-repo__tree,
+  .todo-repo__properties
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+}
+
+/* Tasks — inner cards and rows ------------------------------------------- */
+
+:root[data-theme='paper'] :is(
+  .kanban-column,
+  .kanban-card,
+  .kanban-add,
+  .calendar-card,
+  .calendar-add,
+  .completed-task,
+  .dep-picker__list
+) {
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .project-card {
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .project-card.is-active {
+  border-color: transparent;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='paper'] .todo-row {
+  border: 0;
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .todo-row:hover {
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .todo-row.is-selected {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+/* Tasks — controls are small paper chips -------------------------------- */
+
+:root[data-theme='paper'] :is(
+  .todo-search,
+  .todo-filter,
+  .todo-trash-open,
+  .todo-new,
+  .todo-filter-reset,
+  .mode-switch,
+  .filter-select,
+  .tag-filter,
+  .todo-select__button,
+  .todo-date-picker__button,
+  .project-rail__new,
+  .todo-repo__primary,
+  .todo-repo__secondary,
+  .todo-repo__input,
+  .todo-repo__row,
+  .batch-panel__field input,
+  .batch-panel__field select,
+  .todo-gsearch__query,
+  .todo-gsearch__field,
+  .todo-gsearch__focus,
+  .flow-inspector__field input,
+  .flow-inspector__field select,
+  .flow-inspector__complete,
+  .flow-inspector__fixed,
+  .dep-summary__trigger,
+  .dep-picker__search,
+  .dep-picker__foot button
+) {
+  border: 0;
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .todo-check,
+  .todo-priority,
+  .todo-filters button,
+  .todo-panel-head__details,
+  .todo-filter-state__refresh,
+  .project-card__edit,
+  .project-rail__toggle,
+  .mode-switch button,
+  .filter-select__button,
+  .filter-select__menu button,
+  .tag-filter__button,
+  .tag-filter__tag,
+  .tag-strip__item,
+  .tag-strip__more,
+  .todo-select__menu button,
+  .todo-date-picker__day,
+  .todo-date-picker__head button,
+  .todo-date-picker__footer button,
+  .kanban-card__priority,
+  .calendar-day,
+  .gantt-bar,
+  .todo-repo__action,
+  .todo-repo__twist,
+  .todo-repo__state-switch button,
+  .todo-repo__status,
+  .batch-panel__clear,
+  .batch-panel__delete,
+  .batch-panel__dep,
+  .batch-panel__dep-clear,
+  .todo-gsearch__result,
+  .todo-gsearch__priority,
+  .todo-gsearch__detail-level,
+  .todo-gsearch__reset,
+  .flow-inspector__details,
+  .flow-inspector__close,
+  .flow-inspector__priority,
+  .date-focus__clear,
+  .todo-undo-toast__undo,
+  .todo-undo-toast__close,
+  .completed-task__reopen,
+  .completed-task__badge,
+  .dep-picker__row,
+  .dep-picker__check,
+  .dep-picker__blocker,
+  .dep-picker__done,
+  .project-health__trend,
+  .project-health__bar,
+  .project-health__dim-track,
+  .stats-board__meter,
+  .stats-board__meter i,
+  .calendar-card__tags span,
+  .loop-card__open,
+  .loop-card__done,
+  .kanban-card__score,
+  .todo-milestone,
+  .todo-link-chip,
+  .todo-soft-badge,
+  .todo-gsearch__status,
+  .todo-gsearch__detail-status
+) {
+  border-radius: 2px;
+}
+
+/* Tasks — popovers are raised paper sheets ------------------------------- */
+
+:root[data-theme='paper'] :is(
+  .filter-select__menu,
+  .tag-filter__menu,
+  .todo-select__menu,
+  .todo-date-picker__popover,
+  .todo-repo__menu
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .todo-field input,
+:root[data-theme='paper'] .todo-field select,
+:root[data-theme='paper'] .todo-field textarea,
+:root[data-theme='paper'] .todo-link-field {
+  border: 0;
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] section.todo-modal {
+  border: 0;
+  box-shadow: var(--paper-shadow-raise);
+}
+
+/* Notes ------------------------------------------------------------------ */
+
+:root[data-theme='paper'] .notes-tree-row {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .notes-tree-row.is-selected:not(.is-active) {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='paper'] .notes-tree-row.is-drop-target {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+:root[data-theme='paper'] .notes-action,
+:root[data-theme='paper'] .notes-mode-switch {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .notes-outline,
+  .notes-menu,
+  .notes-slash,
+  .notes-canvas__node,
+  .notes-canvas__toolbar
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] :is(
+  .notes-icon-button,
+  .notes-tree-row__action,
+  .notes-tool,
+  .notes-mode-switch button,
+  .notes-slash__item,
+  .notes-slash__close,
+  .notes-menu__item,
+  .notes-media__expand,
+  .notes-canvas__tool,
+  .notes-canvas__toolbar button,
+  .notes-outline__item
+) {
+  border-radius: 2px;
+}
+
+:root[data-theme='paper'] .notes-menu__item:hover,
+:root[data-theme='paper'] .notes-slash__item:hover {
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .notes-outline__item.is-active {
+  background: var(--accent-soft);
+}
+
+/*
+ * Markdown WYSIWYG viewport grid. One 24px rhythm only: no 120px major lines.
+ * Painted on the scroll viewport, not on the content element, so a content
+ * fragment / height boundary cannot cut the vertical lines. Source / PDF /
+ * Canvas do not get this layer.
+ */
+:root[data-theme='paper'] .notes-editor__scroll {
+  background-image:
+    linear-gradient(to right, rgb(28 29 25 / 2.4%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(28 29 25 / 2.4%) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    24px 24px;
+}
+
+/* Files ------------------------------------------------------------------ */
+
+:root[data-theme='paper'] .files-rail-row {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .files-rail-row.is-active {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='paper'] .files-grid .file-card,
+:root[data-theme='paper'] .files-grid.is-list .file-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .files-grid .file-card:hover {
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .files-grid .file-card.is-selected {
+  background: var(--accent-soft);
+  box-shadow:
+    0 0 0 2px var(--accent-soft),
+    var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] .files-details__preview {
+  border-radius: 6px;
+}
+
+:root[data-theme='paper'] .file-card__icon,
+:root[data-theme='paper'] .file-card__glyph {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] :is(
+  .files-button,
+  .files-action,
+  .files-picker__row,
+  .files-picker__thumb,
+  .files-picker__image-frame,
+  .media-viewer__tool,
+  .media-viewer__zoom
+) {
+  border: 0;
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .files-picker__image {
+  border-radius: 6px;
+}
+
+:root[data-theme='paper'] :is(
+  .media-viewer__zoom-button,
+  .media-viewer__zoom-value
+) {
+  border-radius: 2px;
+}
+
+/* External draft panel --------------------------------------------------- */
+
+:root[data-theme='paper'] .draft-panel {
+  border-radius: 6px;
+}
+
+:root[data-theme='paper'] .draft-status.is-dirty {
+  color: var(--text-soft);
+}
+
+/* AI chat ---------------------------------------------------------------- */
+
+:root[data-theme='paper'] .ai-chat__messages {
+  background-image:
+    linear-gradient(to right, rgb(28 29 25 / 2.4%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(28 29 25 / 2.4%) 1px, transparent 1px);
+  background-size:
+    24px 24px,
+    24px 24px;
+}
+
+:root[data-theme='paper'] .ai-chat__drawer {
+  border-right: 0;
+  background: var(--surface);
+  box-shadow: var(--paper-shadow-panel);
+}
+
+:root[data-theme='paper'] .ai-chat__search {
+  border: 0;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .ai-chat__session-row.is-active {
+  border-radius: 3px;
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='paper'] .ai-chat__menu {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .ai-chat__input textarea {
+  border: 0;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+}
+
+:root[data-theme='paper'] .ai-chat__input textarea:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme='paper'] .ai-chat__send {
+  border: 0;
+  border-radius: 3px;
+  background: var(--paper-ink);
+  color: var(--on-accent);
+}
+
+:root[data-theme='paper'] .ai-chat__send:disabled {
+  background: var(--surface-sunken);
+  color: var(--text-faint);
+}
+
+:root[data-theme='paper'] .ai-chat__send.is-stop {
+  background: var(--danger);
+  color: #fff;
+}
+
+:root[data-theme='paper'] .ai-message__bubble {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-control);
+}
+
+:root[data-theme='paper'] :is(
+  .ai-approval,
+  .ai-chat__context
+) {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .ai-chat__float {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .ai-approval__actions button {
+  border-radius: 3px;
+}
+
+:root[data-theme='paper'] .ai-approval__actions button.is-primary {
+  border-color: transparent;
+  background: var(--paper-ink);
+  color: var(--on-accent);
+}
+
+:root[data-theme='paper'] :is(
+  .ai-chat__context > button,
+  .ai-chat__rename-input
+) {
+  border-radius: 3px;
+}

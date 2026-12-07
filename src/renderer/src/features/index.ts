@@ -40,7 +40,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       'retro-futurism': TodoBusinessView,
       techwear: TodoBusinessView,
       studio: TodoBusinessView,
-      echo: TodoBusinessView
+      echo: TodoBusinessView,
+      paper: TodoBusinessView
     }
   },
   notes: {
@@ -51,7 +52,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       'retro-futurism': NotesView,
       techwear: NotesView,
       studio: NotesView,
-      echo: NotesView
+      echo: NotesView,
+      paper: NotesView
     }
   },
   files: {
@@ -62,7 +64,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       'retro-futurism': FilesView,
       techwear: FilesView,
       studio: FilesView,
-      echo: FilesView
+      echo: FilesView,
+      paper: FilesView
     }
   },
   scripts: {
@@ -73,7 +76,8 @@ const MODULE_FEATURES: Partial<Record<ModuleId, ModuleFeature>> = {
       'retro-futurism': ScriptsView,
       techwear: ScriptsView,
       studio: ScriptsView,
-      echo: ScriptsView
+      echo: ScriptsView,
+      paper: ScriptsView
     }
   }
 }

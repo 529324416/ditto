@@ -28,6 +28,7 @@ const fontLabel = computed(() => {
   if (state.themeId === 'retro-futurism') return 'DISPLAY / ANTON + IBM PLEX MONO'
   if (state.themeId === 'techwear') return 'DISPLAY / CHAKRA PETCH + IBM PLEX MONO'
   if (state.themeId === 'studio') return 'DISPLAY / SPACE GROTESK + IBM PLEX MONO'
+  if (state.themeId === 'paper') return 'DISPLAY / SPACE GROTESK + IBM PLEX MONO'
   if (state.themeId === 'echo') return 'DISPLAY / ANTON + IBM PLEX MONO'
   return 'DISPLAY / SPACE GROTESK'
 })

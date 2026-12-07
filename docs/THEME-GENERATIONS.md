@@ -6,7 +6,7 @@ in `src/shared/theme.ts`; Dashboard loading lives in
 
 ## Current exposure
 
-Seven themes are available in the UI:
+Eight themes are available in the UI:
 
 | Theme | Status | Modes | Pages |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ Seven themes are available in the UI:
 | Techwear | New | Dark | Dedicated Dashboard with a replaceable backdrop; themed HeaderBar, full Tasks workflow and shared Library / Settings / Module Shell / WorkerHub / AI Console / Icon Pool surfaces via `techwear-pages.css` |
 | Studio | Next | Dark / Light | Dedicated rounded / flat business Dashboard; shared Business pages with `studio.css`, `themes/ui/studio.css`, `studio-ui.css` and `studio-pages.css` |
 | Echo | New | Dark | Dedicated deep-space print Dashboard; shared Library / Settings / WorkerHub / AI Console / Icon Pool via `echo-pages.css`; Tasks / Notes / Files / AI chat via `echo-ui.css` and `themes/ui/echo.css` |
+| Paper | New | Light | Dedicated paper / drafting Dashboard; shared pages under Paper tokens + `themes/ui/paper.css`; workflow / page layers in `paper-ui.css` / `paper-pages.css`; QA pending |
 
 The other five themes remain in the codebase as reserved checkpoints. Their CSS,
 fonts and Dashboard components are no longer imported by the active renderer
@@ -248,6 +249,23 @@ type, scale, hairlines and a single accent rather than glass or shadows.
   Tasks, Notes 1440×920). `capture.mjs` / `notes.mjs` allow-lists and the full
   matrix include Echo for future runs.
 
+## Generation 08 / Paper Drafting
+
+Paper is the light-only generation-8 theme, built from the borderless paper
+specimen:
+
+- Palette: paper `#f1f0ea`, panel `#f7f6f1`, sunken `#e7e5dc`, ink `#1c1d19`,
+  signal `#a4492f`; `--accent` is ink and `--danger` is signal.
+- Material: no component borders; fill tone + soft shadow; 6px card / 3px
+  control / 2px chip. The single 24px page grid and the Dashboard schematic
+  carry the engineering-drawing cue.
+- `PaperDashboard.vue` uses real task / note / file / module data: hero +
+  schematic, ink completion tile, stat strip, task focus, 7-day activity and
+  recent files / notes.
+- Tasks / Notes / Files use `paper-ui.css`; Library / Settings / WorkerHub / AI
+  Console / Icon Pool use `paper-pages.css`. Screenshot QA and the `qa:themes`
+  allow-list are next.
+
 ## Design rules learned
 
 1. A new theme must change the **skeleton**, not only tokens.
@@ -306,12 +324,12 @@ type, scale, hairlines and a single accent rather than glass or shadows.
 
 ## Known boundaries
 
-- Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio and Echo are exposed and
+- Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper are exposed and
   imported; Hangar is gated by `HANGAR_THEME_ENABLED` for cheap rollback.
 - The five checkpoint themes remain implemented but reserved; their assets and
   components are not imported into the active bundle.
-- Tasks is now a real feature module shared by all seven themes; Hangar,
-  Retro-Futurism, Techwear, Studio and Echo reuse the Business page, and the other
+- Tasks is now a real feature module shared by all eight themes; Hangar,
+  Retro-Futurism, Techwear, Studio, Echo and Paper reuse the Business page, and the other
   module shells remain placeholders.
 - Hangar's Module Library and Settings are restyled shared pages via
   `hangar-pages.css`; Retro-Futurism's Library / Settings / WorkerHub / AI
