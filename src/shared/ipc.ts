@@ -16,6 +16,13 @@ import type {
 import type { ConfigExportResult, ConfigImportPickResult } from './config'
 import type { DocumentTool } from './documents'
 import type { FilesBridge } from './files'
+import type {
+  GeneralToolbarActionResult,
+  GeneralToolbarAppSelection,
+  GeneralToolbarConfig,
+  GeneralToolbarPayload,
+  GeneralToolbarState
+} from './general-toolbar'
 import type { GitSyncBridge } from './git-sync'
 import type { IconLibraryTool } from './icons'
 import type { NoticeBridge } from './notices'
@@ -275,7 +282,17 @@ export const IPC_CHANNELS = {
   windowMaximizedChanged: 'ditto:window:maximized-changed',
   shellOpenExternal: 'ditto:shell:open-external',
   dittoLinkOpen: 'ditto:link:open',
-  dittoLinkOpenEvent: 'ditto:link:open-event'
+  dittoLinkOpenEvent: 'ditto:link:open-event',
+  generalToolbarState: 'ditto:general-toolbar:state',
+  generalToolbarGetConfig: 'ditto:general-toolbar:get-config',
+  generalToolbarUpdateConfig: 'ditto:general-toolbar:update-config',
+  generalToolbarHide: 'ditto:general-toolbar:hide',
+  generalToolbarInvoke: 'ditto:general-toolbar:invoke',
+  generalToolbarPreview: 'ditto:general-toolbar:preview',
+  generalToolbarCurrent: 'ditto:general-toolbar:current',
+  generalToolbarSelect: 'ditto:general-toolbar:select',
+  generalToolbarResize: 'ditto:general-toolbar:resize',
+  generalToolbarShow: 'ditto:general-toolbar:show'
 } as const
 
 export interface WallpaperState {
@@ -389,6 +406,23 @@ export interface DittoBridge {
     setPort(port: number): Promise<LocalServerStatus>
     setRouteEnabled(id: LocalServerRouteId, enabled: boolean): Promise<LocalServerStatus>
     clearLog(): Promise<LocalServerStatus>
+  }
+  generalToolbar: {
+    state(): Promise<GeneralToolbarState>
+    getConfig(): Promise<GeneralToolbarConfig>
+    updateConfig(patch: Partial<GeneralToolbarConfig>): Promise<GeneralToolbarState>
+    hide(): Promise<void>
+    /** Runs one action against the current selection (COPY is real, rest fake). */
+    invoke(actionId: string): Promise<GeneralToolbarActionResult>
+    /** Shows the bar next to the cursor with sample text (settings preview). */
+    preview(): Promise<boolean>
+    /** Payload for a toolbar renderer that (re)loaded after the show event. */
+    current(): Promise<GeneralToolbarPayload | null>
+    /** Ditto renderers report their own selection; null clears it. */
+    select(selection: GeneralToolbarAppSelection | null): void
+    /** The toolbar renderer reports its content size; main keeps the anchor. */
+    resize(size: { width: number; height: number }): void
+    onShow(callback: (payload: GeneralToolbarPayload) => void): () => void
   }
   messageBox: {
     getConfig(): Promise<MessageBoxConfig>

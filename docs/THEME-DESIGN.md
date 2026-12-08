@@ -350,6 +350,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Message Box 设置页（profiles / appearance / behavior / position / recent / API） | 共享 `UiPanel` / `UiButton` / `UiInput` / `UiSelect` + `views/MessageBoxView.vue` scoped 语义 token；**token-only，无主题专用规则** | 共享原语 token（方角 / 红信号 / Light 反色） | 共享原语 token（白纸 / 6px / 软阴影；无专属覆盖） | 共享原语 token（纸面 / 方角 / 墨线；无专属覆盖） | 共享原语 token（玻璃 / bevel；无专属覆盖，不使用 `--tw-neon`） |
 | Python Environment 工具页（BASE / ENV 状态卡、INITIALIZE / REPAIR / REBUILD、库列表与安装、pip 设置、操作日志） | 共享 `UiPanel` / `UiButton` / `UiInput` + `views/PythonEnvView.vue` scoped 语义 token；页面自身不写主题专用规则（token-only 决策，待逐主题截图验收） | 共享 token（方角 / 红信号 / Light 反色） | 原语材质由 `themes/ui/hangar.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/retro-futurism.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/techwear.css` 承担；页面无模块覆盖 |
 | Scripts 模块（列表 rail / 信任徽标 / CodeMirror Python 编辑器 / 参数与环境变量 / 运行输出 / 批准声明） | 共享 `UiPanel` / `UiButton` / `UiInput` / `UiTextarea` + `views/scripts/ScriptsView.vue` scoped 语义 token；CodeMirror 高亮只用 `--text*` / `--accent` / `--danger`（token-only 决策，待逐主题截图验收） | 共享 token（方角 / 红信号 / Light 反色） | 原语材质由 `themes/ui/hangar.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/retro-futurism.css` 承担；页面无模块覆盖 | 原语材质由 `themes/ui/techwear.css` 承担；页面无模块覆盖 |
+| General Toolbar（划词浮层 / 动作栏 / 占位结果卡 / Settings → General Toolbar） | 共享 token + `styles/general-toolbar.css`：透明窗口、10px 胶囊栏、`surface-raised` + `shadow-popover` 结果卡；**token-only，未做逐主题材质收敛** | 共享 token（方角 / 红信号）：栏与卡片仍是 10px 圆角 + backdrop blur，与 Sci-Fi 方角规则冲突，待收敛 | 共享 token：白纸材质由 token 成立，黑标题条未接入 | 共享 token：纸面 / 墨线由 token 成立，方角未接入 | 共享 token：玻璃材质由 token 成立，bevel / hairline 未接入 |
 
 ### Studio 覆盖（第六主题）
 
@@ -367,6 +368,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Local Server 工具页 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；页面无模块专用覆盖 |
 | Message Box 设置页 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；页面无模块专用覆盖 |
 | Scripts 模块 | 共享页面 + `themes/ui/studio.css` 原语；12 / 6 / 2 圆角与三色 token；CodeMirror 高亮走 token；页面无模块专用覆盖 |
+| General Toolbar（划词浮层 / 动作栏 / 结果卡 / 设置页） | 共享 token + `styles/general-toolbar.css`；10px 胶囊与 6px 控件未接入 Studio 的 12 / 6 / 2 圆角体系，**待收敛** |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/studio.css` 的 6px / 12px / 2px 圆角与三色 token |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，Draft / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 | AI chat external panel（Header / session drawer / message body / input / approval / float toolbar） | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped token；Markdown 用 marked 且禁用 raw HTML；12px 卡片 / 6px 控件 / 2px 小按钮；Provider / Model / Thinking 弹层复用 `.ai-chat__context` 材质；WEB 为 Footer 两态开关；drawer CONFIGURE 行 6px；composer 无 focus ring；float toolbar 半透明 + blur |
@@ -384,6 +386,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 | Files（rail / 网格 / 列表 / 详情 / 回收站 / FilePicker / 笔记附件） | 共享原语 + `themes/ui/echo.css` + `echo-ui.css`；方角卡片 / 预览 / picker，rail 选中 2px 洋红左线 |
 | Module Library / Settings / WorkerHub / AI Console / Icon Pool | 共享页面 + `echo-pages.css`；设置导航、卡片、主题槽、Worker / AI 面板方角化，选中走洋红 tint + 左线 |
 | Python Environment / Web Search / Local Server / Message Box / Scripts | 共享原语 + `themes/ui/echo.css`；token-only，无模块专用规则；CodeMirror 高亮只走语义 token |
+| General Toolbar（划词浮层 / 动作栏 / 结果卡 / 设置页） | 共享 token + `styles/general-toolbar.css`；token-only，方角与洋红信号未接入，**待收敛** |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/echo.css` 的方角与洋红 focus；Echo swatch 走 `#060607 / #ba466b / #e9e4db / #514c47` |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Echo token；`panel/main.ts` / `message-box/main.ts` 加载 `echo.css` / `themes/ui/echo.css` / `echo-ui.css`；舞台保持黑底，Draft / AI chat 面板方角化 |
 | Notes Zen | 共享 token + `echo.css` / `echo-ui.css`；Zen 只保留 token 化拖拽条与阅读栏，不复制页面 |
@@ -397,6 +400,7 @@ Files 页面、三个 Modal、Media Viewer 外壳与 FilePicker 的材质已由 
 Techwear 现在已覆盖 Dashboard、Header / Footer、全部 TODO 模式 / Modal、Library / Settings center / Workspace Data / Cloud Sync / Git cloud（HTTPS / SSH auth cards、public key、host key、NETWORK / PROXY）/ Module Shell / WorkerHub / AI Console / Icon Pool。矩阵描述的是最终的中性切角玻璃材质，不再保留旧的绿色面板标准。
 Local Server 工具页是 token-only 页面，已用本地六主题 smoke 截图（1440×920）检查；尚未加入 `qa:themes` / `qa:module` 的 capture group。页面只组合 `UiPanel` / `UiButton` / `UiInput`，不写主题专用规则。
 Message Box 设置页同样是 token-only 页面，已用六主题 1440×920 + Hangar 1120×720 截图检查；尚未加入正式 capture group。Message Box 窗口本身由 profile 驱动（背景 / 文字 / 强调色不来自主题），`baseTheme` 只提供字体 fallback，因此不做六主题窗口材质覆盖；translate / alarm / 自定义渐变三张窗口截图用于验收。
+General Toolbar 是工具层浮层：窗口透明、不抢焦点（`focusable:false` + `showInactive`），材质全部在 `styles/general-toolbar.css`（token-only）。它不在任何截图矩阵里——工具栏只在真实选区后出现，验收用设置页的 `PREVIEW` 按钮固定在鼠标位置弹出，再逐个主题切换确认胶囊栏与结果卡；七个主题的方角 / 黑标题条 / 玻璃材质收敛仍待实机截图。
 Notes 的七个主题由 `qa:notes` 单独验证，不进入 `qa:themes` 的 TODO fixture；它的材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` 的 Notes 段，基础结构在 `views/notes/notes.css`。Notes 侧边栏 / 嵌入 AI Chat 目前没有独立 QA surface，按新表面人工检查七主题与 1120×720；Hangar 的纸板 / 黑结构头在 `hangar-ui.css`，其余主题走共享 token；后续接入 `qa:notes`。图片 / 视频 / 文件卡片、右键菜单与 `EXPAND` 按钮使用 `multimedia` / `multimedia-menu` surface，Media Viewer 自身使用 `media-viewer` / `media-viewer-video` surface，空笔记的光标列、表格编辑与 `/` 插入菜单使用 `empty-note-caret` / `table-editing` / `slash-menu` surface。Techwear 的全局 `:focus-visible` 绿色轮廓不能落到 Notes 正文 contenteditable 上，`techwear-ui.css` 需要显式把 `.notes-prose` 的 outline 置空。
 Files 的七个主题由全量 `qa:themes` 覆盖（library / details / media viewer / search / trash）；基础结构在 `views/files/files.css`，材质覆盖写在 `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css` / `studio-ui.css` 的 Files 段。
 FilePicker 的七个主题由 `qa:notes` 的 `file-picker` surface 覆盖；基础结构在 `styles/file-picker.css`，材质覆盖写在对应 `*-ui.css` 的 FilePicker 段；Studio 的原语材质在 `themes/ui/studio.css`。ImagePicker 模式复用同一套材质，Notes 图片入口已接入。

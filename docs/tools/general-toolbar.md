@@ -1,0 +1,158 @@
+# General Toolbar
+
+The General Toolbar is a tool-layer surface: when text is selected in any
+application (or inside Ditto) a small action bar pops up next to the selection.
+It owns no module data; actions that eventually reach Tasks / Notes go through
+narrow tool-layer contracts, not module stores.
+
+## Position
+
+- Tool layer, sibling of Message Box and the external panels:
+  `docs/ARCHITECTURE.md` → 工具层.
+- A tool, not a module: no Workspace document, no schema, no migration, no
+  `.ditto` payload.
+- Machine-level configuration only: `<userData>/general-toolbar.json`.
+
+## Files
+
+- shared contract: `src/shared/general-toolbar.ts` (config, payload, action
+  catalog, sanitizers)
+- main service: `src/main/tools/general-toolbar/service.ts` — native hook
+  lifecycle, in-app selection intake, popup window, placement, action dispatch
+- IPC / bridge: `src/shared/ipc.ts`, `src/preload/index.ts`
+- popup renderer: `src/renderer/toolbar.html`,
+  `src/renderer/src/toolbar/main.ts`, `src/renderer/src/toolbar/GeneralToolbarApp.vue`,
+  `src/renderer/src/styles/general-toolbar.css`
+- in-app selection reporting: `src/renderer/src/tools/general-toolbar/selection.ts`
+  (installed by the main window and every panel renderer)
+- settings: `src/renderer/src/views/settings/GeneralToolbarSettings.vue`
+  (section `general-toolbar`, SYSTEM group)
+
+## Pipeline
+
+```text
+系统级选区  selection-hook (UIA / accessibility / clipboard fallback)
+                  │ text + program + physical rects
+Ditto 内部选区  renderer getSelection() ──IPC──┐
+                  ▼                             ▼
+              normalized payload  ──►  anchor in DIP  ──►  toolbar window
+                  │                                         │
+                  └── actions ──► COPY (real) / placeholder cards
+```
+
+1. **Capture.** The native hook emits `text-selection` after the user finishes a
+   selection; Ditto renderers emit their DOM selection on `mouseup` / `keyup` and
+   on collapse (null). Ditto's own program name is ignored by the native path so
+   a selection inside Ditto is never handled twice.
+2. **Normalize.** Text is trimmed and clipped to
+   `GENERAL_TOOLBAR_MAX_TEXT_LENGTH`; the payload carries `source`
+   (`system` / `app`), `programName`, `method` (`uia` / `accessibility` /
+   `clipboard` / `dom`) and a monotonic `id`.
+3. **Anchor.** Selection rectangles arrive in physical pixels; the service
+   converts them with `screen.screenToDipPoint`. In-app rectangles are CSS
+   pixels plus the sender window's content bounds. The bar is centered on the
+   selection's bottom-right point, opens below it, flips above when there is no
+   room, and is clamped to the work area of the display that owns the point.
+4. **Popup.** A separate transparent `BrowserWindow` renders the bar. It is
+   created once per enabled session and reused; the renderer measures itself
+   with a `ResizeObserver` and reports the size, so the window is never bigger
+   than its content (a transparent window still swallows clicks in its empty
+   area).
+5. **Action.** The renderer asks main to run a catalog action; main answers with
+   `copied` or a result card and the window grows to show it.
+
+## Window contract
+
+- `frame: false`, `transparent: true`, `resizable: false`, `skipTaskbar: true`,
+  `focusable: false`, `alwaysOnTop` at `screen-saver`.
+- Shown with `showInactive()` so the source application keeps focus and its
+  selection highlight; clicking a button must not deactivate it.
+- Dismissed on: outside `mouse-down` (native hook), `Escape` (native key event),
+  `mouse-wheel`, a collapsed / emptied Ditto selection, disabling the feature,
+  or `hide()` from the renderer after COPY.
+- The toolbar window never navigates and never opens child windows.
+
+## Trigger modes
+
+| `trigger` | Behaviour |
+| --- | --- |
+| `auto` | Show for every selection (system and in-app). |
+| `double-click` | Show only when the selection came from a double click; drag selections stay quiet. In-app double clicks are detected from `MouseEvent.detail`. |
+| `hotkey` | Native hook runs in passive mode; pressing the configured accelerator reads the current selection (`getCurrentSelection()`) or the last Ditto selection. |
+
+`excludedPrograms` is applied through the hook's global filter (exclude list).
+The clipboard fallback (`clipboardFallback`) is passed to the hook and can be
+toggled live.
+
+## Actions
+
+`GENERAL_TOOLBAR_ACTIONS` is the extension point:
+
+- `copy` is real — `clipboard.writeText(payload.text)`, then the bar hides.
+- `translate` / `explain` / `search` / `save` open a result card with clearly
+  labelled placeholder content. They exist to exercise the popup → action →
+  card → resize → copy flow.
+
+Real providers attach in the main service's `invoke()`; they must not reach into
+module stores directly. A Tasks / Notes action should call a command
+(`commands` registry) or the owning tool contract.
+
+## Configuration
+
+`<userData>/general-toolbar.json`:
+
+```jsonc
+{
+  "enabled": false,
+  "trigger": "auto",            // auto | double-click | hotkey
+  "hotkey": "CommandOrControl+Shift+D",
+  "inAppEnabled": true,
+  "clipboardFallback": true,
+  "excludedPrograms": []
+}
+```
+
+`sanitizeGeneralToolbarConfig` is the only reader: unknown values fall back to
+defaults, the program list is trimmed / de-duplicated / capped at 100, the
+hotkey is capped at 64 characters. QA and CI runs set
+`DITTO_QA_DISPLAY_INDEX` / `DITTO_DISABLE_GLOBAL_SHORTCUTS`, which suppresses
+global shortcut registration exactly like the command table.
+
+## Native dependency
+
+`selection-hook` (MIT, prebuilt N-API binaries) provides cross-application
+selection capture on Windows / macOS / Linux. Ditto requires it lazily: a
+missing binary disables the feature and reports `available: false` instead of
+crashing the main process.
+
+- The package is unpacked from the asar (`asarUnpack`) because a `.node` file
+  cannot be loaded from inside the archive.
+- `npmRebuild: false` in `package.json#build` keeps electron-builder from
+  recompiling the prebuilt binary during packaging.
+- The hook performs UIA work on its own worker thread; the Electron main thread
+  only receives events. A misbehaving accessibility provider can still freeze
+  the *target* application (there is a known Chromium `GetSelection()` hang with
+  iframes), which is why the feature can be disabled without restarting Ditto.
+
+## Limits
+
+- Elevated (administrator) windows are unreachable from a non-elevated Ditto
+  (UIPI): no selection and no synthetic Ctrl+C.
+- Programs without an accessibility text provider (games, custom-drawn UIs,
+  some Java / Qt / remote-desktop surfaces) fall back to the clipboard or show
+  nothing.
+- The clipboard fallback temporarily rewrites the clipboard and sends Ctrl+C;
+  in a terminal that can interrupt a running process.
+- Linux (Wayland) and macOS need their own accessibility permissions; the popup
+  placement there is less precise.
+- Multi-monitor mixed DPI is handled by `screenToDipPoint`; a zoomed renderer
+  still reports CSS pixels, so in-app anchors stay correct.
+
+## Not in this round
+
+- Real translation / explain / search / save providers.
+- Per-action visibility, ordering and custom actions in settings.
+- Theme-specific material for Sci-Fi / Hangar / Retro-Futurism / Techwear /
+  Studio / Echo / Paper (currently token-only).
+- Inclusion in the automated screenshot matrix; acceptance uses the settings
+  `PREVIEW` button plus a real selection on display `1` (the second monitor).

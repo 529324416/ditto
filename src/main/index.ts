@@ -69,6 +69,7 @@ import { WebSearchConfigStore } from './tools/web-search/config-store'
 import { LocalServerService } from './tools/local-server/service'
 import { McpRoute } from './tools/local-server/routes/mcp'
 import { MessageBoxManager } from './tools/message-box/manager'
+import { GeneralToolbarService } from './tools/general-toolbar/service'
 import { MessageBoxRoute } from './tools/message-box/route'
 import { isLocalServerRouteId } from '../shared/local-server'
 import { isAiProviderId } from '../shared/ai'
@@ -160,6 +161,7 @@ let panelManager: PanelManager | null = null
 let webSearchService: WebSearchService | null = null
 let localServerService: LocalServerService | null = null
 let messageBoxManager: MessageBoxManager | null = null
+let generalToolbarService: GeneralToolbarService | null = null
 
 function showMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -634,7 +636,8 @@ function registerIpc(
   commands: CommandService,
   panels: PanelManager,
   pythonEnv: PythonEnvService,
-  scripts: ScriptsStore
+  scripts: ScriptsStore,
+  generalToolbar: GeneralToolbarService
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
@@ -1718,6 +1721,23 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.messageBoxReady, (event, id: unknown) =>
     messageBox.ready(typeof id === 'string' ? id : '', event.sender.id)
   )
+  ipcMain.handle(IPC_CHANNELS.generalToolbarState, () => generalToolbar.getState())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarGetConfig, () => generalToolbar.getState().config)
+  ipcMain.handle(IPC_CHANNELS.generalToolbarUpdateConfig, (_event, patch: unknown) =>
+    generalToolbar.updateConfig(patch)
+  )
+  ipcMain.handle(IPC_CHANNELS.generalToolbarHide, () => generalToolbar.hide())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarInvoke, (_event, actionId: unknown) =>
+    generalToolbar.invoke(actionId)
+  )
+  ipcMain.handle(IPC_CHANNELS.generalToolbarPreview, () => generalToolbar.preview())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarCurrent, () => generalToolbar.currentPayload())
+  ipcMain.on(IPC_CHANNELS.generalToolbarSelect, (event, selection: unknown) => {
+    generalToolbar.handleAppSelection(BrowserWindow.fromWebContents(event.sender), selection)
+  })
+  ipcMain.on(IPC_CHANNELS.generalToolbarResize, (_event, size: unknown) => {
+    generalToolbar.resize((size ?? {}) as { width?: unknown; height?: unknown })
+  })
   ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => localServer.getMcpStatus())
   ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, async (_event, enabled: unknown) => {
     await localServer.setRouteEnabled('mcp', enabled === true)
@@ -2137,6 +2157,8 @@ if (!singleInstance) {
     localServerService = null
     messageBoxManager?.dispose()
     messageBoxManager = null
+    generalToolbarService?.dispose()
+    generalToolbarService = null
     flushWindowState()
   })
 
@@ -2369,6 +2391,18 @@ if (!singleInstance) {
       isQuitting: () => isQuitting
     })
     messageBoxManager = messageBox
+    const generalToolbar = new GeneralToolbarService({
+      userDataPath,
+      preloadPath: join(__dirname, '../preload/index.js'),
+      rendererUrl: process.env['ELECTRON_RENDERER_URL'] ?? null,
+      isQuitting: () => isQuitting,
+      globalShortcutsDisabled:
+        Boolean(process.env.DITTO_QA_DISPLAY_INDEX) ||
+        process.env.DITTO_DISABLE_GLOBAL_SHORTCUTS === '1',
+      ownProgramNames: app.isPackaged ? ['ditto'] : ['ditto', 'electron']
+    })
+    generalToolbar.load()
+    generalToolbarService = generalToolbar
     const messageBoxRoute = new MessageBoxRoute(messageBox)
     const localServer = new LocalServerService({
       userDataPath,
@@ -2439,7 +2473,8 @@ if (!singleInstance) {
       commandRuntime,
       panelRuntime,
       pythonEnv,
-      scripts
+      scripts,
+      generalToolbar
     )
     await localServer.initialize()
     powerMonitor.on('resume', () => {
@@ -2455,6 +2490,9 @@ if (!singleInstance) {
     registerRendererProtocol()
     registerFilesProtocol(files)
   registerPdfAssetsProtocol()
+    // The toolbar window may load `ditto://app/toolbar.html`; it must start
+    // after the renderer protocol exists or the pre-created window fails.
+    generalToolbar.apply()
 
     createWindow()
     createTray()

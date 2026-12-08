@@ -1,12 +1,19 @@
 import type { Component } from 'vue'
-import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, MessageSquare, Palette, Search, Server, Settings2, Sparkles, Terminal } from '@lucide/vue'
+import { Bot, Boxes, Cpu, Database, ImagePlus, Keyboard, MessageSquare, MousePointerClick, Palette, Search, Server, Settings2, Sparkles, Terminal } from '@lucide/vue'
 import AppearanceSettings from './AppearanceSettings.vue'
 import CommandsSettings from './CommandsSettings.vue'
 import ConfigureSettings from './ConfigureSettings.vue'
 import DataSettings from './DataSettings.vue'
+import GeneralToolbarSettings from './GeneralToolbarSettings.vue'
 import SystemSettings from './SystemSettings.vue'
 
-export type SettingsSectionId = 'appearance' | 'commands' | 'data' | 'configure' | 'system'
+export type SettingsSectionId =
+  | 'appearance'
+  | 'commands'
+  | 'general-toolbar'
+  | 'data'
+  | 'configure'
+  | 'system'
 
 export interface SettingsSectionDefinition {
   id: SettingsSectionId
@@ -71,6 +78,15 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
     group: 'SYSTEM',
     icon: Cpu,
     component: SystemSettings
+  },
+  {
+    id: 'general-toolbar',
+    title: 'General Toolbar',
+    zh: '划词工具栏',
+    description: '选中文字后弹出的全局动作栏。',
+    group: 'SYSTEM',
+    icon: MousePointerClick,
+    component: GeneralToolbarSettings
   }
 ]
 
@@ -137,6 +153,7 @@ export function isSettingsSectionId(value: unknown): value is SettingsSectionId 
   return (
     value === 'appearance' ||
     value === 'commands' ||
+    value === 'general-toolbar' ||
     value === 'data' ||
     value === 'configure' ||
     value === 'system'

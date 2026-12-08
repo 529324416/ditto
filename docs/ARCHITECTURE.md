@@ -50,6 +50,7 @@ then open **only** the documents the task needs.
 | AI provider, Icon Pool, Media Viewer | `docs/tools/` |
 | Local Server, local HTTP API, MCP route | `docs/tools/local-server.md`, `docs/tools/mcp-server.md` |
 | Message Box windows and appearance profiles | `docs/tools/message-box.md` |
+| Text selection toolbar across applications | `docs/tools/general-toolbar.md` |
 | Python interpreter, venv, pip, script execution | `docs/tools/python-env.md` |
 | User scripts, trust approval, script shortcuts | `docs/modules/scripts/` |
 | Tasks / Notes / Files behaviour | `docs/modules/` |
@@ -104,6 +105,7 @@ then open **only** the documents the task needs.
 | [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
+| [general-toolbar.md](tools/general-toolbar.md) | Cross-application selection toolbar: native `selection-hook` capture, in-app DOM selections, non-activating popup window, trigger modes and the action contract |
 | [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-pdf-tools.md](tools/ai-pdf-tools.md) | PDF page text and page images for AI sessions: reader pointer + selection context, `pdf_read` / `pdf_view_page`, renderer extraction bridge, text layer |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, thinking stream, approval, persistence, attachments and chat IPC |

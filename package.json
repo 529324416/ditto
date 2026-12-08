@@ -45,6 +45,10 @@
       "deleteAppDataOnUninstall": false
     },
     "asar": true,
+    "asarUnpack": [
+      "**/node_modules/selection-hook/**"
+    ],
+    "npmRebuild": false,
     "electronDist": "node_modules/electron/dist"
   },
   "scripts": {
@@ -116,6 +120,7 @@
     "lowlight": "^3.3.0",
     "marked": "^15.0.12",
     "pdfjs-dist": "^4.10.38",
+    "selection-hook": "^2.1.2",
     "vue": "^3.5.44",
     "vue-router": "^4.6.4",
     "wireclaw": "^0.2.1",

@@ -1,0 +1,417 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { Eye, MousePointerClick } from '@lucide/vue'
+import {
+  GENERAL_TOOLBAR_ACTIONS,
+  GENERAL_TOOLBAR_TRIGGERS,
+  type GeneralToolbarConfig,
+  type GeneralToolbarState,
+  type GeneralToolbarTrigger
+} from '@shared/general-toolbar'
+
+const TRIGGER_COPY: Record<GeneralToolbarTrigger, { label: string; zh: string; body: string }> = {
+  auto: {
+    label: 'AUTO',
+    zh: '选中即弹出',
+    body: '在任意应用松开鼠标完成选择后立即显示。'
+  },
+  'double-click': {
+    label: 'DOUBLE CLICK',
+    zh: '双击弹出',
+    body: '只有双击选词才显示，避免拖选大段文字时打扰。'
+  },
+  hotkey: {
+    label: 'HOTKEY',
+    zh: '仅快捷键',
+    body: '选中后按全局快捷键，才读取当前选区并显示。'
+  }
+}
+
+const state = ref<GeneralToolbarState | null>(null)
+const hotkeyDraft = ref('')
+const excludedDraft = ref('')
+const previewing = ref(false)
+const notice = ref('')
+let noticeTimer: ReturnType<typeof setTimeout> | null = null
+
+const config = computed(() => state.value?.config ?? null)
+
+const statusLabel = computed(() => {
+  const current = state.value
+  if (!current) return 'LOADING'
+  if (!current.config.enabled) return 'DISABLED'
+  if (!current.available) return 'UNAVAILABLE'
+  if (current.error) return 'ERROR'
+  if (current.running) return 'MONITORING'
+  return 'IDLE'
+})
+
+const sourceLabels = computed(() => {
+  const current = state.value
+  if (!current?.running) return 'NOT RUNNING'
+  return current.config.trigger === 'hotkey' ? 'PASSIVE · HOTKEY' : 'ACTIVE'
+})
+
+function flash(message: string): void {
+  notice.value = message
+  if (noticeTimer) clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => {
+    notice.value = ''
+    noticeTimer = null
+  }, 3200)
+}
+
+async function refresh(): Promise<void> {
+  const next = await window.ditto?.generalToolbar.state()
+  if (!next) return
+  state.value = next
+  hotkeyDraft.value = next.config.hotkey
+  excludedDraft.value = next.config.excludedPrograms.join('\n')
+}
+
+async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
+  const bridge = window.ditto?.generalToolbar
+  if (!bridge) return
+  const updated = await bridge.updateConfig(next)
+  state.value = updated
+  hotkeyDraft.value = updated.config.hotkey
+  excludedDraft.value = updated.config.excludedPrograms.join('\n')
+}
+
+function toggleEnabled(event: Event): void {
+  void patch({ enabled: (event.target as HTMLInputElement).checked })
+}
+
+function toggleInApp(event: Event): void {
+  void patch({ inAppEnabled: (event.target as HTMLInputElement).checked })
+}
+
+function toggleClipboard(event: Event): void {
+  void patch({ clipboardFallback: (event.target as HTMLInputElement).checked })
+}
+
+function chooseTrigger(trigger: GeneralToolbarTrigger): void {
+  void patch({ trigger })
+}
+
+async function applyHotkey(): Promise<void> {
+  const value = hotkeyDraft.value.trim()
+  if (!value || value === config.value?.hotkey) return
+  await patch({ hotkey: value })
+  flash(`HOTKEY → ${value}`)
+}
+
+async function applyExcluded(): Promise<void> {
+  const list = excludedDraft.value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  await patch({ excludedPrograms: list })
+  flash(list.length ? `${list.length} EXCLUDED PROGRAM(S)` : 'EXCLUSION LIST CLEARED')
+}
+
+async function preview(): Promise<void> {
+  if (!config.value?.enabled) {
+    flash('ENABLE THE TOOLBAR FIRST')
+    return
+  }
+  previewing.value = true
+  await window.ditto?.generalToolbar.preview()
+  setTimeout(() => {
+    previewing.value = false
+  }, 600)
+}
+
+onMounted(() => {
+  void refresh()
+})
+</script>
+
+<template>
+  <section class="settings-panel">
+    <header class="settings-panel__head">
+      <div>
+        <span class="settings-panel__kicker">
+          <MousePointerClick :size="12" :stroke-width="1.6" />
+          TOOLS / GENERAL TOOLBAR
+        </span>
+        <h2>划词工具栏<span>GENERAL TOOLBAR</span></h2>
+        <p>
+          在任意应用中选中文字后弹出一条动作栏。本轮只跑通「选中 → 唤起 → 动作 → 结果卡」的框架：
+          COPY 会真的写入剪贴板，翻译 / 解释 / 搜索 / 保存仍是占位结果。
+        </p>
+      </div>
+      <span class="settings-panel__meta">{{ statusLabel }}</span>
+    </header>
+
+    <div class="settings-panel__body">
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Status</h3>
+            <small>原生取词钩子、窗口与全局快捷键的当前状态。</small>
+          </div>
+          <span class="settings-panel__meta">{{ sourceLabels }}</span>
+        </header>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Enable General Toolbar</strong>
+            <small>关闭时不启动原生钩子，也不创建弹窗窗口。</small>
+          </div>
+          <label class="gt-check">
+            <input type="checkbox" :checked="config?.enabled ?? false" @change="toggleEnabled" />
+            <span>{{ config?.enabled ? 'ON' : 'OFF' }}</span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Preview</strong>
+            <small>在鼠标位置显示一次工具栏（使用示例文字，便于验收外观）。</small>
+          </div>
+          <button type="button" class="settings-button" :disabled="!config?.enabled || previewing" @click="preview">
+            <Eye :size="12" :stroke-width="1.7" />
+            PREVIEW
+          </button>
+        </div>
+
+        <p v-if="state?.error" class="settings-note gt-error">{{ state.error }}</p>
+        <p v-else-if="state && !state.available" class="settings-note">
+          当前平台没有可用的 selection-hook 预编译二进制；工具栏只能在 Ditto 窗口内生效。
+        </p>
+        <p v-if="notice" class="settings-note">{{ notice }}</p>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Trigger</h3>
+            <small>什么时候弹出。系统级选区由原生钩子给出，Ditto 内部选区走 DOM。</small>
+          </div>
+        </header>
+
+        <div class="settings-grid settings-grid--three">
+          <button
+            v-for="trigger in GENERAL_TOOLBAR_TRIGGERS"
+            :key="trigger"
+            type="button"
+            class="settings-card gt-trigger"
+            :class="{ 'is-active': config?.trigger === trigger }"
+            @click="chooseTrigger(trigger)"
+          >
+            <span class="gt-trigger__label">{{ TRIGGER_COPY[trigger].label }}</span>
+            <strong>{{ TRIGGER_COPY[trigger].zh }}</strong>
+            <small>{{ TRIGGER_COPY[trigger].body }}</small>
+          </button>
+        </div>
+
+        <div v-if="config?.trigger === 'hotkey'" class="settings-row gt-hotkey">
+          <div class="settings-row__copy">
+            <strong>Global shortcut</strong>
+            <small>Electron accelerator，例如 CommandOrControl+Shift+D。</small>
+          </div>
+          <div class="settings-field gt-hotkey__field">
+            <input v-model="hotkeyDraft" type="text" spellcheck="false" @keyup.enter="applyHotkey" />
+            <button type="button" class="settings-button" @click="applyHotkey">APPLY</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Sources</h3>
+            <small>Ditto 内部选区、剪贴板兜底与按程序排除。</small>
+          </div>
+        </header>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Ditto windows</strong>
+            <small>在 Notes、AI 对话等 Ditto 窗口内选中文字也显示工具栏。</small>
+          </div>
+          <label class="gt-check">
+            <input type="checkbox" :checked="config?.inAppEnabled ?? false" @change="toggleInApp" />
+            <span>{{ config?.inAppEnabled ? 'ON' : 'OFF' }}</span>
+          </label>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Clipboard fallback</strong>
+            <small>UIA 取不到选区时模拟 Ctrl+C。会短暂改写剪贴板，终端里可能打断运行中的命令。</small>
+          </div>
+          <label class="gt-check">
+            <input
+              type="checkbox"
+              :checked="config?.clipboardFallback ?? false"
+              @change="toggleClipboard"
+            />
+            <span>{{ config?.clipboardFallback ? 'ON' : 'OFF' }}</span>
+          </label>
+        </div>
+
+        <div class="gt-field">
+          <span>EXCLUDED PROGRAMS</span>
+          <textarea
+            v-model="excludedDraft"
+            rows="3"
+            spellcheck="false"
+            placeholder="每行一个程序名，例如 chrome / Code / WeChat"
+            @blur="applyExcluded"
+          />
+          <small>程序名匹配原生钩子报告的进程名；为空表示不排除任何程序。</small>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Actions</h3>
+            <small>动作集合是扩展点；真实 provider 接入后替换占位结果。</small>
+          </div>
+        </header>
+        <div class="gt-actions">
+          <article v-for="action in GENERAL_TOOLBAR_ACTIONS" :key="action.id" class="settings-card gt-action">
+            <div class="gt-action__head">
+              <span>{{ action.label }}</span>
+              <span class="gt-action__badge" :class="{ 'is-real': !action.fake }">
+                {{ action.fake ? 'PLACEHOLDER' : 'LIVE' }}
+              </span>
+            </div>
+            <strong>{{ action.zh }}</strong>
+            <small>
+              {{
+                action.id === 'copy'
+                  ? '把选区写入剪贴板。'
+                  : '打开占位结果卡，内容标明为 fake。'
+              }}
+            </small>
+          </article>
+        </div>
+      </section>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.gt-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.gt-check input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.gt-trigger {
+  gap: 6px;
+}
+
+.gt-trigger__label {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+}
+
+.gt-hotkey {
+  padding-top: 4px;
+}
+
+.gt-hotkey__field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gt-hotkey__field input {
+  width: 220px;
+}
+
+.gt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+}
+
+.gt-field > span {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+}
+
+.gt-field textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.gt-field textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.gt-field small {
+  color: var(--text-faint);
+  font-size: 10.5px;
+}
+
+.gt-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.gt-action {
+  gap: 5px;
+}
+
+.gt-action__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+}
+
+.gt-action__badge {
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+}
+
+.gt-action__badge.is-real {
+  border-color: color-mix(in srgb, var(--success) 45%, var(--line));
+  color: var(--success);
+}
+
+.gt-error {
+  color: var(--danger);
+}
+</style>

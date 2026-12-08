@@ -1,0 +1,162 @@
+/**
+ * General Toolbar: the cross-application selection toolbar.
+ *
+ * The tool watches text selection system-wide (native `selection-hook`) and
+ * inside Ditto's own renderers, then shows a small non-activating window next
+ * to the selection. This module owns the wire types shared by the main
+ * process, the preload bridge and the toolbar / settings renderers.
+ */
+
+export type GeneralToolbarTrigger = 'auto' | 'double-click' | 'hotkey'
+
+export const GENERAL_TOOLBAR_TRIGGERS: readonly GeneralToolbarTrigger[] = [
+  'auto',
+  'double-click',
+  'hotkey'
+]
+
+export const GENERAL_TOOLBAR_DEFAULT_HOTKEY = 'CommandOrControl+Shift+D'
+
+/** Longer selections are clipped; the limit keeps IPC and the card bounded. */
+export const GENERAL_TOOLBAR_MAX_TEXT_LENGTH = 20000
+
+export interface GeneralToolbarConfig {
+  enabled: boolean
+  trigger: GeneralToolbarTrigger
+  hotkey: string
+  /** Also react to selections inside Ditto's own windows. */
+  inAppEnabled: boolean
+  /** Let the native hook fall back to a simulated Ctrl+C when UIA fails. */
+  clipboardFallback: boolean
+  /** Native program names that never show the toolbar. */
+  excludedPrograms: string[]
+}
+
+export type GeneralToolbarSource = 'system' | 'app'
+
+export interface GeneralToolbarPayload {
+  /** Monotonic id so the renderer can ignore an out-of-order show event. */
+  id: number
+  text: string
+  source: GeneralToolbarSource
+  /** Foreground program that produced the selection (`Ditto` for in-app). */
+  programName: string
+  /** Retrieval method: `uia` / `accessibility` / `clipboard` / `dom`. */
+  method: string
+  /** True when the text was clipped to GENERAL_TOOLBAR_MAX_TEXT_LENGTH. */
+  truncated: boolean
+}
+
+export interface GeneralToolbarRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** In-app selection sent by a Ditto renderer (CSS pixels of its viewport). */
+export interface GeneralToolbarAppSelection {
+  text: string
+  rect: GeneralToolbarRect
+  gesture: 'click' | 'double'
+}
+
+export interface GeneralToolbarState {
+  config: GeneralToolbarConfig
+  /** Native hook module loaded for this platform. */
+  available: boolean
+  running: boolean
+  /** Registration state of the configured global shortcut. */
+  hotkeyActive: boolean
+  error: string | null
+}
+
+export type GeneralToolbarResultKind = 'card' | 'copied' | 'error'
+
+export interface GeneralToolbarActionResult {
+  kind: GeneralToolbarResultKind
+  title: string | null
+  body: string | null
+  message: string | null
+}
+
+export interface GeneralToolbarActionDefinition {
+  id: string
+  label: string
+  zh: string
+  /** `true` while the action only renders a placeholder result card. */
+  fake: boolean
+}
+
+/**
+ * The first action set. Everything except COPY is deliberately fake: the
+ * selection pipeline and the popup flow are the contract this round, and the
+ * real providers (translation / AI / web search / notes) attach later.
+ */
+export const GENERAL_TOOLBAR_ACTIONS: readonly GeneralToolbarActionDefinition[] = [
+  { id: 'copy', label: 'COPY', zh: '复制', fake: false },
+  { id: 'translate', label: 'TRANSLATE', zh: '翻译', fake: true },
+  { id: 'explain', label: 'EXPLAIN', zh: '解释', fake: true },
+  { id: 'search', label: 'SEARCH', zh: '搜索', fake: true },
+  { id: 'save', label: 'SAVE', zh: '保存', fake: true }
+]
+
+export function isGeneralToolbarActionId(value: unknown): value is string {
+  return (
+    typeof value === 'string' && GENERAL_TOOLBAR_ACTIONS.some((action) => action.id === value)
+  )
+}
+
+export function defaultGeneralToolbarConfig(): GeneralToolbarConfig {
+  return {
+    enabled: false,
+    trigger: 'auto',
+    hotkey: GENERAL_TOOLBAR_DEFAULT_HOTKEY,
+    inAppEnabled: true,
+    clipboardFallback: true,
+    excludedPrograms: []
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function sanitizeProgramList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  const list: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') continue
+    const name = item.trim().slice(0, 120)
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    list.push(name)
+    if (list.length >= 100) break
+  }
+  return list
+}
+
+export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConfig {
+  const defaults = defaultGeneralToolbarConfig()
+  if (!isRecord(input)) return defaults
+  const trigger =
+    typeof input.trigger === 'string' &&
+    (GENERAL_TOOLBAR_TRIGGERS as readonly string[]).includes(input.trigger)
+      ? (input.trigger as GeneralToolbarTrigger)
+      : defaults.trigger
+  const hotkey =
+    typeof input.hotkey === 'string' && input.hotkey.trim()
+      ? input.hotkey.trim().slice(0, 64)
+      : defaults.hotkey
+  return {
+    enabled: input.enabled === true,
+    trigger,
+    hotkey,
+    inAppEnabled: input.inAppEnabled !== false,
+    clipboardFallback: input.clipboardFallback !== false,
+    excludedPrograms: sanitizeProgramList(input.excludedPrograms)
+  }
+}

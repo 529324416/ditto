@@ -42,6 +42,7 @@ import { registerPanels } from './register-panels'
 import { hydrateAppearance } from '@renderer/stores/appearance'
 import { hydrateStudioColors, STUDIO_COLORS_KEY } from '@renderer/stores/studio-colors'
 import { installSingleVideoPlayback } from '@renderer/tools/video-playback'
+import { installGeneralToolbarSelection } from '@renderer/tools/general-toolbar/selection'
 
 async function boot(): Promise<void> {
   // The chat panel is a transparent acrylic window; CSS selects it from this
@@ -65,6 +66,7 @@ async function boot(): Promise<void> {
   })
   registerPanels()
   createApp(PanelApp).mount('#panel')
+  installGeneralToolbarSelection()
 }
 
 void boot().catch((error: unknown) => {

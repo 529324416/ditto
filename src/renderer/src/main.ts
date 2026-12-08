@@ -81,6 +81,7 @@ import { isFilesStoreHydrated, reloadFilesStore } from './features/files/store'
 import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
 import { installSingleVideoPlayback } from './tools/video-playback'
+import { installGeneralToolbarSelection } from './tools/general-toolbar/selection'
 import {
   onGitSyncWorkspaceChanged,
   setGitSyncLifecycle,
@@ -178,6 +179,7 @@ async function bootstrap(): Promise<void> {
   app.mount('#app')
   installNotesOpenHandler()
   installNotesSidebarHandler()
+  installGeneralToolbarSelection()
   // Providers must be registered before a panel can forward a link; the
   // listener only exists in the main window, which owns module routing.
   window.ditto?.links?.onOpen((href) => {

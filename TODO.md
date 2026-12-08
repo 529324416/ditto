@@ -59,6 +59,17 @@
 
 ---
 
+## General Toolbar — 后续
+
+> 框架已落地：原生 `selection-hook` 取词 + Ditto 内部 DOM 选区 → 不抢焦点浮层 → 动作 → 占位结果卡；COPY 为真实动作，其余四张卡片是占位。契约见 `docs/tools/general-toolbar.md`。
+
+- [ ] 真实动作：翻译 / 解释（AI provider 流式结果）、搜索（Web Search）、保存（Notes 快速草稿）、加入任务（commands 桥）
+- [ ] 动作可见性 / 顺序 / 自定义动作，以及结果卡内的追问入口
+- [ ] 七主题材质收敛（Sci-Fi 方角、Hangar 黑标题条、Retro 墨线、Techwear 玻璃、Studio 12/6/2、Echo 方角、Paper 纸面）
+- [ ] 进入截图门禁：用设置页 `PREVIEW` 作为 capture surface
+
+---
+
 ## 后续实现顺序
 
 1. Git LFS 配额 UI / Folder cloud 并发冲突细化

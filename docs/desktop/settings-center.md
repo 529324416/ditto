@@ -12,9 +12,9 @@ Settings is a persistent-left-navigation configuration center rather than one de
 
 ## Routes and registry
 
-- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `commands`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
+- `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `commands`, `general-toolbar`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
 - There is no separate overview page: the left navigation is the configuration list.
-- `views/settings/sections.ts` owns the five sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage and the SYSTEM group holds Commands and System & About. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
+- `views/settings/sections.ts` owns the six sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage and the SYSTEM group holds Commands, General Toolbar and System & About. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
 
 ## Shells
 
@@ -81,6 +81,18 @@ The theme still provides the default fonts, materials and accent colour; the mac
 - all workspaces are visible with LOCAL/CLOUD badges.
 - selecting a workspace switches the active workspace (flush, switch, reload); the right detail then manages that workspace: Git cloud publish / reconnect / sync now / token / disconnect, Folder Sync (local only), module backups and restore, workspace / module data export/import, and FORGET.
 - this deliberately reuses the current-workspace tool APIs; non-current cloud binding without activation is not a v1 feature.
+
+## General Toolbar
+
+- enable switch, trigger mode (auto / double click / hotkey), the global shortcut
+  accelerator when `hotkey` is selected, Ditto-internal selections, clipboard
+  fallback and the excluded-program list
+- `PREVIEW` shows the real popup at the cursor with sample text, so the surface
+  can be checked without selecting text in another application
+- status reflects the native hook (`available` / `running`) and registration
+  failures; every field writes straight to `<userData>/general-toolbar.json`
+- this is a tool-layer setting page, not a module; behaviour and limits live in
+  [general-toolbar](../tools/general-toolbar.md)
 
 ## System & About
 

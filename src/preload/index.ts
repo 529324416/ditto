@@ -36,6 +36,13 @@ import type {
 } from '../shared/ai-session'
 import type { NoticeMessage } from '../shared/notices'
 import type {
+  GeneralToolbarActionResult,
+  GeneralToolbarAppSelection,
+  GeneralToolbarConfig,
+  GeneralToolbarPayload,
+  GeneralToolbarState
+} from '../shared/general-toolbar'
+import type {
   GitSshKeyInfo,
   GitSyncConfigPatch,
   GitSyncConnectionInput,
@@ -591,6 +598,38 @@ const bridge: DittoBridge = {
       ) as Promise<LocalServerStatus>,
     clearLog: () =>
       ipcRenderer.invoke(IPC_CHANNELS.localServerClearLog) as Promise<LocalServerStatus>
+  },
+  generalToolbar: {
+    state: () => ipcRenderer.invoke(IPC_CHANNELS.generalToolbarState) as Promise<GeneralToolbarState>,
+    getConfig: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarGetConfig) as Promise<GeneralToolbarConfig>,
+    updateConfig: (patch: Partial<GeneralToolbarConfig>) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.generalToolbarUpdateConfig,
+        patch
+      ) as Promise<GeneralToolbarState>,
+    hide: () => ipcRenderer.invoke(IPC_CHANNELS.generalToolbarHide) as Promise<void>,
+    invoke: (actionId: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.generalToolbarInvoke,
+        actionId
+      ) as Promise<GeneralToolbarActionResult>,
+    preview: () => ipcRenderer.invoke(IPC_CHANNELS.generalToolbarPreview) as Promise<boolean>,
+    current: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarCurrent) as Promise<GeneralToolbarPayload | null>,
+    select: (selection: GeneralToolbarAppSelection | null) => {
+      ipcRenderer.send(IPC_CHANNELS.generalToolbarSelect, selection)
+    },
+    resize: (size: { width: number; height: number }) => {
+      ipcRenderer.send(IPC_CHANNELS.generalToolbarResize, size)
+    },
+    onShow: (callback: (payload: GeneralToolbarPayload) => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, payload: GeneralToolbarPayload): void => {
+        callback(payload)
+      }
+      ipcRenderer.on(IPC_CHANNELS.generalToolbarShow, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.generalToolbarShow, listener)
+    }
   },
   messageBox: {
     getConfig: () =>
