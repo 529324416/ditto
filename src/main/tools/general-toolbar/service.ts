@@ -306,9 +306,12 @@ export class GeneralToolbarService {
     this.payload = null
     this.pendingPayload = null
     this.anchor = null
-    if (this.window && !this.window.isDestroyed() && this.window.isVisible()) {
-      this.window.hide()
-    }
+    const window = this.window
+    if (!window || window.isDestroyed() || !window.isVisible()) return
+    // A hidden window can stay the foreground window on Windows; drop focus so
+    // the OS activates a visible window and later clicks are not swallowed.
+    if (window.isFocused()) window.blur()
+    window.hide()
   }
 
   invoke(actionId: unknown): GeneralToolbarActionResult {
@@ -364,7 +367,14 @@ export class GeneralToolbarService {
     this.resultPending = null
     this.resultAnchor = null
     this.resultPendingShow = false
-    if (this.resultWindow && !this.resultWindow.isDestroyed()) this.resultWindow.hide()
+    const window = this.resultWindow
+    if (!window || window.isDestroyed()) return
+    // Windows keeps a hidden window as the foreground window. A hidden
+    // foreground swallows the mouse-down of the next click on the
+    // non-activatable toolbar (only the mouse-up arrives), so drop focus first
+    // and let the OS activate the next visible window.
+    if (window.isFocused()) window.blur()
+    window.hide()
   }
 
   private destroyResult(): void {
@@ -650,9 +660,11 @@ export class GeneralToolbarService {
       fullscreenable: false,
       skipTaskbar: true,
       hasShadow: false,
-      // Never take the foreground: the source app must keep its selection and
-      // keyboard focus while the bar is visible.
-      focusable: false,
+      // Must be activatable: Windows swallows the mouse-down (not the mouse-up)
+      // of clicks on a non-activatable, non-foreground window, which made the
+      // bar unresponsive after the first use. The bar is still shown with
+      // `showInactive()` so it never steals focus on appearance.
+      focusable: true,
       alwaysOnTop: true,
       backgroundColor: '#00000000',
       webPreferences: {

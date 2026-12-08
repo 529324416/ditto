@@ -72,9 +72,14 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 ### Selection bar
 
 - `frame: false`, `transparent: true`, `resizable: false`, `skipTaskbar: true`,
-  `focusable: false`, `alwaysOnTop` at `screen-saver`.
-- Shown with `showInactive()` so the source application keeps focus and its
-  selection highlight; clicking a button must not deactivate it.
+  `alwaysOnTop` at `screen-saver`, **activatable** (`focusable: true`).
+- Shown with `showInactive()`, so it does not take focus when it appears and the
+  source application keeps its selection until the user clicks an action.
+- The window must stay activatable: Windows delivers the mouse-down (but not the
+  mouse-up) of a click on a non-activatable, non-foreground window to nobody, so
+  `focusable: false` made the bar unresponsive after the first use. A hidden
+  window can also stay the foreground window, so `hide()` / `closeResult()`
+  blur the window before hiding it.
 - Dismissed on: outside `mouse-down` (native hook), `Escape` (native key event),
   `mouse-wheel`, a collapsed / emptied Ditto selection, disabling the feature,
   after COPY, or after an action opened the result window.
