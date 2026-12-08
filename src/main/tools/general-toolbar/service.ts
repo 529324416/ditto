@@ -756,6 +756,35 @@ export class GeneralToolbarService {
       window.showInactive()
       this.raiseResult(window)
     }
+    // The renderer reports its size, but a missed first report left the window
+    // at the default size and clipped long content; measure from main too.
+    this.scheduleResultSizeSync(window)
+  }
+
+  /** Main-side fallback for the renderer's resize reports. */
+  private scheduleResultSizeSync(window: BrowserWindow, attempt = 0): void {
+    setTimeout(() => {
+      if (window.isDestroyed()) return
+      void this.measureResult(window).then((size) => {
+        if (size) this.resizeResult(size)
+        if (attempt < 1) this.scheduleResultSizeSync(window, attempt + 1)
+      })
+    }, attempt === 0 ? 150 : 320)
+  }
+
+  private async measureResult(
+    window: BrowserWindow
+  ): Promise<{ width: number; height: number } | null> {
+    try {
+      const size = (await window.webContents.executeJavaScript(
+        '(() => { const el = document.querySelector(".gtr-root"); if (!el) return null; const rect = el.getBoundingClientRect(); return { width: Math.ceil(rect.width), height: Math.ceil(rect.height) }; })()'
+      )) as { width?: unknown; height?: unknown } | null
+      if (!size || typeof size.width !== 'number' || typeof size.height !== 'number') return null
+      if (!size.width || !size.height) return null
+      return { width: size.width, height: size.height }
+    } catch {
+      return null
+    }
   }
 
   private anchorFromCursor(): Anchor {

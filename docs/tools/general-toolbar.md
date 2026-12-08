@@ -109,6 +109,9 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 - First open anchors under the selection that triggered the action. Afterwards
   it keeps the position the user dragged it to, even when new content replaces
   the old one; the renderer reports its content size and main resizes in place.
+  Because a missed first report used to leave long content clipped at the
+  default size, main also measures the rendered card itself (150ms / 320ms after
+  opening) and resizes to that.
 - The header is the drag region (`-webkit-app-region: drag`); the close / copy
   buttons opt out.
 - Content: action title, update time, `原文` (the selection) and `译文` / `结果`

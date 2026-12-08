@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   GENERAL_TOOLBAR_FONT_DEFAULT,
   type GeneralToolbarAppearance,
@@ -40,11 +40,31 @@ function report(): void {
   window.ditto?.generalToolbar.resizeResult({ width, height })
 }
 
+/**
+ * The root only exists once a payload arrived, so the observer is attached
+ * lazily: attaching it in `onMounted` alone missed the case where the window
+ * opened with content already rendered and left the window at its default
+ * size (clipped card).
+ */
+function observeRoot(): void {
+  if (!root.value || observer) return
+  observer = new ResizeObserver(() => report())
+  observer.observe(root.value)
+  report()
+}
+
 function apply(next: GeneralToolbarResultPayload | null): void {
   if (!next) return
   payload.value = next
   copied.value = false
-  void nextTick(report)
+  void nextTick(() => {
+    observeRoot()
+    report()
+    // A late layout pass (fonts, wrapping) can change the height after the
+    // first measurement; re-report once so main never keeps a clipped size.
+    window.setTimeout(report, 120)
+    window.setTimeout(report, 360)
+  })
 }
 
 async function copy(): Promise<void> {
@@ -63,14 +83,15 @@ function close(): void {
 }
 
 onMounted(() => {
-  observer = new ResizeObserver(() => report())
-  if (root.value) observer.observe(root.value)
+  observeRoot()
   unsubscribe = window.ditto?.generalToolbar.onResult((next) => apply(next)) ?? null
   void window.ditto?.generalToolbar.currentResult().then((next) => {
     if (next && !payload.value) apply(next)
   })
   void nextTick(report)
 })
+
+watch(root, () => observeRoot())
 
 onBeforeUnmount(() => {
   observer?.disconnect()
