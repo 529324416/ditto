@@ -166,8 +166,9 @@ export class GeneralToolbarService {
   private resultAnchor: Anchor | null = null
   private resultSize = { width: 380, height: 220 }
   private resultSequence = 0
-  /** The window is created hidden and shown on its first paint. */
+  /** The window is created hidden and shown once its content is measured. */
   private resultPendingShow = false
+  private resultRevealTimer: ReturnType<typeof setTimeout> | null = null
   private hotkeyAccelerator: string | null = null
   private hotkeyActive = false
   private lastDown: { time: number; x: number; y: number } | null = null
@@ -346,6 +347,13 @@ export class GeneralToolbarService {
       height: Math.round(clamp(height, 80, WINDOW_MAX_HEIGHT))
     }
     if (!window || window.isDestroyed()) return
+    // Still hidden: lay it out at the real size and show it, so nothing flashes
+    // at the placeholder size.
+    if (this.resultPendingShow) {
+      this.placeResult()
+      this.revealResult(window)
+      return
+    }
     const bounds = window.getBounds()
     const area = screen.getDisplayMatching(bounds).workArea
     window.setBounds({
@@ -367,6 +375,10 @@ export class GeneralToolbarService {
     this.resultPending = null
     this.resultAnchor = null
     this.resultPendingShow = false
+    if (this.resultRevealTimer) {
+      clearTimeout(this.resultRevealTimer)
+      this.resultRevealTimer = null
+    }
     const window = this.resultWindow
     if (!window || window.isDestroyed()) return
     // Windows keeps a hidden window as the foreground window. A hidden
@@ -747,29 +759,48 @@ export class GeneralToolbarService {
       this.placeResult()
     }
     this.sendResult(window)
-    if (window.webContents.isLoadingMainFrame()) {
-      // A transparent window shown before its first paint can stay invisible on
-      // Windows, so wait for ready-to-show / did-finish-load instead.
+    if (reanchor) {
+      // The window stays hidden until its content has been measured, otherwise
+      // it would flash at the default 380x220 and then grow.
       this.resultPendingShow = true
+      this.scheduleResultReveal(window)
     } else {
+      // Visible already: keep the (possibly dragged) position, only resize.
       this.resultPendingShow = false
-      window.showInactive()
-      this.raiseResult(window)
     }
-    // The renderer reports its size, but a missed first report left the window
-    // at the default size and clipped long content; measure from main too.
     this.scheduleResultSizeSync(window)
+  }
+
+  private revealResult(window: BrowserWindow): void {
+    if (window.isDestroyed()) return
+    this.resultPendingShow = false
+    if (this.resultRevealTimer) {
+      clearTimeout(this.resultRevealTimer)
+      this.resultRevealTimer = null
+    }
+    window.showInactive()
+    this.raiseResult(window)
+  }
+
+  /** Never keep the window hidden forever if no measurement arrives. */
+  private scheduleResultReveal(window: BrowserWindow, delay = 800): void {
+    if (this.resultRevealTimer) clearTimeout(this.resultRevealTimer)
+    this.resultRevealTimer = setTimeout(() => {
+      this.resultRevealTimer = null
+      if (this.resultPendingShow) this.revealResult(window)
+    }, delay)
   }
 
   /** Main-side fallback for the renderer's resize reports. */
   private scheduleResultSizeSync(window: BrowserWindow, attempt = 0): void {
+    const delays = [120, 300, 600]
     setTimeout(() => {
       if (window.isDestroyed()) return
       void this.measureResult(window).then((size) => {
         if (size) this.resizeResult(size)
-        if (attempt < 1) this.scheduleResultSizeSync(window, attempt + 1)
+        if (attempt < delays.length - 1) this.scheduleResultSizeSync(window, attempt + 1)
       })
-    }, attempt === 0 ? 150 : 320)
+    }, delays[attempt] ?? 600)
   }
 
   private async measureResult(
@@ -882,17 +913,9 @@ export class GeneralToolbarService {
         this.resultPending = null
         window.webContents.send(IPC_CHANNELS.generalToolbarResult, payload)
       }
-      if (this.resultPendingShow) {
-        this.resultPendingShow = false
-        window.showInactive()
-        this.raiseResult(window)
-      }
-    })
-    window.once('ready-to-show', () => {
-      if (!this.resultPendingShow) return
-      this.resultPendingShow = false
-      window.showInactive()
-      this.raiseResult(window)
+      // Show only after the content is measured; the reveal fallback covers a
+      // page that never reports.
+      if (this.resultPendingShow) this.scheduleResultSizeSync(window)
     })
     window.on('closed', () => {
       // Ignore a late close event from a window that was already replaced.

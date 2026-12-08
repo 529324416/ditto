@@ -91,9 +91,10 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 
 - Separate `BrowserWindow` (`result.html`), `frame: false`, `transparent: true`,
   `alwaysOnTop` at `floating`, `skipTaskbar`, focusable (so text can be
-  selected), shown with `showInactive()` **after its first paint**
-  (`ready-to-show` / `did-finish-load`); a transparent window shown before it
-  paints can stay invisible on Windows.
+  selected). It is **shown only after its content has been measured** — the
+  renderer's size report or a main-side measurement of `.gtr-root` — so it never
+  flashes at the placeholder size and then grows; an 800ms fallback reveals it
+  when no measurement arrives.
 - If `result.html` fails to load (stale build, missing renderer entry), the
   window loads a small built-in error page instead of staying an invisible
   transparent rectangle.
