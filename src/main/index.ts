@@ -66,6 +66,8 @@ import { AiPdfBroker } from './tools/ai/context/pdf-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
 import { WebSearchService } from './tools/web-search/service'
 import { WebSearchConfigStore } from './tools/web-search/config-store'
+import { TranslateConfigStore } from './tools/translate/config-store'
+import { TranslateService } from './tools/translate/service'
 import { LocalServerService } from './tools/local-server/service'
 import { McpRoute } from './tools/local-server/routes/mcp'
 import { MessageBoxManager } from './tools/message-box/manager'
@@ -628,6 +630,8 @@ function registerIpc(
   aiConfigures: AiConfigureStore,
   webSearch: WebSearchService,
   webSearchConfig: WebSearchConfigStore,
+  translateConfig: TranslateConfigStore,
+  translate: TranslateService,
   localServer: LocalServerService,
   messageBox: MessageBoxManager,
   workers: WorkerService,
@@ -1679,6 +1683,13 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.webSearchFetch, (_event, url: unknown) =>
     webSearch.fetch(url)
   )
+  ipcMain.handle(IPC_CHANNELS.translateGetConfig, () => translateConfig.get())
+  ipcMain.handle(IPC_CHANNELS.translateUpdateConfig, (_event, config: unknown) =>
+    translateConfig.update(config)
+  )
+  ipcMain.handle(IPC_CHANNELS.translateTest, (_event, text: unknown) =>
+    translate.translate(typeof text === 'string' ? text : '')
+  )
   ipcMain.handle(IPC_CHANNELS.localServerGetStatus, () => localServer.getStatus())
   ipcMain.handle(IPC_CHANNELS.localServerSetEnabled, (_event, enabled: unknown) =>
     localServer.setEnabled(enabled === true)
@@ -2332,6 +2343,8 @@ if (!singleInstance) {
       }, 5000)
     }
     const webSearchConfig = new WebSearchConfigStore(userDataPath)
+    const translateConfig = new TranslateConfigStore(userDataPath)
+    const translate = new TranslateService({ getConfig: () => translateConfig.get() })
     const ai = new AiService(userDataPath)
     const webSearch = new WebSearchService({
       getConfig: () => webSearchConfig.get(),
@@ -2404,7 +2417,8 @@ if (!singleInstance) {
       globalShortcutsDisabled:
         Boolean(process.env.DITTO_QA_DISPLAY_INDEX) ||
         process.env.DITTO_DISABLE_GLOBAL_SHORTCUTS === '1',
-      ownProgramNames: app.isPackaged ? ['ditto'] : ['ditto', 'electron']
+      ownProgramNames: app.isPackaged ? ['ditto'] : ['ditto', 'electron'],
+      translate
     })
     generalToolbar.load()
     generalToolbarService = generalToolbar
@@ -2470,6 +2484,8 @@ if (!singleInstance) {
       aiConfigures,
       webSearch,
       webSearchConfig,
+      translateConfig,
+      translate,
       localServer,
       messageBox,
       workers,

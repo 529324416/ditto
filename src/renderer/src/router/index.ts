@@ -9,6 +9,7 @@ import AiToolView from '@renderer/views/AiToolView.vue'
 import LocalServerView from '@renderer/views/LocalServerView.vue'
 import MessageBoxView from '@renderer/views/MessageBoxView.vue'
 import WebSearchView from '@renderer/views/WebSearchView.vue'
+import TranslateView from '@renderer/views/TranslateView.vue'
 import WorkersView from '@renderer/views/WorkersView.vue'
 
 const router = createRouter({
@@ -63,6 +64,11 @@ const router = createRouter({
       path: '/tools/web-search',
       name: 'tools-web-search',
       component: WebSearchView
+    },
+    {
+      path: '/tools/translate',
+      name: 'tools-translate',
+      component: TranslateView
     },
     {
       path: '/tools/python',

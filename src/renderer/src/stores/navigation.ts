@@ -81,6 +81,7 @@ function routeLabel(path: string): string {
   if (path.startsWith('/tools/local-server')) return 'Local Server'
   if (path.startsWith('/tools/message-box')) return 'Message Box'
   if (path.startsWith('/tools/web-search')) return 'Web Search'
+  if (path.startsWith('/tools/translate')) return 'Translate'
   if (path.startsWith('/tools/python')) return 'Python Environment'
   if (path.startsWith('/tools/ai')) return 'AI Console'
   const moduleMatch = /^\/module\/([^/]+)/.exec(path)

@@ -15,6 +15,7 @@ import {
   type GeneralToolbarResultPayload,
   type GeneralToolbarState
 } from '../../../shared/general-toolbar'
+import type { TranslateOutcome } from '../../../shared/translate'
 
 /**
  * Structural view of the `selection-hook` binding. The package ships prebuilt
@@ -117,6 +118,14 @@ export interface GeneralToolbarServiceOptions {
    * selection would be handled twice (DOM + UIA).
    */
   ownProgramNames?: string[]
+  /** Translate tool; absent when the tool layer is not wired (tests). */
+  translate?: TranslateRunner | null
+}
+
+/** Narrow view of TranslateService so the toolbar does not import main code. */
+export interface TranslateRunner {
+  isConfigured(): boolean
+  translate(text: string): Promise<TranslateOutcome>
 }
 
 function loadSelectionHook(): SelectionHookConstructor | null {
@@ -326,6 +335,36 @@ export class GeneralToolbarService {
     if (actionId === 'copy') {
       clipboard.writeText(payload.text)
       return { kind: 'copied', message: null }
+    }
+    if (actionId === 'translate') {
+      const runner = this.options.translate ?? null
+      const configured = runner?.isConfigured() ?? false
+      this.openResult(payload.text, actionId, {
+        body: configured
+          ? '正在翻译…'
+          : '尚未配置百度翻译 APPID / 密钥。请到 设置 → 翻译 填写。',
+        status: configured ? 'pending' : 'error'
+      })
+      if (runner && configured) {
+        const requestId = this.resultPayload?.id ?? -1
+        void runner
+          .translate(payload.text)
+          .then((outcome) => {
+            this.completeResult(
+              requestId,
+              outcome.ok ? outcome.translation : outcome.error,
+              outcome.ok ? 'ok' : 'error'
+            )
+          })
+          .catch((error: unknown) => {
+            this.completeResult(
+              requestId,
+              error instanceof Error ? error.message : '翻译失败。',
+              'error'
+            )
+          })
+      }
+      return { kind: 'result', message: null }
     }
     this.openResult(payload.text, actionId)
     return { kind: 'result', message: null }
@@ -734,18 +773,19 @@ export class GeneralToolbarService {
    * same action) replaces the content but never moves the window, so a card the
    * user dragged stays where they put it.
    */
-  private openResult(source: string, actionId: string): void {
-    const now = new Date()
-    const updatedAt = [now.getHours(), now.getMinutes(), now.getSeconds()]
-      .map((part) => String(part).padStart(2, '0'))
-      .join(':')
+  private openResult(
+    source: string,
+    actionId: string,
+    seed?: { body: string; status: 'pending' | 'ok' | 'error' }
+  ): void {
     this.resultPayload = {
       id: ++this.resultSequence,
       actionId,
       title: generalToolbarActionTitle(actionId),
       source,
-      body: fakeResultBody(actionId),
-      updatedAt,
+      body: seed?.body ?? fakeResultBody(actionId),
+      status: seed?.status ?? 'ok',
+      updatedAt: localTime(),
       appearance: { ...this.config.appearance }
     }
     const window = this.ensureResultWindow()
@@ -816,6 +856,26 @@ export class GeneralToolbarService {
     } catch {
       return null
     }
+  }
+
+  /**
+   * Applies an async provider result only if the window still shows that
+   * request; a newer action (or a closed window) wins.
+   */
+  private completeResult(requestId: number, body: string, status: 'ok' | 'error'): void {
+    const current = this.resultPayload
+    if (!current || current.id !== requestId) return
+    const window = this.resultWindow
+    if (!window || window.isDestroyed() || !window.isVisible()) return
+    this.resultPayload = {
+      ...current,
+      id: ++this.resultSequence,
+      body,
+      status,
+      updatedAt: localTime()
+    }
+    this.sendResult(window)
+    this.scheduleResultSizeSync(window)
   }
 
   private anchorFromCursor(): Anchor {
@@ -980,6 +1040,13 @@ export class GeneralToolbarService {
 function nativeMethodLabel(method: unknown): string {
   if (typeof method === 'number' && NATIVE_METHOD_LABELS[method]) return NATIVE_METHOD_LABELS[method]
   return 'native'
+}
+
+function localTime(): string {
+  const now = new Date()
+  return [now.getHours(), now.getMinutes(), now.getSeconds()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
 }
 
 function escapeHtml(value: string): string {

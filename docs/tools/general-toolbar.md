@@ -116,7 +116,9 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 - The header is the drag region (`-webkit-app-region: drag`); the close / copy
   buttons opt out.
 - Content: action title, update time, `原文` (the selection) and `译文` / `结果`
-  (placeholder body), plus a copy button and a `占位结果` footer.
+  (the translation or placeholder body), plus a copy button and a footer that
+  names the provider (`百度翻译 · 标准版免费额度` / `翻译中…` / `翻译失败`) or
+  marks a placeholder result.
 
 ## Trigger modes
 
@@ -135,9 +137,13 @@ toggled live.
 `GENERAL_TOOLBAR_ACTIONS` is the extension point:
 
 - `copy` is real — `clipboard.writeText(payload.text)`, then the bar hides.
-- `translate` / `explain` / `search` / `save` open the pinned result window with
-  clearly labelled placeholder content. A second action updates the same window
-  (new source text, new timestamp) without moving it.
+- `translate` is real: the pinned window opens with `正在翻译…`, the translate
+  tool (`docs/tools/translate.md`) calls Baidu with the user's own credentials,
+  and the result replaces the body. A missing key opens the window with a hint
+  pointing at `设置 → 翻译`; a Baidu error is shown verbatim.
+- `explain` / `search` / `save` still open the pinned result window with clearly
+  labelled placeholder content. A second action updates the same window (new
+  source text, new timestamp) without moving it.
 
 Real providers attach in the main service's `invoke()` / `openResult()`; they
 must not reach into module stores directly. A Tasks / Notes action should call a

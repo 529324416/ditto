@@ -27,6 +27,17 @@ const resultLabel = computed(() =>
   payload.value?.actionId === 'translate' ? '译文' : '结果'
 )
 
+const footerNote = computed(() => {
+  const current = payload.value
+  if (!current) return ''
+  if (current.actionId === 'translate') {
+    if (current.status === 'pending') return '百度翻译 · 翻译中…'
+    if (current.status === 'error') return '翻译失败'
+    return '百度翻译 · 标准版免费额度'
+  }
+  return '占位结果 · 真实动作尚未接入'
+})
+
 function report(): void {
   const element = root.value
   if (!element) return
@@ -123,11 +134,13 @@ onBeforeUnmount(() => {
         <div class="gtr-label">原文</div>
         <p class="gtr-source">{{ payload.source }}</p>
         <div class="gtr-label">{{ resultLabel }}</div>
-        <p class="gtr-result">{{ payload.body }}</p>
+        <p class="gtr-result" :class="`is-${payload.status}`">{{ payload.body }}</p>
       </div>
       <footer class="gtr-foot">
-        <span class="gtr-note">占位结果 · 真实动作尚未接入</span>
-        <button type="button" class="gtr-copy" @click="copy">{{ copied ? '已复制' : '复制' }}</button>
+        <span class="gtr-note">{{ footerNote }}</span>
+        <button type="button" class="gtr-copy" :disabled="!payload.body" @click="copy">
+          {{ copied ? '已复制' : '复制' }}
+        </button>
       </footer>
     </section>
   </div>

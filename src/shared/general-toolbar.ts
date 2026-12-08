@@ -107,8 +107,10 @@ export interface GeneralToolbarResultPayload {
   title: string
   /** The selection that produced this result. */
   source: string
-  /** Placeholder result text until the real provider is wired. */
+  /** Result text: the translation when available, a status otherwise. */
   body: string
+  /** `pending` while a real provider is working. */
+  status: 'pending' | 'ok' | 'error'
   /** Local time of the update, so a re-translation is visible. */
   updatedAt: string
   appearance: GeneralToolbarAppearance

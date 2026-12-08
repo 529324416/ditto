@@ -51,6 +51,7 @@ import type {
   ScriptsState
 } from './scripts'
 import type { WorkerBridge } from './workers'
+import type { TranslateConfig, TranslateOutcome } from './translate'
 import type {
   WebFetchOutcome,
   WebSearchConfig,
@@ -242,6 +243,9 @@ export const IPC_CHANNELS = {
   webSearchUpdate: 'ditto:web-search:update',
   webSearchTest: 'ditto:web-search:test',
   webSearchFetch: 'ditto:web-search:fetch',
+  translateGetConfig: 'ditto:translate:get-config',
+  translateUpdateConfig: 'ditto:translate:update-config',
+  translateTest: 'ditto:translate:test',
   mcpGetStatus: 'ditto:mcp:get-status',
   mcpSetEnabled: 'ditto:mcp:set-enabled',
   mcpRotateToken: 'ditto:mcp:rotate-token',
@@ -398,6 +402,12 @@ export interface DittoBridge {
     /** Runs the configured provider chain for the Web Search page. */
     test(query: string): Promise<WebSearchOutcome>
     fetch(url: string): Promise<WebFetchOutcome>
+  }
+  translate: {
+    get(): Promise<TranslateConfig>
+    update(config: TranslateConfig): Promise<TranslateConfig>
+    /** Runs one translation through the configured provider (settings test). */
+    test(text: string): Promise<TranslateOutcome>
   }
   mcp: {
     status(): Promise<McpStatus>

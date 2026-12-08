@@ -14,7 +14,7 @@ Settings is a persistent-left-navigation configuration center rather than one de
 
 - `/settings` renders the default Appearance section; `/settings/:section?` accepts `appearance`, `commands`, `general-toolbar`, `configure`, `data` and `system`, with any unknown value falling back to Appearance.
 - There is no separate overview page: the left navigation is the configuration list.
-- `views/settings/sections.ts` owns the six sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage and the SYSTEM group holds Commands, General Toolbar and System & About. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
+- `views/settings/sections.ts` owns the six sections plus tool shortcuts (Worker Hub, AI Console, Icon Pool, Web Search, Translate, Module Library). `SettingsNav` groups sections by their `group` label, so the DATA group holds Configure and Data & Storage and the SYSTEM group holds Commands, General Toolbar and System & About. The hub, nav, section outlet and docs derive from this registry; adding a configuration domain is one entry.
 
 ## Shells
 

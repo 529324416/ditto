@@ -21,8 +21,9 @@ TypeScript. It puts the tools one person uses every day into a single window:
   `DITTO_LOCAL_SERVER_TOKEN` / `DITTO_MESSAGE_BOX_URL`.
 - **Tools** — AI chat and providers, Web Search, a loopback Local Server (MCP
   route plus `/api/v1/message-box`), the Message Box popup tool, General Toolbar
-  (cross-application text-selection actions), Media Viewer, the Python
-  environment, the command palette and external panels.
+  (cross-application text-selection actions), Translate (Baidu API with the
+  user's own credentials), Media Viewer, the Python environment, the command
+  palette and external panels.
 - **Eight themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
 
 There is no account and no hosted service. User content lives in a Workspace

@@ -53,10 +53,9 @@ the same app, dressed in eight switchable themes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
   translation cards, alarms and other tools can coexist.
 - **General Toolbar** — select text in any application (or inside Ditto) and a
-  small action bar appears next to it. The selection pipeline — native
-  accessibility capture with an optional clipboard fallback, plus in-app DOM
-  selections — is wired; COPY is live and the remaining actions return labelled
-  placeholder cards.
+  small action bar appears next to it. COPY and TRANSLATE are live (Baidu
+  Translate with your own APPID / key, configured under Settings → Translate);
+  the remaining actions return labelled placeholder cards.
 - **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
   Paper is a light / dark drafting theme built on borderless paper surfaces, soft
   shadows and a single 24px grid; the dark mode keeps the warm paper metaphor

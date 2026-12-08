@@ -108,6 +108,7 @@ import type {
   WebSearchConfig,
   WebSearchOutcome
 } from '../shared/web-search'
+import type { TranslateConfig, TranslateOutcome } from '../shared/translate'
 import type { McpStatus } from '../shared/mcp'
 import type { LocalServerRouteId, LocalServerStatus } from '../shared/local-server'
 import type {
@@ -571,6 +572,16 @@ const bridge: DittoBridge = {
       ipcRenderer.invoke(IPC_CHANNELS.webSearchTest, query) as Promise<WebSearchOutcome>,
     fetch: (url: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.webSearchFetch, url) as Promise<WebFetchOutcome>
+  },
+  translate: {
+    get: () => ipcRenderer.invoke(IPC_CHANNELS.translateGetConfig) as Promise<TranslateConfig>,
+    update: (config: TranslateConfig) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.translateUpdateConfig,
+        config
+      ) as Promise<TranslateConfig>,
+    test: (text: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.translateTest, text) as Promise<TranslateOutcome>
   },
   mcp: {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus) as Promise<McpStatus>,

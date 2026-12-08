@@ -245,6 +245,14 @@ body::before {
   color: var(--gt-fg-strong);
 }
 
+.gtr-result.is-pending {
+  color: var(--gt-muted);
+}
+
+.gtr-result.is-error {
+  color: var(--danger);
+}
+
 .gtr-foot {
   display: flex;
   align-items: center;

@@ -51,6 +51,7 @@ then open **only** the documents the task needs.
 | Local Server, local HTTP API, MCP route | `docs/tools/local-server.md`, `docs/tools/mcp-server.md` |
 | Message Box windows and appearance profiles | `docs/tools/message-box.md` |
 | Text selection toolbar across applications | `docs/tools/general-toolbar.md` |
+| Translation provider and credentials | `docs/tools/translate.md` |
 | Python interpreter, venv, pip, script execution | `docs/tools/python-env.md` |
 | User scripts, trust approval, script shortcuts | `docs/modules/scripts/` |
 | Tasks / Notes / Files behaviour | `docs/modules/` |
@@ -102,6 +103,7 @@ then open **only** the documents the task needs.
 | [ai-sessions.md](tools/ai-sessions.md) | Workspace `ai/sessions/` tree, envelope, store and sync |
 | [ai-tools.md](tools/ai-tools.md) | Local wireclaw `ToolProvider`, tool modules, results and Configure scope |
 | [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
+| [translate.md](tools/translate.md) | Tool-layer Translate object (`#/tools/translate`): Baidu standard API with the user's own APPID / key, direction detection, chunking at 1 QPS, cache and the General Toolbar `翻译` action |
 | [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
