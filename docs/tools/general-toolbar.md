@@ -95,11 +95,17 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 - Lives independently of the bar: dismissing the bar, selecting new text or
   moving the bar never touches it. Only its `×` (or disabling the tool) closes
   it.
+- Closing **hides** the window instead of destroying it: the next action reuses
+  the same `BrowserWindow`, re-anchors it under the new selection and resets its
+  size. Recreating a transparent window on every open was fragile (a window
+  shown before its first paint could stay invisible), so the window is kept
+  alive for the session and only destroyed when the tool is disabled or Ditto
+  exits.
 - First open anchors under the selection that triggered the action. Afterwards
   it keeps the position the user dragged it to, even when new content replaces
   the old one; the renderer reports its content size and main resizes in place.
 - The header is the drag region (`-webkit-app-region: drag`); the close / copy
-  buttons opt out. Reopening after close re-anchors under the new selection.
+  buttons opt out.
 - Content: action title, update time, `原文` (the selection) and `译文` / `结果`
   (placeholder body), plus a copy button and a `占位结果` footer.
 

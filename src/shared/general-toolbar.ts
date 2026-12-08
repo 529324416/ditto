@@ -84,6 +84,8 @@ export interface GeneralToolbarState {
   running: boolean
   /** Registration state of the configured global shortcut. */
   hotkeyActive: boolean
+  /** True while the pinned result window is on screen. */
+  resultVisible: boolean
   error: string | null
 }
 

@@ -194,7 +194,7 @@ export class GeneralToolbarService {
       this.stopHook()
       this.syncHotkey()
       this.destroyWindow()
-      this.closeResult()
+      this.destroyResult()
       this.error = null
       return this.getState()
     }
@@ -214,6 +214,9 @@ export class GeneralToolbarService {
       available: this.available,
       running: this.running,
       hotkeyActive: this.hotkeyActive,
+      resultVisible: Boolean(
+        this.resultWindow && !this.resultWindow.isDestroyed() && this.resultWindow.isVisible()
+      ),
       error: this.error
     }
   }
@@ -352,13 +355,20 @@ export class GeneralToolbarService {
 
   /**
    * Hides the pinned result window. Only the close button (or disabling the
-   * tool) calls this; toolbar dismissal never does.
+   * tool) calls this; toolbar dismissal never does. The window is kept alive so
+   * reopening never depends on creating + first-painting a transparent window
+   * again — that recreate path is what used to make the second open invisible.
    */
   closeResult(): void {
     this.resultPayload = null
     this.resultPending = null
     this.resultAnchor = null
     this.resultPendingShow = false
+    if (this.resultWindow && !this.resultWindow.isDestroyed()) this.resultWindow.hide()
+  }
+
+  private destroyResult(): void {
+    this.closeResult()
     if (this.resultWindow && !this.resultWindow.isDestroyed()) this.resultWindow.destroy()
     this.resultWindow = null
   }
@@ -368,7 +378,7 @@ export class GeneralToolbarService {
     this.stopHook()
     this.syncHotkey()
     this.destroyWindow()
-    this.closeResult()
+    this.destroyResult()
   }
 
   private persist(): void {
@@ -714,10 +724,12 @@ export class GeneralToolbarService {
       updatedAt,
       appearance: { ...this.config.appearance }
     }
-    const fresh = !this.resultWindow || this.resultWindow.isDestroyed()
     const window = this.ensureResultWindow()
     if (!window) return
-    if (fresh) {
+    // A hidden window was closed by the user: re-anchor under the new selection
+    // and reset the size. A visible one keeps its (possibly dragged) position.
+    const reanchor = !window.isVisible()
+    if (reanchor) {
       this.resultAnchor = this.anchor ? { ...this.anchor } : this.anchorFromCursor()
       this.resultSize = { width: 380, height: 220 }
       this.placeResult()
@@ -730,12 +742,23 @@ export class GeneralToolbarService {
     } else {
       this.resultPendingShow = false
       window.showInactive()
+      this.raiseResult(window)
     }
   }
 
   private anchorFromCursor(): Anchor {
     const point = screen.getCursorScreenPoint()
     return { x: point.x, y: point.y, top: point.y }
+  }
+
+  /** A hide/show cycle can leave the card under other top-level windows. */
+  private raiseResult(window: BrowserWindow): void {
+    if (window.isDestroyed()) return
+    try {
+      window.moveTop()
+    } catch {
+      /* moveTop is not available on every platform */
+    }
   }
 
   private placeResult(): void {
@@ -821,15 +844,18 @@ export class GeneralToolbarService {
       if (this.resultPendingShow) {
         this.resultPendingShow = false
         window.showInactive()
+        this.raiseResult(window)
       }
     })
     window.once('ready-to-show', () => {
       if (!this.resultPendingShow) return
       this.resultPendingShow = false
       window.showInactive()
+      this.raiseResult(window)
     })
     window.on('closed', () => {
-      this.resultWindow = null
+      // Ignore a late close event from a window that was already replaced.
+      if (this.resultWindow === window) this.resultWindow = null
     })
     const url = this.options.rendererUrl
       ? `${this.options.rendererUrl}/result.html`
