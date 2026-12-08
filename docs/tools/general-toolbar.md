@@ -86,7 +86,12 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 
 - Separate `BrowserWindow` (`result.html`), `frame: false`, `transparent: true`,
   `alwaysOnTop` at `floating`, `skipTaskbar`, focusable (so text can be
-  selected), shown with `showInactive()`.
+  selected), shown with `showInactive()` **after its first paint**
+  (`ready-to-show` / `did-finish-load`); a transparent window shown before it
+  paints can stay invisible on Windows.
+- If `result.html` fails to load (stale build, missing renderer entry), the
+  window loads a small built-in error page instead of staying an invisible
+  transparent rectangle.
 - Lives independently of the bar: dismissing the bar, selecting new text or
   moving the bar never touches it. Only its `×` (or disabling the tool) closes
   it.
@@ -137,7 +142,8 @@ command (`commands` registry) or the owning tool contract.
   "excludedPrograms": [],
   "appearance": {
     "followTheme": false,       // false = the toolbar's own neutral palette
-    "tone": "dark"              // dark | light, only while followTheme is false
+    "tone": "dark",             // dark | light, only while followTheme is false
+    "fontSize": 13              // 11–18 px; the bar and result window scale
   }
 }
 ```
@@ -158,12 +164,17 @@ and light tone blocks) and is used for both the bar and the result card.
 (`surface-raised` / `text-*` / `line` / `surface-hover` / `accent`); the tone
 choice is ignored while following.
 
-The bar itself is intentionally compact: text-only Chinese labels (no icons,
-11px body font), 3px bar padding, 1px hairline dividers between actions, so the
-bar stays ~28px tall and does not take vertical space away from the selection.
-The window keeps a 10px transparent gutter around the content for the popup
-shadow; shadows must stay within that gutter or they get clipped by the window
-edge. The same gutter and palette apply to the result window.
+The bar itself is intentionally compact: text-only Chinese labels (no icons),
+3px bar padding, 1px hairline dividers between actions. The label size comes
+from `appearance.fontSize` (11–18px, default 13) through the `--gt-font`
+variable, and padding / dividers / the result window scale from it, so the bar
+grows with the text instead of clipping it: at 11px it is ~208px wide, at 18px
+~336px. The window keeps a 10px transparent gutter around the content for the
+popup shadow; shadows must stay within that gutter or they get clipped by the
+window edge. The same gutter and palette apply to the result window.
+
+The settings slider writes the UI immediately and persists after a short pause;
+`PREVIEW` flushes a pending size first.
 
 ## Native dependency
 

@@ -43,6 +43,7 @@ body::before {
 
 .gt-root,
 .gtr-root {
+  --gt-font: 13px;
   --gt-bg: #1d2025;
   --gt-card-bg: #23272d;
   --gt-fg: #c6ccd4;
@@ -104,13 +105,13 @@ body::before {
 
 .gt-item {
   position: relative;
-  padding: 5px 10px;
+  padding: calc(var(--gt-font) * 0.42) calc(var(--gt-font) * 0.8);
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--gt-fg);
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--gt-font);
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -125,8 +126,8 @@ body::before {
 .gt-item + .gt-item::before {
   content: '';
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: calc(var(--gt-font) * 0.4);
+  bottom: calc(var(--gt-font) * 0.4);
   left: 0;
   width: 1px;
   background: var(--gt-border);
@@ -153,7 +154,7 @@ body::before {
 /* Pinned result window ----------------------------------------------------- */
 
 .gtr-card {
-  width: 360px;
+  width: clamp(300px, calc(var(--gt-font) * 28), 470px);
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--gt-border);
@@ -179,14 +180,14 @@ body::before {
   gap: 8px;
   min-width: 0;
   color: var(--gt-fg-strong);
-  font-size: 12px;
+  font-size: calc(var(--gt-font) * 0.95);
   font-weight: 600;
 }
 
 .gtr-time {
   color: var(--gt-muted);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: calc(var(--gt-font) * 0.72);
   font-weight: 400;
   letter-spacing: 0.05em;
 }
@@ -198,7 +199,7 @@ body::before {
   border-radius: 3px;
   background: transparent;
   color: var(--gt-muted);
-  font-size: 15px;
+  font-size: calc(var(--gt-font) * 1.15);
   line-height: 1;
   cursor: pointer;
 }
@@ -219,7 +220,7 @@ body::before {
 .gtr-label {
   color: var(--gt-muted);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: calc(var(--gt-font) * 0.7);
   letter-spacing: 0.1em;
 }
 
@@ -227,7 +228,7 @@ body::before {
 .gtr-result {
   margin: 0;
   color: var(--gt-fg);
-  font-size: 12px;
+  font-size: calc(var(--gt-font) * 0.92);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -256,7 +257,7 @@ body::before {
 .gtr-note {
   color: var(--gt-muted);
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: calc(var(--gt-font) * 0.65);
   letter-spacing: 0.05em;
 }
 
@@ -267,7 +268,7 @@ body::before {
   background: transparent;
   color: var(--gt-fg);
   font-family: var(--font-body);
-  font-size: 10px;
+  font-size: calc(var(--gt-font) * 0.75);
   cursor: pointer;
 }
 

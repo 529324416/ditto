@@ -25,7 +25,13 @@ export interface GeneralToolbarAppearance {
   followTheme: boolean
   /** Fixed palette tone, used only while `followTheme` is false. */
   tone: 'dark' | 'light'
+  /** Label / body size in px; the bar and the result window scale with it. */
+  fontSize: number
 }
+
+export const GENERAL_TOOLBAR_FONT_MIN = 11
+export const GENERAL_TOOLBAR_FONT_MAX = 18
+export const GENERAL_TOOLBAR_FONT_DEFAULT = 13
 
 export interface GeneralToolbarConfig {
   enabled: boolean
@@ -147,7 +153,7 @@ export function defaultGeneralToolbarConfig(): GeneralToolbarConfig {
     excludedPrograms: [],
     // The toolbar floats over other applications, so it ships with its own
     // neutral palette like the Message Box; following the app theme is opt-in.
-    appearance: { followTheme: false, tone: 'dark' }
+    appearance: { followTheme: false, tone: 'dark', fontSize: GENERAL_TOOLBAR_FONT_DEFAULT }
   }
 }
 
@@ -196,10 +202,18 @@ export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConf
 }
 
 function sanitizeGeneralToolbarAppearance(input: unknown): GeneralToolbarAppearance {
-  const defaults: GeneralToolbarAppearance = { followTheme: false, tone: 'dark' }
+  const defaults: GeneralToolbarAppearance = {
+    followTheme: false,
+    tone: 'dark',
+    fontSize: GENERAL_TOOLBAR_FONT_DEFAULT
+  }
   if (!isRecord(input)) return defaults
+  const rawSize = typeof input.fontSize === 'number' && Number.isFinite(input.fontSize)
+    ? Math.round(input.fontSize)
+    : defaults.fontSize
   return {
     followTheme: input.followTheme === true,
-    tone: input.tone === 'light' ? 'light' : 'dark'
+    tone: input.tone === 'light' ? 'light' : 'dark',
+    fontSize: Math.min(GENERAL_TOOLBAR_FONT_MAX, Math.max(GENERAL_TOOLBAR_FONT_MIN, rawSize))
   }
 }

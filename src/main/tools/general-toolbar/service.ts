@@ -166,6 +166,8 @@ export class GeneralToolbarService {
   private resultAnchor: Anchor | null = null
   private resultSize = { width: 380, height: 220 }
   private resultSequence = 0
+  /** The window is created hidden and shown on its first paint. */
+  private resultPendingShow = false
   private hotkeyAccelerator: string | null = null
   private hotkeyActive = false
   private lastDown: { time: number; x: number; y: number } | null = null
@@ -356,6 +358,7 @@ export class GeneralToolbarService {
     this.resultPayload = null
     this.resultPending = null
     this.resultAnchor = null
+    this.resultPendingShow = false
     if (this.resultWindow && !this.resultWindow.isDestroyed()) this.resultWindow.destroy()
     this.resultWindow = null
   }
@@ -720,7 +723,14 @@ export class GeneralToolbarService {
       this.placeResult()
     }
     this.sendResult(window)
-    window.showInactive()
+    if (window.webContents.isLoadingMainFrame()) {
+      // A transparent window shown before its first paint can stay invisible on
+      // Windows, so wait for ready-to-show / did-finish-load instead.
+      this.resultPendingShow = true
+    } else {
+      this.resultPendingShow = false
+      window.showInactive()
+    }
   }
 
   private anchorFromCursor(): Anchor {
@@ -795,14 +805,28 @@ export class GeneralToolbarService {
       const current = window.webContents.getURL()
       if (current && url !== current) event.preventDefault()
     })
-    window.webContents.on('did-fail-load', (_event, code, description) => {
+    window.webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
+      if (!isMainFrame || code === -3) return
       console.warn(`[ditto] general toolbar result failed to load: ${code} ${description}`)
+      // Never leave a transparent, contentless window on screen: show the error
+      // instead so a stale build or a missing entry is visible.
+      void window.loadURL(resultFallbackUrl(code, description)).catch(() => undefined)
     })
     window.webContents.on('did-finish-load', () => {
-      if (!this.resultPending) return
-      const payload = this.resultPending
-      this.resultPending = null
-      window.webContents.send(IPC_CHANNELS.generalToolbarResult, payload)
+      if (this.resultPending) {
+        const payload = this.resultPending
+        this.resultPending = null
+        window.webContents.send(IPC_CHANNELS.generalToolbarResult, payload)
+      }
+      if (this.resultPendingShow) {
+        this.resultPendingShow = false
+        window.showInactive()
+      }
+    })
+    window.once('ready-to-show', () => {
+      if (!this.resultPendingShow) return
+      this.resultPendingShow = false
+      window.showInactive()
     })
     window.on('closed', () => {
       this.resultWindow = null
@@ -866,6 +890,31 @@ export class GeneralToolbarService {
 function nativeMethodLabel(method: unknown): string {
   if (typeof method === 'number' && NATIVE_METHOD_LABELS[method]) return NATIVE_METHOD_LABELS[method]
   return 'native'
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/**
+ * Visible error page for a result window whose renderer entry failed to load.
+ * Without it the window is transparent and looks like "nothing happened".
+ */
+function resultFallbackUrl(code: number, description: string): string {
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    html,body{margin:0;background:transparent;font-family:"Segoe UI",sans-serif;color:#c6ccd4}
+    .card{box-sizing:border-box;width:360px;margin:10px;padding:14px 16px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:#23272d;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+    strong{display:block;margin-bottom:6px;font-size:12px;color:#fff}
+    p{margin:0;font-size:12px;line-height:1.6}
+    small{display:block;margin-top:8px;font-size:10px;color:#8b939d;font-family:Consolas,monospace}
+  </style></head><body><div class="card"><strong>结果窗口加载失败</strong>
+  <p>请完全退出 Ditto 后重新启动（新增了 result.html 入口，旧的运行实例不会加载它）。</p>
+  <small>${escapeHtml(String(code))} ${escapeHtml(description)}</small></div></body></html>`
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`
 }
 
 /**

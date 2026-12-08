@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Eye, MousePointerClick } from '@lucide/vue'
 import {
   GENERAL_TOOLBAR_ACTIONS,
+  GENERAL_TOOLBAR_FONT_DEFAULT,
+  GENERAL_TOOLBAR_FONT_MAX,
+  GENERAL_TOOLBAR_FONT_MIN,
   GENERAL_TOOLBAR_TRIGGERS,
   type GeneralToolbarAppearance,
   type GeneralToolbarConfig,
   type GeneralToolbarState,
   type GeneralToolbarTrigger
 } from '@shared/general-toolbar'
+import UiRange from '@renderer/ui/UiRange.vue'
 
 const TRIGGER_COPY: Record<GeneralToolbarTrigger, { label: string; zh: string; body: string }> = {
   auto: {
@@ -31,10 +35,14 @@ const TRIGGER_COPY: Record<GeneralToolbarTrigger, { label: string; zh: string; b
 const state = ref<GeneralToolbarState | null>(null)
 const hotkeyDraft = ref('')
 const excludedDraft = ref('')
+const fontDraft = ref(GENERAL_TOOLBAR_FONT_DEFAULT)
 const previewing = ref(false)
 const notice = ref('')
 const TONES: GeneralToolbarAppearance['tone'][] = ['dark', 'light']
+const FONT_MIN = GENERAL_TOOLBAR_FONT_MIN
+const FONT_MAX = GENERAL_TOOLBAR_FONT_MAX
 let noticeTimer: ReturnType<typeof setTimeout> | null = null
+let fontTimer: ReturnType<typeof setTimeout> | null = null
 
 const config = computed(() => state.value?.config ?? null)
 
@@ -69,6 +77,7 @@ async function refresh(): Promise<void> {
   state.value = next
   hotkeyDraft.value = next.config.hotkey
   excludedDraft.value = next.config.excludedPrograms.join('\n')
+  fontDraft.value = next.config.appearance.fontSize
 }
 
 async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
@@ -78,6 +87,7 @@ async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
   state.value = updated
   hotkeyDraft.value = updated.config.hotkey
   excludedDraft.value = updated.config.excludedPrograms.join('\n')
+  fontDraft.value = updated.config.appearance.fontSize
 }
 
 function toggleEnabled(event: Event): void {
@@ -96,6 +106,26 @@ function toggleFollowTheme(event: Event): void {
 
 function chooseTone(tone: GeneralToolbarAppearance['tone']): void {
   patchAppearance({ tone })
+}
+
+/**
+ * The slider writes immediately in the UI, but only persists after a short
+ * pause so dragging does not rewrite the config on every pixel.
+ */
+function setFontSize(value: number): void {
+  fontDraft.value = value
+  if (fontTimer) clearTimeout(fontTimer)
+  fontTimer = setTimeout(() => {
+    fontTimer = null
+    void commitFontSize(value)
+  }, 220)
+}
+
+async function commitFontSize(value: number): Promise<void> {
+  const appearance = config.value?.appearance
+  if (!appearance || appearance.fontSize === value) return
+  await patch({ appearance: { ...appearance, fontSize: value } })
+  flash(`FONT SIZE → ${value}px`)
 }
 
 function toggleInApp(event: Event): void {
@@ -131,6 +161,11 @@ async function preview(): Promise<void> {
     flash('ENABLE THE TOOLBAR FIRST')
     return
   }
+  if (fontTimer) {
+    clearTimeout(fontTimer)
+    fontTimer = null
+    await commitFontSize(fontDraft.value)
+  }
   previewing.value = true
   await window.ditto?.generalToolbar.preview()
   setTimeout(() => {
@@ -140,6 +175,11 @@ async function preview(): Promise<void> {
 
 onMounted(() => {
   void refresh()
+})
+
+onBeforeUnmount(() => {
+  if (fontTimer) clearTimeout(fontTimer)
+  if (noticeTimer) clearTimeout(noticeTimer)
 })
 </script>
 
@@ -238,6 +278,25 @@ onMounted(() => {
             >
               {{ tone.toUpperCase() }}
             </button>
+          </div>
+        </div>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Font size</strong>
+            <small>工具栏与结果窗口一起缩放：字号越大越易读，胶囊也越占横向空间。</small>
+          </div>
+          <div class="gt-font">
+            <UiRange
+              :model-value="fontDraft"
+              :min="FONT_MIN"
+              :max="FONT_MAX"
+              :step="1"
+              width="md"
+              aria-label="工具栏字号"
+              @update:model-value="setFontSize"
+            />
+            <span class="gt-font__value">{{ fontDraft }}px</span>
           </div>
         </div>
       </section>
@@ -380,6 +439,20 @@ onMounted(() => {
 .gt-tone {
   display: flex;
   gap: 6px;
+}
+
+.gt-font {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gt-font__value {
+  width: 34px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-align: right;
 }
 
 .gt-trigger__label {

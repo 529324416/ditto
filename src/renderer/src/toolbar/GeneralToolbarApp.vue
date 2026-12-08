@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { GENERAL_TOOLBAR_ACTIONS, type GeneralToolbarPayload } from '@shared/general-toolbar'
+import {
+  GENERAL_TOOLBAR_ACTIONS,
+  GENERAL_TOOLBAR_FONT_DEFAULT,
+  type GeneralToolbarAppearance,
+  type GeneralToolbarPayload
+} from '@shared/general-toolbar'
+
+const FALLBACK_APPEARANCE: GeneralToolbarAppearance = {
+  followTheme: false,
+  tone: 'dark',
+  fontSize: GENERAL_TOOLBAR_FONT_DEFAULT
+}
 
 const root = ref<HTMLElement | null>(null)
 const payload = ref<GeneralToolbarPayload | null>(null)
@@ -11,8 +22,8 @@ let observer: ResizeObserver | null = null
 let unsubscribe: (() => void) | null = null
 let feedbackTimer: ReturnType<typeof setTimeout> | null = null
 
-const appearance = computed(
-  () => payload.value?.appearance ?? { followTheme: false, tone: 'dark' as const }
+const appearance = computed<GeneralToolbarAppearance>(
+  () => payload.value?.appearance ?? FALLBACK_APPEARANCE
 )
 
 function report(): void {
@@ -93,6 +104,7 @@ onBeforeUnmount(() => {
     class="gt-root"
     :data-gt-follow="appearance.followTheme ? '1' : '0'"
     :data-gt-tone="appearance.tone"
+    :style="{ '--gt-font': `${appearance.fontSize}px` }"
   >
     <div class="gt-bar" role="toolbar" aria-label="划词动作">
       <button
