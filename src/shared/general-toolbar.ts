@@ -20,6 +20,13 @@ export const GENERAL_TOOLBAR_DEFAULT_HOTKEY = 'CommandOrControl+Shift+D'
 /** Longer selections are clipped; the limit keeps IPC and the card bounded. */
 export const GENERAL_TOOLBAR_MAX_TEXT_LENGTH = 20000
 
+export interface GeneralToolbarAppearance {
+  /** Follow the app theme. Off = the toolbar's own fixed palette. */
+  followTheme: boolean
+  /** Fixed palette tone, used only while `followTheme` is false. */
+  tone: 'dark' | 'light'
+}
+
 export interface GeneralToolbarConfig {
   enabled: boolean
   trigger: GeneralToolbarTrigger
@@ -30,6 +37,7 @@ export interface GeneralToolbarConfig {
   clipboardFallback: boolean
   /** Native program names that never show the toolbar. */
   excludedPrograms: string[]
+  appearance: GeneralToolbarAppearance
 }
 
 export type GeneralToolbarSource = 'system' | 'app'
@@ -45,6 +53,8 @@ export interface GeneralToolbarPayload {
   method: string
   /** True when the text was clipped to GENERAL_TOOLBAR_MAX_TEXT_LENGTH. */
   truncated: boolean
+  /** Presentation for this show; the popup does not follow the theme by default. */
+  appearance: GeneralToolbarAppearance
 }
 
 export interface GeneralToolbarRect {
@@ -114,7 +124,10 @@ export function defaultGeneralToolbarConfig(): GeneralToolbarConfig {
     hotkey: GENERAL_TOOLBAR_DEFAULT_HOTKEY,
     inAppEnabled: true,
     clipboardFallback: true,
-    excludedPrograms: []
+    excludedPrograms: [],
+    // The toolbar floats over other applications, so it ships with its own
+    // neutral palette like the Message Box; following the app theme is opt-in.
+    appearance: { followTheme: false, tone: 'dark' }
   }
 }
 
@@ -157,6 +170,16 @@ export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConf
     hotkey,
     inAppEnabled: input.inAppEnabled !== false,
     clipboardFallback: input.clipboardFallback !== false,
-    excludedPrograms: sanitizeProgramList(input.excludedPrograms)
+    excludedPrograms: sanitizeProgramList(input.excludedPrograms),
+    appearance: sanitizeGeneralToolbarAppearance(input.appearance)
+  }
+}
+
+function sanitizeGeneralToolbarAppearance(input: unknown): GeneralToolbarAppearance {
+  const defaults: GeneralToolbarAppearance = { followTheme: false, tone: 'dark' }
+  if (!isRecord(input)) return defaults
+  return {
+    followTheme: input.followTheme === true,
+    tone: input.tone === 'light' ? 'light' : 'dark'
   }
 }

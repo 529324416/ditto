@@ -4,6 +4,7 @@ import { Eye, MousePointerClick } from '@lucide/vue'
 import {
   GENERAL_TOOLBAR_ACTIONS,
   GENERAL_TOOLBAR_TRIGGERS,
+  type GeneralToolbarAppearance,
   type GeneralToolbarConfig,
   type GeneralToolbarState,
   type GeneralToolbarTrigger
@@ -32,6 +33,7 @@ const hotkeyDraft = ref('')
 const excludedDraft = ref('')
 const previewing = ref(false)
 const notice = ref('')
+const TONES: GeneralToolbarAppearance['tone'][] = ['dark', 'light']
 let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 const config = computed(() => state.value?.config ?? null)
@@ -80,6 +82,20 @@ async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
 
 function toggleEnabled(event: Event): void {
   void patch({ enabled: (event.target as HTMLInputElement).checked })
+}
+
+function patchAppearance(next: Partial<GeneralToolbarAppearance>): void {
+  const appearance = config.value?.appearance
+  if (!appearance) return
+  void patch({ appearance: { ...appearance, ...next } })
+}
+
+function toggleFollowTheme(event: Event): void {
+  patchAppearance({ followTheme: (event.target as HTMLInputElement).checked })
+}
+
+function chooseTone(tone: GeneralToolbarAppearance['tone']): void {
+  patchAppearance({ tone })
 }
 
 function toggleInApp(event: Event): void {
@@ -137,7 +153,7 @@ onMounted(() => {
         </span>
         <h2>划词工具栏<span>GENERAL TOOLBAR</span></h2>
         <p>
-          在任意应用中选中文字后弹出一条动作栏。本轮只跑通「选中 → 唤起 → 动作 → 结果卡」的框架：
+          在任意应用中选中文字后弹出一条紧凑的动作栏。本轮只跑通「选中 → 唤起 → 动作 → 结果卡」的框架：
           COPY 会真的写入剪贴板，翻译 / 解释 / 搜索 / 保存仍是占位结果。
         </p>
       </div>
@@ -181,6 +197,49 @@ onMounted(() => {
           当前平台没有可用的 selection-hook 预编译二进制；工具栏只能在 Ditto 窗口内生效。
         </p>
         <p v-if="notice" class="settings-note">{{ notice }}</p>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Appearance</h3>
+            <small>默认使用工具栏自己的中性配色，不跟随 Ditto 主题（与 Message Box 一致）。</small>
+          </div>
+        </header>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Follow app theme</strong>
+            <small>打开后胶囊栏与结果卡改用当前主题的 surface / text / accent token。</small>
+          </div>
+          <label class="gt-check">
+            <input
+              type="checkbox"
+              :checked="config?.appearance.followTheme ?? false"
+              @change="toggleFollowTheme"
+            />
+            <span>{{ config?.appearance.followTheme ? 'ON' : 'OFF' }}</span>
+          </label>
+        </div>
+
+        <div v-if="config && !config.appearance.followTheme" class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Tone</strong>
+            <small>独立配色下的明暗；深色更适合压在网页与文档上。</small>
+          </div>
+          <div class="gt-tone">
+            <button
+              v-for="tone in TONES"
+              :key="tone"
+              type="button"
+              class="settings-button"
+              :class="{ 'is-primary': config.appearance.tone === tone }"
+              @click="chooseTone(tone)"
+            >
+              {{ tone.toUpperCase() }}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section class="settings-section">
@@ -315,6 +374,11 @@ onMounted(() => {
 }
 
 .gt-trigger {
+  gap: 6px;
+}
+
+.gt-tone {
+  display: flex;
   gap: 6px;
 }
 

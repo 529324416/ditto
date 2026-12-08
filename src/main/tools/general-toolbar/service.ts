@@ -72,7 +72,7 @@ const WINDOW_MIN_WIDTH = 160
 const WINDOW_MIN_HEIGHT = 40
 const WINDOW_MAX_WIDTH = 720
 const WINDOW_MAX_HEIGHT = 720
-const DEFAULT_WINDOW_SIZE = { width: 392, height: 62 }
+const DEFAULT_WINDOW_SIZE = { width: 320, height: 48 }
 const DOUBLE_CLICK_WINDOW_MS = 500
 const DOUBLE_CLICK_DISTANCE = 6
 const IN_APP_SELECTION_TTL_MS = 15000
@@ -195,7 +195,11 @@ export class GeneralToolbarService {
 
   getState(): GeneralToolbarState {
     return {
-      config: { ...this.config, excludedPrograms: [...this.config.excludedPrograms] },
+      config: {
+        ...this.config,
+        excludedPrograms: [...this.config.excludedPrograms],
+        appearance: { ...this.config.appearance }
+      },
       available: this.available,
       running: this.running,
       hotkeyActive: this.hotkeyActive,
@@ -502,7 +506,8 @@ export class GeneralToolbarService {
       source: selection.source,
       programName: selection.programName,
       method: selection.method,
-      truncated
+      truncated,
+      appearance: { ...this.config.appearance }
     }
     this.anchor = anchor
     const window = this.ensureWindow()

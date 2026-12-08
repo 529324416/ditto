@@ -1,19 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
-import { Bookmark, Check, Copy, Languages, Lightbulb, Search, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   GENERAL_TOOLBAR_ACTIONS,
   type GeneralToolbarActionResult,
   type GeneralToolbarPayload
 } from '@shared/general-toolbar'
-
-const ICONS: Record<string, Component> = {
-  copy: Copy,
-  translate: Languages,
-  explain: Lightbulb,
-  search: Search,
-  save: Bookmark
-}
 
 const root = ref<HTMLElement | null>(null)
 const payload = ref<GeneralToolbarPayload | null>(null)
@@ -25,6 +16,10 @@ const lastSize = { width: 0, height: 0 }
 let observer: ResizeObserver | null = null
 let unsubscribe: (() => void) | null = null
 let feedbackTimer: ReturnType<typeof setTimeout> | null = null
+
+const appearance = computed(
+  () => payload.value?.appearance ?? { followTheme: false, tone: 'dark' as const }
+)
 
 const preview = computed(() => {
   const text = payload.value?.text ?? ''
@@ -121,23 +116,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="gt-root">
+  <div
+    ref="root"
+    class="gt-root"
+    :data-gt-follow="appearance.followTheme ? '1' : '0'"
+    :data-gt-tone="appearance.tone"
+  >
     <div class="gt-bar" role="toolbar" aria-label="Selection actions">
       <button
-        v-for="(action, index) in GENERAL_TOOLBAR_ACTIONS"
+        v-for="action in GENERAL_TOOLBAR_ACTIONS"
         :key="action.id"
         type="button"
         class="gt-item"
-        :class="[`gt-item--${action.id}`, { 'is-done': doneId === action.id }]"
+        :class="{ 'is-done': doneId === action.id }"
         :disabled="busy"
         :title="`${action.zh} · ${action.label}${action.fake ? ' · placeholder' : ''}`"
         @click="run(action.id)"
       >
-        <span class="gt-item__icon">
-          <component :is="doneId === action.id ? Check : ICONS[action.id]" :size="16" :stroke-width="1.7" />
-        </span>
-        <span class="gt-item__label">{{ action.label }}</span>
-        <span v-if="index === 0" class="gt-item__divider" aria-hidden="true" />
+        {{ action.label }}
       </button>
     </div>
 
@@ -145,12 +141,9 @@ onBeforeUnmount(() => {
       <header class="gt-card__head">
         <div class="gt-card__title">
           <span class="gt-card__title-text">{{ card.title }}</span>
-          <span v-if="payload?.truncated" class="gt-card__badge">CLIPPED</span>
-          <span class="gt-card__badge gt-card__badge--muted">{{ preview }}</span>
+          <span class="gt-card__badge">{{ preview }}</span>
         </div>
-        <button type="button" class="gt-card__close" title="Close" @click="closeCard">
-          <X :size="14" :stroke-width="1.7" />
-        </button>
+        <button type="button" class="gt-card__close" title="Close" @click="closeCard">×</button>
       </header>
       <div class="gt-card__body">{{ card.body }}</div>
       <footer class="gt-card__foot">

@@ -108,7 +108,11 @@ module stores directly. A Tasks / Notes action should call a command
   "hotkey": "CommandOrControl+Shift+D",
   "inAppEnabled": true,
   "clipboardFallback": true,
-  "excludedPrograms": []
+  "excludedPrograms": [],
+  "appearance": {
+    "followTheme": false,       // false = the toolbar's own neutral palette
+    "tone": "dark"              // dark | light, only while followTheme is false
+  }
 }
 ```
 
@@ -117,6 +121,22 @@ defaults, the program list is trimmed / de-duplicated / capped at 100, the
 hotkey is capped at 64 characters. QA and CI runs set
 `DITTO_QA_DISPLAY_INDEX` / `DITTO_DISABLE_GLOBAL_SHORTCUTS`, which suppresses
 global shortcut registration exactly like the command table.
+
+## Appearance
+
+The popup is a tool surface that floats over other applications, so it does not
+follow the Ditto theme by default — the same decision as the Message Box. The
+fixed palette lives in `styles/general-toolbar.css` (`--gt-*` variables, dark
+and light tone blocks) and is used for both the bar and the result card.
+`appearance.followTheme` switches the same variables to theme tokens
+(`surface-raised` / `text-*` / `line` / `surface-hover` / `accent`); the tone
+choice is ignored while following.
+
+The bar itself is intentionally compact: text-only buttons (no icons), 10px
+mono labels, 3px bar padding and a 1px gap, so the bar stays ~28px tall and does
+not take vertical space away from the selection. The window keeps a 10px
+transparent gutter around the content for the popup shadow; shadows must stay
+within that gutter or they get clipped by the window edge.
 
 ## Native dependency
 
