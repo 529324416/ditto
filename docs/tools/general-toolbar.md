@@ -120,6 +120,30 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
   names the provider (`百度翻译 · 标准版免费额度` / `翻译中…` / `翻译失败`) or
   marks a placeholder result.
 
+## Explain window
+
+`解释` does not borrow the floating AI panel: it opens a standalone, compact chat
+window (`explain.html`) that keeps the toolbar's palette and stays pinned like
+the result window.
+
+- Files: `src/renderer/explain.html`, `src/renderer/src/explain/main.ts`,
+  `src/renderer/src/explain/ExplainApp.vue`, `src/renderer/src/styles/explain.css`;
+  main-side window management lives in `GeneralToolbarService`.
+- On open it shows the selected text as `原文`, then creates an AI session
+  (`aiSessions.create`), binds a single reusable configure named `划词解释`
+  (system prompt from `GeneralToolbarConfig.explainPrompt`, no tools,
+  read-only) and sends the explanation request.
+- Header: provider / model selects, `↻` starts a new session with the same
+  selection, `×` closes. There is intentionally **no session list or history
+  switching**; the window only ever shows the current explanation.
+- The conversation renders with the same Markdown / KaTeX pipeline as the AI
+  panel; follow-up questions go through the normal `aiChat.send` stream.
+- Errors (no model selected, missing key, provider offline) are shown inline
+  with a short hint pointing at AI Console.
+- Limits: it needs a configured AI provider (this tool owns no key); tools and
+  approvals are disabled, so it cannot read Notes / Files. The window is
+  independent of the bar and of the translate result window.
+
 ## Trigger modes
 
 | `trigger` | Behaviour |
@@ -141,9 +165,11 @@ toggled live.
   tool (`docs/tools/translate.md`) calls Baidu with the user's own credentials,
   and the result replaces the body. A missing key opens the window with a hint
   pointing at `设置 → 翻译`; a Baidu error is shown verbatim.
-- `explain` / `search` / `save` still open the pinned result window with clearly
-  labelled placeholder content. A second action updates the same window (new
-  source text, new timestamp) without moving it.
+- `explain` is real: it opens the standalone Explain window described above,
+  using the configured system prompt.
+- `search` / `save` still open the pinned result window with clearly labelled
+  placeholder content. A second action updates the same window (new source
+  text, new timestamp) without moving it.
 
 Real providers attach in the main service's `invoke()` / `openResult()`; they
 must not reach into module stores directly. A Tasks / Notes action should call a
@@ -229,8 +255,8 @@ crashing the main process.
 
 ## Not in this round
 
-- Real translation / explain / search / save providers (the window is real, the
-  text is a labelled placeholder).
+- Real search / save providers (translate and explain are wired; those two are
+  still labelled placeholders).
 - Per-action visibility, ordering and custom actions in settings.
 - Theme-specific material for Sci-Fi / Hangar / Retro-Futurism / Techwear /
   Studio / Echo / Paper (currently token-only).

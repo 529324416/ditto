@@ -1,0 +1,341 @@
+/*
+ * Explain window (tool layer)
+ *
+ * A compact, standalone AI chat used by the General Toolbar's 解释 action. It
+ * deliberately does not reuse the floating AI panel: no session list, no
+ * approvals, just the conversation for one selection. The palette mirrors the
+ * General Toolbar so the two windows look related.
+ */
+
+html,
+body,
+#explain {
+  background: transparent !important;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+body::before {
+  display: none !important;
+}
+
+#explain {
+  width: 100%;
+  height: 100%;
+}
+
+.ex-root {
+  --gt-font: 13px;
+  --gt-bg: #1d2025;
+  --gt-card-bg: #23272d;
+  --gt-fg: #c6ccd4;
+  --gt-fg-strong: #ffffff;
+  --gt-border: rgb(255 255 255 / 10%);
+  --gt-hover: rgb(255 255 255 / 10%);
+  --gt-muted: #8b939d;
+  --gt-accent: #9db4d4;
+  --gt-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+}
+
+.ex-root[data-gt-tone='light'] {
+  --gt-bg: #ffffff;
+  --gt-card-bg: #ffffff;
+  --gt-fg: #454b53;
+  --gt-fg-strong: #12151a;
+  --gt-border: rgb(15 20 28 / 12%);
+  --gt-hover: rgb(15 20 28 / 6%);
+  --gt-muted: #79808a;
+  --gt-accent: #4e6785;
+  --gt-shadow: 0 2px 6px rgb(15 23 32 / 20%);
+}
+
+.ex-root[data-gt-follow='1'] {
+  --gt-bg: color-mix(in srgb, var(--surface-raised) 94%, transparent);
+  --gt-card-bg: var(--surface-raised);
+  --gt-fg: var(--text-soft);
+  --gt-fg-strong: var(--text);
+  --gt-border: var(--line);
+  --gt-hover: var(--surface-hover);
+  --gt-muted: var(--text-faint);
+  --gt-accent: var(--accent);
+}
+
+.ex-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--gt-border);
+  border-radius: 8px;
+  background: var(--gt-card-bg);
+  box-shadow: var(--gt-shadow);
+}
+
+.ex-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--gt-border);
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+.ex-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  color: var(--gt-fg-strong);
+  font-size: calc(var(--gt-font) * 0.95);
+  font-weight: 600;
+}
+
+.ex-meta {
+  color: var(--gt-muted);
+  font-family: var(--font-mono);
+  font-size: calc(var(--gt-font) * 0.7);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+
+.ex-icon {
+  -webkit-app-region: no-drag;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gt-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ex-icon:hover {
+  background: var(--gt-hover);
+  color: var(--gt-fg-strong);
+}
+
+.ex-controls {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--gt-border);
+  -webkit-app-region: no-drag;
+}
+
+.ex-select {
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--gt-border);
+  border-radius: 4px;
+  background: var(--gt-bg);
+  color: var(--gt-fg);
+  font-family: var(--font-mono);
+  font-size: calc(var(--gt-font) * 0.72);
+  outline: none;
+}
+
+.ex-select--model {
+  flex: 1;
+}
+
+.ex-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  user-select: text;
+}
+
+.ex-source {
+  padding: 8px 10px;
+  border: 1px solid var(--gt-border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gt-bg) 70%, transparent);
+}
+
+.ex-source-label {
+  margin-bottom: 4px;
+  color: var(--gt-muted);
+  font-family: var(--font-mono);
+  font-size: calc(var(--gt-font) * 0.68);
+  letter-spacing: 0.1em;
+}
+
+.ex-source-text {
+  max-height: 96px;
+  margin: 0;
+  overflow-y: auto;
+  color: var(--gt-fg);
+  font-size: calc(var(--gt-font) * 0.82);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ex-line {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ex-line.is-user {
+  align-self: flex-end;
+  max-width: 88%;
+}
+
+.ex-user {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--gt-bg) 78%, transparent);
+  color: var(--gt-fg);
+  font-size: calc(var(--gt-font) * 0.9);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ex-md {
+  color: var(--gt-fg-strong);
+  font-size: calc(var(--gt-font) * 0.92);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ex-md > :first-child {
+  margin-top: 0;
+}
+
+.ex-md > :last-child {
+  margin-bottom: 0;
+}
+
+.ex-md p,
+.ex-md ul,
+.ex-md ol,
+.ex-md pre,
+.ex-md blockquote {
+  margin: 0 0 8px;
+}
+
+.ex-md ul,
+.ex-md ol {
+  padding-left: 18px;
+}
+
+.ex-md code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--gt-bg);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.ex-md pre {
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--gt-border);
+  border-radius: 5px;
+  background: var(--gt-bg);
+}
+
+.ex-md pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.ex-md a {
+  color: var(--gt-accent);
+}
+
+.ex-md .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.ex-hint {
+  margin: 0;
+  color: var(--gt-muted);
+  font-size: calc(var(--gt-font) * 0.82);
+}
+
+.ex-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: calc(var(--gt-font) * 0.82);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.ex-input {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding: 8px 10px;
+  border-top: 1px solid var(--gt-border);
+}
+
+.ex-textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 6px 8px;
+  border: 1px solid var(--gt-border);
+  border-radius: 5px;
+  background: var(--gt-bg);
+  color: var(--gt-fg);
+  font-family: var(--font-body);
+  font-size: calc(var(--gt-font) * 0.88);
+  line-height: 1.5;
+  outline: none;
+}
+
+.ex-textarea:focus {
+  border-color: var(--gt-accent);
+}
+
+.ex-send {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--gt-border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gt-fg);
+  font-family: var(--font-body);
+  font-size: calc(var(--gt-font) * 0.8);
+  cursor: pointer;
+}
+
+.ex-send:hover:not(:disabled) {
+  background: var(--gt-hover);
+  color: var(--gt-fg-strong);
+}
+
+.ex-send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

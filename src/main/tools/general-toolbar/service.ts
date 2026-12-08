@@ -11,6 +11,7 @@ import {
   type GeneralToolbarActionResult,
   type GeneralToolbarAppSelection,
   type GeneralToolbarConfig,
+  type GeneralToolbarExplainPayload,
   type GeneralToolbarPayload,
   type GeneralToolbarResultPayload,
   type GeneralToolbarState
@@ -76,6 +77,7 @@ const WINDOW_MIN_HEIGHT = 40
 const WINDOW_MAX_WIDTH = 720
 const WINDOW_MAX_HEIGHT = 720
 const DEFAULT_WINDOW_SIZE = { width: 240, height: 48 }
+const EXPLAIN_WINDOW_SIZE = { width: 460, height: 560 }
 const DOUBLE_CLICK_WINDOW_MS = 500
 const DOUBLE_CLICK_DISTANCE = 6
 const IN_APP_SELECTION_TTL_MS = 15000
@@ -178,6 +180,12 @@ export class GeneralToolbarService {
   /** The window is created hidden and shown once its content is measured. */
   private resultPendingShow = false
   private resultRevealTimer: ReturnType<typeof setTimeout> | null = null
+  private explainWindow: BrowserWindow | null = null
+  private explainPayload: GeneralToolbarExplainPayload | null = null
+  private explainPending: GeneralToolbarExplainPayload | null = null
+  private explainAnchor: Anchor | null = null
+  private explainSequence = 0
+  private explainPendingShow = false
   private hotkeyAccelerator: string | null = null
   private hotkeyActive = false
   private lastDown: { time: number; x: number; y: number } | null = null
@@ -205,6 +213,7 @@ export class GeneralToolbarService {
       this.syncHotkey()
       this.destroyWindow()
       this.destroyResult()
+      this.destroyExplain()
       this.error = null
       return this.getState()
     }
@@ -336,8 +345,7 @@ export class GeneralToolbarService {
       clipboard.writeText(payload.text)
       return { kind: 'copied', message: null }
     }
-    if (actionId === 'translate') {
-      const runner = this.options.translate ?? null
+    if (actionId === 'translate') {      const runner = this.options.translate ?? null
       const configured = runner?.isConfigured() ?? false
       this.openResult(payload.text, actionId, {
         body: configured
@@ -365,6 +373,10 @@ export class GeneralToolbarService {
           })
       }
       return { kind: 'result', message: null }
+    }
+    if (actionId === 'explain') {
+      this.openExplain(payload.text)
+      return { kind: 'explain', message: null }
     }
     this.openResult(payload.text, actionId)
     return { kind: 'result', message: null }
@@ -434,12 +446,150 @@ export class GeneralToolbarService {
     this.resultWindow = null
   }
 
+  /** Payload for the explain chat window after a reload. */
+  currentExplain(): GeneralToolbarExplainPayload | null {
+    return this.explainPayload
+  }
+
+  /** Hides the explain chat window; only its own close button / disable does. */
+  closeExplain(): void {
+    this.explainPayload = null
+    this.explainPending = null
+    this.explainAnchor = null
+    this.explainPendingShow = false
+    const window = this.explainWindow
+    if (!window || window.isDestroyed()) return
+    if (window.isFocused()) window.blur()
+    window.hide()
+  }
+
+  private destroyExplain(): void {
+    this.closeExplain()
+    if (this.explainWindow && !this.explainWindow.isDestroyed()) this.explainWindow.destroy()
+    this.explainWindow = null
+  }
+
+  private openExplain(text: string): void {
+    const source = text.trim()
+    if (!source) return
+    this.explainSequence += 1
+    this.explainPayload = { id: this.explainSequence, text: source }
+    const window = this.ensureExplainWindow()
+    if (!window) return
+    if (!window.isVisible()) {
+      this.explainAnchor = this.anchor ? { ...this.anchor } : this.anchorFromCursor()
+      this.placeExplain()
+      this.explainPendingShow = true
+    }
+    this.sendExplain(window)
+    if (!window.webContents.isLoadingMainFrame() && this.explainPendingShow) {
+      this.explainPendingShow = false
+      window.showInactive()
+      this.raiseResult(window)
+    }
+  }
+
+  private ensureExplainWindow(): BrowserWindow | null {
+    if (this.explainWindow && !this.explainWindow.isDestroyed()) return this.explainWindow
+    const window = new BrowserWindow({
+      width: EXPLAIN_WINDOW_SIZE.width,
+      height: EXPLAIN_WINDOW_SIZE.height,
+      minWidth: 360,
+      minHeight: 360,
+      show: false,
+      frame: false,
+      transparent: true,
+      resizable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      backgroundColor: '#00000000',
+      webPreferences: {
+        preload: this.options.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false
+      }
+    })
+    this.explainWindow = window
+    window.setMenuBarVisibility(false)
+    window.setAlwaysOnTop(true, 'floating')
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', (event, url) => {
+      const current = window.webContents.getURL()
+      if (current && url !== current) event.preventDefault()
+    })
+    window.webContents.on('did-fail-load', (_event, code, description) => {
+      console.warn(`[ditto] general toolbar explain failed to load: ${code} ${description}`)
+    })
+    window.webContents.on('did-finish-load', () => {
+      if (this.explainPending) {
+        const payload = this.explainPending
+        this.explainPending = null
+        window.webContents.send(IPC_CHANNELS.generalToolbarExplain, payload)
+      }
+      if (this.explainPendingShow) {
+        this.explainPendingShow = false
+        window.showInactive()
+        this.raiseResult(window)
+      }
+    })
+    window.on('closed', () => {
+      if (this.explainWindow === window) this.explainWindow = null
+    })
+    const url = this.options.rendererUrl
+      ? `${this.options.rendererUrl}/explain.html`
+      : 'ditto://app/explain.html'
+    void window.loadURL(url).catch((error: unknown) => {
+      console.warn('[ditto] general toolbar explain window failed to load', error)
+    })
+    return window
+  }
+
+  private sendExplain(window: BrowserWindow): void {
+    if (!this.explainPayload) return
+    if (window.webContents.isLoadingMainFrame()) {
+      this.explainPending = this.explainPayload
+      return
+    }
+    window.webContents.send(IPC_CHANNELS.generalToolbarExplain, this.explainPayload)
+  }
+
+  private placeExplain(): void {
+    if (!this.explainWindow || this.explainWindow.isDestroyed()) return
+    const anchor = this.explainAnchor ?? this.anchorFromCursor()
+    const display = screen.getDisplayNearestPoint({
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y)
+    })
+    const area = display.workArea
+    const width = Math.min(EXPLAIN_WINDOW_SIZE.width, area.width)
+    const height = Math.min(EXPLAIN_WINDOW_SIZE.height, area.height)
+    let x = Math.round(anchor.x - width / 2)
+    let y = Math.round(anchor.y + WINDOW_GAP + 4)
+    if (y + height > area.y + area.height) {
+      y = Math.round(anchor.top - height - WINDOW_GAP)
+    }
+    this.explainWindow.setBounds({
+      x: clamp(x, area.x, Math.max(area.x, area.x + area.width - width)),
+      y: clamp(y, area.y, Math.max(area.y, area.y + area.height - height)),
+      width,
+      height
+    })
+  }
+
   dispose(): void {
     this.persist()
     this.stopHook()
     this.syncHotkey()
     this.destroyWindow()
     this.destroyResult()
+    this.destroyExplain()
   }
 
   private persist(): void {

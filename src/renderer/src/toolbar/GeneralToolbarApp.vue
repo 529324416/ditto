@@ -67,8 +67,8 @@ async function run(actionId: string): Promise<void> {
       }, 320)
       return
     }
-    if (result.kind === 'result') {
-      // The pinned result window owns the content now; the bar steps away.
+    if (result.kind === 'result' || result.kind === 'explain') {
+      // The pinned result / explain window owns the content now; the bar steps away.
       closeBar()
       return
     }

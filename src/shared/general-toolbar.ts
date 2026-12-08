@@ -33,6 +33,11 @@ export const GENERAL_TOOLBAR_FONT_MIN = 11
 export const GENERAL_TOOLBAR_FONT_MAX = 18
 export const GENERAL_TOOLBAR_FONT_DEFAULT = 13
 
+/** Baidu tool keys live in the translate tool; the explain prompt lives here. */
+export const GENERAL_TOOLBAR_EXPLAIN_PROMPT_MAX = 4_000
+export const GENERAL_TOOLBAR_EXPLAIN_PROMPT_DEFAULT =
+  '你是 Ditto 的划词解释助手。请用简洁的中文解释用户选中的文字：先给出一句话结论，再补充必要的背景、术语和例子；不要重复原文，不要输出与解释无关的内容。'
+
 export interface GeneralToolbarConfig {
   enabled: boolean
   trigger: GeneralToolbarTrigger
@@ -44,6 +49,8 @@ export interface GeneralToolbarConfig {
   /** Native program names that never show the toolbar. */
   excludedPrograms: string[]
   appearance: GeneralToolbarAppearance
+  /** Instruction prepended to the explain window's system prompt. */
+  explainPrompt: string
 }
 
 export type GeneralToolbarSource = 'system' | 'app'
@@ -89,7 +96,7 @@ export interface GeneralToolbarState {
   error: string | null
 }
 
-export type GeneralToolbarResultKind = 'copied' | 'result' | 'error'
+export type GeneralToolbarResultKind = 'copied' | 'result' | 'explain' | 'error'
 
 export interface GeneralToolbarActionResult {
   kind: GeneralToolbarResultKind
@@ -114,6 +121,12 @@ export interface GeneralToolbarResultPayload {
   /** Local time of the update, so a re-translation is visible. */
   updatedAt: string
   appearance: GeneralToolbarAppearance
+}
+
+/** Payload for the standalone explain chat window. */
+export interface GeneralToolbarExplainPayload {
+  id: number
+  text: string
 }
 
 export interface GeneralToolbarActionDefinition {
@@ -157,7 +170,8 @@ export function defaultGeneralToolbarConfig(): GeneralToolbarConfig {
     excludedPrograms: [],
     // The toolbar floats over other applications, so it ships with its own
     // neutral palette like the Message Box; following the app theme is opt-in.
-    appearance: { followTheme: false, tone: 'dark', fontSize: GENERAL_TOOLBAR_FONT_DEFAULT }
+    appearance: { followTheme: false, tone: 'dark', fontSize: GENERAL_TOOLBAR_FONT_DEFAULT },
+    explainPrompt: GENERAL_TOOLBAR_EXPLAIN_PROMPT_DEFAULT
   }
 }
 
@@ -201,7 +215,11 @@ export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConf
     inAppEnabled: input.inAppEnabled !== false,
     clipboardFallback: input.clipboardFallback !== false,
     excludedPrograms: sanitizeProgramList(input.excludedPrograms),
-    appearance: sanitizeGeneralToolbarAppearance(input.appearance)
+    appearance: sanitizeGeneralToolbarAppearance(input.appearance),
+    explainPrompt:
+      typeof input.explainPrompt === 'string'
+        ? input.explainPrompt.trim().slice(0, GENERAL_TOOLBAR_EXPLAIN_PROMPT_MAX)
+        : defaults.explainPrompt
   }
 }
 

@@ -36,6 +36,7 @@ const state = ref<GeneralToolbarState | null>(null)
 const hotkeyDraft = ref('')
 const excludedDraft = ref('')
 const fontDraft = ref(GENERAL_TOOLBAR_FONT_DEFAULT)
+const explainDraft = ref('')
 const previewing = ref(false)
 const notice = ref('')
 const TONES: GeneralToolbarAppearance['tone'][] = ['dark', 'light']
@@ -78,6 +79,7 @@ async function refresh(): Promise<void> {
   hotkeyDraft.value = next.config.hotkey
   excludedDraft.value = next.config.excludedPrograms.join('\n')
   fontDraft.value = next.config.appearance.fontSize
+  explainDraft.value = next.config.explainPrompt
 }
 
 async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
@@ -88,6 +90,7 @@ async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
   hotkeyDraft.value = updated.config.hotkey
   excludedDraft.value = updated.config.excludedPrograms.join('\n')
   fontDraft.value = updated.config.appearance.fontSize
+  explainDraft.value = updated.config.explainPrompt
 }
 
 function toggleEnabled(event: Event): void {
@@ -147,8 +150,14 @@ async function applyHotkey(): Promise<void> {
   flash(`HOTKEY → ${value}`)
 }
 
-async function applyExcluded(): Promise<void> {
-  const list = excludedDraft.value
+async function applyExplainPrompt(): Promise<void> {
+  const value = explainDraft.value.trim()
+  if (value === config.value?.explainPrompt) return
+  await patch({ explainPrompt: value })
+  flash('EXPLAIN PROMPT SAVED')
+}
+
+async function applyExcluded(): Promise<void> {  const list = excludedDraft.value
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
@@ -298,6 +307,29 @@ onBeforeUnmount(() => {
             />
             <span class="gt-font__value">{{ fontDraft }}px</span>
           </div>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Explain</h3>
+            <small>「解释」动作打开的独立 AI 窗口使用的系统提示词；留空时使用内置默认。</small>
+          </div>
+        </header>
+
+        <div class="gt-field">
+          <span>SYSTEM PROMPT</span>
+          <textarea
+            v-model="explainDraft"
+            rows="4"
+            spellcheck="false"
+            placeholder="你是 Ditto 的划词解释助手……"
+            @blur="applyExplainPrompt"
+          />
+          <small>
+            保存后下一次「解释」生效。窗口内可以继续追问、切换 Provider / 模型，或用 ↻ 新建会话（不提供历史会话切换）。
+          </small>
         </div>
       </section>
 

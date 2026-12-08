@@ -90,6 +90,7 @@ The theme still provides the default fonts, materials and accent colour; the mac
 - appearance: independent palette by default (follow-theme opt-in), tone
   dark / light and a font-size slider (11–18px) that scales the bar and the
   result window
+- an Explain system prompt used by the standalone explain chat window
 - `PREVIEW` shows the real popup at the cursor with sample text, so the surface
   can be checked without selecting text in another application
 - status reflects the native hook (`available` / `running`) and registration

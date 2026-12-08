@@ -20,6 +20,7 @@ import type {
   GeneralToolbarActionResult,
   GeneralToolbarAppSelection,
   GeneralToolbarConfig,
+  GeneralToolbarExplainPayload,
   GeneralToolbarPayload,
   GeneralToolbarResultPayload,
   GeneralToolbarState
@@ -301,7 +302,10 @@ export const IPC_CHANNELS = {
   generalToolbarResult: 'ditto:general-toolbar:result',
   generalToolbarResultCurrent: 'ditto:general-toolbar:result-current',
   generalToolbarResultResize: 'ditto:general-toolbar:result-resize',
-  generalToolbarResultClose: 'ditto:general-toolbar:result-close'
+  generalToolbarResultClose: 'ditto:general-toolbar:result-close',
+  generalToolbarExplain: 'ditto:general-toolbar:explain',
+  generalToolbarExplainCurrent: 'ditto:general-toolbar:explain-current',
+  generalToolbarExplainClose: 'ditto:general-toolbar:explain-close'
 } as const
 
 export interface WallpaperState {
@@ -445,6 +449,11 @@ export interface DittoBridge {
     /** The result window reports its content size; its position is kept. */
     resizeResult(size: { width: number; height: number }): void
     onResult(callback: (payload: GeneralToolbarResultPayload) => void): () => void
+    /** Payload for the explain chat window (selection to explain). */
+    currentExplain(): Promise<GeneralToolbarExplainPayload | null>
+    onExplain(callback: (payload: GeneralToolbarExplainPayload) => void): () => void
+    /** Dismisses the explain chat window. */
+    closeExplain(): Promise<void>
   }
   messageBox: {
     getConfig(): Promise<MessageBoxConfig>
