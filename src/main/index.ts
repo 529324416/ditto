@@ -1738,6 +1738,11 @@ function registerIpc(
   ipcMain.on(IPC_CHANNELS.generalToolbarResize, (_event, size: unknown) => {
     generalToolbar.resize((size ?? {}) as { width?: unknown; height?: unknown })
   })
+  ipcMain.handle(IPC_CHANNELS.generalToolbarResultClose, () => generalToolbar.closeResult())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarResultCurrent, () => generalToolbar.currentResult())
+  ipcMain.on(IPC_CHANNELS.generalToolbarResultResize, (_event, size: unknown) => {
+    generalToolbar.resizeResult((size ?? {}) as { width?: unknown; height?: unknown })
+  })
   ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => localServer.getMcpStatus())
   ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, async (_event, enabled: unknown) => {
     await localServer.setRouteEnabled('mcp', enabled === true)

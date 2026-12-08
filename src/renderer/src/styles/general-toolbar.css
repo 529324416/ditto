@@ -1,17 +1,22 @@
 /*
  * General Toolbar (tool layer)
  *
- * A compact selection bar that floats over other applications. It does not
- * follow the app theme by default (like the Message Box), so the default
- * palette is fixed and neutral; `data-gt-follow="1"` switches to theme tokens.
+ * Two transparent windows share this stylesheet:
+ *   .gt-*   the compact selection bar (non-activating, auto-dismissing)
+ *   .gtr-*  the pinned result window (draggable, closed only by the user)
  *
- * The window is transparent: the 10px gutter on `.gt-root` is what keeps the
- * popup shadow inside the window. Never grow the shadow past the gutter.
+ * Neither follows the app theme by default (like the Message Box); the fixed
+ * palette lives in `--gt-*` variables and `data-gt-follow="1"` switches them to
+ * theme tokens.
+ *
+ * The 10px gutter on the root keeps the popup shadow inside the window. Never
+ * grow a shadow past the gutter or the window edge will cut it.
  */
 
 html,
 body,
-#general-toolbar {
+#general-toolbar,
+#general-toolbar-result {
   background: transparent !important;
 }
 
@@ -19,7 +24,7 @@ body {
   margin: 0;
   overflow: hidden;
   background: transparent !important;
-  color: var(--gt-fg, #c6ccd4);
+  color: #c6ccd4;
   font-family: var(--font-body);
   user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -31,11 +36,13 @@ body::before {
   display: none !important;
 }
 
-#general-toolbar {
+#general-toolbar,
+#general-toolbar-result {
   width: max-content;
 }
 
-.gt-root {
+.gt-root,
+.gtr-root {
   --gt-bg: #1d2025;
   --gt-card-bg: #23272d;
   --gt-fg: #c6ccd4;
@@ -55,7 +62,8 @@ body::before {
   width: max-content;
 }
 
-.gt-root[data-gt-tone='light'] {
+.gt-root[data-gt-tone='light'],
+.gtr-root[data-gt-tone='light'] {
   --gt-bg: #ffffff;
   --gt-card-bg: #ffffff;
   --gt-fg: #454b53;
@@ -68,7 +76,8 @@ body::before {
 }
 
 /* Opt-in: follow the app theme instead of the fixed palette. */
-.gt-root[data-gt-follow='1'] {
+.gt-root[data-gt-follow='1'],
+.gtr-root[data-gt-follow='1'] {
   --gt-bg: color-mix(in srgb, var(--surface-raised) 94%, transparent);
   --gt-card-bg: var(--surface-raised);
   --gt-fg: var(--text-soft);
@@ -79,10 +88,12 @@ body::before {
   --gt-accent: var(--accent);
 }
 
+/* Selection bar ------------------------------------------------------------ */
+
 .gt-bar {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 0;
   padding: 3px;
   border: 1px solid var(--gt-border);
   border-radius: 7px;
@@ -92,22 +103,33 @@ body::before {
 }
 
 .gt-item {
-  padding: 5px 9px;
+  position: relative;
+  padding: 5px 10px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--gt-fg);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-body);
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background 0.12s ease,
     color 0.12s ease;
+}
+
+/* Faint divider between neighbouring actions. */
+.gt-item + .gt-item::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 1px;
+  background: var(--gt-border);
 }
 
 .gt-item:hover:not(:disabled) {
@@ -128,8 +150,10 @@ body::before {
   color: var(--gt-accent);
 }
 
-.gt-card {
-  width: 340px;
+/* Pinned result window ----------------------------------------------------- */
+
+.gtr-card {
+  width: 360px;
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--gt-border);
@@ -138,43 +162,37 @@ body::before {
   box-shadow: var(--gt-shadow);
 }
 
-.gt-card--error {
-  border-color: var(--danger);
-}
-
-.gt-card__head {
+.gtr-head {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px 8px 6px 10px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border-bottom: 1px solid var(--gt-border);
+  -webkit-app-region: drag;
+  cursor: grab;
 }
 
-.gt-card__title {
+.gtr-title {
   display: flex;
   flex: 1;
+  align-items: baseline;
+  gap: 8px;
   min-width: 0;
-  flex-direction: column;
-  gap: 2px;
+  color: var(--gt-fg-strong);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.gt-card__title-text {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gt-muted);
-}
-
-.gt-card__badge {
-  overflow: hidden;
+.gtr-time {
   color: var(--gt-muted);
   font-family: var(--font-mono);
   font-size: 9.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 400;
+  letter-spacing: 0.05em;
 }
 
-.gt-card__close {
+.gtr-close {
+  -webkit-app-region: no-drag;
   padding: 0 4px;
   border: 0;
   border-radius: 3px;
@@ -185,57 +203,75 @@ body::before {
   cursor: pointer;
 }
 
-.gt-card__close:hover {
+.gtr-close:hover {
   background: var(--gt-hover);
   color: var(--gt-fg-strong);
 }
 
-.gt-card__body {
-  max-height: 220px;
-  padding: 2px 10px 10px;
-  overflow-y: auto;
+.gtr-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px 11px;
+  -webkit-app-region: no-drag;
+}
+
+.gtr-label {
+  color: var(--gt-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.gtr-source,
+.gtr-result {
+  margin: 0;
   color: var(--gt-fg);
   font-size: 12px;
-  line-height: 1.55;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
 }
 
-.gt-card__foot {
+.gtr-source {
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.gtr-result {
+  margin-bottom: 2px;
+  color: var(--gt-fg-strong);
+}
+
+.gtr-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 8px 7px 10px;
+  padding: 6px 8px 7px 12px;
   border-top: 1px solid var(--gt-border);
 }
 
-.gt-card__note {
+.gtr-note {
   color: var(--gt-muted);
   font-family: var(--font-mono);
   font-size: 8.5px;
   letter-spacing: 0.05em;
 }
 
-.gt-card__copy {
-  padding: 4px 8px;
+.gtr-copy {
+  padding: 4px 9px;
   border: 1px solid var(--gt-border);
   border-radius: 4px;
   background: transparent;
   color: var(--gt-fg);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.09em;
+  font-family: var(--font-body);
+  font-size: 10px;
   cursor: pointer;
 }
 
-.gt-card__copy:hover:not(:disabled) {
+.gtr-copy:hover {
   background: var(--gt-hover);
   color: var(--gt-fg-strong);
-}
-
-.gt-card__copy:disabled {
-  opacity: 0.5;
-  cursor: default;
 }

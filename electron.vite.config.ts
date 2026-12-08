@@ -28,7 +28,8 @@ export default defineConfig({
           index: resolve('src/renderer/index.html'),
           panel: resolve('src/renderer/panel.html'),
           messageBox: resolve('src/renderer/message-box.html'),
-          toolbar: resolve('src/renderer/toolbar.html')
+          toolbar: resolve('src/renderer/toolbar.html'),
+          result: resolve('src/renderer/result.html')
         }
       }
     },

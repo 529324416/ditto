@@ -5,12 +5,14 @@ import { IPC_CHANNELS } from '../../../shared/ipc'
 import {
   GENERAL_TOOLBAR_MAX_TEXT_LENGTH,
   defaultGeneralToolbarConfig,
+  generalToolbarActionTitle,
   isGeneralToolbarActionId,
   sanitizeGeneralToolbarConfig,
   type GeneralToolbarActionResult,
   type GeneralToolbarAppSelection,
   type GeneralToolbarConfig,
   type GeneralToolbarPayload,
+  type GeneralToolbarResultPayload,
   type GeneralToolbarState
 } from '../../../shared/general-toolbar'
 
@@ -72,7 +74,7 @@ const WINDOW_MIN_WIDTH = 160
 const WINDOW_MIN_HEIGHT = 40
 const WINDOW_MAX_WIDTH = 720
 const WINDOW_MAX_HEIGHT = 720
-const DEFAULT_WINDOW_SIZE = { width: 320, height: 48 }
+const DEFAULT_WINDOW_SIZE = { width: 240, height: 48 }
 const DOUBLE_CLICK_WINDOW_MS = 500
 const DOUBLE_CLICK_DISTANCE = 6
 const IN_APP_SELECTION_TTL_MS = 15000
@@ -158,6 +160,12 @@ export class GeneralToolbarService {
   private anchor: Anchor | null = null
   private size = { ...DEFAULT_WINDOW_SIZE }
   private sequence = 0
+  private resultWindow: BrowserWindow | null = null
+  private resultPayload: GeneralToolbarResultPayload | null = null
+  private resultPending: GeneralToolbarResultPayload | null = null
+  private resultAnchor: Anchor | null = null
+  private resultSize = { width: 380, height: 220 }
+  private resultSequence = 0
   private hotkeyAccelerator: string | null = null
   private hotkeyActive = false
   private lastDown: { time: number; x: number; y: number } | null = null
@@ -184,6 +192,7 @@ export class GeneralToolbarService {
       this.stopHook()
       this.syncHotkey()
       this.destroyWindow()
+      this.closeResult()
       this.error = null
       return this.getState()
     }
@@ -299,18 +308,56 @@ export class GeneralToolbarService {
 
   invoke(actionId: unknown): GeneralToolbarActionResult {
     if (!isGeneralToolbarActionId(actionId)) {
-      return { kind: 'error', title: null, body: null, message: 'Unknown action.' }
+      return { kind: 'error', message: '未知动作。' }
     }
     const payload = this.payload
     if (!payload) {
-      return { kind: 'error', title: null, body: null, message: 'Nothing is selected.' }
+      return { kind: 'error', message: '当前没有选中的文本。' }
     }
     if (actionId === 'copy') {
       clipboard.writeText(payload.text)
-      return { kind: 'copied', title: null, body: null, message: null }
+      return { kind: 'copied', message: null }
     }
-    const card = fakeCard(actionId, payload.text)
-    return { kind: 'card', title: card.title, body: card.body, message: null }
+    this.openResult(payload.text, actionId)
+    return { kind: 'result', message: null }
+  }
+
+  /** Payload for the result window after a reload. */
+  currentResult(): GeneralToolbarResultPayload | null {
+    return this.resultPayload
+  }
+
+  /** The result window reports its content size; the top-left stays put. */
+  resizeResult(size: { width?: unknown; height?: unknown }): void {
+    const width = typeof size?.width === 'number' && Number.isFinite(size.width) ? size.width : 0
+    const height = typeof size?.height === 'number' && Number.isFinite(size.height) ? size.height : 0
+    if (!width || !height) return
+    const window = this.resultWindow
+    this.resultSize = {
+      width: Math.round(clamp(width, 240, WINDOW_MAX_WIDTH)),
+      height: Math.round(clamp(height, 80, WINDOW_MAX_HEIGHT))
+    }
+    if (!window || window.isDestroyed()) return
+    const bounds = window.getBounds()
+    const area = screen.getDisplayMatching(bounds).workArea
+    window.setBounds({
+      x: clamp(bounds.x, area.x, Math.max(area.x, area.x + area.width - this.resultSize.width)),
+      y: clamp(bounds.y, area.y, Math.max(area.y, area.y + area.height - this.resultSize.height)),
+      width: this.resultSize.width,
+      height: this.resultSize.height
+    })
+  }
+
+  /**
+   * Hides the pinned result window. Only the close button (or disabling the
+   * tool) calls this; toolbar dismissal never does.
+   */
+  closeResult(): void {
+    this.resultPayload = null
+    this.resultPending = null
+    this.resultAnchor = null
+    if (this.resultWindow && !this.resultWindow.isDestroyed()) this.resultWindow.destroy()
+    this.resultWindow = null
   }
 
   dispose(): void {
@@ -318,6 +365,7 @@ export class GeneralToolbarService {
     this.stopHook()
     this.syncHotkey()
     this.destroyWindow()
+    this.closeResult()
   }
 
   private persist(): void {
@@ -644,6 +692,130 @@ export class GeneralToolbarService {
     this.anchor = null
   }
 
+  /**
+   * Opens or refreshes the pinned result window. A refresh (new selection →
+   * same action) replaces the content but never moves the window, so a card the
+   * user dragged stays where they put it.
+   */
+  private openResult(source: string, actionId: string): void {
+    const now = new Date()
+    const updatedAt = [now.getHours(), now.getMinutes(), now.getSeconds()]
+      .map((part) => String(part).padStart(2, '0'))
+      .join(':')
+    this.resultPayload = {
+      id: ++this.resultSequence,
+      actionId,
+      title: generalToolbarActionTitle(actionId),
+      source,
+      body: fakeResultBody(actionId),
+      updatedAt,
+      appearance: { ...this.config.appearance }
+    }
+    const fresh = !this.resultWindow || this.resultWindow.isDestroyed()
+    const window = this.ensureResultWindow()
+    if (!window) return
+    if (fresh) {
+      this.resultAnchor = this.anchor ? { ...this.anchor } : this.anchorFromCursor()
+      this.resultSize = { width: 380, height: 220 }
+      this.placeResult()
+    }
+    this.sendResult(window)
+    window.showInactive()
+  }
+
+  private anchorFromCursor(): Anchor {
+    const point = screen.getCursorScreenPoint()
+    return { x: point.x, y: point.y, top: point.y }
+  }
+
+  private placeResult(): void {
+    if (!this.resultWindow || this.resultWindow.isDestroyed()) return
+    const anchor = this.resultAnchor ?? this.anchorFromCursor()
+    const display = screen.getDisplayNearestPoint({
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y)
+    })
+    const area = display.workArea
+    const width = Math.min(this.resultSize.width, area.width)
+    const height = Math.min(this.resultSize.height, area.height)
+    let x = Math.round(anchor.x - width / 2)
+    let y = Math.round(anchor.y + WINDOW_GAP + 4)
+    if (y + height > area.y + area.height) {
+      y = Math.round(anchor.top - height - WINDOW_GAP)
+    }
+    this.resultWindow.setBounds({
+      x: clamp(x, area.x, Math.max(area.x, area.x + area.width - width)),
+      y: clamp(y, area.y, Math.max(area.y, area.y + area.height - height)),
+      width,
+      height
+    })
+  }
+
+  private sendResult(window: BrowserWindow): void {
+    if (!this.resultPayload) return
+    if (window.webContents.isLoadingMainFrame()) {
+      this.resultPending = this.resultPayload
+      return
+    }
+    window.webContents.send(IPC_CHANNELS.generalToolbarResult, this.resultPayload)
+  }
+
+  private ensureResultWindow(): BrowserWindow | null {
+    if (this.resultWindow && !this.resultWindow.isDestroyed()) return this.resultWindow
+    const window = new BrowserWindow({
+      x: 0,
+      y: 0,
+      width: this.resultSize.width,
+      height: this.resultSize.height,
+      show: false,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      backgroundColor: '#00000000',
+      webPreferences: {
+        preload: this.options.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false
+      }
+    })
+    this.resultWindow = window
+    window.setMenuBarVisibility(false)
+    window.setAlwaysOnTop(true, 'floating')
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', (event, url) => {
+      const current = window.webContents.getURL()
+      if (current && url !== current) event.preventDefault()
+    })
+    window.webContents.on('did-fail-load', (_event, code, description) => {
+      console.warn(`[ditto] general toolbar result failed to load: ${code} ${description}`)
+    })
+    window.webContents.on('did-finish-load', () => {
+      if (!this.resultPending) return
+      const payload = this.resultPending
+      this.resultPending = null
+      window.webContents.send(IPC_CHANNELS.generalToolbarResult, payload)
+    })
+    window.on('closed', () => {
+      this.resultWindow = null
+    })
+    const url = this.options.rendererUrl
+      ? `${this.options.rendererUrl}/result.html`
+      : 'ditto://app/result.html'
+    void window.loadURL(url).catch((error: unknown) => {
+      console.warn('[ditto] general toolbar result window failed to load', error)
+    })
+    return window
+  }
+
   private applyClipboardSetting(): void {
     if (!this.hook) return
     try {
@@ -697,31 +869,18 @@ function nativeMethodLabel(method: unknown): string {
 }
 
 /**
- * Placeholder result for the not-yet-wired actions. The cards are intentionally
- * labelled so a fake result can never be mistaken for real output.
+ * Placeholder result for the not-yet-wired actions. The window labels the text
+ * as a placeholder, so a fake result can never be mistaken for real output.
  */
-function fakeCard(actionId: string, text: string): { title: string; body: string } {
-  const preview = text.length > 280 ? `${text.slice(0, 280)}\n…` : text
+function fakeResultBody(actionId: string): string {
   if (actionId === 'translate') {
-    return {
-      title: 'TRANSLATE / 翻译',
-      body: `占位译文 — a real translation provider is not connected yet.\n\n原文 / SOURCE\n${preview}`
-    }
+    return '占位译文：接入真实翻译 provider 后，这里会显示上方原文的译文。'
   }
   if (actionId === 'explain') {
-    return {
-      title: 'EXPLAIN / 解释',
-      body: `占位解释：这段文字的含义、背景与用法会在接入 AI provider 后生成。\n\n原文 / SOURCE\n${preview}`
-    }
+    return '占位解释：接入 AI provider 后，这里会显示这段文字的含义、背景与用法。'
   }
   if (actionId === 'search') {
-    return {
-      title: 'SEARCH / 搜索',
-      body: `占位搜索结果：接入 Web Search 后将列出与选中文字相关的条目。\n\n查询词 / QUERY\n${preview}`
-    }
+    return '占位搜索结果：接入 Web Search 后，这里会列出与原文相关的条目。'
   }
-  return {
-    title: 'SAVE / 保存',
-    body: `占位保存：接入 Notes 后会把这段文字写入快速草稿。\n\n内容 / CONTENT\n${preview}`
-  }
+  return '占位保存：接入 Notes 后，这段文字会写入快速草稿。'
 }

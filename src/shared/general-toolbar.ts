@@ -81,13 +81,29 @@ export interface GeneralToolbarState {
   error: string | null
 }
 
-export type GeneralToolbarResultKind = 'card' | 'copied' | 'error'
+export type GeneralToolbarResultKind = 'copied' | 'result' | 'error'
 
 export interface GeneralToolbarActionResult {
   kind: GeneralToolbarResultKind
-  title: string | null
-  body: string | null
   message: string | null
+}
+
+/**
+ * Content of the pinned result window. It outlives the toolbar: a new action
+ * replaces the content but never the window's position, and only the close
+ * button hides it.
+ */
+export interface GeneralToolbarResultPayload {
+  id: number
+  actionId: string
+  title: string
+  /** The selection that produced this result. */
+  source: string
+  /** Placeholder result text until the real provider is wired. */
+  body: string
+  /** Local time of the update, so a re-translation is visible. */
+  updatedAt: string
+  appearance: GeneralToolbarAppearance
 }
 
 export interface GeneralToolbarActionDefinition {
@@ -110,6 +126,10 @@ export const GENERAL_TOOLBAR_ACTIONS: readonly GeneralToolbarActionDefinition[] 
   { id: 'search', label: 'SEARCH', zh: '搜索', fake: true },
   { id: 'save', label: 'SAVE', zh: '保存', fake: true }
 ]
+
+export function generalToolbarActionTitle(actionId: string): string {
+  return GENERAL_TOOLBAR_ACTIONS.find((action) => action.id === actionId)?.zh ?? actionId
+}
 
 export function isGeneralToolbarActionId(value: unknown): value is string {
   return (

@@ -40,6 +40,7 @@ import type {
   GeneralToolbarAppSelection,
   GeneralToolbarConfig,
   GeneralToolbarPayload,
+  GeneralToolbarResultPayload,
   GeneralToolbarState
 } from '../shared/general-toolbar'
 import type {
@@ -629,6 +630,24 @@ const bridge: DittoBridge = {
       }
       ipcRenderer.on(IPC_CHANNELS.generalToolbarShow, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.generalToolbarShow, listener)
+    },
+    closeResult: () => ipcRenderer.invoke(IPC_CHANNELS.generalToolbarResultClose) as Promise<void>,
+    currentResult: () =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.generalToolbarResultCurrent
+      ) as Promise<GeneralToolbarResultPayload | null>,
+    resizeResult: (size: { width: number; height: number }) => {
+      ipcRenderer.send(IPC_CHANNELS.generalToolbarResultResize, size)
+    },
+    onResult: (callback: (payload: GeneralToolbarResultPayload) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: GeneralToolbarResultPayload
+      ): void => {
+        callback(payload)
+      }
+      ipcRenderer.on(IPC_CHANNELS.generalToolbarResult, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.generalToolbarResult, listener)
     }
   },
   messageBox: {

@@ -21,6 +21,7 @@ import type {
   GeneralToolbarAppSelection,
   GeneralToolbarConfig,
   GeneralToolbarPayload,
+  GeneralToolbarResultPayload,
   GeneralToolbarState
 } from './general-toolbar'
 import type { GitSyncBridge } from './git-sync'
@@ -292,7 +293,11 @@ export const IPC_CHANNELS = {
   generalToolbarCurrent: 'ditto:general-toolbar:current',
   generalToolbarSelect: 'ditto:general-toolbar:select',
   generalToolbarResize: 'ditto:general-toolbar:resize',
-  generalToolbarShow: 'ditto:general-toolbar:show'
+  generalToolbarShow: 'ditto:general-toolbar:show',
+  generalToolbarResult: 'ditto:general-toolbar:result',
+  generalToolbarResultCurrent: 'ditto:general-toolbar:result-current',
+  generalToolbarResultResize: 'ditto:general-toolbar:result-resize',
+  generalToolbarResultClose: 'ditto:general-toolbar:result-close'
 } as const
 
 export interface WallpaperState {
@@ -423,6 +428,13 @@ export interface DittoBridge {
     /** The toolbar renderer reports its content size; main keeps the anchor. */
     resize(size: { width: number; height: number }): void
     onShow(callback: (payload: GeneralToolbarPayload) => void): () => void
+    /** Dismisses the pinned result window; nothing else closes it. */
+    closeResult(): Promise<void>
+    /** Payload for a result window that (re)loaded after the update event. */
+    currentResult(): Promise<GeneralToolbarResultPayload | null>
+    /** The result window reports its content size; its position is kept. */
+    resizeResult(size: { width: number; height: number }): void
+    onResult(callback: (payload: GeneralToolbarResultPayload) => void): () => void
   }
   messageBox: {
     getConfig(): Promise<MessageBoxConfig>

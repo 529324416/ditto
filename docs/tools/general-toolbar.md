@@ -23,6 +23,9 @@ narrow tool-layer contracts, not module stores.
 - popup renderer: `src/renderer/toolbar.html`,
   `src/renderer/src/toolbar/main.ts`, `src/renderer/src/toolbar/GeneralToolbarApp.vue`,
   `src/renderer/src/styles/general-toolbar.css`
+- pinned result renderer: `src/renderer/result.html`,
+  `src/renderer/src/toolbar/result-main.ts`,
+  `src/renderer/src/toolbar/GeneralToolbarResultApp.vue` (shares the same stylesheet)
 - in-app selection reporting: `src/renderer/src/tools/general-toolbar/selection.ts`
   (installed by the main window and every panel renderer)
 - settings: `src/renderer/src/views/settings/GeneralToolbarSettings.vue`
@@ -58,10 +61,15 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
    with a `ResizeObserver` and reports the size, so the window is never bigger
    than its content (a transparent window still swallows clicks in its empty
    area).
-5. **Action.** The renderer asks main to run a catalog action; main answers with
-   `copied` or a result card and the window grows to show it.
+5. **Action.** The renderer asks main to run a catalog action. `copy` writes the
+   clipboard; the other actions open (or refresh) the pinned result window and
+   the bar steps away.
+6. **Result.** The result window shows the source text and the result, is
+   draggable by its header, and is dismissed only by its close button.
 
 ## Window contract
+
+### Selection bar
 
 - `frame: false`, `transparent: true`, `resizable: false`, `skipTaskbar: true`,
   `focusable: false`, `alwaysOnTop` at `screen-saver`.
@@ -69,8 +77,26 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
   selection highlight; clicking a button must not deactivate it.
 - Dismissed on: outside `mouse-down` (native hook), `Escape` (native key event),
   `mouse-wheel`, a collapsed / emptied Ditto selection, disabling the feature,
-  or `hide()` from the renderer after COPY.
+  after COPY, or after an action opened the result window.
+- Text-only Chinese labels (`复制` / `翻译` / `解释` / `搜索` / `保存`) with faint
+  dividers; the bar is ~28px tall and does not use vertical space.
 - The toolbar window never navigates and never opens child windows.
+
+### Pinned result window
+
+- Separate `BrowserWindow` (`result.html`), `frame: false`, `transparent: true`,
+  `alwaysOnTop` at `floating`, `skipTaskbar`, focusable (so text can be
+  selected), shown with `showInactive()`.
+- Lives independently of the bar: dismissing the bar, selecting new text or
+  moving the bar never touches it. Only its `×` (or disabling the tool) closes
+  it.
+- First open anchors under the selection that triggered the action. Afterwards
+  it keeps the position the user dragged it to, even when new content replaces
+  the old one; the renderer reports its content size and main resizes in place.
+- The header is the drag region (`-webkit-app-region: drag`); the close / copy
+  buttons opt out. Reopening after close re-anchors under the new selection.
+- Content: action title, update time, `原文` (the selection) and `译文` / `结果`
+  (placeholder body), plus a copy button and a `占位结果` footer.
 
 ## Trigger modes
 
@@ -89,13 +115,13 @@ toggled live.
 `GENERAL_TOOLBAR_ACTIONS` is the extension point:
 
 - `copy` is real — `clipboard.writeText(payload.text)`, then the bar hides.
-- `translate` / `explain` / `search` / `save` open a result card with clearly
-  labelled placeholder content. They exist to exercise the popup → action →
-  card → resize → copy flow.
+- `translate` / `explain` / `search` / `save` open the pinned result window with
+  clearly labelled placeholder content. A second action updates the same window
+  (new source text, new timestamp) without moving it.
 
-Real providers attach in the main service's `invoke()`; they must not reach into
-module stores directly. A Tasks / Notes action should call a command
-(`commands` registry) or the owning tool contract.
+Real providers attach in the main service's `invoke()` / `openResult()`; they
+must not reach into module stores directly. A Tasks / Notes action should call a
+command (`commands` registry) or the owning tool contract.
 
 ## Configuration
 
@@ -132,11 +158,12 @@ and light tone blocks) and is used for both the bar and the result card.
 (`surface-raised` / `text-*` / `line` / `surface-hover` / `accent`); the tone
 choice is ignored while following.
 
-The bar itself is intentionally compact: text-only buttons (no icons), 10px
-mono labels, 3px bar padding and a 1px gap, so the bar stays ~28px tall and does
-not take vertical space away from the selection. The window keeps a 10px
-transparent gutter around the content for the popup shadow; shadows must stay
-within that gutter or they get clipped by the window edge.
+The bar itself is intentionally compact: text-only Chinese labels (no icons,
+11px body font), 3px bar padding, 1px hairline dividers between actions, so the
+bar stays ~28px tall and does not take vertical space away from the selection.
+The window keeps a 10px transparent gutter around the content for the popup
+shadow; shadows must stay within that gutter or they get clipped by the window
+edge. The same gutter and palette apply to the result window.
 
 ## Native dependency
 
@@ -170,9 +197,12 @@ crashing the main process.
 
 ## Not in this round
 
-- Real translation / explain / search / save providers.
+- Real translation / explain / search / save providers (the window is real, the
+  text is a labelled placeholder).
 - Per-action visibility, ordering and custom actions in settings.
 - Theme-specific material for Sci-Fi / Hangar / Retro-Futurism / Techwear /
   Studio / Echo / Paper (currently token-only).
 - Inclusion in the automated screenshot matrix; acceptance uses the settings
   `PREVIEW` button plus a real selection on display `1` (the second monitor).
+- Persisting the result window position across app restarts; the position lives
+  while the window is open and resets when it is closed.

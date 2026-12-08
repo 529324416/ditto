@@ -1,17 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import {
-  GENERAL_TOOLBAR_ACTIONS,
-  type GeneralToolbarActionResult,
-  type GeneralToolbarPayload
-} from '@shared/general-toolbar'
+import { GENERAL_TOOLBAR_ACTIONS, type GeneralToolbarPayload } from '@shared/general-toolbar'
 
 const root = ref<HTMLElement | null>(null)
 const payload = ref<GeneralToolbarPayload | null>(null)
-const card = ref<GeneralToolbarActionResult | null>(null)
 const busy = ref(false)
 const doneId = ref<string | null>(null)
-const copiedCard = ref(false)
 const lastSize = { width: 0, height: 0 }
 let observer: ResizeObserver | null = null
 let unsubscribe: (() => void) | null = null
@@ -20,11 +14,6 @@ let feedbackTimer: ReturnType<typeof setTimeout> | null = null
 const appearance = computed(
   () => payload.value?.appearance ?? { followTheme: false, tone: 'dark' as const }
 )
-
-const preview = computed(() => {
-  const text = payload.value?.text ?? ''
-  return text.length > 96 ? `${text.slice(0, 96)}…` : text
-})
 
 function report(): void {
   const element = root.value
@@ -42,10 +31,12 @@ function report(): void {
 function apply(next: GeneralToolbarPayload | null): void {
   if (!next) return
   payload.value = next
-  card.value = null
   doneId.value = null
-  copiedCard.value = false
   void nextTick(report)
+}
+
+function closeBar(): void {
+  void window.ditto?.generalToolbar.hide()
 }
 
 async function run(actionId: string): Promise<void> {
@@ -56,44 +47,25 @@ async function run(actionId: string): Promise<void> {
   try {
     const result = await bridge.invoke(actionId)
     if (!result) return
-    if (result.kind === 'card') {
-      card.value = result
-      await nextTick()
-      report()
-      return
-    }
     if (result.kind === 'copied') {
       doneId.value = actionId
       if (feedbackTimer) clearTimeout(feedbackTimer)
       feedbackTimer = setTimeout(() => {
         feedbackTimer = null
-        void bridge.hide()
+        closeBar()
       }, 320)
       return
     }
-    card.value = { kind: 'error', title: 'ERROR', body: result.message ?? '', message: null }
-    await nextTick()
-    report()
+    if (result.kind === 'result') {
+      // The pinned result window owns the content now; the bar steps away.
+      closeBar()
+      return
+    }
+    console.warn('[ditto] general toolbar action failed', result.message)
+    closeBar()
   } finally {
     busy.value = false
   }
-}
-
-async function copyCard(): Promise<void> {
-  if (!card.value?.body) return
-  await window.ditto?.clipboard.writeText(card.value.body)
-  copiedCard.value = true
-  if (feedbackTimer) clearTimeout(feedbackTimer)
-  feedbackTimer = setTimeout(() => {
-    feedbackTimer = null
-    void window.ditto?.generalToolbar.hide()
-  }, 700)
-}
-
-function closeCard(): void {
-  card.value = null
-  copiedCard.value = false
-  void nextTick(report)
 }
 
 onMounted(() => {
@@ -122,7 +94,7 @@ onBeforeUnmount(() => {
     :data-gt-follow="appearance.followTheme ? '1' : '0'"
     :data-gt-tone="appearance.tone"
   >
-    <div class="gt-bar" role="toolbar" aria-label="Selection actions">
+    <div class="gt-bar" role="toolbar" aria-label="划词动作">
       <button
         v-for="action in GENERAL_TOOLBAR_ACTIONS"
         :key="action.id"
@@ -130,28 +102,11 @@ onBeforeUnmount(() => {
         class="gt-item"
         :class="{ 'is-done': doneId === action.id }"
         :disabled="busy"
-        :title="`${action.zh} · ${action.label}${action.fake ? ' · placeholder' : ''}`"
+        :title="`${action.zh}${action.fake ? '（占位）' : ''}`"
         @click="run(action.id)"
       >
-        {{ action.label }}
+        {{ action.zh }}
       </button>
     </div>
-
-    <section v-if="card" class="gt-card" :class="{ 'gt-card--error': card.kind === 'error' }">
-      <header class="gt-card__head">
-        <div class="gt-card__title">
-          <span class="gt-card__title-text">{{ card.title }}</span>
-          <span class="gt-card__badge">{{ preview }}</span>
-        </div>
-        <button type="button" class="gt-card__close" title="Close" @click="closeCard">×</button>
-      </header>
-      <div class="gt-card__body">{{ card.body }}</div>
-      <footer class="gt-card__foot">
-        <span class="gt-card__note">PLACEHOLDER RESULT · 真实动作尚未接入</span>
-        <button type="button" class="gt-card__copy" :disabled="!card.body" @click="copyCard">
-          {{ copiedCard ? 'COPIED' : 'COPY' }}
-        </button>
-      </footer>
-    </section>
   </div>
 </template>
