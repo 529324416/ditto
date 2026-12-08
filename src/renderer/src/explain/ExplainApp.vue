@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AI_PROVIDERS, type AiConfig, type AiModelInfo, type AiProviderId } from '@shared/ai'
 import type { AiChatEvent } from '@shared/ai-chat'
 import {
@@ -35,6 +35,8 @@ const models = ref<AiModelInfo[]>([])
 const source = ref('')
 const draft = ref('')
 const body = ref<HTMLElement | null>(null)
+const draftEl = ref<HTMLTextAreaElement | null>(null)
+const openMenu = ref<'provider' | 'model' | null>(null)
 const expectInitialUser = ref(false)
 let chatListener: (() => void) | null = null
 let explainListener: (() => void) | null = null
@@ -43,10 +45,10 @@ let lineSequence = 0
 const appearance = computed<GeneralToolbarAppearance>(
   () => config.value?.appearance ?? FALLBACK_APPEARANCE
 )
-const providerOptions = AI_PROVIDERS.map((provider) => ({
-  id: provider.id,
-  label: provider.label
-}))
+const providerLabel = computed(
+  () => AI_PROVIDERS.find((provider) => provider.id === providerId.value)?.label ?? providerId.value
+)
+const modelLabel = computed(() => model.value || '未配置模型')
 const modelOptions = computed(() => {
   const items = models.value.map((entry) => entry.id)
   if (model.value && !items.includes(model.value)) items.unshift(model.value)
@@ -203,18 +205,36 @@ async function stop(): Promise<void> {
   await window.ditto?.aiChat.abort(sessionId.value).catch(() => false)
 }
 
-async function changeProvider(event: Event): Promise<void> {
-  providerId.value = (event.target as HTMLSelectElement).value as AiProviderId
+function toggleMenu(kind: 'provider' | 'model'): void {
+  openMenu.value = openMenu.value === kind ? null : kind
+}
+
+function closeMenus(): void {
+  openMenu.value = null
+}
+
+function onDocumentPointer(event: MouseEvent): void {
+  const target = event.target
+  if (target instanceof Element && target.closest('.ex-picker')) return
+  openMenu.value = null
+}
+
+async function pickProvider(id: AiProviderId): Promise<void> {
+  openMenu.value = null
+  if (id === providerId.value) return
+  providerId.value = id
   models.value = []
   model.value = ''
-  const result = await window.ditto?.ai.listModels(providerId.value).catch(() => null)
+  const result = await window.ditto?.ai.listModels(id).catch(() => null)
   if (result?.ok) models.value = result.models
   model.value = models.value[0]?.id ?? ''
   await applyModel()
 }
 
-async function changeModel(event: Event): Promise<void> {
-  model.value = (event.target as HTMLSelectElement).value
+async function pickModel(id: string): Promise<void> {
+  openMenu.value = null
+  if (!id || id === model.value) return
+  model.value = id
   await applyModel()
 }
 
@@ -226,6 +246,17 @@ async function applyModel(): Promise<void> {
     error.value = message(issue)
   }
 }
+
+function autoGrow(): void {
+  const element = draftEl.value
+  if (!element) return
+  element.style.height = 'auto'
+  element.style.height = `${Math.min(element.scrollHeight, 96)}px`
+}
+
+watch(draft, () => {
+  void nextTick(autoGrow)
+})
 
 function close(): void {
   void window.ditto?.generalToolbar.closeExplain()
@@ -258,10 +289,12 @@ async function boot(): Promise<void> {
 
 onMounted(() => {
   chatListener = window.ditto?.aiChat.onEvent((event) => handleEvent(event)) ?? null
+  document.addEventListener('mousedown', onDocumentPointer)
   void boot()
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocumentPointer)
   chatListener?.()
   chatListener = null
   explainListener?.()
@@ -278,44 +311,58 @@ onBeforeUnmount(() => {
   >
     <section class="ex-card">
       <header class="ex-head">
-        <div class="ex-title">
-          <span>解释</span>
-          <span v-if="running" class="ex-meta">生成中…</span>
+        <span class="ex-title">解释</span>
+        <div class="ex-picker">
+          <button
+            type="button"
+            class="ex-picker__button"
+            :disabled="running"
+            @click="toggleMenu('provider')"
+          >
+            {{ providerLabel }}<span class="ex-caret">▾</span>
+          </button>
+          <div v-if="openMenu === 'provider'" class="ex-menu ex-menu--provider">
+            <button
+              v-for="provider in AI_PROVIDERS"
+              :key="provider.id"
+              type="button"
+              class="ex-menu__item"
+              :class="{ 'is-active': provider.id === providerId }"
+              @click="pickProvider(provider.id)"
+            >
+              {{ provider.label }}
+            </button>
+          </div>
         </div>
-        <button
-          v-if="running"
-          type="button"
-          class="ex-icon"
-          title="停止"
-          @click="stop"
-        >
+        <div class="ex-picker ex-picker--model">
+          <button
+            type="button"
+            class="ex-picker__button"
+            :disabled="running"
+            @click="toggleMenu('model')"
+          >
+            <span class="ex-picker__label">{{ modelLabel }}</span><span class="ex-caret">▾</span>
+          </button>
+          <div v-if="openMenu === 'model'" class="ex-menu ex-menu--model">
+            <button
+              v-for="entry in modelOptions"
+              :key="entry"
+              type="button"
+              class="ex-menu__item"
+              :class="{ 'is-active': entry === model }"
+              @click="pickModel(entry)"
+            >
+              {{ entry }}
+            </button>
+            <div v-if="!modelOptions.length" class="ex-menu__empty">未配置模型</div>
+          </div>
+        </div>
+        <button v-if="running" type="button" class="ex-icon" title="停止" @click="stop">
           ■
         </button>
         <button type="button" class="ex-icon" title="新会话" @click="newSession">↻</button>
         <button type="button" class="ex-icon" title="关闭" @click="close">×</button>
       </header>
-
-      <div class="ex-controls">
-        <select
-          class="ex-select"
-          :value="providerId"
-          :disabled="running"
-          @change="changeProvider"
-        >
-          <option v-for="provider in providerOptions" :key="provider.id" :value="provider.id">
-            {{ provider.label }}
-          </option>
-        </select>
-        <select
-          class="ex-select ex-select--model"
-          :value="model"
-          :disabled="running || modelOptions.length === 0"
-          @change="changeModel"
-        >
-          <option v-for="entry in modelOptions" :key="entry" :value="entry">{{ entry }}</option>
-          <option v-if="!modelOptions.length" value="">未配置模型</option>
-        </select>
-      </div>
 
       <div ref="body" class="ex-body" @click="onLink">
         <div v-if="source" class="ex-source">
@@ -338,10 +385,12 @@ onBeforeUnmount(() => {
 
       <footer class="ex-input">
         <textarea
+          ref="draftEl"
           v-model="draft"
           class="ex-textarea"
-          rows="2"
+          rows="1"
           placeholder="追问…（Enter 发送，Shift+Enter 换行）"
+          @input="autoGrow"
           @keydown.enter="onEnter"
         />
         <button

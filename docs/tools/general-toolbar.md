@@ -133,9 +133,13 @@ the result window.
   (`aiSessions.create`), binds a single reusable configure named `划词解释`
   (system prompt from `GeneralToolbarConfig.explainPrompt`, no tools,
   read-only) and sends the explanation request.
-- Header: provider / model selects, `↻` starts a new session with the same
-  selection, `×` closes. There is intentionally **no session list or history
-  switching**; the window only ever shows the current explanation.
+- Header: the title, provider / model pickers, `↻` starts a new session with the
+  same selection and `×` closes. The pickers are custom menus (rounded, borderless,
+  soft shadow) merged into the header row so the chat body gets the full height.
+  There is intentionally **no session list or history switching**; the window only
+  ever shows the current explanation.
+- The input is a single-line textarea that grows with the text up to 96px and has
+  no focus border; Enter sends, Shift+Enter inserts a newline.
 - The conversation renders with the same Markdown / KaTeX pipeline as the AI
   panel; follow-up questions go through the normal `aiChat.send` stream.
 - Errors (no model selected, missing key, provider offline) are shown inline
