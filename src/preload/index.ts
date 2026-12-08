@@ -42,6 +42,7 @@ import type {
   GeneralToolbarExplainPayload,
   GeneralToolbarPayload,
   GeneralToolbarResultPayload,
+  GeneralToolbarSearchPayload,
   GeneralToolbarState
 } from '../shared/general-toolbar'
 import type {
@@ -676,7 +677,25 @@ const bridge: DittoBridge = {
       return () => ipcRenderer.removeListener(IPC_CHANNELS.generalToolbarExplain, listener)
     },
     closeExplain: () =>
-      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarExplainClose) as Promise<void>
+      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarExplainClose) as Promise<void>,
+    currentSearch: () =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.generalToolbarSearchCurrent
+      ) as Promise<GeneralToolbarSearchPayload | null>,
+    onSearch: (callback: (payload: GeneralToolbarSearchPayload) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        payload: GeneralToolbarSearchPayload
+      ): void => {
+        callback(payload)
+      }
+      ipcRenderer.on(IPC_CHANNELS.generalToolbarSearch, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.generalToolbarSearch, listener)
+    },
+    closeSearch: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarSearchClose) as Promise<void>,
+    retry: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.generalToolbarRetry) as Promise<GeneralToolbarActionResult>
   },
   messageBox: {
     getConfig: () =>

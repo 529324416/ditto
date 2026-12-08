@@ -96,7 +96,7 @@ export interface GeneralToolbarState {
   error: string | null
 }
 
-export type GeneralToolbarResultKind = 'copied' | 'result' | 'explain' | 'error'
+export type GeneralToolbarResultKind = 'copied' | 'result' | 'explain' | 'search' | 'error'
 
 export interface GeneralToolbarActionResult {
   kind: GeneralToolbarResultKind
@@ -127,6 +127,14 @@ export interface GeneralToolbarResultPayload {
 export interface GeneralToolbarExplainPayload {
   id: number
   text: string
+}
+
+/** Payload for the browser-backed search window. */
+export interface GeneralToolbarSearchPayload {
+  id: number
+  query: string
+  url: string
+  engine: string
 }
 
 export interface GeneralToolbarActionDefinition {

@@ -120,6 +120,27 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
   names the provider (`百度翻译 · 标准版免费额度` / `翻译中…` / `翻译失败`) or
   marks a placeholder result.
 
+## Search window
+
+`搜索` opens a compact browser popup instead of a result card: `search.html`
+renders a slim draggable header plus a `<webview>` guest that loads the search
+engine's result page with Electron's Chromium.
+
+- Files: `src/renderer/search.html`, `src/renderer/src/search/main.ts`,
+  `src/renderer/src/search/SearchApp.vue`, `src/renderer/src/styles/search.css`.
+- The engine and locale come from the Web Search tool settings
+  (`webSearchPageUrl` in `src/shared/web-search.ts`); the query is the selection.
+  Bing / Google / DuckDuckGo / Baidu are supported by the same helper.
+- Header: title, engine badge, query (ellipsis), `↗` opens the same page in the
+  system browser, `×` closes.
+- The guest is remote content: `will-attach-webview` strips its preload, forces
+  `nodeIntegration: false` / `contextIsolation` / `sandbox` and rejects non-http
+  sources; `target=_blank` links go to the system browser instead of a new
+  window. It uses the `persist:ditto-search` partition (shared with the Web
+  Search tool, so cookies and proxy settings match).
+- Reopening reuses the window: a new query navigates the guest, the position is
+  kept while open and re-anchored after close.
+
 ## Explain window
 
 `解释` does not borrow the floating AI panel: it opens a standalone, compact chat
@@ -171,9 +192,13 @@ toggled live.
   pointing at `设置 → 翻译`; a Baidu error is shown verbatim.
 - `explain` is real: it opens the standalone Explain window described above,
   using the configured system prompt.
-- `search` / `save` still open the pinned result window with clearly labelled
-  placeholder content. A second action updates the same window (new source
-  text, new timestamp) without moving it.
+- `search` is real: it opens the Chromium-backed Search window described below
+  with the selection as the query.
+- `save` still opens the pinned result window with clearly labelled placeholder
+  content. A second action updates the same window (new source text, new
+  timestamp) without moving it.
+- A failed translation shows `重试` in the result footer; it re-runs the same
+  selection and goes back to the pending state.
 
 Real providers attach in the main service's `invoke()` / `openResult()`; they
 must not reach into module stores directly. A Tasks / Notes action should call a
@@ -259,8 +284,8 @@ crashing the main process.
 
 ## Not in this round
 
-- Real search / save providers (translate and explain are wired; those two are
-  still labelled placeholders).
+- Real save provider (translate, explain and search are wired; save is still a
+  labelled placeholder).
 - Per-action visibility, ordering and custom actions in settings.
 - Theme-specific material for Sci-Fi / Hangar / Retro-Futurism / Techwear /
   Studio / Echo / Paper (currently token-only).

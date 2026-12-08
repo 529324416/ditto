@@ -27,6 +27,21 @@ const resultLabel = computed(() =>
   payload.value?.actionId === 'translate' ? '译文' : '结果'
 )
 
+const canRetry = computed(
+  () => payload.value?.actionId === 'translate' && payload.value?.status === 'error'
+)
+const retrying = ref(false)
+
+async function retry(): Promise<void> {
+  if (!canRetry.value || retrying.value) return
+  retrying.value = true
+  try {
+    await window.ditto?.generalToolbar.retry()
+  } finally {
+    retrying.value = false
+  }
+}
+
 const footerNote = computed(() => {
   const current = payload.value
   if (!current) return ''
@@ -138,9 +153,20 @@ onBeforeUnmount(() => {
       </div>
       <footer class="gtr-foot">
         <span class="gtr-note">{{ footerNote }}</span>
-        <button type="button" class="gtr-copy" :disabled="!payload.body" @click="copy">
-          {{ copied ? '已复制' : '复制' }}
-        </button>
+        <div class="gtr-actions">
+          <button
+            v-if="canRetry"
+            type="button"
+            class="gtr-retry"
+            :disabled="retrying"
+            @click="retry"
+          >
+            {{ retrying ? '重试中…' : '重试' }}
+          </button>
+          <button type="button" class="gtr-copy" :disabled="!payload.body" @click="copy">
+            {{ copied ? '已复制' : '复制' }}
+          </button>
+        </div>
       </footer>
     </section>
   </div>

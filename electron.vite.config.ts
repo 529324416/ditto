@@ -30,7 +30,8 @@ export default defineConfig({
           messageBox: resolve('src/renderer/message-box.html'),
           toolbar: resolve('src/renderer/toolbar.html'),
           result: resolve('src/renderer/result.html'),
-          explain: resolve('src/renderer/explain.html')
+          explain: resolve('src/renderer/explain.html'),
+          search: resolve('src/renderer/search.html')
         }
       }
     },

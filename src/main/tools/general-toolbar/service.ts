@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, globalShortcut, screen } from 'electron'
+import { BrowserWindow, clipboard, globalShortcut, screen, shell } from 'electron'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC_CHANNELS } from '../../../shared/ipc'
@@ -14,6 +14,7 @@ import {
   type GeneralToolbarExplainPayload,
   type GeneralToolbarPayload,
   type GeneralToolbarResultPayload,
+  type GeneralToolbarSearchPayload,
   type GeneralToolbarState
 } from '../../../shared/general-toolbar'
 import type { TranslateOutcome } from '../../../shared/translate'
@@ -78,6 +79,7 @@ const WINDOW_MAX_WIDTH = 720
 const WINDOW_MAX_HEIGHT = 720
 const DEFAULT_WINDOW_SIZE = { width: 240, height: 48 }
 const EXPLAIN_WINDOW_SIZE = { width: 460, height: 560 }
+const SEARCH_WINDOW_SIZE = { width: 600, height: 720 }
 const DOUBLE_CLICK_WINDOW_MS = 500
 const DOUBLE_CLICK_DISTANCE = 6
 const IN_APP_SELECTION_TTL_MS = 15000
@@ -122,6 +124,8 @@ export interface GeneralToolbarServiceOptions {
   ownProgramNames?: string[]
   /** Translate tool; absent when the tool layer is not wired (tests). */
   translate?: TranslateRunner | null
+  /** Search page builder (Web Search engine + locale); absent disables search. */
+  searchPage?: ((query: string) => { url: string; engine: string } | null) | null
 }
 
 /** Narrow view of TranslateService so the toolbar does not import main code. */
@@ -186,6 +190,12 @@ export class GeneralToolbarService {
   private explainAnchor: Anchor | null = null
   private explainSequence = 0
   private explainPendingShow = false
+  private searchWindow: BrowserWindow | null = null
+  private searchPayload: GeneralToolbarSearchPayload | null = null
+  private searchPending: GeneralToolbarSearchPayload | null = null
+  private searchAnchor: Anchor | null = null
+  private searchSequence = 0
+  private searchPendingShow = false
   private hotkeyAccelerator: string | null = null
   private hotkeyActive = false
   private lastDown: { time: number; x: number; y: number } | null = null
@@ -214,6 +224,7 @@ export class GeneralToolbarService {
       this.destroyWindow()
       this.destroyResult()
       this.destroyExplain()
+      this.destroySearch()
       this.error = null
       return this.getState()
     }
@@ -345,38 +356,17 @@ export class GeneralToolbarService {
       clipboard.writeText(payload.text)
       return { kind: 'copied', message: null }
     }
-    if (actionId === 'translate') {      const runner = this.options.translate ?? null
-      const configured = runner?.isConfigured() ?? false
-      this.openResult(payload.text, actionId, {
-        body: configured
-          ? '正在翻译…'
-          : '尚未配置百度翻译 APPID / 密钥。请到 设置 → 翻译 填写。',
-        status: configured ? 'pending' : 'error'
-      })
-      if (runner && configured) {
-        const requestId = this.resultPayload?.id ?? -1
-        void runner
-          .translate(payload.text)
-          .then((outcome) => {
-            this.completeResult(
-              requestId,
-              outcome.ok ? outcome.translation : outcome.error,
-              outcome.ok ? 'ok' : 'error'
-            )
-          })
-          .catch((error: unknown) => {
-            this.completeResult(
-              requestId,
-              error instanceof Error ? error.message : '翻译失败。',
-              'error'
-            )
-          })
-      }
+    if (actionId === 'translate') {
+      this.runTranslate(payload.text)
       return { kind: 'result', message: null }
     }
     if (actionId === 'explain') {
       this.openExplain(payload.text)
       return { kind: 'explain', message: null }
+    }
+    if (actionId === 'search') {
+      this.openSearch(payload.text)
+      return { kind: 'search', message: null }
     }
     this.openResult(payload.text, actionId)
     return { kind: 'result', message: null }
@@ -385,6 +375,46 @@ export class GeneralToolbarService {
   /** Payload for the result window after a reload. */
   currentResult(): GeneralToolbarResultPayload | null {
     return this.resultPayload
+  }
+
+  /** Re-runs the action behind the current result (translate has a retry). */
+  retry(): GeneralToolbarActionResult {
+    const current = this.resultPayload
+    if (!current) return { kind: 'error', message: '没有可重试的结果。' }
+    if (current.actionId === 'translate') {
+      this.runTranslate(current.source)
+      return { kind: 'result', message: null }
+    }
+    return { kind: 'error', message: '这个结果不能重试。' }
+  }
+
+  private runTranslate(source: string): void {
+    const runner = this.options.translate ?? null
+    const configured = runner?.isConfigured() ?? false
+    this.openResult(source, 'translate', {
+      body: configured
+        ? '正在翻译…'
+        : '尚未配置百度翻译 APPID / 密钥。请到 设置 → 翻译 填写。',
+      status: configured ? 'pending' : 'error'
+    })
+    if (!runner || !configured) return
+    const requestId = this.resultPayload?.id ?? -1
+    void runner
+      .translate(source)
+      .then((outcome) => {
+        this.completeResult(
+          requestId,
+          outcome.ok ? outcome.translation : outcome.error,
+          outcome.ok ? 'ok' : 'error'
+        )
+      })
+      .catch((error: unknown) => {
+        this.completeResult(
+          requestId,
+          error instanceof Error ? error.message : '翻译失败。',
+          'error'
+        )
+      })
   }
 
   /** The result window reports its content size; the top-left stays put. */
@@ -583,6 +613,170 @@ export class GeneralToolbarService {
     })
   }
 
+  /** Payload for the search window after a reload. */
+  currentSearch(): GeneralToolbarSearchPayload | null {
+    return this.searchPayload
+  }
+
+  /** Hides the browser-backed search window. */
+  closeSearch(): void {
+    this.searchPayload = null
+    this.searchPending = null
+    this.searchAnchor = null
+    this.searchPendingShow = false
+    const window = this.searchWindow
+    if (!window || window.isDestroyed()) return
+    if (window.isFocused()) window.blur()
+    window.hide()
+  }
+
+  private destroySearch(): void {
+    this.closeSearch()
+    if (this.searchWindow && !this.searchWindow.isDestroyed()) this.searchWindow.destroy()
+    this.searchWindow = null
+  }
+
+  private openSearch(text: string): void {
+    const query = text.trim()
+    if (!query) return
+    const page = this.options.searchPage?.(query) ?? null
+    if (!page) return
+    this.searchSequence += 1
+    this.searchPayload = {
+      id: this.searchSequence,
+      query,
+      url: page.url,
+      engine: page.engine
+    }
+    const window = this.ensureSearchWindow()
+    if (!window) return
+    if (!window.isVisible()) {
+      this.searchAnchor = this.anchor ? { ...this.anchor } : this.anchorFromCursor()
+      this.placeSearch()
+      this.searchPendingShow = true
+    }
+    this.sendSearch(window)
+    if (!window.webContents.isLoadingMainFrame() && this.searchPendingShow) {
+      this.searchPendingShow = false
+      window.showInactive()
+      this.raiseResult(window)
+    }
+  }
+
+  private ensureSearchWindow(): BrowserWindow | null {
+    if (this.searchWindow && !this.searchWindow.isDestroyed()) return this.searchWindow
+    const window = new BrowserWindow({
+      width: SEARCH_WINDOW_SIZE.width,
+      height: SEARCH_WINDOW_SIZE.height,
+      minWidth: 420,
+      minHeight: 380,
+      show: false,
+      frame: false,
+      transparent: true,
+      resizable: true,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+      backgroundColor: '#00000000',
+      webPreferences: {
+        preload: this.options.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        spellcheck: false,
+        backgroundThrottling: false,
+        // The result page runs in a <webview> guest; the shell itself stays local.
+        webviewTag: true
+      }
+    })
+    this.searchWindow = window
+    window.setMenuBarVisibility(false)
+    window.setAlwaysOnTop(true, 'floating')
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    window.webContents.on('will-navigate', (event, url) => {
+      const current = window.webContents.getURL()
+      if (current && url !== current) event.preventDefault()
+    })
+    // The guest is remote content: no preload, no Node, http(s) only, and any
+    // `target=_blank` link goes to the OS browser instead of a new window.
+    window.webContents.on(
+      'will-attach-webview',
+      (event, webPreferences, params) => {
+        delete webPreferences.preload
+        webPreferences.nodeIntegration = false
+        webPreferences.contextIsolation = true
+        webPreferences.sandbox = true
+        if (!/^https?:\/\//i.test(params.src)) event.preventDefault()
+      }
+    )
+    window.webContents.on('did-attach-webview', (_event, contents) => {
+      contents.setWindowOpenHandler(({ url }) => {
+        if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+        return { action: 'deny' }
+      })
+    })
+    window.webContents.on('did-fail-load', (_event, code, description) => {
+      console.warn(`[ditto] general toolbar search failed to load: ${code} ${description}`)
+    })
+    window.webContents.on('did-finish-load', () => {
+      if (this.searchPending) {
+        const payload = this.searchPending
+        this.searchPending = null
+        window.webContents.send(IPC_CHANNELS.generalToolbarSearch, payload)
+      }
+      if (this.searchPendingShow) {
+        this.searchPendingShow = false
+        window.showInactive()
+        this.raiseResult(window)
+      }
+    })
+    window.on('closed', () => {
+      if (this.searchWindow === window) this.searchWindow = null
+    })
+    const url = this.options.rendererUrl
+      ? `${this.options.rendererUrl}/search.html`
+      : 'ditto://app/search.html'
+    void window.loadURL(url).catch((error: unknown) => {
+      console.warn('[ditto] general toolbar search window failed to load', error)
+    })
+    return window
+  }
+
+  private sendSearch(window: BrowserWindow): void {
+    if (!this.searchPayload) return
+    if (window.webContents.isLoadingMainFrame()) {
+      this.searchPending = this.searchPayload
+      return
+    }
+    window.webContents.send(IPC_CHANNELS.generalToolbarSearch, this.searchPayload)
+  }
+
+  private placeSearch(): void {
+    if (!this.searchWindow || this.searchWindow.isDestroyed()) return
+    const anchor = this.searchAnchor ?? this.anchorFromCursor()
+    const display = screen.getDisplayNearestPoint({
+      x: Math.round(anchor.x),
+      y: Math.round(anchor.y)
+    })
+    const area = display.workArea
+    const width = Math.min(SEARCH_WINDOW_SIZE.width, area.width)
+    const height = Math.min(SEARCH_WINDOW_SIZE.height, area.height)
+    let x = Math.round(anchor.x - width / 2)
+    let y = Math.round(anchor.y + WINDOW_GAP + 4)
+    if (y + height > area.y + area.height) {
+      y = Math.round(anchor.top - height - WINDOW_GAP)
+    }
+    this.searchWindow.setBounds({
+      x: clamp(x, area.x, Math.max(area.x, area.x + area.width - width)),
+      y: clamp(y, area.y, Math.max(area.y, area.y + area.height - height)),
+      width,
+      height
+    })
+  }
+
   dispose(): void {
     this.persist()
     this.stopHook()
@@ -590,6 +784,7 @@ export class GeneralToolbarService {
     this.destroyWindow()
     this.destroyResult()
     this.destroyExplain()
+    this.destroySearch()
   }
 
   private persist(): void {

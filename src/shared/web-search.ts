@@ -613,3 +613,30 @@ export function webSearchProviderLabel(id: WebSearchProviderId): string {
 export function webSearchEngineLabel(id: WebSearchEngine): string {
   return WEB_SEARCH_ENGINE_LABELS[id]
 }
+
+/**
+ * Plain search-page URL for a real browser view. The hidden scraper has its own
+ * variant list; this helper only builds a URL a human would open.
+ */
+export function webSearchPageUrl(engine: WebSearchEngine, query: string): string {
+  const q = query.trim()
+  const locale = detectWebSearchLocale(q)
+  if (engine === 'google') {
+    return `https://www.google.com/search?${new URLSearchParams({
+      q,
+      hl: locale === 'zh' ? 'zh-CN' : 'en',
+      gl: locale === 'zh' ? 'cn' : 'us'
+    }).toString()}`
+  }
+  if (engine === 'duckduckgo') {
+    return `https://duckduckgo.com/?${new URLSearchParams({ q }).toString()}`
+  }
+  if (engine === 'baidu') {
+    return `https://www.baidu.com/s?${new URLSearchParams({ wd: q }).toString()}`
+  }
+  const host = locale === 'zh' ? 'https://cn.bing.com' : 'https://www.bing.com'
+  return `${host}/search?${new URLSearchParams({
+    q,
+    setlang: locale === 'zh' ? 'zh-Hans' : 'en'
+  }).toString()}`
+}

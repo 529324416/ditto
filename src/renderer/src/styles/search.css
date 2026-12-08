@@ -1,0 +1,129 @@
+/*
+ * Search window (tool layer)
+ *
+ * A compact browser popup: a slim draggable header plus a <webview> guest that
+ * renders the search engine's result page with Electron's Chromium. The guest
+ * is remote content (no preload, no Node) and lives in the same persistent
+ * partition as the Web Search tool.
+ */
+
+html,
+body,
+#search {
+  background: transparent !important;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent !important;
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+body::before {
+  display: none !important;
+}
+
+#search {
+  width: 100%;
+  height: 100%;
+}
+
+.se-root {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+}
+
+.se-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 32%);
+}
+
+.se-head {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--surface-raised);
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+.se-title {
+  flex: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.se-engine {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.se-query {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.se-icon {
+  -webkit-app-region: no-drag;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.se-icon:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.se-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+}
+
+.se-view {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}

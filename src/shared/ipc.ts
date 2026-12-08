@@ -23,6 +23,7 @@ import type {
   GeneralToolbarExplainPayload,
   GeneralToolbarPayload,
   GeneralToolbarResultPayload,
+  GeneralToolbarSearchPayload,
   GeneralToolbarState
 } from './general-toolbar'
 import type { GitSyncBridge } from './git-sync'
@@ -305,7 +306,11 @@ export const IPC_CHANNELS = {
   generalToolbarResultClose: 'ditto:general-toolbar:result-close',
   generalToolbarExplain: 'ditto:general-toolbar:explain',
   generalToolbarExplainCurrent: 'ditto:general-toolbar:explain-current',
-  generalToolbarExplainClose: 'ditto:general-toolbar:explain-close'
+  generalToolbarExplainClose: 'ditto:general-toolbar:explain-close',
+  generalToolbarSearch: 'ditto:general-toolbar:search',
+  generalToolbarSearchCurrent: 'ditto:general-toolbar:search-current',
+  generalToolbarSearchClose: 'ditto:general-toolbar:search-close',
+  generalToolbarRetry: 'ditto:general-toolbar:retry'
 } as const
 
 export interface WallpaperState {
@@ -454,6 +459,13 @@ export interface DittoBridge {
     onExplain(callback: (payload: GeneralToolbarExplainPayload) => void): () => void
     /** Dismisses the explain chat window. */
     closeExplain(): Promise<void>
+    /** Payload for the browser-backed search window. */
+    currentSearch(): Promise<GeneralToolbarSearchPayload | null>
+    onSearch(callback: (payload: GeneralToolbarSearchPayload) => void): () => void
+    /** Dismisses the search window. */
+    closeSearch(): Promise<void>
+    /** Re-runs the action that produced the current result (translate retry). */
+    retry(): Promise<GeneralToolbarActionResult>
   }
   messageBox: {
     getConfig(): Promise<MessageBoxConfig>

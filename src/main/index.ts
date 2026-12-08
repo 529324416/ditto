@@ -66,6 +66,7 @@ import { AiPdfBroker } from './tools/ai/context/pdf-broker'
 import { AiSessionRuntimeService } from './tools/ai/runtime/service'
 import { WebSearchService } from './tools/web-search/service'
 import { WebSearchConfigStore } from './tools/web-search/config-store'
+import { webSearchPageUrl } from '../shared/web-search'
 import { TranslateConfigStore } from './tools/translate/config-store'
 import { TranslateService } from './tools/translate/service'
 import { LocalServerService } from './tools/local-server/service'
@@ -1756,6 +1757,9 @@ function registerIpc(
   })
   ipcMain.handle(IPC_CHANNELS.generalToolbarExplainCurrent, () => generalToolbar.currentExplain())
   ipcMain.handle(IPC_CHANNELS.generalToolbarExplainClose, () => generalToolbar.closeExplain())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarSearchCurrent, () => generalToolbar.currentSearch())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarSearchClose, () => generalToolbar.closeSearch())
+  ipcMain.handle(IPC_CHANNELS.generalToolbarRetry, () => generalToolbar.retry())
   ipcMain.handle(IPC_CHANNELS.mcpGetStatus, () => localServer.getMcpStatus())
   ipcMain.handle(IPC_CHANNELS.mcpSetEnabled, async (_event, enabled: unknown) => {
     await localServer.setRouteEnabled('mcp', enabled === true)
@@ -2420,7 +2424,11 @@ if (!singleInstance) {
         Boolean(process.env.DITTO_QA_DISPLAY_INDEX) ||
         process.env.DITTO_DISABLE_GLOBAL_SHORTCUTS === '1',
       ownProgramNames: app.isPackaged ? ['ditto'] : ['ditto', 'electron'],
-      translate
+      translate,
+      searchPage: (query: string) => {
+        const engine = webSearchConfig.get().engine
+        return { url: webSearchPageUrl(engine, query), engine }
+      }
     })
     generalToolbar.load()
     generalToolbarService = generalToolbar

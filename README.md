@@ -55,8 +55,9 @@ the same app, dressed in eight switchable themes.
 - **General Toolbar** — select text in any application (or inside Ditto) and a
   small action bar appears next to it. COPY and TRANSLATE are live (Baidu
   Translate with your own APPID / key, configured under Settings → Translate);
-  EXPLAIN opens a standalone compact AI chat for the selection with its own
-  configurable system prompt; the remaining actions return labelled placeholders.
+  EXPLAIN opens a standalone compact AI chat for the selection; SEARCH opens a
+  Chromium-backed search popup (engine configured under Web Search); SAVE is
+  still a labelled placeholder.
 - **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
   Paper is a light / dark drafting theme built on borderless paper surfaces, soft
   shadows and a single 24px grid; the dark mode keeps the warm paper metaphor

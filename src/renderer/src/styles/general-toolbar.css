@@ -269,6 +269,33 @@ body::before {
   letter-spacing: 0.05em;
 }
 
+.gtr-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+
+.gtr-retry {
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--gt-accent) 45%, var(--gt-border));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gt-accent);
+  font-family: var(--font-body);
+  font-size: calc(var(--gt-font) * 0.75);
+  cursor: pointer;
+}
+
+.gtr-retry:hover:not(:disabled) {
+  background: var(--gt-hover);
+}
+
+.gtr-retry:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .gtr-copy {
   padding: 4px 9px;
   border: 1px solid var(--gt-border);
