@@ -126,6 +126,8 @@ export interface GeneralToolbarServiceOptions {
   translate?: TranslateRunner | null
   /** Search page builder (Web Search engine + locale); absent disables search. */
   searchPage?: ((query: string) => { url: string; engine: string } | null) | null
+  /** Applies the Web Search proxy to the shared search session. */
+  prepareSearchSession?: (() => Promise<void>) | null
 }
 
 /** Narrow view of TranslateService so the toolbar does not import main code. */
@@ -639,6 +641,17 @@ export class GeneralToolbarService {
   private openSearch(text: string): void {
     const query = text.trim()
     if (!query) return
+    void this.launchSearch(query)
+  }
+
+  private async launchSearch(query: string): Promise<void> {
+    // The search window shares `persist:ditto-search` with the Web Search tool;
+    // apply its proxy first so a manual proxy actually covers this navigation.
+    try {
+      await this.options.prepareSearchSession?.()
+    } catch (error) {
+      console.warn('[ditto] general toolbar search proxy could not be applied', error)
+    }
     const page = this.options.searchPage?.(query) ?? null
     if (!page) return
     this.searchSequence += 1

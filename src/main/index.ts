@@ -2428,7 +2428,8 @@ if (!singleInstance) {
       searchPage: (query: string) => {
         const engine = webSearchConfig.get().engine
         return { url: webSearchPageUrl(engine, query), engine }
-      }
+      },
+      prepareSearchSession: () => webSearch.syncProxy()
     })
     generalToolbar.load()
     generalToolbarService = generalToolbar

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Eye, MousePointerClick } from '@lucide/vue'
 import {
   GENERAL_TOOLBAR_ACTIONS,
@@ -32,11 +33,13 @@ const TRIGGER_COPY: Record<GeneralToolbarTrigger, { label: string; zh: string; b
   }
 }
 
+const router = useRouter()
 const state = ref<GeneralToolbarState | null>(null)
 const hotkeyDraft = ref('')
 const excludedDraft = ref('')
 const fontDraft = ref(GENERAL_TOOLBAR_FONT_DEFAULT)
 const explainDraft = ref('')
+const webSearchProxy = ref<{ mode: string; url: string; engine: string } | null>(null)
 const previewing = ref(false)
 const notice = ref('')
 const TONES: GeneralToolbarAppearance['tone'][] = ['dark', 'light']
@@ -63,6 +66,18 @@ const sourceLabels = computed(() => {
   return current.config.trigger === 'hotkey' ? 'PASSIVE · HOTKEY' : 'ACTIVE'
 })
 
+const searchProxyLabel = computed(() => {
+  const proxy = webSearchProxy.value
+  if (!proxy) return 'UNKNOWN'
+  const engine = proxy.engine ? proxy.engine.toUpperCase() : 'WEB SEARCH'
+  if (proxy.mode === 'manual') return `${engine} · MANUAL ${proxy.url || '（未填写）'}`
+  return `${engine} · ${proxy.mode.toUpperCase()}`
+})
+
+function openWebSearch(): void {
+  void router.push('/tools/web-search')
+}
+
 function flash(message: string): void {
   notice.value = message
   if (noticeTimer) clearTimeout(noticeTimer)
@@ -80,6 +95,10 @@ async function refresh(): Promise<void> {
   excludedDraft.value = next.config.excludedPrograms.join('\n')
   fontDraft.value = next.config.appearance.fontSize
   explainDraft.value = next.config.explainPrompt
+  const web = await window.ditto?.webSearch.get().catch(() => null)
+  if (web) {
+    webSearchProxy.value = { mode: web.proxy.mode, url: web.proxy.url, engine: web.engine }
+  }
 }
 
 async function patch(next: Partial<GeneralToolbarConfig>): Promise<void> {
@@ -331,6 +350,30 @@ onBeforeUnmount(() => {
             保存后下一次「解释」生效。窗口内可以继续追问、切换 Provider / 模型，或用 ↻ 新建会话（不提供历史会话切换）。
           </small>
         </div>
+      </section>
+
+      <section class="settings-section">
+        <header class="settings-section__head">
+          <div>
+            <h3>Search</h3>
+            <small>「搜索」用 Electron 内置 Chromium 打开结果页，引擎与代理跟随 Web Search 设置。</small>
+          </div>
+        </header>
+
+        <div class="settings-row">
+          <div class="settings-row__copy">
+            <strong>Proxy</strong>
+            <small>{{ searchProxyLabel }}</small>
+          </div>
+          <button type="button" class="settings-button" @click="openWebSearch">
+            WEB SEARCH 设置
+          </button>
+        </div>
+        <p class="settings-note">
+          在 Web Search → PROXY 选择 SYSTEM / DIRECT / MANUAL；访问不了 Google 时用 MANUAL 填
+          http://127.0.0.1:7890 之类的代理。搜索窗口与 Web Search 共用同一个会话，保存后下一次
+          「搜索」生效。
+        </p>
       </section>
 
       <section class="settings-section">

@@ -94,6 +94,15 @@ export class WebSearchService {
     return this.getConfig()
   }
 
+  /**
+   * Applies the configured proxy to the shared search session. Other consumers
+   * of `persist:ditto-search` (the General Toolbar search window) call this
+   * before navigating so they do not silently fall back to the system proxy.
+   */
+  async syncProxy(): Promise<void> {
+    await this.ensureProxy()
+  }
+
   private async ensureProxy(): Promise<void> {
     const proxy = this.getConfig().proxy
     const signature = `${proxy.mode}\n${proxy.url}\n${proxy.bypass}`

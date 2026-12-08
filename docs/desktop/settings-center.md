@@ -91,6 +91,8 @@ The theme still provides the default fonts, materials and accent colour; the mac
   dark / light and a font-size slider (11–18px) that scales the bar and the
   result window
 - an Explain system prompt used by the standalone explain chat window
+- a Search row that shows the active Web Search proxy / engine and links to the
+  Web Search page (the proxy is not duplicated here)
 - `PREVIEW` shows the real popup at the cursor with sample text, so the surface
   can be checked without selecting text in another application
 - status reflects the native hook (`available` / `running`) and registration

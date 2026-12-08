@@ -131,6 +131,12 @@ engine's result page with Electron's Chromium.
 - The engine and locale come from the Web Search tool settings
   (`webSearchPageUrl` in `src/shared/web-search.ts`); the query is the selection.
   Bing / Google / DuckDuckGo / Baidu are supported by the same helper.
+- The proxy also comes from Web Search (`SYSTEM` / `DIRECT` / `MANUAL`). The
+  service applies it to the shared `persist:ditto-search` session **before each
+  navigation**, so a manual proxy (for example a local Clash port) actually
+  covers Google; previously the proxy was only applied when a Web Search ran.
+  Settings → General Toolbar → Search shows the active proxy and links to the
+  Web Search page instead of duplicating the field.
 - Header: title, engine badge, query (ellipsis), `↗` opens the same page in the
   system browser, `×` closes.
 - The guest is remote content: `will-attach-webview` strips its preload, forces
