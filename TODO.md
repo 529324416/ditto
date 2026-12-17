@@ -61,11 +61,8 @@
 
 ## General Toolbar — 后续
 
-> 框架已落地：原生 `selection-hook` 取词 + Ditto 内部 DOM 选区 → 不抢焦点浮层 → 动作 → 独立钉住的结果窗口；复制为真实动作，其余四个动作是占位内容。契约见 `docs/tools/general-toolbar.md`。
+> 框架已落地：原生 `selection-hook` 取词 + Ditto 内部 DOM 选区 → 紧凑动作栏 → 独立钉住的结果 / 解释 / 搜索窗口；复制、翻译（百度）、解释（AI）、搜索已是真实动作，保存仍是占位。契约见 `docs/tools/general-toolbar.md`。
 
-- [x] 翻译：接入百度翻译工具层（自有 APPID / 密钥，`#/tools/translate`）
-- [x] 解释：独立的轻量 AI 对话窗口（系统提示词可配置、可换 Provider / 模型、新会话）
-- [x] 搜索：用 Electron 内置 Chromium 打开搜索结果页（引擎跟随 Web Search 设置）
 - [ ] 其余真实动作：保存（Notes 快速草稿）、加入任务（commands 桥）
 - [ ] 动作可见性 / 顺序 / 自定义动作，以及结果卡内的追问入口
 - [ ] 七主题材质收敛（Sci-Fi 方角、Hangar 黑标题条、Retro 墨线、Techwear 玻璃、Studio 12/6/2、Echo 方角、Paper 纸面）
