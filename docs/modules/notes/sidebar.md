@@ -78,7 +78,9 @@ Zen and Canvas.
 
 - one sidebar view (AI); no tabs / view switcher yet.
 - no automatic file-tree collapse at narrow widths; the user drags either edge.
-- Canvas AI context (sending `.canvas` JSON to the model) is a follow-up; the
-  sidebar is visible in Canvas but the model only sees the existing Notes tools.
+- Canvas AI access goes through the Notes tools: `notes_read` returns the parsed
+  JSON Canvas document, `notes_diff` reports node-grouped and structural changes,
+  and the `notes_canvas_*` tools edit nodes / edges. The sidebar does not inject
+  the canvas into the system prompt automatically; the model reads it on demand.
 - multiple AI panel windows are not supported; the panel command opens / focuses
   the single `ai-chat` panel and mirrors the sidebar session.

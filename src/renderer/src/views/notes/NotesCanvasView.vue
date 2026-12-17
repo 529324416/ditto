@@ -441,7 +441,7 @@ function persistViewSoon(): void {
   }, 220)
 }
 
-function commit(): void {
+function commit(label = 'Canvas edit'): void {
   const text = serializeCanvasDocument(board.value)
   // Every document mutation is one history entry. View-only changes (pan, zoom,
   // collapse, stash state) never reach `commit`, so they stay out of history.
@@ -449,7 +449,7 @@ function commit(): void {
     const before = lastSerialized.value
     const after = text
     history.record({
-      label: 'Canvas edit',
+      label,
       undo: () => applyHistorySnapshot(before),
       redo: () => applyHistorySnapshot(after)
     })
@@ -457,6 +457,49 @@ function commit(): void {
   lastSerialized.value = text
   updateDocumentDraft(props.documentId, text)
   persistView()
+}
+
+/**
+ * Applies a complete JSON Canvas document from an AI tool. The active card /
+ * list editor and pointer interactions must be finished first; the change is
+ * one undo step and refreshes the shared draft through `commit`.
+ */
+function applyCanvasDocument(
+  expectedOld: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  if (editingId.value || listEditId.value) {
+    return {
+      ok: false,
+      error: 'Finish the open card editor before AI edits the canvas.'
+    }
+  }
+  if (drag || linking.active || marquee.value || panning.value) {
+    return {
+      ok: false,
+      error: 'Finish the current canvas interaction before AI edits it.'
+    }
+  }
+  if (lastSerialized.value !== expectedOld) {
+    return {
+      ok: false,
+      error: 'The canvas changed since it was read; read it again before editing.'
+    }
+  }
+  const parsed = parseCanvasDocument(text)
+  if (parsed.error) return { ok: false, error: parsed.error }
+  board.value = parsed.document
+  parseError.value = null
+  selectedIds.value = []
+  editingId.value = null
+  listEditId.value = null
+  listDraft.value = []
+  linking.active = false
+  linking.rowId = null
+  marquee.value = null
+  closeMenu()
+  commit('AI canvas edit')
+  return { ok: true, content: lastSerialized.value }
 }
 
 /** Applies a history snapshot without recording another history entry. */
@@ -2186,6 +2229,8 @@ function nodeBody(node: CanvasNode): string {
   if (node.type === 'link') return node.url || ''
   return ''
 }
+
+defineExpose({ applyCanvasDocument })
 </script>
 
 <template>

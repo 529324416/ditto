@@ -62,6 +62,13 @@ type NotesEditorExpose = NotesFindApi & {
 }
 const editorRef = ref<NotesEditorExpose | null>(null)
 const sourceEditor = ref<(NotesEditorExpose & { scrollToLine: (line: number) => void }) | null>(null)
+type NotesCanvasExpose = {
+  applyCanvasDocument: (
+    expectedOld: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
+}
+const canvasRef = ref<NotesCanvasExpose | null>(null)
 
 const panel = computed<NotesTab | null>(
   () => notesPanels.value.find((item) => item.id === props.panelId) ?? null
@@ -145,6 +152,12 @@ function runFind(direction: NotesFindDirection): void {
   }
   const result = api.find(findQuery.value, { caseSensitive: findCase.value }, direction)
   setFindResult(result.total, result.index)
+}
+
+/** Enter / Shift+Enter steps a match and then focuses that match text. */
+function focusFindMatch(): void {
+  if (!findOpen.value || !findQuery.value || findTotal.value === 0) return
+  void nextTick(() => activeFindApi()?.focusEditor('keep'))
 }
 
 function openFind(): void {
@@ -397,6 +410,19 @@ function applyMarkdownInsert(
   return editor.applyMarkdownInsert(text)
 }
 
+function applyCanvasDocument(
+  expectedOld: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  if (!isCanvas.value) {
+    return { ok: false, error: 'The active document is not a Canvas file.' }
+  }
+  if (!canvasRef.value) {
+    return { ok: false, error: 'The canvas view is not ready.' }
+  }
+  return canvasRef.value.applyCanvasDocument(expectedOld, text)
+}
+
 function scrollToLine(line: number): void {
   sourceEditor.value?.scrollToLine(line)
 }
@@ -405,6 +431,7 @@ defineExpose({
   focusEditor,
   applyMarkdownReplacement,
   applyMarkdownInsert,
+  applyCanvasDocument,
   scrollToLine,
   openFind,
   closeFind
@@ -572,6 +599,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           @prev="runFind('prev')"
           @replace="replaceInNote"
           @replaceAll="replaceAllInNote"
+          @focus-text="focusFindMatch"
           @close="closeFind()"
         />
         <div v-if="notesState.loading && !notesState.loaded" class="notes-loading">
@@ -589,6 +617,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
         <template v-else-if="activeFile && activePath">
           <NotesCanvasView
             v-if="isCanvas"
+            ref="canvasRef"
             :key="activePath"
             :document-id="activePath"
           />

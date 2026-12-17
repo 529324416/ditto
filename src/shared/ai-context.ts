@@ -119,7 +119,8 @@ export interface AiNotesEditRequest {
   requestId: string
   path: string
   /** Defaults to replace; insert puts `new` at the current selection. */
-  kind?: 'replace' | 'insert'
+  /** `canvas` replaces the whole JSON Canvas document (old/new are JSON text). */
+  kind?: 'replace' | 'insert' | 'canvas'
   old: string
   new: string
 }

@@ -19,6 +19,11 @@ import {
   withTrailingNewline,
   type Hunk
 } from './hunk'
+import {
+  diffCanvas,
+  type CanvasStructuralChange
+} from './canvas-diff'
+import { parseCanvasDocument } from '../../../../shared/notes-canvas'
 
 export const DIFF_CACHE_SCHEMA_VERSION = 1
 
@@ -32,6 +37,8 @@ export type DiffReadOptions = {
 export type DiffResult = {
   path: string
   changes: Hunk[]
+  /** Canvas only: node / edge structural changes. */
+  structural?: CanvasStructuralChange[]
   /** Old revision id. */
   from: string
   /** New revision id (possibly reused when the content was seen before). */
@@ -256,11 +263,36 @@ export class DiffRecord {
     const oldVersion = this.readFileVersion(vaultPath, revisionId)
     const { content, extension } = await this._readFunc(vaultPath)
 
-    if (extension !== 'md' && extension !== 'markdown') {
-      throw new Error('Only Markdown notes support diff snapshots.')
+    const isCanvas = extension === 'canvas'
+    if (!isCanvas && extension !== 'md' && extension !== 'markdown') {
+      throw new Error('Only Markdown notes and Canvas files support diff snapshots.')
     }
     if (content === oldVersion) {
       return { path: vaultPath, changes: [], from: revisionId, to: revisionId }
+    }
+
+    if (isCanvas) {
+      const oldCanvas = parseCanvasDocument(oldVersion)
+      if (oldCanvas.error) throw new Error(`The old canvas snapshot is invalid: ${oldCanvas.error}`)
+      const newCanvas = parseCanvasDocument(content)
+      if (newCanvas.error) throw new Error(`The current canvas is invalid: ${newCanvas.error}`)
+      const { changes, structural } = diffCanvas(
+        oldCanvas.document,
+        newCanvas.document,
+        options.context
+          ? (options.contextLength ?? DEFAULT_CONTEXT_LENGTH)
+          : undefined
+      )
+      const toRevisionId =
+        this.queryLatestRevisionId(vaultPath, content) ?? randomUUID()
+      this.updateFileRevision(vaultPath, toRevisionId, content)
+      return {
+        path: vaultPath,
+        changes,
+        structural,
+        from: revisionId,
+        to: toRevisionId
+      }
     }
 
     const changes = toHunks(

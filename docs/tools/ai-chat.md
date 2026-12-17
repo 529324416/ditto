@@ -31,7 +31,8 @@ events to the host window. The floating chat panel consumes this layer.
 
 `hostOptions` disables `ask_user` / `view_media` until the chat UI can answer
 them; the run permission and tool scope come from the configure, so
-`notes_replace` pauses for approval at the default `approval` level.
+`notes_replace` and the Canvas edit tools pause for approval at the default
+`approval` level.
 
 ## Run lifecycle
 

@@ -26,15 +26,18 @@ the same app, dressed in eight switchable themes.
   and BRIEF / NORMAL / DETAIL drawing modes, drag scheduling, tasks grouped by
   TaskGroup (ungrouped under ROOT, regrouped by dragging in the drawer), and a
   detail drawer that completes, reopens, edits and copies the version's tasks
-  without leaving the roadmap.
+  (or deletes the version itself, clearing only the tasks' version link) without
+  leaving the roadmap.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
   to four, same file in two views, draggable widths, drag a tree row onto a panel
   title bar to open beside it), PDFs referenced from the file library as tree
   rows, selectable read-only PDF viewing with an outline drawer, WYSIWYG and
   source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
   code blocks, image / video / file attachments, an in-note find / replace bar
-  and Obsidian-compatible `.canvas` boards. Named saved views restore a panel
-  set, its widths, editor modes, Zen and the AI sidebar in one click.
+  (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
+  boards. Named saved views restore a panel set, its widths, editor modes, Zen
+  and the AI sidebar in one click; saving a view can overwrite an existing one
+  from a dropdown.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope
@@ -47,7 +50,8 @@ the same app, dressed in eight switchable themes.
   first round, web search, an MCP route for external clients, a media viewer,
   KaTeX-rendered answers with an auto-following thinking stream, and PDF reading:
   the assistant can read the page and the text selection you are viewing in
-  Notes.
+  Notes. Canvas files are read as JSON Canvas documents with every node and edge,
+  and can be edited node-by-node through the approval-gated tools.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
@@ -57,7 +61,12 @@ the same app, dressed in eight switchable themes.
   Translate with your own APPID / key, configured under Settings → Translate);
   EXPLAIN opens a standalone compact AI chat for the selection; SEARCH opens a
   Chromium-backed search popup (engine configured under Web Search); SAVE is
-  still a labelled placeholder.
+  still a labelled placeholder. Pinned result, explain and search windows stay
+  above other windows.
+  The EXPLAIN chat is temporary — it is never added to the default AI session
+  list and is discarded when the window closes.
+  Clipboard fallback is opt-in (off by default), so selection capture does not
+  rewrite the clipboard unless you enable it.
 - **Themes** — Business, Sci-Fi, Hangar, Retro-Futurism, Techwear, Studio, Echo and Paper.
   Paper is a light / dark drafting theme built on borderless paper surfaces, soft
   shadows and a single 24px grid; the dark mode keeps the warm paper metaphor

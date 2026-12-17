@@ -231,6 +231,7 @@ export const IPC_CHANNELS = {
   aiPdfResult: 'ditto:ai:pdf-result',
   aiNotesInsert: 'ditto:ai:notes-insert',
   aiChatOpen: 'ditto:ai:chat-open',
+  aiChatOpenEphemeral: 'ditto:ai:chat-open-ephemeral',
   aiChatSend: 'ditto:ai:chat-send',
   aiChatAbort: 'ditto:ai:chat-abort',
   aiChatApprove: 'ditto:ai:chat-approve',

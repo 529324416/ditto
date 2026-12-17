@@ -29,6 +29,8 @@ export type Hunk = {
   newLines: number
   content: string
   context?: HunkContext
+  /** Canvas only: the text/list node this hunk belongs to. */
+  nodeId?: string
 }
 
 function changeLines(value: string): string[] {

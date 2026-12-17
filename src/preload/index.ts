@@ -737,6 +737,11 @@ const bridge: DittoBridge = {
   aiChat: {
     open: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.aiChatOpen, path) as Promise<AiChatSnapshot>,
+    openEphemeral: (configureId?: string | null) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.aiChatOpenEphemeral,
+        configureId
+      ) as Promise<AiChatSnapshot>,
     send: (sessionId: string, text: string, options?: AiChatSendOptions) =>
       ipcRenderer.invoke(
         IPC_CHANNELS.aiChatSend,

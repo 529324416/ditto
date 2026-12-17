@@ -22,7 +22,11 @@ import type {
   AiUserInputResult
 } from '../../../../shared/ai-chat'
 import type { AiProviderId } from '../../../../shared/ai'
-import type { AiSessionEnvelope } from '../../../../shared/ai-session'
+import {
+  AI_SESSION_FORMAT,
+  AI_SESSION_SCHEMA_VERSION,
+  type AiSessionEnvelope
+} from '../../../../shared/ai-session'
 import type { AiConfigureSnapshot } from '../../../../shared/ai-configure'
 import type { AiToolScope } from '../../../../shared/ai-tools'
 import type { AiSessionStore } from '../sessions/store'
@@ -47,6 +51,12 @@ export interface AiSessionRuntimeOptions {
   configureId: string
   onEvent: (event: AiChatEvent) => void
   permission?: SessionPermission
+  /**
+   * In-memory session (General Toolbar Explain). It is never read from or
+   * written to the workspace session tree, so it cannot appear in the session
+   * list or outlive the window that owns it.
+   */
+  ephemeral?: { id: string; title: string }
 }
 
 function messageText(content: MessageContent): string {
@@ -129,11 +139,34 @@ export class AiSessionRuntime {
   async open(): Promise<AiChatSessionInfo> {
     if (this.session) throw new Error('The session is already open.')
 
-    const file = await this.options.store.read(this.options.sessionPath)
-    this.envelope = file.envelope
-    this.mtimeMs = file.mtimeMs
+    if (this.options.ephemeral) {
+      const now = new Date().toISOString()
+      const id = this.options.ephemeral.id
+      this.envelope = {
+        format: AI_SESSION_FORMAT,
+        schemaVersion: AI_SESSION_SCHEMA_VERSION,
+        id,
+        title: this.options.ephemeral.title,
+        createdAt: now,
+        updatedAt: now,
+        providerId: this.configure.providerId ?? null,
+        model: this.configure.model ?? null,
+        configureId: this.configureId || null,
+        configureSnapshot: this.configure,
+        favorite: false,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        session: SessionSerializer.serialize(new SessionHistory(id))
+      }
+      this.mtimeMs = 0
+    } else {
+      const file = await this.options.store.read(this.options.sessionPath)
+      this.envelope = file.envelope
+      this.mtimeMs = file.mtimeMs
+    }
+    const envelope = this.envelope
+    if (!envelope) throw new Error('The AI session envelope is missing.')
 
-    let history = SessionSerializer.deserialize(file.envelope.session)
+    let history = SessionSerializer.deserialize(envelope.session)
     let historyChanged = false
     if (history.messages.length === 0) {
       const prompt = this.configure.systemPrompt.trim() || DEFAULT_AI_SESSION_PROMPT
@@ -142,16 +175,16 @@ export class AiSessionRuntime {
     }
 
     const providerInfo = this.options.ai.createChatProvider(
-      file.envelope.providerId ?? this.configure.providerId ?? undefined
+      envelope.providerId ?? this.configure.providerId ?? undefined
     )
-    const model = (file.envelope.model || this.configure.model || providerInfo.model).trim()
+    const model = (envelope.model || this.configure.model || providerInfo.model).trim()
     if (!model) throw new Error('Select a model for this AI session first.')
     this.provider = providerInfo.provider
     this.providerId = providerInfo.providerId
     this.model = model
 
     this.attachmentManager = this.options.attachments
-      ? await this.options.attachments.getManager(file.envelope.id)
+      ? await this.options.attachments.getManager(envelope.id)
       : undefined
 
     this.session = new Session(
@@ -164,10 +197,10 @@ export class AiSessionRuntime {
     this.unsubscribe = this.session.subscribe((event) => this.handleEvent(event))
 
     const configureChanged =
-      this.envelope.configureId !== this.configureId ||
-      !this.envelope.configureSnapshot ||
-      this.envelope.providerId !== this.providerId ||
-      this.envelope.model !== this.model
+      envelope.configureId !== this.configureId ||
+      !envelope.configureSnapshot ||
+      envelope.providerId !== this.providerId ||
+      envelope.model !== this.model
     this.applyEnvelope()
     if (historyChanged || configureChanged) {
       await this.persist().catch((error) => this.emitError(error))
@@ -198,6 +231,7 @@ export class AiSessionRuntime {
    * failed first run can still be named by a later one.
    */
   titleSeed(): AiSessionTitleSeed | null {
+    if (this.options.ephemeral) return null
     const history = this.session?.history
     if (!history || !this.envelope) return null
     if (!isDefaultSessionTitle(this.envelope.title)) return null
@@ -597,6 +631,19 @@ export class AiSessionRuntime {
     if (!history) return
 
     const usage = usageOf(history.usage)
+    if (this.options.ephemeral) {
+      this.envelope = {
+        ...this.envelope,
+        updatedAt: new Date().toISOString(),
+        providerId: this.providerId as AiSessionEnvelope['providerId'],
+        model: this.model || null,
+        configureId: this.configureId || this.envelope.configureId,
+        configureSnapshot: this.configure,
+        usage,
+        session: SessionSerializer.serialize(history)
+      }
+      return
+    }
     // Title/favorite are edited outside the runtime (session drawer). Re-read
     // those metadata fields so a completed run does not overwrite them.
     const latest = await this.options.store.read(this.path).catch(() => null)

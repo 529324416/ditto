@@ -196,6 +196,10 @@ type NotesPanelExpose = {
     newText: string
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
+  applyCanvasDocument: (
+    expectedOld: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
   scrollToLine: (line: number) => void
   openFind: () => void
   closeFind: (focusEditor?: boolean) => boolean
@@ -347,6 +351,7 @@ const viewPrompt = reactive<{
   open: boolean
   mode: 'create' | 'rename'
   templateId: string | null
+  overwriteId: string | null
   initial: string
   title: string
   label: string
@@ -356,6 +361,7 @@ const viewPrompt = reactive<{
   open: false,
   mode: 'create',
   templateId: null,
+  overwriteId: null,
   initial: '',
   title: 'Save current view',
   label: 'VIEW TITLE',
@@ -442,6 +448,7 @@ function openSaveViewPrompt(): void {
   }
   viewPrompt.mode = 'create'
   viewPrompt.templateId = null
+  viewPrompt.overwriteId = null
   viewPrompt.initial = suggestedViewTitle()
   viewPrompt.title = 'Save current view'
   viewPrompt.label = 'VIEW TITLE'
@@ -453,6 +460,7 @@ function openSaveViewPrompt(): void {
 function openRenameViewPrompt(template: NotesViewTemplate): void {
   viewPrompt.mode = 'rename'
   viewPrompt.templateId = template.id
+  viewPrompt.overwriteId = null
   viewPrompt.initial = template.title
   viewPrompt.title = 'Rename view'
   viewPrompt.label = 'VIEW TITLE'
@@ -466,6 +474,35 @@ function viewTitleTaken(title: string, exceptId: string | null): boolean {
   return viewTemplates.value.some(
     (template) => template.id !== exceptId && template.title.toLocaleLowerCase() === normalized
   )
+}
+
+const viewPromptSelectOptions = computed(() => {
+  if (viewPrompt.mode !== 'create' || !viewTemplates.value.length) return []
+  return [
+    { value: '', label: 'NEW VIEW' },
+    ...viewTemplates.value.map((template) => ({
+      value: template.id,
+      label: `OVERWRITE · ${template.title}`
+    }))
+  ]
+})
+
+function onViewPromptSelect(value: string): void {
+  viewPrompt.overwriteId = value || null
+  viewPrompt.error = null
+  if (!value) {
+    viewPrompt.initial = suggestedViewTitle()
+    viewPrompt.submitLabel = 'SAVE VIEW'
+    return
+  }
+  const target = viewTemplates.value.find((template) => template.id === value)
+  if (!target) {
+    viewPrompt.overwriteId = null
+    viewPrompt.submitLabel = 'SAVE VIEW'
+    return
+  }
+  viewPrompt.initial = target.title
+  viewPrompt.submitLabel = 'OVERWRITE VIEW'
 }
 
 function snapshotViewValues(): {
@@ -557,6 +594,19 @@ function submitViewPrompt(value: string): void {
     viewPrompt.open = false
     persistViewTemplates()
     notify({ level: 'info', title: 'VIEW RENAMED', message: title, source: 'NOTES' })
+    return
+  }
+
+  const overwriteTarget = viewPrompt.overwriteId
+    ? (viewTemplates.value.find((template) => template.id === viewPrompt.overwriteId) ?? null)
+    : null
+  if (overwriteTarget) {
+    if (viewTitleTaken(title, overwriteTarget.id)) {
+      viewPrompt.error = 'A view with this title already exists.'
+      return
+    }
+    viewPrompt.open = false
+    updateViewFromCurrent(overwriteTarget, title)
     return
   }
 
@@ -1645,7 +1695,26 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
     return
   }
   if (isCanvas.value) {
-    fail('Canvas files do not support AI text replacement.')
+    if (request.kind !== 'canvas') {
+      fail('Canvas files use the JSON canvas editor, not text replacement.')
+      return
+    }
+    const pane = focusedPane()
+    if (!pane?.applyCanvasDocument) {
+      fail('The canvas editor is not ready.')
+      return
+    }
+    const result = pane.applyCanvasDocument(request.old, request.new)
+    void bridge.respondNotesEdit({
+      requestId: request.requestId,
+      ok: result.ok,
+      ...(result.error ? { error: result.error } : {}),
+      ...(result.content !== undefined ? { content: result.content } : {})
+    })
+    return
+  }
+  if (request.kind === 'canvas') {
+    fail('Only Canvas files accept canvas edits.')
     return
   }
 
@@ -2173,7 +2242,11 @@ onBeforeUnmount(() => {
       :initial-value="viewPrompt.initial"
       :submit-label="viewPrompt.submitLabel"
       :error="viewPrompt.error"
+      :select-label="viewPrompt.mode === 'create' ? 'SAVE TO' : ''"
+      :select-value="viewPrompt.overwriteId ?? ''"
+      :select-options="viewPromptSelectOptions"
       @submit="submitViewPrompt"
+      @select="onViewPromptSelect"
       @close="viewPrompt.open = false"
     />
 

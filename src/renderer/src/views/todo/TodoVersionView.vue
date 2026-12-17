@@ -396,6 +396,7 @@ const versionHasGroups = computed(() =>
 const versionTitleDraft = ref('')
 const versionDescriptionDraft = ref('')
 const versionError = ref<string | null>(null)
+const versionDeleteArmed = ref(false)
 
 const newVersionOpen = ref(false)
 const newVersionTitle = ref('')
@@ -406,6 +407,7 @@ function syncVersionDrafts(): void {
   versionTitleDraft.value = selectedVersion.value?.title ?? ''
   versionDescriptionDraft.value = selectedVersion.value?.description ?? ''
   versionError.value = null
+  versionDeleteArmed.value = false
 }
 
 function selectVersion(version: TodoVersion): void {
@@ -430,6 +432,7 @@ function toggleDetailMode(): void {
 function closeVersionDetail(): void {
   selectedVersionId.value = null
   versionError.value = null
+  versionDeleteArmed.value = false
 }
 
 function commitVersionTitle(): void {
@@ -464,6 +467,23 @@ function commitVersionDescription(): void {
 function removeTaskFromVersion(task: TodoTask): void {
   if (!selectedVersion.value) return
   store.clearTaskVersion(task.id)
+}
+
+/**
+ * The VERSION drawer can delete its version without switching to EDIT. The
+ * store clears every Task's versionId, so referenced Tasks stay in place and
+ * only lose their version membership.
+ */
+function deleteSelectedVersion(): void {
+  const version = selectedVersion.value
+  if (!version || archived.value) return
+  if (!versionDeleteArmed.value) {
+    versionDeleteArmed.value = true
+    return
+  }
+  if (!store.deleteVersion(version.id)) return
+  versionDeleteArmed.value = false
+  closeVersionDetail()
 }
 
 /**
@@ -1466,6 +1486,24 @@ onBeforeUnmount(() => {
             </section>
           </div>
           <p v-else class="version-detail__empty">NO TASKS IN THIS VERSION</p>
+          <div class="version-detail__danger">
+            <button
+              type="button"
+              class="version-detail__delete"
+              :class="{ 'is-armed': versionDeleteArmed }"
+              :disabled="archived"
+              @click="deleteSelectedVersion"
+            >
+              {{ versionDeleteArmed ? 'CONFIRM DELETE' : 'DELETE VERSION' }}
+            </button>
+            <small v-if="versionDeleteArmed">
+              {{
+                versionTasks.length
+                  ? `${versionTasks.length} task(s) keep their content and lose this version.`
+                  : 'No tasks reference this version.'
+              }}
+            </small>
+          </div>
           <div
             v-if="showRootDrop"
             class="version-detail__root-drop"
@@ -2997,6 +3035,49 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.03em;
+}
+
+.version-detail__danger {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.version-detail__danger small {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.version-detail__delete {
+  align-self: flex-start;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.version-detail__delete:hover:not(:disabled),
+.version-detail__delete.is-armed {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.version-detail__delete:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.version-detail__delete:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
 }
 
 .todo-version.is-scifi .version-rail,

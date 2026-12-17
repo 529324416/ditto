@@ -69,6 +69,12 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 
 ## Window contract
 
+Every GeneralToolbar popup (selection bar, result card, Explain and Search) sits
+at the Windows/macOS `screen-saver` topmost level. Each one re-asserts
+`setAlwaysOnTop` + `moveTop` after showing, when new content arrives while it is
+already visible, and whenever it loses focus, so a floating Ditto panel or another
+top-level window cannot keep covering it.
+
 ### Selection bar
 
 - `frame: false`, `transparent: true`, `resizable: false`, `skipTaskbar: true`,
@@ -90,7 +96,7 @@ Ditto 内部选区  renderer getSelection() ──IPC──┐
 ### Pinned result window
 
 - Separate `BrowserWindow` (`result.html`), `frame: false`, `transparent: true`,
-  `alwaysOnTop` at `floating`, `skipTaskbar`, focusable (so text can be
+  `alwaysOnTop` at `screen-saver`, `skipTaskbar`, focusable (so text can be
   selected). It is **shown only after its content has been measured** — the
   renderer's size report or a main-side measurement of `.gtr-root` — so it never
   flashes at the placeholder size and then grows; an 800ms fallback reveals it
@@ -156,10 +162,13 @@ the result window.
 - Files: `src/renderer/explain.html`, `src/renderer/src/explain/main.ts`,
   `src/renderer/src/explain/ExplainApp.vue`, `src/renderer/src/styles/explain.css`;
   main-side window management lives in `GeneralToolbarService`.
-- On open it shows the selected text as `原文`, then creates an AI session
-  (`aiSessions.create`), binds a single reusable configure named `划词解释`
-  (system prompt from `GeneralToolbarConfig.explainPrompt`, no tools,
-  read-only) and sends the explanation request.
+- On open it shows the selected text as `原文`, then creates an **ephemeral**
+  in-memory AI session (`aiChat.openEphemeral`), binds the single reusable
+  configure named `划词解释` (system prompt from
+  `GeneralToolbarConfig.explainPrompt`, no tools, read-only) and sends the
+  explanation request. No session file is written, so the explanation never
+  appears in the default AI chat session list; closing the window, `↻` and
+  starting another explanation discard that session.
 - Header: the title, provider / model pickers, `↻` starts a new session with the
   same selection and `×` closes. The pickers are custom menus (rounded, borderless,
   soft shadow) merged into the header row so the chat body gets the full height.
@@ -185,7 +194,7 @@ the result window.
 
 `excludedPrograms` is applied through the hook's global filter (exclude list).
 The clipboard fallback (`clipboardFallback`) is passed to the hook and can be
-toggled live.
+toggled live; it is off by default.
 
 ## Actions
 
@@ -216,11 +225,12 @@ command (`commands` registry) or the owning tool contract.
 
 ```jsonc
 {
+  "schemaVersion": 2,
   "enabled": false,
   "trigger": "auto",            // auto | double-click | hotkey
   "hotkey": "CommandOrControl+Shift+D",
   "inAppEnabled": true,
-  "clipboardFallback": true,
+  "clipboardFallback": false,
   "excludedPrograms": [],
   "appearance": {
     "followTheme": false,       // false = the toolbar's own neutral palette
@@ -232,7 +242,12 @@ command (`commands` registry) or the owning tool contract.
 
 `sanitizeGeneralToolbarConfig` is the only reader: unknown values fall back to
 defaults, the program list is trimmed / de-duplicated / capped at 100, the
-hotkey is capped at 64 characters. QA and CI runs set
+hotkey is capped at 64 characters. Schema 2 makes `clipboardFallback` opt-in:
+existing configs are migrated to `false`. The fallback saves, clears and then
+restores the clipboard around simulated Ctrl+Insert / Ctrl+C, so a screenshot
+another application writes during that window can be overwritten by the old
+clipboard content. Enable it only in apps that need simulated copies and accept
+that tradeoff. QA and CI runs set
 `DITTO_QA_DISPLAY_INDEX` / `DITTO_DISABLE_GLOBAL_SHORTCUTS`, which suppresses
 global shortcut registration exactly like the command table.
 
@@ -281,8 +296,10 @@ crashing the main process.
 - Programs without an accessibility text provider (games, custom-drawn UIs,
   some Java / Qt / remote-desktop surfaces) fall back to the clipboard or show
   nothing.
-- The clipboard fallback temporarily rewrites the clipboard and sends Ctrl+C;
-  in a terminal that can interrupt a running process.
+- The clipboard fallback is off by default. When enabled it temporarily rewrites
+  the clipboard and sends Ctrl+C; in a terminal that can interrupt a running
+  process, and a concurrent clipboard write (for example a finished screenshot)
+  can be overwritten by the restored old content.
 - Linux (Wayland) and macOS need their own accessibility permissions; the popup
   placement there is less precise.
 - Multi-monitor mixed DPI is handled by `screenToDipPoint`; a zoomed renderer

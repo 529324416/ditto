@@ -152,12 +152,12 @@ export function buildTodoBriefSnapshot(input: TodoBriefSnapshotInput): TodoBrief
   const activeTasks = input.nodes
     .filter(isTodoTask)
     .filter((task) => activeProjectIds.has(task.projectId))
-  // In-progress Tasks are omitted from the brief entirely. Completed LOOP
-  // instances are retirement records, not daily completions, so legacy ones are
-  // omitted as well; open LOOP instances remain actionable.
+  // In-progress Tasks are omitted from the brief entirely. LOOP instances are
+  // recurring templates, not one-off suggestions: both open daily instances and
+  // legacy retirement records stay out of the snapshot and its statistics.
   const scopedTasks = activeTasks.filter((task) => {
     if (task.status === 'open' && task.softDone) return false
-    if (task.status === 'done' && task.loopTemplateId) return false
+    if (task.loopTemplateId) return false
     return true
   })
   const openTasks = scopedTasks.filter((task) => task.status === 'open')

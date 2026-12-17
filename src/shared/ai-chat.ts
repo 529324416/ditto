@@ -120,6 +120,12 @@ export type AiChatEvent =
 
 export interface AiChatBridge {
   open(path: string): Promise<AiChatSnapshot>
+  /**
+   * Opens an in-memory session that is never written to the Workspace session
+   * tree. Used by tool windows (General Toolbar Explain) so their one-off chat
+   * never shows up in the default AI session list.
+   */
+  openEphemeral(configureId?: string | null): Promise<AiChatSnapshot>
   send(sessionId: string, text: string, options?: AiChatSendOptions): Promise<void>
   abort(sessionId: string): Promise<boolean>
   approve(sessionId: string, decision: 'approve' | 'deny'): Promise<boolean>

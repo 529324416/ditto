@@ -10,9 +10,13 @@ arrangement without reopening documents one by one.
 - The Notes topbar has a `VIEW` combo and a square save button after
   `NEW FOLDER`; the combo lists saved views, the button saves the current one.
   The Zen bar has its own save button, because the topbar is hidden in Zen.
-- Saving opens a title modal. A title that already exists in this Workspace
-  asks for confirmation and then overwrites that view; otherwise a new view is
-  created. Titles are compared case-insensitively and must stay unique.
+- Saving opens a title modal. When views already exist, a `SAVE TO` dropdown can
+  target one of them (`OVERWRITE · <title>`); the title field is prefilled with
+  the chosen view's title, so saving replaces its panels, widths, editor modes,
+  Zen and sidebar state (renaming it at the same time is allowed). Otherwise the
+  modal creates a new view; a typed title that already exists still asks for
+  confirmation before overwriting. Titles are compared case-insensitively and
+  must stay unique.
 - A view saved from Zen records `zen: true`. Switching views is intentionally
   disabled in Zen; saving is not.
 - Panel widths are captured as the relative `panelWeights` ratio. They are only

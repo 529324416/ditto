@@ -1153,8 +1153,14 @@ watch(
 
 function focusEditor(position: 'end' | 'keep' = 'end'): void {
   if (!editor.value) return
-  if (position === 'end') editor.value.commands.focus('end')
-  else editor.value.commands.focus()
+  if (position === 'end') {
+    editor.value.commands.focus('end')
+    return
+  }
+  editor.value.commands.focus()
+  // The find bar can focus the editor after moving its internal selection
+  // while the editor did not own the DOM selection; reveal that selection now.
+  editor.value.view.dispatch(editor.value.state.tr.scrollIntoView())
 }
 
 /**

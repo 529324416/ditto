@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { WebContents } from 'electron'
 import type {
   AiChatEvent,
@@ -16,6 +17,7 @@ import type { NotesStore } from '../../notes-store'
 import type { AiService } from '../service'
 import type { AiConfigureStore } from '../configures/store'
 import type { AiSessionStore } from '../sessions/store'
+import type { AiSessionEnvelope } from '../../../../shared/ai-session'
 import type { AiAttachmentService } from '../attachments/service'
 import type { AiContextBroker } from '../context/broker'
 import type { AiNotesEditBroker } from '../context/edit-broker'
@@ -35,6 +37,8 @@ interface LiveSession {
   /** The subscriber allowed to send / stop / approve during the current run. */
   controllerId: number | null
   runActive: boolean
+  /** In-memory session (General Toolbar Explain), never stored in the Workspace. */
+  ephemeral: boolean
 }
 
 export interface AiSessionRuntimeServiceOptions {
@@ -60,6 +64,19 @@ function eventChannelPayload(sessionId: string, event: AiChatEvent): {
 }
 
 let userMessageSeq = 0
+
+function defaultConfigureSnapshot(): AiConfigureSnapshot {
+  return {
+    name: 'Default',
+    systemPrompt: '',
+    providerId: null,
+    model: null,
+    thinking: null,
+    thinkingLevel: null,
+    toolScope: null,
+    permission: 'approval'
+  }
+}
 
 /**
  * Owns live wireclaw Sessions keyed by their workspace session id.
@@ -99,64 +116,18 @@ export class AiSessionRuntimeService {
       throw new Error('Stop the current AI run before switching sessions.')
     }
 
-    const resolved = file.envelope.configureSnapshot
-      ? null
-      : this.options.configures.resolve(file.envelope.configureId)
-    const configure: AiConfigureSnapshot =
-      file.envelope.configureSnapshot ??
-      (resolved
-        ? configureSnapshot(resolved)
-        : {
-            name: 'Default',
-            systemPrompt: '',
-            providerId: null,
-            model: null,
-            thinking: null,
-            thinkingLevel: null,
-            toolScope: null,
-            permission: 'approval'
-          })
-    const configureId = file.envelope.configureId ?? resolved?.id ?? ''
-
-    const tools = new DittoAiToolService()
-    tools.registerModule(
-      createNotesToolModule({
-        sessionId,
-        workspaceId,
-        userDataPath: this.options.userDataPath,
-        notes: this.options.notes,
-        files: this.options.files,
-        context: this.options.context,
-        edit: this.options.edit
-      })
-    )
-    tools.registerModule(
-      createPdfToolModule({
-        context: this.options.context,
-        pdf: this.options.pdf
-      })
-    )
-    tools.registerModule(createWebToolModule({ search: this.options.webSearch }))
+    const { configure, configureId } = this.configureFor(file.envelope)
 
     const live: LiveSession = {
       sessionId,
       runtime: null as unknown as AiSessionRuntime,
       subscribers: new Map(),
       controllerId: null,
-      runActive: false
+      runActive: false,
+      ephemeral: false
     }
 
-    const runtime = new AiSessionRuntime({
-      sessionPath: file.path,
-      store: this.options.sessions,
-      ai: this.options.ai,
-      tools,
-      attachments: this.options.attachments,
-      configure,
-      configureId,
-      onEvent: (event) => this.broadcast(live, event)
-    })
-    live.runtime = runtime
+    const runtime = this.createRuntime(live, workspaceId, file.path, configure, configureId)
 
     try {
       await runtime.open()
@@ -197,6 +168,114 @@ export class AiSessionRuntimeService {
       await runtime.close().catch(() => undefined)
       throw error
     }
+  }
+
+  /**
+   * Opens an in-memory session for a tool window. It never writes a session
+   * file, does not become the active stored session, and is discarded when the
+   * owning window closes or requests another explanation.
+   */
+  async openEphemeral(
+    webContents: WebContents,
+    configureId?: string | null
+  ): Promise<AiChatSnapshot> {
+    const workspaceId = this.options.getWorkspaceId()
+    if (!workspaceId) throw new Error('No workspace is open.')
+
+    // The same tool window only ever shows one explanation; drop its previous
+    // in-memory session before creating the next one.
+    for (const [id, live] of [...this.live]) {
+      if (live.ephemeral && live.subscribers.has(webContents.id)) {
+        await this.close(id, webContents, { force: true })
+      }
+    }
+
+    const selected = this.options.configures.resolve(configureId ?? null)
+    const configure: AiConfigureSnapshot = selected
+      ? configureSnapshot(selected)
+      : defaultConfigureSnapshot()
+    const resolvedConfigureId = selected?.id ?? ''
+    const sessionId = randomUUID()
+    const live: LiveSession = {
+      sessionId,
+      runtime: null as unknown as AiSessionRuntime,
+      subscribers: new Map(),
+      controllerId: null,
+      runActive: false,
+      ephemeral: true
+    }
+    const runtime = this.createRuntime(live, workspaceId, '', configure, resolvedConfigureId, {
+      id: sessionId,
+      title: '解释'
+    })
+    try {
+      await runtime.open()
+      this.live.set(sessionId, live)
+      this.attach(live, webContents)
+      return runtime.snapshot(this.isController(live, webContents))
+    } catch (error) {
+      this.live.delete(sessionId)
+      await runtime.close().catch(() => undefined)
+      throw error
+    }
+  }
+
+  private configureFor(envelope: AiSessionEnvelope): {
+    configure: AiConfigureSnapshot
+    configureId: string
+  } {
+    const resolved = envelope.configureSnapshot
+      ? null
+      : this.options.configures.resolve(envelope.configureId)
+    return {
+      configure:
+        envelope.configureSnapshot ??
+        (resolved ? configureSnapshot(resolved) : defaultConfigureSnapshot()),
+      configureId: envelope.configureId ?? resolved?.id ?? ''
+    }
+  }
+
+  private createRuntime(
+    live: LiveSession,
+    workspaceId: string,
+    sessionPath: string,
+    configure: AiConfigureSnapshot,
+    configureId: string,
+    ephemeral?: { id: string; title: string }
+  ): AiSessionRuntime {
+    const tools = new DittoAiToolService()
+    tools.registerModule(
+      createNotesToolModule({
+        sessionId: live.sessionId,
+        workspaceId,
+        userDataPath: this.options.userDataPath,
+        notes: this.options.notes,
+        files: this.options.files,
+        context: this.options.context,
+        edit: this.options.edit
+      })
+    )
+    tools.registerModule(
+      createPdfToolModule({
+        context: this.options.context,
+        pdf: this.options.pdf
+      })
+    )
+    tools.registerModule(createWebToolModule({ search: this.options.webSearch }))
+
+    const runtime = new AiSessionRuntime({
+      sessionPath,
+      store: this.options.sessions,
+      ai: this.options.ai,
+      tools,
+      attachments: this.options.attachments,
+      configure,
+      configureId,
+      onEvent: (event) => this.broadcast(live, event),
+      ...(ephemeral ? { ephemeral } : {})
+    })
+    live.runtime = runtime
+    return runtime
   }
 
   private attach(live: LiveSession, webContents: WebContents): void {
@@ -375,6 +454,7 @@ export class AiSessionRuntimeService {
    */
   async generateTitle(sessionId: string, sender?: WebContents): Promise<string> {
     const live = this.requireLive(sessionId, sender)
+    if (live.ephemeral) return ''
     if (live.runActive) return ''
     const seed = live.runtime.titleSeed()
     if (!seed) return ''

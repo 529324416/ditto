@@ -1886,6 +1886,12 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.aiChatOpen, (event, path: unknown) =>
     aiChat.open(typeof path === 'string' ? path : '', event.sender)
   )
+  ipcMain.handle(IPC_CHANNELS.aiChatOpenEphemeral, (event, configureId: unknown) =>
+    aiChat.openEphemeral(
+      event.sender,
+      typeof configureId === 'string' ? configureId : null
+    )
+  )
   ipcMain.handle(
     IPC_CHANNELS.aiChatSend,
     (event, sessionId: unknown, text: unknown, options: unknown) =>

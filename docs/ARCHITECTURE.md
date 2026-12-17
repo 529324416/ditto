@@ -107,8 +107,8 @@ then open **only** the documents the task needs.
 | [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
-| [general-toolbar.md](tools/general-toolbar.md) | Cross-application selection toolbar: native `selection-hook` capture, in-app DOM selections, compact action bar, pinned result / explain / search windows, trigger modes and the action contract |
-| [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, `notes_view_image`, revision cache and editor undo bridge |
+| [general-toolbar.md](tools/general-toolbar.md) | Cross-application selection toolbar: native `selection-hook` capture, in-app DOM selections, compact action bar, topmost pinned result / explain / search windows (Explain uses an ephemeral AI session), trigger modes and the action contract |
+| [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, Canvas JSON read/diff/node-level edit, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-pdf-tools.md](tools/ai-pdf-tools.md) | PDF page text and page images for AI sessions: reader pointer + selection context, `pdf_read` / `pdf_view_page`, renderer extraction bridge, text layer |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, thinking stream, approval, persistence, attachments and chat IPC |
 | [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat preferences panel: message fonts / sizes, frosted-glass switch, acrylic background alpha, web search tool switch, live cross-window updates |
@@ -153,12 +153,12 @@ then open **only** the documents the task needs.
 | [storage.md](modules/notes/storage.md) | Path rules, `NotesStore`, metadata sidecar, IPC, renderer state |
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, find / replace, code blocks, math, slash menu, typography (font / opacity / colour brightness) |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
-| [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings |
+| [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings and AI read / diff / edit |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
 | [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, draggable dividers, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
-| [view-templates.md](modules/notes/view-templates.md) | Saved Notes views: named panel sets, widths, editor modes, Zen / sidebar, atomic restore rules, storage and limits |
+| [view-templates.md](modules/notes/view-templates.md) | Saved Notes views: named panel sets, widths, editor modes, Zen / sidebar, overwrite from the save dialog, atomic restore rules, storage and limits |
 | [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind plus its virtual file-tree references: entry points, tree drop import, pdfjs viewer, CMaps / fonts, read state and limits |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 

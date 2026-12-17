@@ -40,15 +40,16 @@ enabled flag is `routes.mcp.enabled` in the same file. See
 MCP exposes only tools whose wireclaw `ToolDefinition.annotations.readOnlyHint` is
 `true`. The current list is:
 
-- `notes_open` — notes open in the Ditto window (including the external draft)
-- `notes_read` — Markdown content + revision id
-- `notes_diff` — line hunks against a revision
+- `notes_open` — notes / Canvas files open in the Ditto window (including the external draft)
+- `notes_read` — Markdown text or parsed JSON Canvas document + revision id
+- `notes_diff` — line hunks (Markdown) or node-grouped hunks + structural changes (Canvas)
 - `notes_view_image` — image bytes as an MCP `image` content block
 - `web_search` — local browser → DeepSeek provider chain
 - `web_fetch` — readable page text / Markdown for a public URL
 
-`notes_replace` is hidden: write tools wait for the in-app confirmation flow
-described below. The low-level SDK `Server` is used instead of `McpServer`
+`notes_replace` and the six `notes_canvas_*` edit tools are hidden: write tools
+wait for the in-app confirmation flow described below. The low-level SDK
+`Server` is used instead of `McpServer`
 because Ditto's tools already carry plain JSON Schema, not Zod schemas.
 
 ## Workspace scope
@@ -95,7 +96,7 @@ This build is strictly read-only:
 The next step is an in-app confirmation flow: a write call would create a pending
 request, the main window would show the tool + arguments, and the HTTP request
 would stay open until the user approves or denies it. Until then, keep
-`notes_replace` out of the MCP surface.
+`notes_replace` and the `notes_canvas_*` edit tools out of the MCP surface.
 
 ## Lifecycle and failures
 

@@ -41,6 +41,7 @@ const expectInitialUser = ref(false)
 let chatListener: (() => void) | null = null
 let explainListener: (() => void) | null = null
 let lineSequence = 0
+let explainSequence = 0
 
 const appearance = computed<GeneralToolbarAppearance>(
   () => config.value?.appearance ?? FALLBACK_APPEARANCE
@@ -69,6 +70,19 @@ function message(error: unknown): string {
 
 function render(content: string): string {
   return renderAssistantMarkdown(content)
+}
+
+/**
+ * Explain sessions are intentionally ephemeral: clear the id and ask main to
+ * discard the in-memory runtime so nothing reaches the default session list.
+ */
+async function discardSession(): Promise<void> {
+  const id = sessionId.value
+  sessionId.value = ''
+  if (!id) return
+  const bridge = window.ditto
+  if (!bridge) return
+  await bridge.aiChat.close(id, { force: true }).catch(() => undefined)
 }
 
 async function scrollToBottom(): Promise<void> {
@@ -135,6 +149,9 @@ async function explain(text: string): Promise<void> {
   const bridge = window.ditto
   const content = text.trim()
   if (!bridge || !content) return
+  const sequence = ++explainSequence
+  await discardSession()
+  if (sequence !== explainSequence) return
   source.value = content
   lines.value = []
   streaming.value = ''
@@ -163,14 +180,20 @@ async function explain(text: string): Promise<void> {
       toolScope: { tools: [] },
       permission: 'readonly'
     })
-    const file = await bridge.aiSessions.create('', { title: '解释' })
-    const snapshot = await bridge.aiChat.open(file.path)
+    if (sequence !== explainSequence) return
+    // Explain is a temporary one-off chat. It is created in memory and never
+    // appears in the default AI session list.
+    const snapshot = await bridge.aiChat.openEphemeral(configure.id)
+    if (sequence !== explainSequence) {
+      await bridge.aiChat.close(snapshot.sessionId, { force: true }).catch(() => undefined)
+      return
+    }
     sessionId.value = snapshot.sessionId
     providerId.value = snapshot.info.providerId
     model.value = snapshot.info.model
-    await bridge.aiChat.applyConfigure(snapshot.sessionId, configure.id)
     await bridge.aiChat.send(snapshot.sessionId, `请解释下面的文字：\n\n${content}`)
   } catch (issue) {
+    if (sequence !== explainSequence) return
     error.value = message(issue)
     running.value = false
     waiting.value = false
@@ -259,6 +282,8 @@ watch(draft, () => {
 })
 
 function close(): void {
+  explainSequence += 1
+  void discardSession()
   void window.ditto?.generalToolbar.closeExplain()
 }
 
@@ -294,6 +319,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  explainSequence += 1
+  void discardSession()
   document.removeEventListener('mousedown', onDocumentPointer)
   chatListener?.()
   chatListener = null

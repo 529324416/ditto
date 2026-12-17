@@ -8,7 +8,8 @@ but rendered as a pannable canvas instead of a text editor.
 
 - contract / extension gate: `src/shared/notes.ts` (`NOTES_CANVAS_EXTENSION`,
   `notesFileKind`, `isNotesCanvasPath`)
-- document model, sanitizer, geometry and collapse: `src/renderer/src/features/notes/canvas.ts`
+- document model, sanitizer, geometry and collapse: `src/shared/notes-canvas.ts`
+  (renderer compatibility alias: `src/renderer/src/features/notes/canvas.ts`)
 - in-session card clipboard (shared across canvas files): `src/renderer/src/features/notes/canvas-clipboard.ts`
 - machine-local view state and canvas settings: `src/renderer/src/features/notes/canvas-storage.ts`
 - page: `src/renderer/src/views/notes/NotesCanvasView.vue`
@@ -364,6 +365,37 @@ reverting restores the whole board rather than replaying inverse commands.
 - History is per session: switching canvas files or reloading the draft from
   disk / cloud starts a fresh history. It is not persisted in `localStorage`.
 
+## AI access
+
+AI tools treat a `.canvas` file as a JSON document rather than as text:
+
+- `notes_read` (and the MCP read-only surface) returns the parsed JSON Canvas
+  document: all node types (`text`, `list`, `file`, `group`, `link`), every
+  edge and the layout fields. This is intentionally the complete document;
+  there is no `#ignore` or non-text visibility filter.
+- `notes_diff` aligns nodes and edges by `id`. Text nodes produce line hunks
+  tagged with `nodeId`; list nodes diff their rows one row per line. Structural
+  node / edge additions, removals and semantic field updates are reported in
+  `structural`. Layout / styling fields (position, size, colour, background)
+  are not diffed, but a layout-only save still advances the revision.
+- `notes_canvas_add_node` / `update_node` / `remove_node` and `add_edge` /
+  `update_edge` / `remove_edge` edit the JSON document. They support every node
+  type, geometry, colors and list rows; node / edge ids lookups are stable and
+  list-row ids are returned when generated. All edit tools require approval and
+  are hidden from the read-only MCP surface. Removing list rows also drops
+  outgoing edges anchored to those row ids.
+- When the canvas is active, the new document is applied through
+  `NotesCanvasView.applyCanvasDocument`: the renderer verifies the old serialized
+  document first, rejects an open card editor or pointer interaction, then
+  records one `AI canvas edit` undo step and updates the normal draft / autosave
+  path. A stale document returns a conflict instead of overwriting the user's
+  edit.
+- When the canvas is closed, the edit is written through `NotesStore` with the
+  usual mtime guard.
+- The shared pure model lives in `src/shared/notes-canvas.ts`, so the main
+  process, the renderer and the diff system use the same sanitizer and
+  serialized representation.
+
 ## Stored UI state
 
 The `.canvas` file stays a clean JSON Canvas document; per-machine UI state lives
@@ -397,8 +429,10 @@ change.
 
 ## Known scope for this version
 
-- `file` / `group` / `link` cards render read-only and cannot be created; text
-  and list cards are the authored types.
+- `file` / `group` / `link` cards render read-only and cannot be created from
+  the Canvas UI; text and list cards are the UI-authored types. The AI Canvas
+  tools can add / update / remove all five node types, including these read-only
+  UI cards, and their edges.
 - `list` cards and `fromRow` row anchors are Ditto extensions — import from
   Obsidian is one-way, and Obsidian does not render Ditto list cards.
 - List rows are single-level plain text; there is no row-level Markdown and no

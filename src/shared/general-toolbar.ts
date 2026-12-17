@@ -17,6 +17,9 @@ export const GENERAL_TOOLBAR_TRIGGERS: readonly GeneralToolbarTrigger[] = [
 
 export const GENERAL_TOOLBAR_DEFAULT_HOTKEY = 'CommandOrControl+Shift+D'
 
+/** Machine-level config schema; 2 makes clipboard fallback opt-in. */
+export const GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION = 2
+
 /** Longer selections are clipped; the limit keeps IPC and the card bounded. */
 export const GENERAL_TOOLBAR_MAX_TEXT_LENGTH = 20000
 
@@ -39,6 +42,7 @@ export const GENERAL_TOOLBAR_EXPLAIN_PROMPT_DEFAULT =
   '你是 Ditto 的划词解释助手。请用简洁的中文解释用户选中的文字：先给出一句话结论，再补充必要的背景、术语和例子；不要重复原文，不要输出与解释无关的内容。'
 
 export interface GeneralToolbarConfig {
+  schemaVersion: number
   enabled: boolean
   trigger: GeneralToolbarTrigger
   hotkey: string
@@ -170,11 +174,15 @@ export function isGeneralToolbarActionId(value: unknown): value is string {
 
 export function defaultGeneralToolbarConfig(): GeneralToolbarConfig {
   return {
+    schemaVersion: GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION,
     enabled: false,
     trigger: 'auto',
     hotkey: GENERAL_TOOLBAR_DEFAULT_HOTKEY,
     inAppEnabled: true,
-    clipboardFallback: true,
+    // Disabled by default: the native fallback temporarily saves, clears and
+    // restores the clipboard, which can wipe a screenshot another app wrote
+    // while a selection gesture was being resolved.
+    clipboardFallback: false,
     excludedPrograms: [],
     // The toolbar floats over other applications, so it ships with its own
     // neutral palette like the Message Box; following the app theme is opt-in.
@@ -207,6 +215,7 @@ function sanitizeProgramList(value: unknown): string[] {
 export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConfig {
   const defaults = defaultGeneralToolbarConfig()
   if (!isRecord(input)) return defaults
+  const legacy = input.schemaVersion !== GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION
   const trigger =
     typeof input.trigger === 'string' &&
     (GENERAL_TOOLBAR_TRIGGERS as readonly string[]).includes(input.trigger)
@@ -217,11 +226,12 @@ export function sanitizeGeneralToolbarConfig(input: unknown): GeneralToolbarConf
       ? input.hotkey.trim().slice(0, 64)
       : defaults.hotkey
   return {
+    schemaVersion: GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION,
     enabled: input.enabled === true,
     trigger,
     hotkey,
     inAppEnabled: input.inAppEnabled !== false,
-    clipboardFallback: input.clipboardFallback !== false,
+    clipboardFallback: legacy ? false : input.clipboardFallback === true,
     excludedPrograms: sanitizeProgramList(input.excludedPrograms),
     appearance: sanitizeGeneralToolbarAppearance(input.appearance),
     explainPrompt:

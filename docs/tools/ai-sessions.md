@@ -101,6 +101,11 @@ groups so they can be recreated by the UI even after a pull.
 The live wireclaw `Session` runtime and the floating chat panel are documented
 in [AI chat](ai-chat.md); this page defines the persistence contract.
 
+The General Toolbar Explain window uses `aiChat.openEphemeral`: that session is
+in-memory only and never writes a file under `ai/sessions/`, so it is not part
+of this tree, `.ditto`, cloud sync or backups. Closing the window or starting
+another explanation discards it.
+
 Still not implemented here:
 
 - session move / drag and drop / archive UI

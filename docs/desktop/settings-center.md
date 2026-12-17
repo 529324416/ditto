@@ -86,7 +86,8 @@ The theme still provides the default fonts, materials and accent colour; the mac
 
 - enable switch, trigger mode (auto / double click / hotkey), the global shortcut
   accelerator when `hotkey` is selected, Ditto-internal selections, clipboard
-  fallback and the excluded-program list
+  fallback (off by default, because it temporarily owns the clipboard) and the
+  excluded-program list
 - appearance: independent palette by default (follow-theme opt-in), tone
   dark / light and a font-size slider (11–18px) that scales the bar and the
   result window

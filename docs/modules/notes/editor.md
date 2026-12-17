@@ -57,7 +57,7 @@ Markdown text is the single persisted form. The editor serializes on every trans
 
 - `Ctrl/Cmd+F` opens a per-panel find bar for the focused Markdown note; it is not the global Notes search (`Ctrl/Cmd+Shift+F`) and stays unavailable for PDF and Canvas documents.
 - WYSIWYG searches contiguous runs of text nodes, so a query can match across bold / italic marks but never across a block boundary or an inline media atom. SOURCE searches the CodeMirror document text. Matches use the `notes-find-match` decoration; the active one adds `.is-current`; the bar shows `current/total`.
-- Enter / Shift+Enter or the arrow buttons step through matches; `Aa` toggles case sensitivity; Esc closes the bar and returns focus to the editor.
+- Enter / Shift+Enter step to the next / previous match, scroll it into view and move focus to the matched editor selection; the arrow buttons step without leaving the bar, and `Ctrl/Cmd+F` re-focuses the open bar. `Aa` toggles case sensitivity; Esc closes the bar and returns focus to the editor.
 - Replace replaces the active match (or the first one) and moves on; `ALL` replaces every match in one transaction. WYSIWYG changes stay in the Tiptap undo stack, SOURCE changes in CodeMirror's history.
 - The bar reuses the `.notes-menu` shell material, so the specialised themes inherit the popover treatment without a new surface. It floats over the document body and never changes panel layout.
 - `features/notes/find.ts` owns the regex matching and index stepping; each editor exposes `find` / `replace` / `replaceAll` / `clearFind` through the pane handle.

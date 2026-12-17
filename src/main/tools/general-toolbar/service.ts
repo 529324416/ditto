@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { IPC_CHANNELS } from '../../../shared/ipc'
 import {
+  GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION,
   GENERAL_TOOLBAR_MAX_TEXT_LENGTH,
   defaultGeneralToolbarConfig,
   generalToolbarActionTitle,
@@ -210,12 +211,20 @@ export class GeneralToolbarService {
   }
 
   load(): void {
+    let migrated = false
     try {
       const raw = readFileSync(this.filePath, 'utf8')
-      this.config = sanitizeGeneralToolbarConfig(JSON.parse(raw))
+      const parsed = JSON.parse(raw) as unknown
+      migrated =
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        (parsed as { schemaVersion?: unknown }).schemaVersion !==
+          GENERAL_TOOLBAR_CONFIG_SCHEMA_VERSION
+      this.config = sanitizeGeneralToolbarConfig(parsed)
     } catch {
       this.config = defaultGeneralToolbarConfig()
     }
+    if (migrated) this.persist()
   }
 
   /** Applies the current configuration: hook lifecycle, shortcut and window. */
@@ -518,6 +527,8 @@ export class GeneralToolbarService {
       this.explainPendingShow = false
       window.showInactive()
       this.raiseResult(window)
+    } else if (window.isVisible()) {
+      this.raiseResult(window)
     }
   }
 
@@ -550,7 +561,10 @@ export class GeneralToolbarService {
     })
     this.explainWindow = window
     window.setMenuBarVisibility(false)
-    window.setAlwaysOnTop(true, 'floating')
+    window.setAlwaysOnTop(true, 'screen-saver')
+    window.on('blur', () => {
+      if (!window.isDestroyed() && window.isVisible()) this.raiseResult(window)
+    })
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event, url) => {
       const current = window.webContents.getURL()
@@ -673,6 +687,8 @@ export class GeneralToolbarService {
       this.searchPendingShow = false
       window.showInactive()
       this.raiseResult(window)
+    } else if (window.isVisible()) {
+      this.raiseResult(window)
     }
   }
 
@@ -707,7 +723,10 @@ export class GeneralToolbarService {
     })
     this.searchWindow = window
     window.setMenuBarVisibility(false)
-    window.setAlwaysOnTop(true, 'floating')
+    window.setAlwaysOnTop(true, 'screen-saver')
+    window.on('blur', () => {
+      if (!window.isDestroyed() && window.isVisible()) this.raiseResult(window)
+    })
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event, url) => {
       const current = window.webContents.getURL()
@@ -998,6 +1017,7 @@ export class GeneralToolbarService {
     }
     this.sendPayload(window)
     window.showInactive()
+    this.raiseResult(window)
   }
 
   private sendPayload(window: BrowserWindow): void {
@@ -1088,6 +1108,9 @@ export class GeneralToolbarService {
     this.window = window
     window.setMenuBarVisibility(false)
     window.setAlwaysOnTop(true, 'screen-saver')
+    window.on('blur', () => {
+      if (!window.isDestroyed() && window.isVisible()) this.raiseResult(window)
+    })
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event, url) => {
       const current = window.webContents.getURL()
@@ -1165,6 +1188,7 @@ export class GeneralToolbarService {
     } else {
       // Visible already: keep the (possibly dragged) position, only resize.
       this.resultPendingShow = false
+      this.raiseResult(window)
     }
     this.scheduleResultSizeSync(window)
   }
@@ -1233,6 +1257,7 @@ export class GeneralToolbarService {
       updatedAt: localTime()
     }
     this.sendResult(window)
+    this.raiseResult(window)
     this.scheduleResultSizeSync(window)
   }
 
@@ -1241,13 +1266,17 @@ export class GeneralToolbarService {
     return { x: point.x, y: point.y, top: point.y }
   }
 
-  /** A hide/show cycle can leave the card under other top-level windows. */
+  /**
+   * A hide/show cycle or another top-level window can leave a popup underneath.
+   * Re-assert the topmost level and move it to the top of the topmost band.
+   */
   private raiseResult(window: BrowserWindow): void {
     if (window.isDestroyed()) return
     try {
+      window.setAlwaysOnTop(true, 'screen-saver')
       window.moveTop()
     } catch {
-      /* moveTop is not available on every platform */
+      /* the window may be closing or the platform may lack moveTop */
     }
   }
 
@@ -1312,7 +1341,10 @@ export class GeneralToolbarService {
     })
     this.resultWindow = window
     window.setMenuBarVisibility(false)
-    window.setAlwaysOnTop(true, 'floating')
+    window.setAlwaysOnTop(true, 'screen-saver')
+    window.on('blur', () => {
+      if (!window.isDestroyed() && window.isVisible()) this.raiseResult(window)
+    })
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event, url) => {
       const current = window.webContents.getURL()

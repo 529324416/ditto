@@ -10,9 +10,24 @@ import {
   parseFilesRefPath
 } from '../../../../../shared/files'
 import {
+  isNotesCanvasPath,
   isNotesFilePath,
   normalizeNotesPath
 } from '../../../../../shared/notes'
+import {
+  CANVAS_MAX_EDGES,
+  CANVAS_MAX_NODES,
+  CANVAS_SIDES,
+  createCanvasId,
+  parseCanvasDocument,
+  sanitizeCanvasDocument,
+  serializeCanvasDocument,
+  type CanvasEdge,
+  type CanvasListRow,
+  type CanvasNode,
+  type CanvasSide,
+  type NotesCanvasDocument
+} from '../../../../../shared/notes-canvas'
 import {
   DEFAULT_CONTEXT_LENGTH,
   DiffRecordStore,
@@ -41,6 +56,8 @@ export interface NotesToolContextHost {
 
 export interface NotesToolEditHost {
   apply(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
+  /** Replaces an entire JSON Canvas document through the active canvas view. */
+  applyCanvas(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
 }
 
 export interface NotesToolFilesHost {
@@ -74,12 +91,414 @@ function isMarkdownPath(path: string): boolean {
   return lower.endsWith('.md') || lower.endsWith('.markdown')
 }
 
+function isCanvasPath(path: string): boolean {
+  return isNotesCanvasPath(path)
+}
+
 function requireMarkdownPath(input: unknown): string {
   const normalized = normalizeNotesPath(input)
   if (!normalized || !isNotesFilePath(normalized) || !isMarkdownPath(normalized)) {
     throw new Error('Expected a Markdown note path relative to the notes folder.')
   }
   return normalized
+}
+
+function requireNotePath(input: unknown): string {
+  const normalized = normalizeNotesPath(input)
+  if (
+    !normalized ||
+    !isNotesFilePath(normalized) ||
+    (!isMarkdownPath(normalized) && !isCanvasPath(normalized))
+  ) {
+    throw new Error('Expected a Markdown note or Canvas path relative to the notes folder.')
+  }
+  return normalized
+}
+
+function requireCanvasPath(input: unknown): string {
+  const normalized = normalizeNotesPath(input)
+  if (!normalized || !isNotesFilePath(normalized) || !isCanvasPath(normalized)) {
+    throw new Error('Expected a Canvas path relative to the notes folder.')
+  }
+  return normalized
+}
+
+function parseCanvas(content: string): NotesCanvasDocument {
+  const parsed = parseCanvasDocument(content)
+  if (parsed.error) throw new Error(parsed.error)
+  return parsed.document
+}
+
+function asRecord(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${label} must be an object.`)
+  }
+  return value as Record<string, unknown>
+}
+
+function nonEmptyString(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`${label} must be a non-empty string.`)
+  }
+  return value.trim()
+}
+
+function optionalString(value: unknown, label: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') throw new Error(`${label} must be a string.`)
+  return value
+}
+
+function optionalNumber(value: unknown, label: string): number | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite number.`)
+  }
+  return value
+}
+
+function isCanvasSide(value: unknown): value is CanvasSide {
+  return typeof value === 'string' && (CANVAS_SIDES as readonly string[]).includes(value)
+}
+
+function prepareListRows(
+  value: unknown,
+  existing: readonly CanvasListRow[] = []
+): CanvasListRow[] {
+  if (!Array.isArray(value)) throw new Error('rows must be an array.')
+  const used = new Set<string>()
+  const rows: CanvasListRow[] = []
+  value.forEach((entry, index) => {
+    const raw = asRecord(entry, 'Each list row')
+    let id = typeof raw.id === 'string' ? raw.id.trim() : ''
+    if (!id) id = existing[index]?.id ?? ''
+    while (!id || used.has(id)) id = createCanvasId()
+    used.add(id)
+    if (raw.text !== undefined && raw.text !== null && typeof raw.text !== 'string') {
+      throw new Error('Each list row text must be a string.')
+    }
+    const textValue = typeof raw.text === 'string' ? raw.text : ''
+    if (/\r|\n/.test(textValue)) {
+      throw new Error('Each list row text must be a single line.')
+    }
+    rows.push({ id, text: textValue })
+  })
+  return rows
+}
+
+function validateNodeContentFields(
+  node: CanvasNode,
+  patch: Record<string, unknown>
+): void {
+  if (patch.text !== undefined && node.type !== 'text') {
+    throw new Error('text is only valid on text nodes.')
+  }
+  if (patch.rows !== undefined && node.type !== 'list') {
+    throw new Error('rows is only valid on list nodes.')
+  }
+  if (
+    (patch.file !== undefined || patch.subpath !== undefined) &&
+    node.type !== 'file'
+  ) {
+    throw new Error('file / subpath are only valid on file nodes.')
+  }
+  if (patch.label !== undefined && node.type !== 'group') {
+    throw new Error('label is only valid on group nodes.')
+  }
+  if (patch.url !== undefined && node.type !== 'link') {
+    throw new Error('url is only valid on link nodes.')
+  }
+}
+
+function validateEdgeFields(raw: Record<string, unknown>, document: NotesCanvasDocument): void {
+  const fromNode = nonEmptyString(raw.fromNode, 'fromNode')
+  const toNode = nonEmptyString(raw.toNode, 'toNode')
+  const nodeById = new Map(document.nodes.map((node) => [node.id, node]))
+  const source = nodeById.get(fromNode)
+  const target = nodeById.get(toNode)
+  if (!source) throw new Error(`Source node '${fromNode}' does not exist in the canvas.`)
+  if (!target) throw new Error(`Target node '${toNode}' does not exist in the canvas.`)
+
+  for (const field of ['fromSide', 'toSide'] as const) {
+    const value = raw[field]
+    if (value === undefined || value === null || value === '') continue
+    if (!isCanvasSide(value)) {
+      throw new Error(`${field} must be one of top, right, bottom, left.`)
+    }
+  }
+
+  if (raw.toEnd !== undefined && raw.toEnd !== null) {
+    if (raw.toEnd !== 'none' && raw.toEnd !== 'arrow') {
+      throw new Error("toEnd must be 'arrow' or 'none'.")
+    }
+  }
+
+  if (raw.fromRow !== undefined && raw.fromRow !== null && typeof raw.fromRow !== 'string') {
+    throw new Error('fromRow must be a string.')
+  }
+  const fromRow = typeof raw.fromRow === 'string' ? raw.fromRow.trim() : ''
+  if (fromRow) {
+    if (source.type !== 'list' || !(source.rows ?? []).some((row) => row.id === fromRow)) {
+      throw new Error(`fromRow '${fromRow}' is not a row of the source list node.`)
+    }
+  }
+
+  for (const field of ['label', 'color'] as const) {
+    if (raw[field] !== undefined && raw[field] !== null && typeof raw[field] !== 'string') {
+      throw new Error(`${field} must be a string.`)
+    }
+  }
+}
+
+function addCanvasNode(
+  document: NotesCanvasDocument,
+  params: Record<string, unknown>
+): { document: NotesCanvasDocument; node: CanvasNode } {
+  if (document.nodes.length >= CANVAS_MAX_NODES) {
+    throw new Error('The canvas already has the maximum number of nodes.')
+  }
+  const raw: Record<string, unknown> = { ...params }
+  delete raw.path
+  const type = raw.type
+  if (
+    type !== 'text' &&
+    type !== 'list' &&
+    type !== 'file' &&
+    type !== 'group' &&
+    type !== 'link'
+  ) {
+    throw new Error('type must be one of text, list, file, group, link.')
+  }
+  if (raw.id !== undefined && typeof raw.id !== 'string') {
+    throw new Error('id must be a string.')
+  }
+  const existingIds = new Set(document.nodes.map((node) => node.id))
+  let id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  if (id.length > 96) throw new Error('id must be at most 96 characters.')
+  if (id && existingIds.has(id)) throw new Error(`A node with id '${id}' already exists.`)
+  if (!id) {
+    do {
+      id = createCanvasId()
+    } while (existingIds.has(id))
+  }
+  raw.id = id
+  raw.type = type
+
+  for (const field of ['x', 'y', 'width', 'height'] as const) {
+    if (raw[field] !== undefined) optionalNumber(raw[field], field)
+  }
+  if (raw.color !== undefined && raw.color !== null && typeof raw.color !== 'string') {
+    throw new Error('color must be a string.')
+  }
+
+  if (type === 'text') {
+    if (raw.text !== undefined && raw.text !== null && typeof raw.text !== 'string') {
+      throw new Error('text must be a string.')
+    }
+    raw.text = typeof raw.text === 'string' ? raw.text : ''
+    delete raw.rows
+    delete raw.file
+    delete raw.subpath
+    delete raw.label
+    delete raw.url
+  } else if (type === 'list') {
+    delete raw.text
+    delete raw.file
+    delete raw.subpath
+    delete raw.label
+    delete raw.url
+    delete raw.height
+    raw.rows =
+      raw.rows === undefined
+        ? [{ id: createCanvasId(), text: '' }]
+        : prepareListRows(raw.rows)
+  } else if (type === 'file') {
+    if (raw.file !== undefined && raw.file !== null && typeof raw.file !== 'string') {
+      throw new Error('file must be a string.')
+    }
+    if (raw.subpath !== undefined && raw.subpath !== null && typeof raw.subpath !== 'string') {
+      throw new Error('subpath must be a string.')
+    }
+    raw.file = typeof raw.file === 'string' ? raw.file : ''
+    delete raw.text
+    delete raw.rows
+    delete raw.label
+    delete raw.url
+  } else if (type === 'group') {
+    if (raw.label !== undefined && raw.label !== null && typeof raw.label !== 'string') {
+      throw new Error('label must be a string.')
+    }
+    delete raw.text
+    delete raw.rows
+    delete raw.file
+    delete raw.subpath
+    delete raw.url
+  } else {
+    if (raw.url !== undefined && raw.url !== null && typeof raw.url !== 'string') {
+      throw new Error('url must be a string.')
+    }
+    raw.url = typeof raw.url === 'string' ? raw.url : ''
+    delete raw.text
+    delete raw.rows
+    delete raw.file
+    delete raw.subpath
+    delete raw.label
+  }
+
+  const sanitized = sanitizeCanvasDocument({
+    nodes: [...document.nodes, raw],
+    edges: document.edges
+  })
+  const node = sanitized.nodes.find((entry) => entry.id === id)
+  if (!node || sanitized.nodes.length !== document.nodes.length + 1) {
+    throw new Error('The node could not be added; check its id and fields.')
+  }
+  return { document: sanitized, node }
+}
+
+function updateCanvasNode(
+  document: NotesCanvasDocument,
+  id: string,
+  patchInput: unknown
+): { document: NotesCanvasDocument; node: CanvasNode } {
+  const patch = asRecord(patchInput, 'patch')
+  const node = document.nodes.find((entry) => entry.id === id)
+  if (!node) throw new Error(`Node '${id}' does not exist in the canvas.`)
+  if (patch.id !== undefined && patch.id !== node.id) {
+    throw new Error('A node id cannot be changed.')
+  }
+  if (patch.type !== undefined && patch.type !== node.type) {
+    throw new Error('A node type cannot be changed; remove the node and add a new one.')
+  }
+  validateNodeContentFields(node, patch)
+  for (const field of ['x', 'y', 'width', 'height'] as const) {
+    if (patch[field] !== undefined) optionalNumber(patch[field], field)
+  }
+  for (const field of ['text', 'file', 'subpath', 'label', 'url', 'color'] as const) {
+    if (patch[field] !== undefined) optionalString(patch[field], field)
+  }
+
+  const raw: Record<string, unknown> = { ...node, ...patch, id: node.id, type: node.type }
+  let edges = document.edges
+  if (patch.rows !== undefined) {
+    const rows = prepareListRows(patch.rows, node.rows ?? [])
+    raw.rows = rows
+    const kept = new Set(rows.map((row) => row.id))
+    const removed = new Set(
+      (node.rows ?? []).map((row) => row.id).filter((rowId) => !kept.has(rowId))
+    )
+    if (removed.size > 0) {
+      edges = edges.filter(
+        (edge) =>
+          !(
+            edge.fromNode === node.id &&
+            edge.fromRow &&
+            removed.has(edge.fromRow)
+          )
+      )
+    }
+  }
+  if (node.type === 'list') delete raw.height
+
+  const sanitized = sanitizeCanvasDocument({
+    nodes: document.nodes.map((entry) => (entry.id === id ? raw : entry)),
+    edges
+  })
+  const updated = sanitized.nodes.find((entry) => entry.id === id)
+  if (!updated) throw new Error('The node could not be updated; check its fields.')
+  return { document: sanitized, node: updated }
+}
+
+function removeCanvasNode(
+  document: NotesCanvasDocument,
+  id: string
+): { document: NotesCanvasDocument; removedEdges: string[] } {
+  if (!document.nodes.some((node) => node.id === id)) {
+    throw new Error(`Node '${id}' does not exist in the canvas.`)
+  }
+  const removedEdges = document.edges
+    .filter((edge) => edge.fromNode === id || edge.toNode === id)
+    .map((edge) => edge.id)
+  return {
+    document: {
+      nodes: document.nodes.filter((node) => node.id !== id),
+      edges: document.edges.filter((edge) => edge.fromNode !== id && edge.toNode !== id)
+    },
+    removedEdges
+  }
+}
+
+function addCanvasEdge(
+  document: NotesCanvasDocument,
+  params: Record<string, unknown>
+): { document: NotesCanvasDocument; edge: CanvasEdge } {
+  if (document.edges.length >= CANVAS_MAX_EDGES) {
+    throw new Error('The canvas already has the maximum number of edges.')
+  }
+  const raw: Record<string, unknown> = { ...params }
+  delete raw.path
+  if (raw.id !== undefined && typeof raw.id !== 'string') {
+    throw new Error('id must be a string.')
+  }
+  const existingIds = new Set(document.edges.map((edge) => edge.id))
+  let id = typeof raw.id === 'string' ? raw.id.trim() : ''
+  if (id.length > 96) throw new Error('id must be at most 96 characters.')
+  if (id && existingIds.has(id)) throw new Error(`An edge with id '${id}' already exists.`)
+  if (!id) {
+    do {
+      id = createCanvasId()
+    } while (existingIds.has(id))
+  }
+  raw.id = id
+  validateEdgeFields(raw, document)
+
+  const sanitized = sanitizeCanvasDocument({
+    nodes: document.nodes,
+    edges: [...document.edges, raw]
+  })
+  const edge = sanitized.edges.find((entry) => entry.id === id)
+  if (!edge || sanitized.edges.length !== document.edges.length + 1) {
+    throw new Error('The edge could not be added; check its endpoints and fields.')
+  }
+  return { document: sanitized, edge }
+}
+
+function updateCanvasEdge(
+  document: NotesCanvasDocument,
+  id: string,
+  patchInput: unknown
+): { document: NotesCanvasDocument; edge: CanvasEdge } {
+  const patch = asRecord(patchInput, 'patch')
+  const edge = document.edges.find((entry) => entry.id === id)
+  if (!edge) throw new Error(`Edge '${id}' does not exist in the canvas.`)
+  if (patch.id !== undefined && patch.id !== edge.id) {
+    throw new Error('An edge id cannot be changed.')
+  }
+  const raw: Record<string, unknown> = { ...edge, ...patch, id: edge.id }
+  validateEdgeFields(raw, document)
+
+  const sanitized = sanitizeCanvasDocument({
+    nodes: document.nodes,
+    edges: document.edges.map((entry) => (entry.id === id ? raw : entry))
+  })
+  const updated = sanitized.edges.find((entry) => entry.id === id)
+  if (!updated) throw new Error('The edge could not be updated; check its endpoints and fields.')
+  return { document: sanitized, edge: updated }
+}
+
+function removeCanvasEdge(
+  document: NotesCanvasDocument,
+  id: string
+): { document: NotesCanvasDocument; edge: CanvasEdge } {
+  const edge = document.edges.find((entry) => entry.id === id)
+  if (!edge) throw new Error(`Edge '${id}' does not exist in the canvas.`)
+  return {
+    document: {
+      ...document,
+      edges: document.edges.filter((entry) => entry.id !== id)
+    },
+    edge
+  }
 }
 
 function resultText(result: unknown, success = true, error = ''): string {
@@ -104,8 +523,9 @@ function safeCacheSegment(value: string): string {
 }
 
 /**
- * The four core Notes tools ported from Lucy:
- * `notes_open`, `notes_read`, `notes_diff`, `notes_replace`.
+ * The core Notes tools ported from Lucy (`notes_open`, `notes_read`,
+ * `notes_diff`, `notes_replace`), extended with JSON Canvas read / diff and
+ * node-level editing.
  *
  * The module is created per AI Session because both the diff cache and the
  * session id are session-scoped. Replacements for the active note go through
@@ -123,11 +543,53 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
     return file.content
   }
 
+  const loadCanvasSource = async (path: string): Promise<{
+    content: string
+    document: NotesCanvasDocument
+    mtimeMs: number | null
+  }> => {
+    const active = context.findActive(path)
+    if (active) {
+      const content = active.context.draft
+      return { content, document: parseCanvas(content), mtimeMs: null }
+    }
+    const file = await notes.read(path)
+    return { content: file.content, document: parseCanvas(file.content), mtimeMs: file.mtimeMs }
+  }
+
+  const writeCanvasEdit = async (
+    path: string,
+    source: { content: string; mtimeMs: number | null },
+    document: NotesCanvasDocument
+  ): Promise<void> => {
+    const next = serializeCanvasDocument(document)
+    if (next === source.content) return
+    if (source.mtimeMs === null) {
+      const edited = await edit.applyCanvas(path, source.content, next)
+      if (!edited.ok) throw new Error(edited.error ?? 'The canvas editor rejected the edit.')
+      return
+    }
+    const written = await notes.write(path, next, source.mtimeMs)
+    if (written.status === 'conflict') {
+      throw new Error('The canvas changed on disk; reload it before editing.')
+    }
+    if (written.status === 'missing') {
+      throw new Error('The canvas no longer exists on disk.')
+    }
+  }
+
   const reader: DiffNoteReader = {
-    read: async (path) => ({
-      content: await currentContent(path),
-      extension: path.toLowerCase().endsWith('.markdown') ? 'markdown' : 'md'
-    }),
+    read: async (path) => {
+      const lower = path.toLowerCase()
+      return {
+        content: await currentContent(path),
+        extension: lower.endsWith('.canvas')
+          ? 'canvas'
+          : lower.endsWith('.markdown')
+            ? 'markdown'
+            : 'md'
+      }
+    },
     exists: async (path) => {
       if (context.findActive(path)) return true
       try {
@@ -159,13 +621,13 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
 
   return {
     id: 'notes',
-    description: 'Read and edit the current Notes workspace.',
+    description: 'Read and edit Markdown notes and JSON Canvas files.',
     tools: [
       {
         definition: {
           name: 'open',
           description:
-            'Get the Markdown notes and PDFs currently open in Ditto. Returns an object with ' +
+            'Get the Markdown notes, Canvas files and PDFs currently open in Ditto. Returns an object with ' +
             "{'result':{'notes':[{'name':string,'path':string}],'pdfs':[{'title':string,'fileId':string,'page':number,'pageCount':number,'selection':boolean}]},'success':boolean,'error_message':string}. " +
             'The current active note and the external draft window (when open) are included. ' +
             'Use `notes_read` with a returned path to read the note, then `notes_diff` to ' +
@@ -177,7 +639,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         handle: () => {
           const notesList = context
             .listOpenNotes()
-            .filter((note) => isMarkdownPath(note.path))
+            .filter((note) => isMarkdownPath(note.path) || isCanvasPath(note.path))
             .map((note) => ({ name: note.name, path: note.path }))
           const pdfs = (context.listOpenPdfs?.() ?? []).map((pdf) => ({
             title: pdf.title,
@@ -193,11 +655,14 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'read',
           description:
-            'Read a Markdown note by its path, relative to the notes folder. Returns ' +
-            "{'content':string,'revisionId':string} wrapped in the standard " +
+            'Read a Markdown note or .canvas file by its path, relative to the notes folder. ' +
+            'For Markdown, content is the note text. For a Canvas, content is the parsed ' +
+            'JSON Canvas document with every node type and edge, including layout fields. ' +
+            'Returns {"content":string|object,"revisionId":string} wrapped in the standard ' +
             "{result,success,error_message} envelope. Keep `revisionId` and pass it to " +
             "`notes_diff` to see what changed since this read. The active unsaved editor " +
-            "draft is used when the note is open.",
+            "draft is used when the note or canvas is open. Use the canvas edit tools " +
+            "(`notes_canvas_*`) to change a Canvas.",
           inputSchema: {
             type: 'object',
             properties: {
@@ -209,8 +674,15 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         },
         handle: async (params) => {
           try {
-            const path = requireMarkdownPath(params.path)
+            const path = requireNotePath(params.path)
             const content = await currentContent(path)
+            if (isCanvasPath(path)) {
+              const document = parseCanvas(content)
+              const store = await getDiffStore()
+              const existing = store.queryLatestRevisionId(path, content)
+              const revisionId = existing ?? (await store.checkpoint(path))
+              return success({ content: document, revisionId })
+            }
             const store = await getDiffStore()
             const existing = store.queryLatestRevisionId(path, content)
             const revisionId = existing ?? (await store.checkpoint(path))
@@ -224,12 +696,16 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'diff',
           description:
-            'Get the line-level changes between an old revision and the current note. ' +
-            "Pass the `revisionId` returned by `notes_read` and the same `path`. Returns " +
-            "{'changes':Hunk[],'from':string,'to':string}. Use `context` to include the " +
-            'unchanged lines around each change (default off; `contextLength` is the total ' +
-            'before + after budget, default 48, clamped to 32–128). Only Markdown notes are ' +
-            'supported. A trailing-newline-only difference is not reported.',
+            'Get the changes between an old revision and the current note or Canvas. ' +
+            "Pass the `revisionId` returned by `notes_read` and the same `path`. For Markdown " +
+            "returns {'changes':Hunk[],'from':string,'to':string}; for a Canvas changes are " +
+            'grouped by node (`nodeId`) and line numbers are relative to that node text, with ' +
+            "`structural` listing node/edge additions, removals and field updates. Layout / " +
+            'styling changes (position, size, colour, background) are not reported; list rows ' +
+            'are diffed as lines of their list node. Use `context` to include the unchanged ' +
+            'lines around each change (default off; `contextLength` is the total before + ' +
+            'after budget, default 48, clamped to 32–128). A trailing-newline-only difference ' +
+            'is not reported.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -250,7 +726,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         },
         handle: async (params) => {
           try {
-            const path = requireMarkdownPath(params.path)
+            const path = requireNotePath(params.path)
             const revisionId = typeof params.revisionId === 'string' ? params.revisionId : ''
             if (!revisionId) return failure('revisionId is required.')
             if (params.context !== undefined && typeof params.context !== 'boolean') {
@@ -278,6 +754,282 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             return success(result)
           } catch (error) {
             return failure(error instanceof Error ? error.message : 'Could not read changes.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_add_node',
+          description:
+            'Add a node to a .canvas file. Read the canvas with notes_read first. `type` is ' +
+            'text / list / file / group / link; geometry and color are optional. For list ' +
+            'nodes pass rows as {id?, text}; existing row ids are preserved, new rows get ' +
+            'generated ids returned in `rowIds`. Returns {id,rowIds?} in the standard ' +
+            'envelope. The edit is one undo step when the canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              type: {
+                type: 'string',
+                enum: ['text', 'list', 'file', 'group', 'link'],
+                description: 'Node type.'
+              },
+              id: {
+                type: 'string',
+                description: 'Optional node id; generated when omitted.'
+              },
+              x: { type: 'number', description: 'World x coordinate.' },
+              y: { type: 'number', description: 'World y coordinate.' },
+              width: { type: 'number', description: 'Node width (40–4000).' },
+              height: { type: 'number', description: 'Node height for text/file/group/link nodes.' },
+              text: { type: 'string', description: 'Markdown text for text nodes.' },
+              rows: {
+                type: 'array',
+                description: 'List rows: {id?, text}. Preserve existing row ids when editing.',
+                items: {
+                  type: 'object',
+                  properties: {
+                    id: { type: 'string' },
+                    text: { type: 'string' }
+                  },
+                  required: ['text']
+                }
+              },
+              file: { type: 'string', description: 'Vault-relative path for file nodes.' },
+              subpath: { type: 'string', description: 'Optional subpath for file nodes.' },
+              label: { type: 'string', description: 'Label for group nodes.' },
+              url: { type: 'string', description: 'URL for link nodes.' },
+              color: { type: 'string', description: 'Optional node color.' },
+              background: { type: 'string', description: 'Optional group background.' },
+              backgroundStyle: { type: 'string', description: 'Optional group background style.' }
+            },
+            required: ['path', 'type']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const source = await loadCanvasSource(path)
+            const result = addCanvasNode(source.document, params)
+            await writeCanvasEdit(path, source, result.document)
+            return success({
+              id: result.node.id,
+              ...(result.node.type === 'list'
+                ? { rowIds: (result.node.rows ?? []).map((row) => row.id) }
+                : {})
+            })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not add the canvas node.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_update_node',
+          description:
+            'Update fields on an existing canvas node by id. Pass only changed fields in ' +
+            '`patch`: text for text nodes; rows (with existing row ids) for list nodes; ' +
+            'file / subpath for file nodes; label for group nodes; url for link nodes; plus ' +
+            'geometry and color. Type and id cannot be changed (remove and add instead). ' +
+            'Returns {id,rowIds?}; the edit is one undo step when the canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              id: { type: 'string', description: 'The node id to update.' },
+              patch: {
+                type: 'object',
+                additionalProperties: true,
+                description:
+                  'Partial node fields: text, rows, file, subpath, label, url, x, y, width, height, color, background, backgroundStyle; extra JSON Canvas fields are preserved.'
+              }
+            },
+            required: ['path', 'id', 'patch']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadCanvasSource(path)
+            const result = updateCanvasNode(source.document, id, params.patch)
+            await writeCanvasEdit(path, source, result.document)
+            return success({
+              id: result.node.id,
+              ...(result.node.type === 'list'
+                ? { rowIds: (result.node.rows ?? []).map((row) => row.id) }
+                : {})
+            })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not update the canvas node.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_remove_node',
+          description:
+            'Remove a canvas node by id together with every edge touching it. Returns ' +
+            '{id,removedEdgeIds}. The edit is one undo step when the canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              id: { type: 'string', description: 'The node id to remove.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadCanvasSource(path)
+            const result = removeCanvasNode(source.document, id)
+            await writeCanvasEdit(path, source, result.document)
+            return success({ id, removedEdgeIds: result.removedEdges })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not remove the canvas node.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_add_edge',
+          description:
+            'Add an edge between two existing canvas nodes. `fromRow` optionally anchors ' +
+            'the edge to a list row; sides are top / right / bottom / left; `toEnd` is ' +
+            'arrow (default) or none. Returns {id}. The edit is one undo step when the ' +
+            'canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              id: { type: 'string', description: 'Optional edge id; generated when omitted.' },
+              fromNode: { type: 'string', description: 'Source node id.' },
+              toNode: { type: 'string', description: 'Target node id.' },
+              fromSide: { type: 'string', enum: ['top', 'right', 'bottom', 'left'] },
+              toSide: { type: 'string', enum: ['top', 'right', 'bottom', 'left'] },
+              fromRow: { type: 'string', description: 'List row id on the source node.' },
+              toEnd: { type: 'string', enum: ['arrow', 'none'] },
+              label: { type: 'string' },
+              color: { type: 'string' }
+            },
+            required: ['path', 'fromNode', 'toNode']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const source = await loadCanvasSource(path)
+            const result = addCanvasEdge(source.document, params)
+            await writeCanvasEdit(path, source, result.document)
+            return success({ id: result.edge.id })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not add the canvas edge.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_update_edge',
+          description:
+            'Update an existing edge by id. Pass only changed fields in `patch`: fromNode, ' +
+            'toNode, fromSide, toSide, fromRow, toEnd, label or color. Use null or an empty ' +
+            'string to clear an optional field. Returns {id}; the edit is one undo step when ' +
+            'the canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              id: { type: 'string', description: 'The edge id to update.' },
+              patch: {
+                type: 'object',
+                additionalProperties: true,
+                description:
+                  'Partial edge fields: fromNode, toNode, fromSide, toSide, fromRow, toEnd, label, color.'
+              }
+            },
+            required: ['path', 'id', 'patch']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadCanvasSource(path)
+            const result = updateCanvasEdge(source.document, id, params.patch)
+            await writeCanvasEdit(path, source, result.document)
+            return success({ id: result.edge.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not update the canvas edge.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_remove_edge',
+          description:
+            'Remove a canvas edge by id. Returns {id}. The edit is one undo step when the ' +
+            'canvas is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              id: { type: 'string', description: 'The edge id to remove.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadCanvasSource(path)
+            const result = removeCanvasEdge(source.document, id)
+            await writeCanvasEdit(path, source, result.document)
+            return success({ id: result.edge.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not remove the canvas edge.'
+            )
           }
         }
       },

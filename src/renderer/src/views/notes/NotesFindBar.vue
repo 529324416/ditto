@@ -23,6 +23,8 @@ const emit = defineEmits<{
   replace: []
   replaceAll: []
   close: []
+  /** Enter / Shift+Enter stepped a match; move focus into the editor at it. */
+  'focus-text': []
 }>()
 
 const findInput = ref<InstanceType<typeof UiInput> | null>(null)
@@ -35,6 +37,7 @@ onMounted(() => {
 function onFindEnter(event: KeyboardEvent): void {
   if (event.shiftKey) emit('prev')
   else emit('next')
+  emit('focus-text')
 }
 
 function focus(): void {

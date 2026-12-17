@@ -286,6 +286,11 @@ function focusEditor(position: 'end' | 'keep' = 'end'): void {
     })
   }
   view.focus()
+  if (position === 'keep') {
+    view.dispatch({
+      effects: EditorView.scrollIntoView(view.state.selection.main, { y: 'center' })
+    })
+  }
 }
 
 /**

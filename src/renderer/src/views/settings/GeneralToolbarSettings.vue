@@ -433,7 +433,10 @@ onBeforeUnmount(() => {
         <div class="settings-row">
           <div class="settings-row__copy">
             <strong>Clipboard fallback</strong>
-            <small>UIA 取不到选区时模拟 Ctrl+C。会短暂改写剪贴板，终端里可能打断运行中的命令。</small>
+            <small>
+              UIA 取不到选区时模拟 Ctrl+C，并临时保存 / 清空 / 恢复剪贴板。默认关闭：截图等
+              剪贴板写入恰好发生在恢复窗口内时，会被旧内容覆盖，导致截图没有进入剪贴板。
+            </small>
           </div>
           <label class="gt-check">
             <input

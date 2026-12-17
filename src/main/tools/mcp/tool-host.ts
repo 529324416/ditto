@@ -89,6 +89,11 @@ export class McpToolHost {
             requestId: 'mcp',
             ok: false,
             error: 'MCP tools are read-only; notes_replace is not exposed.'
+          }),
+          applyCanvas: async () => ({
+            requestId: 'mcp',
+            ok: false,
+            error: 'MCP tools are read-only; Canvas edit tools are not exposed.'
           })
         }
       })

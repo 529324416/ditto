@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
 
@@ -15,6 +16,9 @@ const props = withDefaults(
     submitLabel?: string
     busy?: boolean
     error?: string | null
+    selectLabel?: string
+    selectValue?: string
+    selectOptions?: { value: string; label: string }[]
   }>(),
   {
     kicker: 'NOTES',
@@ -23,12 +27,16 @@ const props = withDefaults(
     placeholder: '',
     submitLabel: 'CREATE',
     busy: false,
-    error: null
+    error: null,
+    selectLabel: '',
+    selectValue: '',
+    selectOptions: () => []
   }
 )
 
 const emit = defineEmits<{
   submit: [value: string]
+  select: [value: string]
   close: []
 }>()
 
@@ -47,6 +55,17 @@ watch(
   },
   { immediate: true }
 )
+
+watch(
+  () => props.initialValue,
+  (next) => {
+    if (props.open) value.value = next
+  }
+)
+
+function select(event: Event): void {
+  emit('select', (event.target as HTMLSelectElement).value)
+}
 
 function submit(): void {
   const next = value.value.trim()
@@ -77,6 +96,18 @@ function submit(): void {
         @keydown.enter.prevent="submit"
         @keydown.esc.prevent="emit('close')"
       />
+    </label>
+    <label v-if="selectOptions.length" class="notes-field">
+      <span class="notes-field__label">{{ selectLabel }}</span>
+      <UiSelect
+        tone="sunken"
+        :value="selectValue"
+        @change="select"
+      >
+        <option v-for="option in selectOptions" :key="option.value" :value="option.value">
+          {{ option.label }}
+        </option>
+      </UiSelect>
     </label>
     <p v-if="error" class="notes-modal__error">{{ error }}</p>
     <template #footer>

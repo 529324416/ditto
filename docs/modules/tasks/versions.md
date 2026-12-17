@@ -57,7 +57,9 @@ States used by the roadmap: `UNKNOWN` (empty, completion unknown), `IN PROGRESS`
   description, completes / reopens each Task through the same `toggleTask` the
   EDIT row uses (dependency gate, completion history, LOOP retirement and undo
   included) and removes Tasks from the version (`clearTaskVersion`, which also
-  works for completed Tasks because membership is planning metadata)
+  works for completed Tasks because membership is planning metadata). The
+  drawer also deletes the version itself (two-step confirmation); referenced
+  Tasks stay in place and only lose their `versionId`
 - version creation / rename / due-date / description / delete are store actions
   (`createVersion` / `updateVersion` / `deleteVersion`), so the Project form's
   own Save button only commits the Project fields
@@ -134,7 +136,7 @@ It is a planning canvas, not a second EDIT form:
   Task can be planned into a group without leaving the roadmap. The `+ TASK`
   button in the `TASKS` head keeps the version but leaves the group to the modal
 - completion, statistics and filtering work on the same `versionId`; version
-  deletion stays in the Project editor
+  deletion is available in the Project editor and in the VERSION detail drawer
 
 Details and the mode list live in [views](views.md#version-roadmap).
 

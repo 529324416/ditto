@@ -47,6 +47,30 @@ export class AiNotesEditBroker {
     return await this.request(target, requestId, path, oldText, newText, 'replace')
   }
 
+  /**
+   * Replaces the whole JSON Canvas document inside the active canvas view. The
+   * renderer verifies `oldText` against its current serialized document and
+   * records the change in the canvas undo history.
+   */
+  async applyCanvas(
+    path: string,
+    oldText: string,
+    newText: string
+  ): Promise<AiNotesEditResult> {
+    const requestId = randomUUID()
+    if (!oldText) {
+      return { requestId, ok: false, error: 'The old canvas text is empty.' }
+    }
+    if (!newText) {
+      return { requestId, ok: false, error: 'The new canvas text is empty.' }
+    }
+    const target = this.context.findActive(path)
+    if (!target) {
+      return { requestId, ok: false, error: 'The canvas is not open in an editor.' }
+    }
+    return await this.request(target, requestId, path, oldText, newText, 'canvas')
+  }
+
   /** Inserts Markdown at the current cursor of the most recently active note. */
   async insert(text: string): Promise<AiNotesEditResult> {
     const requestId = randomUUID()
@@ -73,7 +97,7 @@ export class AiNotesEditBroker {
     path: string,
     oldText: string,
     newText: string,
-    kind: 'replace' | 'insert'
+    kind: 'replace' | 'insert' | 'canvas'
   ): Promise<AiNotesEditResult> {
     if (!target) {
       return { requestId, ok: false, error: 'The note is not open in an editor.' }

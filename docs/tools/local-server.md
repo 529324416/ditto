@@ -147,7 +147,8 @@ hardening step.
 - `GET /api/v1/health` with the token returns `200`; without it returns `401`;
   a non-loopback `Host` / `Origin` returns `403`.
 - Enable the MCP route, then call `initialize` and `tools/list` on `/mcp`; the
-  six read-only tools must appear and `notes_replace` must not.
+  six read-only tools must appear and `notes_replace` / `notes_canvas_*` edit
+  tools must not.
 - Send more than 30 requests in a burst: later requests return `429` with
   `Retry-After: 1`; a `200` carries `X-Content-Type-Options: nosniff`.
 - Restart with an old `mcp.json`: the port / token are preserved, the MCP route

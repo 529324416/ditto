@@ -30,9 +30,10 @@ in the application-global AI tool config. Notes are never sent.
 global metrics, per-project stats and health, up to 40 open leaf tasks sorted by
 urgency, up to 10 recent completions, resolved tag titles and group paths. Notes,
 links, archived tasks, filters and UI selection are excluded. Open Tasks marked
-`softDone` (in progress) and completed LOOP retirement records are omitted;
-open LOOP instances remain actionable. The filter change bumps
-`TODO_BRIEF_PROMPT_VERSION` to 2 so existing briefs regenerate.
+`softDone` (in progress) and every LOOP instance (open daily tasks and legacy
+retirement records) are omitted: recurring work belongs to its template, not to
+the brief's suggestion statistics. The filter change bumps
+`TODO_BRIEF_PROMPT_VERSION` to 3 so existing briefs regenerate.
 
 ## Fingerprint and refresh rule
 
