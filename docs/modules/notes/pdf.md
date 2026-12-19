@@ -65,7 +65,7 @@ that points at a Files blob — without copying it into `notes/`. See
   `{ fileId }` for a PDF. Version 1–3 tab shells migrate to the panel list.
 - opening a PDF uses the same rules as a note: it replaces the focused panel's
   document, counts toward the 4-panel limit, and `OPEN IN NEW PANEL` duplicates
-  the viewer (the top-bar `Columns2` button does the same).
+  the viewer (each panel's `New Panel` button does the same).
 - a PDF panel is `READ ONLY` in the title bar; there is no autosave and no
   conflict state. If the blob disappears the viewer shows its load error and the
   panel survives until the next restore / reload.

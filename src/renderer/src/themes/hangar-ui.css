@@ -3301,21 +3301,6 @@
   gap: 8px;
 }
 
-:root[data-theme='hangar'] .notes-brand__mark {
-  border: 0;
-  border-radius: 6px;
-  background: var(--hg-ink);
-  box-shadow: var(--hg-shadow-control);
-  color: var(--hg-paper);
-}
-
-:root[data-theme='hangar'] .notes-brand h1 {
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-}
-
-:root[data-theme='hangar'] .notes-action,
 :root[data-theme='hangar'] .notes-icon-button {
   border: 0;
   border-radius: 6px;
@@ -3324,7 +3309,6 @@
   color: var(--hg-ink);
 }
 
-:root[data-theme='hangar'] .notes-action:hover,
 :root[data-theme='hangar'] .notes-icon-button:hover {
   background: var(--hg-soft);
   color: var(--hg-ink);

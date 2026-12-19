@@ -13,6 +13,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import 'katex/dist/katex.min.css'
 import {
   Bold,
+  BookOpenText,
   Braces,
   Code,
   Copy,
@@ -58,6 +59,15 @@ import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
 import { DittoCard } from './extensions/DittoCard'
+import {
+  addNoteReference,
+  getReferenceEntry,
+  NotesReference,
+  NotesReferenceList,
+  NotesReferenceSync,
+  removeNoteReference,
+  updateNoteReference
+} from './extensions/References'
 import { NotesCodeBlock } from './extensions/CodeBlock'
 import NotesDittoPicker from './NotesDittoPicker.vue'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
@@ -121,8 +131,19 @@ const linkOpen = ref(false)
 const linkValue = ref('')
 const linkError = ref<string | null>(null)
 const linkInput = ref<InstanceType<typeof UiInput> | null>(null)
+const editorRoot = ref<HTMLElement | null>(null)
+const referenceOpen = ref(false)
+const referenceEditingId = ref<number | null>(null)
+const referenceTitle = ref('')
+const referenceUrl = ref('')
+const referenceError = ref<string | null>(null)
+const referenceTitleInput = ref<InstanceType<typeof UiInput> | null>(null)
+const referenceUrlInput = ref<InstanceType<typeof UiInput> | null>(null)
 /** The popover offers "turn into card" only for internal addresses. */
 const linkValueIsDitto = computed(() => isDittoLink(linkValue.value.trim()))
+watch([referenceTitle, referenceUrl], () => {
+  referenceError.value = null
+})
 type PickerPurpose = 'file' | 'image' | 'video'
 const picker = reactive<{
   open: boolean
@@ -352,7 +373,12 @@ const editor = useEditor({
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
       codeBlock: false,
-      link: false
+      link: false,
+      // The generated reference list is the final block. Without this the
+      // generic trailing-node plugin keeps inserting an empty paragraph after
+      // it, while NotesReferenceSync moves the list back to the tail, looping
+      // forever on every document update.
+      trailingNode: { notAfter: ['referenceList'] }
     }),
     FilesLink.configure({
       openOnClick: false,
@@ -387,9 +413,12 @@ const editor = useEditor({
     FileImage,
     FileVideo,
     DittoCard,
+    NotesReference,
+    NotesReferenceList,
     FilesLink,
     CompactClipboardText,
-    NotesFindExtension
+    NotesFindExtension,
+    NotesReferenceSync
   ],
   editorProps: {
     attributes: {
@@ -717,9 +746,87 @@ function setBlock(value: string): void {
   instance.chain().focus().setHeading({ level }).run()
 }
 
+function onReferenceEvent(event: Event): void {
+  const detail = (event as CustomEvent<{ id?: unknown }>).detail
+  const id = Number(detail?.id)
+  if (!Number.isFinite(id) || id < 1) return
+  openReferenceDialog(Math.trunc(id))
+}
+
+function closeReference(): void {
+  referenceOpen.value = false
+  referenceEditingId.value = null
+  referenceError.value = null
+}
+
+function openReferenceDialog(id?: number): void {
+  const instance = editor.value
+  if (!instance) return
+  closeLink()
+  referenceError.value = null
+  if (typeof id === 'number') {
+    const entry = getReferenceEntry(instance, id)
+    if (!entry) return
+    referenceEditingId.value = id
+    referenceTitle.value = entry.title
+    referenceUrl.value = entry.url
+  } else {
+    referenceEditingId.value = null
+    referenceTitle.value = ''
+    referenceUrl.value = ''
+  }
+  referenceOpen.value = true
+  void nextTick(() => {
+    referenceTitleInput.value?.focus()
+    referenceTitleInput.value?.select()
+  })
+}
+
+function applyReference(): void {
+  const instance = editor.value
+  if (!instance) return
+  const title = referenceTitle.value.replace(/\s+/g, ' ').trim()
+  const url = sanitizeExternalUrl(referenceUrl.value)
+  if (!title) {
+    referenceError.value = 'Reference title is required.'
+    return
+  }
+  if (!url) {
+    referenceError.value = 'Only absolute http(s) links are supported.'
+    return
+  }
+  const editingId = referenceEditingId.value
+  const saved =
+    editingId === null
+      ? addNoteReference(instance, title, url)
+      : updateNoteReference(instance, editingId, title, url)
+  if (!saved) {
+    referenceError.value =
+      editingId === null
+        ? 'Place the cursor in a paragraph to insert a reference.'
+        : 'The reference has already been removed.'
+    return
+  }
+  closeReference()
+  void nextTick(() => instance.commands.focus())
+}
+
+function deleteReference(): void {
+  const instance = editor.value
+  const id = referenceEditingId.value
+  if (!instance || id === null) return
+  if (!removeNoteReference(instance, id)) {
+    referenceError.value = 'The reference has already been removed.'
+    return
+  }
+  closeReference()
+  void nextTick(() => instance.commands.focus())
+}
+
 function openLink(): void {
   const instance = editor.value
   if (!instance) return
+  closeReference()
   linkOpen.value = true
   linkError.value = null
   linkValue.value = (instance.getAttributes('link').href as string | undefined) ?? ''
@@ -932,6 +1039,8 @@ function applySlashItem(item: NotesSlashItem): void {
     instance.chain().focus().toggleBlockquote().run()
   } else if (item.id === 'code') {
     instance.chain().focus().toggleCodeBlock().run()
+  } else if (item.id === 'reference') {
+    openReferenceDialog()
   } else if (item.id === 'table') {
     instance.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
   } else if (item.id === 'divider') {
@@ -998,6 +1107,7 @@ watch(
 
 onMounted(() => {
   document.addEventListener('mousedown', onDocumentMousedown)
+  editorRoot.value?.addEventListener('ditto-reference', onReferenceEvent)
   window.addEventListener('resize', positionSlashMenu)
   window.addEventListener('scroll', onWindowScroll, true)
   scrollEl.value?.addEventListener('scroll', scheduleScrollSave, { passive: true })
@@ -1011,6 +1121,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(scrollRestoreFrame)
   scrollEl.value?.removeEventListener('scroll', scheduleScrollSave)
   document.removeEventListener('mousedown', onDocumentMousedown)
+  editorRoot.value?.removeEventListener('ditto-reference', onReferenceEvent)
   window.removeEventListener('resize', positionSlashMenu)
   window.removeEventListener('scroll', onWindowScroll, true)
 })
@@ -1131,6 +1242,7 @@ watch(
     if (value === lastEmitted.value) return
     const cleaned = stripEmptyVideoBlocks(value)
     if (cleaned === lastEmitted.value) return
+    if (referenceOpen.value) closeReference()
     // A remote draft (the other pane on the same document, or a disk reload)
     // replaces the whole document; keep this view's own scroll position.
     const scroller = instance.view.dom.closest<HTMLElement>('.notes-editor__scroll')
@@ -1318,6 +1430,7 @@ defineExpose({
 
 <template>
   <div
+    ref="editorRoot"
     class="notes-editor"
     @click="onEditorClick"
     @dblclick="onEditorDoubleClick"
@@ -1470,6 +1583,15 @@ defineExpose({
         >
           <Braces :size="16" :stroke-width="1.8" />
         </button>
+        <button
+          type="button"
+          class="notes-tool"
+          title="Insert reference"
+          aria-label="Insert reference"
+          @click="openReferenceDialog()"
+        >
+          <BookOpenText :size="16" :stroke-width="1.8" />
+        </button>
       </div>
 
       <div class="notes-toolbar__group">
@@ -1585,6 +1707,79 @@ defineExpose({
         </button>
         <button type="button" class="notes-link-popover__button is-primary" @click="applyLink">
           APPLY
+        </button>
+      </div>
+    </div>
+
+    <div v-if="referenceOpen" class="notes-link-popover notes-reference-popover">
+      <div class="notes-link-popover__head">
+        <span>REFERENCE</span>
+        <button
+          type="button"
+          class="notes-tool"
+          title="Close"
+          aria-label="Close reference editor"
+          @click="closeReference"
+        >
+          <X :size="15" :stroke-width="1.8" />
+        </button>
+      </div>
+      <div class="notes-reference-popover__fields">
+        <label class="notes-reference-popover__field">
+          <span>TITLE</span>
+          <UiInput
+            ref="referenceTitleInput"
+            v-model="referenceTitle"
+            class="notes-link-popover__input"
+            size="sm"
+            tone="sunken"
+            :focus-ring="false"
+            type="text"
+            placeholder="Reference title"
+            @keydown.enter.prevent="applyReference"
+            @keydown.esc.prevent="closeReference"
+          />
+        </label>
+        <label class="notes-reference-popover__field">
+          <span>URL</span>
+          <UiInput
+            ref="referenceUrlInput"
+            v-model="referenceUrl"
+            class="notes-link-popover__input"
+            size="sm"
+            tone="sunken"
+            :focus-ring="false"
+            mono
+            type="text"
+            placeholder="https://example.com"
+            @keydown.enter.prevent="applyReference"
+            @keydown.esc.prevent="closeReference"
+          />
+        </label>
+      </div>
+      <p v-if="referenceError" class="notes-link-popover__error">{{ referenceError }}</p>
+      <div class="notes-link-popover__actions">
+        <button
+          v-if="referenceEditingId !== null"
+          type="button"
+          class="notes-link-popover__button notes-reference-popover__delete"
+          @click="deleteReference"
+        >
+          DELETE
+        </button>
+        <button
+          type="button"
+          class="notes-link-popover__button"
+          @click="closeReference"
+        >
+          CANCEL
+        </button>
+        <button
+          type="button"
+          class="notes-link-popover__button is-primary"
+          @click="applyReference"
+        >
+          {{ referenceEditingId === null ? 'ADD' : 'SAVE' }}
         </button>
       </div>
     </div>

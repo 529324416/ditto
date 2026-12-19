@@ -11,7 +11,6 @@ import {
 } from 'vue'
 import {
   Columns2,
-  Download,
   FilePlus2,
   FileText,
   FolderOpen,
@@ -22,10 +21,7 @@ import {
   PanelLeftOpen,
   PanelRight,
   Pencil,
-  RefreshCw,
   Save,
-  Search,
-  Settings,
   Shapes,
   Trash2
 } from '@lucide/vue'
@@ -111,7 +107,7 @@ import {
   type NotesViewTemplatePanel
 } from '@renderer/features/notes/view-templates'
 import NotesTree from './NotesTree.vue'
-import NotesViewMenu from './NotesViewMenu.vue'
+import NotesTreeMenu from './NotesTreeMenu.vue'
 import FilePicker from '@renderer/components/FilePicker.vue'
 import NotesDocumentPane from './NotesDocumentPane.vue'
 import NotesTreeIcon from './NotesTreeIcon.vue'
@@ -182,7 +178,6 @@ const resolveBusy = ref(false)
 const exportingPdf = ref(false)
 let stopResize: (() => void) | null = null
 
-const zenTrigger = ref<HTMLButtonElement | null>(null)
 const workspaceStore = useWorkspaceStore()
 const selectingText = ref(false)
 let selectionDragStart: { x: number; y: number } | null = null
@@ -737,10 +732,15 @@ function revealPanel(panelId: string): void {
   void activateTab(panelId)
 }
 
-/** Duplicates the focused document into a new side-by-side panel. */
-function addPanel(): void {
-  const path = notesState.activePath
-  const pdf = focusedDocument.value
+/**
+ * Duplicates a panel's document into a new side-by-side panel. The Zen bar
+ * omits the id and duplicates the focused document; a panel header passes its
+ * own id so the action always targets the panel it sits in.
+ */
+function addPanel(panelId?: string): void {
+  const source = panelId ? notesPanels.value.find((panel) => panel.id === panelId) : null
+  const path = source ? source.documentId : notesState.activePath
+  const pdf = source ? panelDocument(source) : focusedDocument.value
   if (pdf?.kind === 'pdf' && pdf.fileId) {
     void openPdf(pdf.fileId, pdf.title, { newPanel: true })
     return
@@ -1278,7 +1278,7 @@ function enterZen(): void {
 function exitZen(): void {
   if (!zenMode.value) return
   exitZenMode()
-  void nextTick(() => zenTrigger.value?.focus())
+  void nextTick(() => focusActiveEditor('keep'))
 }
 
 function toggleZen(): void {
@@ -1332,8 +1332,13 @@ async function waitForPrintAssets(): Promise<void> {
   })
 }
 
-async function exportPdf(): Promise<void> {
-  if (exportingPdf.value || isCanvas.value || !notesState.activeFile) return
+async function exportPdf(panelId?: string): Promise<void> {
+  if (exportingPdf.value) return
+  if (panelId && notesActivePanelId.value !== panelId) {
+    const activated = await activateTab(panelId)
+    if (!activated) return
+  }
+  if (isCanvas.value || !notesState.activeFile) return
   if (notesState.conflict || notesState.missing) return
   exportingPdf.value = true
   const previousMode = activeMode()
@@ -1846,118 +1851,6 @@ onBeforeUnmount(() => {
     @dragover.capture="onPdfDragOver"
     @drop.capture="onPdfDrop"
   >
-    <header v-if="!zenMode" class="notes-topbar">
-      <div class="notes-brand">
-        <span class="notes-brand__mark">
-          <FileText :size="20" :stroke-width="1.4" />
-        </span>
-        <div class="notes-brand__copy">
-          <span class="notes-brand__kicker">MODULE 03 / NOTES</span>
-          <h1>Notes <span>快速笔记</span></h1>
-        </div>
-      </div>
-      <div class="notes-actions">
-        <button type="button" class="notes-action" @click="openNewNote()">
-          <FilePlus2 :size="15" :stroke-width="1.7" />
-          NEW NOTE
-        </button>
-        <button type="button" class="notes-action" @click="openNewFolder()">
-          <FolderPlus :size="15" :stroke-width="1.7" />
-          NEW FOLDER
-        </button>
-        <NotesViewMenu
-          :templates="viewTemplates"
-          :disabled="zenMode"
-          :can-save="notesPanels.length > 0"
-          @apply="applyViewTemplate"
-          @save="openSaveViewPrompt"
-          @rename="openRenameViewPrompt"
-          @remove="openDeleteViewConfirm"
-        />
-        <button
-          type="button"
-          class="notes-icon-button"
-          title="New panel"
-          aria-label="New panel"
-          :disabled="!notesState.activePath && !isPdf"
-          @click="addPanel"
-        >
-          <Columns2 :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          ref="zenTrigger"
-          type="button"
-          class="notes-action"
-          :disabled="(!notesState.activeFile && !isPdf) || isCanvas"
-          title="Zen mode (F11)"
-          @click="enterZen"
-        >
-          ZEN
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          title="Export note as PDF (A4)"
-          :disabled="
-            !notesState.activeFile ||
-            isCanvas ||
-            exportingPdf ||
-            notesState.conflict ||
-            notesState.missing
-          "
-          @click="exportPdf"
-        >
-          <Download :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          title="Search notes (Ctrl+Shift+F)"
-          @click="openSearch"
-        >
-          <Search :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          title="Refresh file tree"
-          :disabled="notesState.loading"
-          @click="onRefresh()"
-        >
-          <RefreshCw :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          :title="notesState.treeCollapsed ? 'Show file tree' : 'Hide file tree'"
-          :aria-label="notesState.treeCollapsed ? 'Show file tree' : 'Hide file tree'"
-          :aria-pressed="!notesState.treeCollapsed"
-          @click="toggleTreeCollapsed"
-        >
-          <PanelLeftOpen v-if="notesState.treeCollapsed" :size="16" :stroke-width="1.7" />
-          <PanelLeftClose v-else :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          :class="{ 'is-active': sidebarState.open }"
-          :title="sidebarState.open ? 'Close side panel' : 'Open side panel'"
-          :aria-pressed="sidebarState.open"
-          @click="toggleNotesSidebar"
-        >
-          <PanelRight :size="16" :stroke-width="1.7" />
-        </button>
-        <button
-          type="button"
-          class="notes-icon-button"
-          title="Notes settings"
-          @click="openNotesSettings"
-        >
-          <Settings :size="16" :stroke-width="1.7" />
-        </button>
-      </div>
-    </header>
-
     <div v-if="zenMode" class="notes-zen-bar">
       <span class="notes-zen-bar__label">ZEN</span>
       <span class="notes-zen-bar__title">{{ activeTitle }}</span>
@@ -1968,7 +1861,7 @@ onBeforeUnmount(() => {
         title="New panel"
         aria-label="New panel"
         :disabled="!notesState.activePath && !isPdf"
-        @click="addPanel"
+        @click="addPanel()"
       >
         <Columns2 :size="13" :stroke-width="1.7" />
       </button>
@@ -2009,43 +1902,76 @@ onBeforeUnmount(() => {
       }"
     >
       <aside
-        v-if="!zenMode && !notesState.treeCollapsed"
+        v-if="!zenMode"
         class="notes-tree-pane"
-        :style="{ width: `${notesState.treeWidth}px` }"
+        :class="{ 'is-collapsed': notesState.treeCollapsed }"
+        :style="notesState.treeCollapsed ? undefined : { width: `${notesState.treeWidth}px` }"
       >
-        <header class="notes-tree-head">
-          <span>FILE TREE</span>
-          <div class="notes-tree-head__actions">
-            <span class="notes-tree-head__count">{{ notesState.totalFiles }} NOTES</span>
-            <button
-              type="button"
-              class="notes-icon-button"
-              title="Reference a PDF from Files"
-              aria-label="Reference a PDF from Files"
-              @click="openPdfReferencePicker()"
-            >
-              <FileText :size="14" :stroke-width="1.7" />
-            </button>
-            <button
-              type="button"
-              class="notes-icon-button"
-              title="Hide file tree"
-              aria-label="Hide file tree"
-              @click="toggleTreeCollapsed"
-            >
-              <PanelLeftClose :size="14" :stroke-width="1.7" />
-            </button>
-          </div>
+        <header class="notes-tree-head" :class="{ 'is-rail': notesState.treeCollapsed }">
+          <NotesTreeMenu
+            :templates="viewTemplates"
+            :can-save="notesPanels.length > 0"
+            :zen-disabled="(!notesState.activeFile && !isPdf) || isCanvas"
+            :sidebar-open="sidebarState.open"
+            :refreshing="notesState.loading"
+            @new-note="openNewNote()"
+            @new-folder="openNewFolder()"
+            @apply-view="applyViewTemplate"
+            @save-view="openSaveViewPrompt"
+            @rename-view="openRenameViewPrompt"
+            @remove-view="openDeleteViewConfirm"
+            @search="openSearch"
+            @refresh="onRefresh"
+            @zen="enterZen"
+            @sidebar="toggleNotesSidebar"
+            @settings="openNotesSettings"
+          />
+          <template v-if="!notesState.treeCollapsed">
+            <span class="notes-tree-head__title">FILE TREE</span>
+            <div class="notes-tree-head__actions">
+              <span class="notes-tree-head__count">{{ notesState.totalFiles }} NOTES</span>
+              <button
+                type="button"
+                class="notes-icon-button"
+                title="Reference a PDF from Files"
+                aria-label="Reference a PDF from Files"
+                @click="openPdfReferencePicker()"
+              >
+                <FileText :size="14" :stroke-width="1.7" />
+              </button>
+              <button
+                type="button"
+                class="notes-icon-button"
+                title="Hide file tree"
+                aria-label="Hide file tree"
+                @click="toggleTreeCollapsed"
+              >
+                <PanelLeftClose :size="14" :stroke-width="1.7" />
+              </button>
+            </div>
+          </template>
+          <button
+            v-else
+            type="button"
+            class="notes-icon-button"
+            title="Show file tree"
+            aria-label="Show file tree"
+            @click="toggleTreeCollapsed"
+          >
+            <PanelLeftOpen :size="14" :stroke-width="1.7" />
+          </button>
         </header>
-        <NotesTree
-          @context="onTreeContext"
-          @move="onMove"
-          @create-note="openNewNote"
-          @create-folder="openNewFolder"
-          @create-canvas="openNewCanvas"
-          @drop-pdf-files="onDropPdfFiles"
-        />
-        <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
+        <template v-if="!notesState.treeCollapsed">
+          <NotesTree
+            @context="onTreeContext"
+            @move="onMove"
+            @create-note="openNewNote"
+            @create-folder="openNewFolder"
+            @create-canvas="openNewCanvas"
+            @drop-pdf-files="onDropPdfFiles"
+          />
+          <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
+        </template>
       </aside>
 
       <div
@@ -2067,8 +1993,11 @@ onBeforeUnmount(() => {
             :panel-id="panel.id"
             :zen="zenMode"
             :collapsed="isCollapsedPanel(panel.id)"
+            :exporting="exportingPdf"
             :style="panelStyle(panel.id)"
             @new-note="openNewNote()"
+            @new-panel="addPanel"
+            @export-pdf="exportPdf"
             @resolve-conflict="conflictOpen = true"
             @reveal="revealPanel(panel.id)"
           />
@@ -2080,10 +2009,6 @@ onBeforeUnmount(() => {
           <NotesButton variant="primary" @click="openNewNote()">
             <FilePlus2 :size="15" :stroke-width="1.7" />
             NEW NOTE
-          </NotesButton>
-          <NotesButton v-if="notesState.treeCollapsed" @click="toggleTreeCollapsed">
-            <PanelLeftOpen :size="15" :stroke-width="1.7" />
-            SHOW FILE TREE
           </NotesButton>
         </div>
       </div>

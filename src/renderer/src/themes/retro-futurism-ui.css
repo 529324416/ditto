@@ -1125,19 +1125,6 @@
 
 /* Notes module ------------------------------------------------------------ */
 
-:root[data-theme='retro-futurism'] .notes-brand__mark {
-  border: 1px solid var(--rtf-ink);
-  border-radius: 0;
-  background: var(--rtf-ink);
-  color: var(--rtf-paper-hi);
-}
-
-:root[data-theme='retro-futurism'] .notes-brand h1 {
-  font-weight: 400;
-  letter-spacing: -0.03em;
-}
-
-:root[data-theme='retro-futurism'] .notes-action,
 :root[data-theme='retro-futurism'] .notes-icon-button {
   border: 1px solid var(--rtf-ink);
   border-radius: 0;
@@ -1146,7 +1133,6 @@
   font-family: var(--font-mono);
 }
 
-:root[data-theme='retro-futurism'] .notes-action:hover,
 :root[data-theme='retro-futurism'] .notes-icon-button:hover {
   background: var(--rtf-ink);
   color: var(--rtf-paper-hi);

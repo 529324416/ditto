@@ -18,8 +18,9 @@ BrowserWindow or theme renderer.
 - header: view title, `OPEN IN FLOATING PANEL` (AI view) and close. The panel
   button only opens / focuses the single `ai-chat` panel; it does not create a
   second panel or a new session.
-- the sidebar is visible in Zen mode and for `.canvas` files. Zen exposes a
-  sidebar toggle in the Zen bar because the normal Notes topbar is hidden.
+- the sidebar is visible in Zen mode and for `.canvas` files. The normal toggle
+  lives in the file tree Menu; Zen exposes its own sidebar toggle in the Zen bar
+  because the tree and its Menu are hidden.
 - `@media print` hides the sidebar, so PDF export only contains the document.
 - the right-side outline hover stays inside the document body; the sidebar does
   not participate in its positioning.

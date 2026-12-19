@@ -12,10 +12,11 @@ The whole arrangement can be saved and restored as a named view — see
   document in the focused panel, replacing that panel's document after flushing
   its draft. Double-click and middle-click no longer have a special meaning.
 - Right-click a file row → `OPEN IN NEW PANEL` creates a side-by-side panel with
-  that document and focuses it. The same action is available for the focused
-  document through the top-bar `Columns2` button. Files' `OPEN IN NOTES` for a
-  PDF and a PDF dropped onto the Notes page open in the focused panel (replacing
-  its document); use `Columns2` afterwards to put that PDF beside another one.
+  that document and focuses it. The same action is available for a panel's
+  document through the `New Panel` button in that panel's title bar. Files'
+  `OPEN IN NOTES` for a PDF and a PDF dropped onto the Notes page open in the
+  focused panel (replacing its document); use `New Panel` afterwards to put that
+  PDF beside another one.
 - Opening a document that is already visible in another panel is allowed; the
   two panels share one document buffer (draft, save state, conflicts) but have
   independent scroll positions.
@@ -41,8 +42,10 @@ The whole arrangement can be saved and restored as a named view — see
   stored per workspace in `ditto:notes:panel-weights:<workspace-id>` and is
   dropped when the panel count changes.
 - Each panel's title bar carries the breadcrumb, title, save state, the
-  WYSIWYG / SOURCE switch (Markdown only) and a close button. PDF panels show
-  `READ ONLY` and no mode switch.
+  Markdown-only Wide mode and WYSIWYG / SOURCE switch, `New Panel`, a
+  Markdown-only panel Menu and a close button. The panel Menu holds Export PDF
+  and the per-note Show / Hide outline toggle. PDF panels show `READ ONLY` and
+  no mode switch.
 - When `panels × 300px + gaps` does not fit the surface, the trailing panel(s)
   collapse to a 48px strip whose title is `…` (the full title is in the
   tooltip). Clicking a collapsed strip swaps it with the last full panel, so the
@@ -83,7 +86,7 @@ The whole arrangement can be saved and restored as a named view — see
 Zen keeps every panel, including the collapsed strips, and gives the panel row
 the full viewport. The Zen bar shows the focused title / save state, a
 `NEW PANEL` button, the sidebar toggle and `EXIT ZEN`; per-panel headers, the
-tree, the top bar and footers are hidden. Focusing a canvas exits Zen only when
+tree, and footers are hidden. Focusing a canvas exits Zen only when
 there is a single panel; a PDF can stay in Zen.
 
 ## AI context
@@ -109,8 +112,12 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 - `features/notes/model.ts` — panel drag payload (`NOTES_PANEL_DRAG_MIME`,
   `parseNotesPanelDrag`) shared by the tree and the title bar
 - `views/notes/NotesView.vue` — panel row, divider drag / reset, overflow
-  calculation, context menu item, keyboard bindings
-- `views/notes/NotesDocumentPane.vue` — title bar, close button, collapsed strip
+  calculation, file tree menu / rail, context menu item, keyboard bindings
+- `views/notes/NotesDocumentPane.vue` — title bar, panel menu, close button,
+  collapsed strip
+- `views/notes/NotesMenuButton.vue` — shared teleported menu trigger / shell
+- `views/notes/NotesTreeMenu.vue` — file tree Menu, saved-view section and
+  remaining Notes actions
 - `views/notes/NotesTree.vue` — single-click open
 - `features/notes/open-in-main.ts` — Files / external entry points
 - `docs/modules/notes/pdf.md` — PDF document kind inside a panel

@@ -1,24 +1,24 @@
 # Notes global search
 
-Notes has one global search surface: the header search button and the internal
-`Ctrl`/`Cmd`+`Shift`+`F` shortcut open a modal that scans the whole Notes tree
-and fills its result list as each file finishes reading. It is a Notes-local
-shortcut, **not** a command-system binding.
+Notes has one global search surface: the file tree Menu's `SEARCH NOTES` item and
+the internal `Ctrl`/`Cmd`+`Shift`+`F` shortcut open a modal that scans the whole
+Notes tree and fills its result list as each file finishes reading. It is a
+Notes-local shortcut, **not** a command-system binding.
 
 ## Files
 
 - pure matching / grouping: `src/renderer/src/features/notes/search.ts`
 - modal and async read loop: `src/renderer/src/views/notes/NotesSearchModal.vue`
-- entry points: `src/renderer/src/views/notes/NotesView.vue` (header button and
-  the window keydown handler)
+- entry points: `src/renderer/src/views/notes/NotesView.vue` (the file tree Menu
+  handler and the window keydown handler)
 - surface styles: `src/renderer/src/views/notes/notes.css` (`notes-search*`)
 - tests: `tests/notes-search.test.ts`
 - QA: `scripts/qa/notes.mjs` (`search` surface)
 
 ## Entry points
 
-- header button immediately before **Refresh file tree** (`Search notes
-  (Ctrl+Shift+F)`), so it is available even with no note open
+- `SEARCH NOTES` in the file tree Menu, immediately before **Refresh file tree**,
+  so it is available even with no note open
 - `Ctrl`/`Cmd`+`Shift`+`F` while the Notes module page is mounted. The handler
   lives in `NotesView.onKeydown` and is deliberately not registered in the
   command catalog; it is ignored while another Notes modal is open.

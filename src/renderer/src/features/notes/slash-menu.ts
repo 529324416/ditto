@@ -95,6 +95,13 @@ export const NOTES_SLASH_ITEMS: readonly NotesSlashItem[] = [
     keywords: ['code', 'codeblock', 'pre']
   },
   {
+    id: 'reference',
+    label: '参考',
+    description: '添加参考（标题 + 链接）',
+    group: 'basic',
+    keywords: ['reference', 'ref', 'citation', 'footnote', '参考']
+  },
+  {
     id: 'table',
     label: '表格',
     description: '3 × 3 表格',

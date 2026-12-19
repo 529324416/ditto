@@ -35,9 +35,15 @@ the same app, dressed in eight switchable themes.
   source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
   code blocks, image / video / file attachments, an in-note find / replace bar
   (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
-  boards. Named saved views restore a panel set, its widths, editor modes, Zen
-  and the AI sidebar in one click; saving a view can overwrite an existing one
-  from a dropdown.
+  boards, plus Markdown references: inline superscript citations numbered by
+  first appearance and a generated reference block at the end. Named saved
+  views restore a panel set, its widths, editor modes, Zen and the AI sidebar in
+  one click; saving a view can overwrite an existing one from a dropdown. The
+  `FILE TREE` header owns a Menu for saved views, new
+  notes / folders, search, refresh, Zen, the sidebar and Notes settings;
+  collapsing it leaves a narrow rail with just Menu and expand. Each panel
+  title bar has New Panel plus a panel Menu for PDF export and the per-note
+  outline.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope

@@ -7,9 +7,9 @@ arrangement without reopening documents one by one.
 
 ## Capture
 
-- The Notes topbar has a `VIEW` combo and a square save button after
-  `NEW FOLDER`; the combo lists saved views, the button saves the current one.
-  The Zen bar has its own save button, because the topbar is hidden in Zen.
+- The file tree Menu has a `SAVED VIEWS` section; its rows list saved views and
+  the section ends with `SAVE CURRENT VIEW…`. The Zen bar has its own save
+  button, because the tree and its Menu are hidden in Zen.
 - Saving opens a title modal. When views already exist, a `SAVE TO` dropdown can
   target one of them (`OVERWRITE · <title>`); the title field is prefilled with
   the chosen view's title, so saving replaces its panels, widths, editor modes,
@@ -78,7 +78,8 @@ arrangement without reopening documents one by one.
 
 - `features/notes/view-templates.ts` — types, sanitize, localStorage, path remap
 - `features/notes/store.ts` — `restoreNotesPanels`, atomic panel replacement
-- `views/notes/NotesViewMenu.vue` — `VIEW` combo, save button, dropdown menu
+- `views/notes/NotesTreeMenu.vue` — file tree Menu and its `SAVED VIEWS` section
+- `views/notes/NotesMenuButton.vue` — shared menu trigger / teleported shell
 - `views/notes/NotesView.vue` — capture / apply, title & confirm modals, Zen bar
 - `views/notes/notes.css` — `notes-view-*` styles; the popover reuses the
   themed `.notes-menu` shell

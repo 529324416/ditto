@@ -66,7 +66,7 @@ Zen, Canvas and a running mirror conversation. See [sidebar](sidebar.md).
   - inserts text in SOURCE, waits for the on-disk file to contain it, and checks that WYSIWYG renders it
   - writes the file externally, types again and waits for the conflict modal
 - search
-  - opens the modal from `Ctrl+Shift+F` and from the header button
+  - opens the modal from `Ctrl+Shift+F` and from the file tree Menu
   - types `Markdown`, waits for progressive results and the highlighted snippet, captures `search`
   - clicks the `Markdown Notes` result and asserts the note opens
 - icon
@@ -110,4 +110,5 @@ Zen, Canvas and a running mirror conversation. See [sidebar](sidebar.md).
 
 - Notes is not registered in `capture.mjs`'s `MODULE_GROUPS`: it has its own gate because the shared Tasks fixture seeds TODO data
 - `npm run qa:notes` remains the module gate; shared-layer changes still require the full `npm test` / `npm run qa:themes`
+- references ([references](references.md)) do not have a dedicated unit or QA surface yet; the current `qa:notes` gate still covers 27 surfaces
 - the [QA harness](../../desktop/qa-harness.md) documents how the shared capture groups and the full matrix fit together

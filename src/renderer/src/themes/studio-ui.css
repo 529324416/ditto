@@ -213,7 +213,6 @@
   box-shadow: inset 0 0 0 1px var(--st-primary);
 }
 
-:root[data-theme='studio'] .notes-action,
 :root[data-theme='studio'] .notes-mode-switch {
   border-radius: 6px;
 }

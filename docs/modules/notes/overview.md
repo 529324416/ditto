@@ -49,20 +49,24 @@ QA:
 
 ## Surface
 
-`NotesView` is a full module page: top bar, a row of side-by-side document
-panels (one document each, no tab strip), a resizable/collapsible file tree whose
-`FILE TREE` header owns the note count and the hide control, and a per-panel
-title bar (breadcrumb, save state, Wide mode toggle, per-note outline toggle,
-WYSIWYG/SOURCE switch, close button), editor body and word/character/line
-footer. Collapsing the tree from its own header keeps the control next to the
-surface it hides; the top bar always has a file-tree toggle (open / close) so the
-tree can come back even when no panel is open, the empty state also offers
-`SHOW FILE TREE` while collapsed, and a panel header carries a left-edge control
-while it exists. Functional chrome labels are
-roughly 9–9.5px and tree row names 13.5px;
+`NotesView` is a full module page with no Notes-level top bar: a row of
+side-by-side document panels (one document each, no tab strip), a
+resizable/collapsible file tree whose `FILE TREE` header owns the Notes Menu,
+note count, PDF-reference button and hide control, and a per-panel title bar
+(breadcrumb, save state, Markdown-only Wide mode and WYSIWYG/SOURCE switch,
+New Panel, Markdown-only panel Menu, close button), editor body and
+word/character/line footer. The file tree
+Menu holds saved views, new note / folder, search, refresh, Zen, the sidebar
+and Notes settings; when collapsed the tree keeps a 36px rail with the Menu
+and an expand button. The panel Menu holds Export PDF and the per-note outline
+toggle. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px;
 the editor body is independently controlled by the user's Markdown font size
 (15px default) so UI readability and document density can be tuned separately.
 The font controls themselves are documented in [editor](editor.md).
+
+Markdown references (`[^n]` citations with a generated `参考` list) follow the
+contract in [references](references.md). The generated list is not part of the
+editable prose body; it is a non-editable atom kept at the document tail.
 
 The right edge can host the [sidebar](sidebar.md): a resizable, persisted third
 column with the AI chat as its first view. It stays available in Zen and Canvas,
@@ -71,8 +75,8 @@ dock button and the sidebar's pop-out button open the other host as a live mirro
 see [AI chat](../../tools/ai-chat.md#multiple-hosts).
 
 Panels are the document container: a single click replaces the focused panel's
-document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and the top-bar
-`Columns2` button duplicates the focused document into another panel. Panels can
+document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and each panel's
+`New Panel` button duplicates that panel's document into another panel. Panels can
 show Markdown, Canvas and Files-backed PDF documents; the same buffer can be
 shown in two panels with independent scroll. Up to 4 panels fit side by side;
 each pair of expanded panels has an invisible draggable 6px divider (only the
@@ -87,12 +91,12 @@ a clipboard image imports it into Files and inserts a `files/ref` image. Details
 are in [editor](editor.md#scroll-memory) and
 [multimedia](multimedia.md#clipboard).
 
-The top-bar actions hold a **search** button immediately before refresh; together
+The file tree Menu holds a **search** item immediately before refresh; together
 with the internal `Ctrl`/`Cmd`+`Shift`+`F` shortcut it opens the
 [global search](search.md) modal. The shortcut is Notes-local, not a command
 binding, and the modal scans the whole tree without requiring an open note.
 
-A `.canvas` file reuses the same page and header but swaps the editor body for the
+A `.canvas` file reuses the same page and panel header but swaps the editor body for the
 [canvas view](canvas.md): the WYSIWYG/SOURCE switch, Wide mode and the outline are
 hidden, the footer shows `JSON CANVAS` instead of word counts, and the canvas owns
 its own toolbar and settings. The tree footer and row menu can create a canvas
@@ -115,17 +119,18 @@ Wide mode:
 Zen mode:
 
 - `F11` or `notes.zen` toggles Zen for the active **Markdown** note; entering with a `.canvas` focused is refused, a PDF is allowed
-- the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the Notes topbar, file tree, panel headers, outline handle, formatting toolbar and word-count footer are not rendered
+- the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the file tree, panel headers, outline handle, formatting toolbar and word-count footer are not rendered
 - the panel row stays: Zen keeps every panel (and any collapsed `…` strips), so the multi-document research layout remains usable with the maximum document height. A `NEW PANEL` button in the Zen bar adds another panel without leaving Zen
-- the only chrome is a 30px top strip: `ZEN`, the focused panel title, save state, a `NEW PANEL` button, a sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag and receives focus on exit; the Notes sidebar stays visible when it is open
+- the only chrome is a 30px top strip: `ZEN`, the focused panel title, save state, a `NEW PANEL` button, a sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag; leaving Zen returns focus to the active editor. The Notes sidebar stays visible when it is open
 - WYSIWYG uses a centered 960px reading column with 40px side padding; SOURCE uses 1000px / 40px. These widths are independent of the persisted Wide mode flag
 - entering Zen focuses the editor at the end; `Esc` exits only when no modal, search, slash / math editor, media viewer, command palette or other Notes surface consumed the key. The state is session-only and is cleared on unmount / route change
 - focusing a canvas exits Zen only when it is the single panel; with several panels another one may hold a Markdown note or PDF, so Zen stays. Tree width / collapsed state and Wide mode survive the round-trip
 
 PDF export:
 
-- entry points: the Notes topbar download button and the `notes.export-pdf`
-  command. The `.canvas` view is excluded.
+- entry points: the panel Menu's `EXPORT AS PDF` item (it targets that panel's
+  Markdown document, activating the panel when needed) and the
+  `notes.export-pdf` command. The `.canvas` view is excluded.
 - the renderer switches SOURCE → WYSIWYG when needed, waits for web fonts and all
   `.notes-prose img` elements to settle (3 s cap), then calls
   `window.ditto.notes.exportPdf(name)`; the previous editor mode is restored
@@ -158,7 +163,7 @@ File tree:
 Outline panel:
 
 - `NotesOutlinePanel` is a hover-revealed floating overlay in `.notes-doc-body`: fixed 300px width, 13.5px heading labels, auto height up to `min(60vh, 520px)` (the body scrolls past that), vertically centered, `surface-raised` / border / popover shadow, and ATX heading items with H1–H6 indentation
-- the document-header outline button is a per-note enable switch (default on, persisted in a localStorage map); when off, both the handle and the panel are removed
+- the panel Menu's `SHOW OUTLINE` / `HIDE OUTLINE` item is a per-note enable switch (default on, persisted in a localStorage map); when off, both the handle and the panel are removed
 - when on, a narrow dashed edge handle (left or right, configured in Settings) reveals the panel on `mouseenter`; `mouseleave` hides it after 160ms. There is no persistent panel-open button or close button
 - `notesOutline(markdown)` skips fenced code and block math, strips inline Markdown, and reports one-based source lines plus a rendered-heading index
 - a click scrolls the WYSIWYG heading (text match, index fallback) or calls the exposed `NotesSourceEditor.scrollToLine`; the side and the per-note enable map are persisted in localStorage
@@ -175,6 +180,7 @@ Settings modal:
 Theme material:
 
 - Business/Sci-Fi use semantic tokens; Hangar gets white plates, black header bars, 6px radii and soft shadows; Retro-Futurism gets paper, 1px ink rules, square controls and red signals; Techwear gets glass, bevel corners and neutral selection, with neon reserved for the primary action. These live in `hangar-ui.css` / `retro-futurism-ui.css` / `techwear-ui.css`; no page or workflow is forked. See [theme design](../../THEME-DESIGN.md)
+- the file tree rail, file tree Menu and panel Menu reuse the existing `.notes-tree-head` / `.notes-menu` material; the shared `NotesMenuButton` only adds placement and dismissal, so Business/Sci-Fi tokens and Hangar/Retro-Futurism/Techwear/Studio/Echo overrides continue to carry the surface
 - the canvas follows the same rule: base surface in `notes-canvas.css`, material overrides in the three `*-ui.css` files; Techwear links stay neutral rather than neon
 - the slash menu follows the same materials: Hangar white plate + black search bar, Retro paper + ink rules, Techwear glass + clipped corners; Business / Sci-Fi use the token popover
 - the VS code block palette is the one explicit independent surface; math nodes and the icon modal use theme tokens

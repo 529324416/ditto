@@ -5,6 +5,7 @@ The Notes editor is the Markdown editing surface: a Tiptap WYSIWYG view, a CodeM
 ## Extension stack
 
 - WYSIWYG: Tiptap 3 `StarterKit` + `@tiptap/markdown` + `TaskList` / `TaskItem` + `Table` / `TableRow` / `TableHeader` / `TableCell` + `Placeholder`. Supported Markdown: headings 1–6, bold/italic/strike, inline code, code blocks, blockquote, ordered/bullet/task lists, links, tables, horizontal rules
+- Markdown references add `[^n]` superscript citations and a generated `参考` list through custom Tiptap nodes and a sync plugin; see [references](references.md)
 - toolbar actions go through Tiptap commands; the link popover inserts a link or applies it to a selection, and math buttons insert an empty inline / block formula and edit it in place. `Ctrl/Cmd+E` toggles the inline code mark on a selected range and `Ctrl/Cmd+Shift+E` replaces the selection with an inline formula whose latex is the selected text (a surrounding `$…$` pair is stripped); both work in WYSIWYG and wrap with the matching Markdown delimiters in SOURCE. Ctrl+B/I and other standard ProseMirror/CodeMirror bindings remain available
 - `ditto://` links are ordinary Markdown links in SOURCE; in WYSIWYG a click jumps to the target module (Task / Project / note / file / folder / script) and pasting a bare address inserts it with the target's live title. The `/` menu inserts either an inline link or a block card (`ditto-card` fence, own line, Tasks card can toggle completion). See [Ditto Links](../../tools/ditto-links.md)
 - the toolbar media buttons (`IMAGE`, `VIDEO`, `FILE`) open the shared FilePicker; their modes and the media nodes are in [multimedia](multimedia.md)
@@ -33,6 +34,14 @@ Markdown text is the single persisted form. The editor serializes on every trans
 - `katexOptions` uses `throwOnError: false`, `strict: 'ignore'`, `trust: false`
 - the block wrapper is a transparent, borderless centered `width: 100%; max-width: 780px` surface with `margin: auto`; `.block-math-inner` and the KaTeX node use `text-align: center`. The wrapper is `overflow: hidden` and never shows a scrollbar: after KaTeX renders, the node view measures the formula against the panel and reduces the preview font size until it fits, re-running on wrapper resize
 - QA measures both the wrapper and the rendered formula center against the prose center, and asserts that the wrapper keeps a transparent background and zero border. `katex/dist/katex.min.css` and its fonts are bundled with the Notes chunk
+
+## References
+
+- the toolbar `BookOpenText` button and `/` → `reference` open a title + `http(s)` URL dialog, then insert a superscript `[n]` node
+- numbering follows first citation occurrence; duplicate citations share an entry, and deleting the last citation removes that entry
+- the generated `参考` block is a non-editable block atom at the document tail; the sync plugin keeps its order, definitions and numbering aligned and restores it if a transaction drops it while citations remain
+- StarterKit's `trailingNode` is configured with `notAfter: ['referenceList']`; without that exception it inserts an empty paragraph after the generated list while the sync plugin moves the list back to the tail, freezing any document update in an infinite transaction loop
+- the generated list and the inline citations use `.notes-references` / `.notes-reference-citation` token styles; the complete contract lives in [references](references.md)
 
 ## Slash insert menu
 
@@ -88,6 +97,7 @@ Markdown text is the single persisted form. The editor serializes on every trans
 - body font applies to Markdown prose and the SOURCE editor's base text; code font applies to inline code and fenced / indented code blocks. The single size scales every Markdown text size (headings and code use `em`, SOURCE uses a `calc`). Headings keep the theme display face on purpose
 - text opacity is an editor-content alpha preference (30–100%, default 100%). `.notes-prose` / `.notes-source` / `.notes-canvas__node` (and the draft panel's prose) receive dimmed `--text*` snapshots via `color-mix`; fenced code syntax tokens are dimmed the same way. Images, media, the file tree, the document head and Notes chrome keep their normal brightness
 - text-colour brightness is a second, independent control (0–100%, default 100%). It shifts each text colour's HSL lightness without changing hue or saturation: dark themes map 100 → 80% and 0 → 20% lightness, light themes reverse it. `editor-colors.ts` derives the shift from the theme's body-text lightness so `--text` / `--text-soft` / `--text-muted` / `--text-faint` keep their relative hierarchy; the shift is applied with relative `hsl()` colours in the same `--text*` / `--notes-code-*` override layer. The opacity `color-mix` runs after it, so the two sliders stack
+- dark Notes text is achromatic except in Sci-Fi: the `.notes-view` / `.draft-panel` snapshots neutralize the hue of the theme's `--text*` tokens with relative `hsl()` before the brightness shift. Lightness hierarchy, TEXT OPACITY and TEXT BRIGHTNESS continue to work; light themes and the surrounding Notes chrome keep their theme hue
 - the base theme lightness is read **after the theme has painted** (`onAppearanceApplied` in the appearance store). Reading `getComputedStyle(document.body)` during the render that follows a theme change returns the previous mode (a view transition swaps the DOM after that render), which used to bake a wrong shift in until the next theme round-trip
 - Ditto Link cards (`.notes-ditto-card`) are navigation chrome, not prose: they use the un-dimmed `--notes-theme-*` snapshots and ignore both text sliders, like images and media
 - the canvas reuses the same variables (`notes-canvas.css`): card bodies, rich headings, list rows and the card's raw-Markdown textarea follow the body font, while card code blocks and inline code follow the code font. Canvas node text follows both text sliders; canvas toolbar / minimap / chrome keep the theme brightness. Canvas chrome (card type label, `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face

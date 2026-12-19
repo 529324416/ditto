@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
+  Columns2,
+  Download,
   FilePlus2,
   FileText,
   ListTree,
   Maximize2,
   Minimize2,
-  PanelLeftOpen,
+  MoreHorizontal,
   X
 } from '@lucide/vue'
 import { isNotesCanvasPath, type NotesEditorMode } from '@shared/notes'
@@ -32,7 +34,6 @@ import {
   state as notesState,
   tabMode,
   toggleOutlineEnabled,
-  toggleTreeCollapsed,
   toggleWideMode,
   updateTabDraft,
   type NotesTab
@@ -45,10 +46,22 @@ import NotesPdfView from './NotesPdfView.vue'
 import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesButton from './NotesButton.vue'
 import NotesFindBar from './NotesFindBar.vue'
+import NotesMenuButton from './NotesMenuButton.vue'
 import type { NotesFindApi, NotesFindDirection } from '@renderer/features/notes/find'
 
-const props = defineProps<{ panelId: string; zen?: boolean; collapsed?: boolean }>()
-const emit = defineEmits<{ newNote: []; resolveConflict: []; reveal: [] }>()
+const props = defineProps<{
+  panelId: string
+  zen?: boolean
+  collapsed?: boolean
+  exporting?: boolean
+}>()
+const emit = defineEmits<{
+  newNote: []
+  resolveConflict: []
+  reveal: []
+  newPanel: [panelId: string]
+  exportPdf: [panelId: string]
+}>()
 
 const workspaceStore = useWorkspaceStore()
 const rootRef = ref<HTMLElement | null>(null)
@@ -121,6 +134,14 @@ onBeforeUnmount(() => {
 
 const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
 const isPdf = computed(() => doc.value?.kind === 'pdf')
+const showPanelMenu = computed(() => Boolean(activeFile.value) && !isCanvas.value)
+const canExportPdf = computed(
+  () =>
+    Boolean(activeFile.value) &&
+    !isCanvas.value &&
+    !doc.value?.conflict &&
+    !doc.value?.missing
+)
 
 /* ----- in-note find / replace ------------------------------------------- */
 
@@ -346,6 +367,26 @@ function closePanel(): void {
   void closeTab(props.panelId)
 }
 
+function openNewPanel(): void {
+  emit('newPanel', props.panelId)
+}
+
+function exportPanelPdf(close: () => void): void {
+  close()
+  emit('exportPdf', props.panelId)
+}
+
+function togglePanelOutline(close: () => void): void {
+  close()
+  if (!isFocused.value) {
+    void activateTab(props.panelId).then((activated) => {
+      if (activated) toggleOutlineEnabled()
+    })
+    return
+  }
+  toggleOutlineEnabled()
+}
+
 /* ----- title-bar drop (open beside this panel) ---------------------------- */
 
 const headDropSide = ref<'before' | 'after' | null>(null)
@@ -497,15 +538,6 @@ function onDocumentPaneClick(event: MouseEvent): void {
         @dragleave="onHeadDragLeave"
         @drop="onHeadDrop"
       >
-        <button
-          v-if="notesState.treeCollapsed"
-          type="button"
-          class="notes-icon-button"
-          title="Show file tree"
-          @click="toggleTreeCollapsed"
-        >
-          <PanelLeftOpen :size="16" :stroke-width="1.7" />
-        </button>
         <div class="notes-doc-title">
           <span class="notes-doc-path">{{
             isPdf ? 'FILES / PDF' : breadcrumb || 'NO FILE SELECTED'
@@ -526,19 +558,14 @@ function onDocumentPaneClick(event: MouseEvent): void {
           <Maximize2 v-else :size="16" :stroke-width="1.7" />
         </button>
         <button
-          v-if="activeFile && !isCanvas"
           type="button"
           class="notes-icon-button"
-          :class="{ 'is-active': notesState.outlineEnabled }"
-          :title="
-            notesState.outlineEnabled
-              ? 'Hide outline for this note'
-              : 'Show outline for this note'
-          "
-          :aria-pressed="notesState.outlineEnabled"
-          @click="toggleOutlineEnabled"
+          title="New panel"
+          aria-label="New panel"
+          :disabled="!activePath && !isPdf"
+          @click="openNewPanel"
         >
-          <ListTree :size="16" :stroke-width="1.7" />
+          <Columns2 :size="16" :stroke-width="1.7" />
         </button>
         <div
           v-if="!isCanvas && !isPdf"
@@ -563,6 +590,35 @@ function onDocumentPaneClick(event: MouseEvent): void {
             SOURCE
           </button>
         </div>
+        <NotesMenuButton
+          v-if="showPanelMenu"
+          title="Panel menu"
+          :width="240"
+          align="right"
+        >
+          <template #trigger>
+            <MoreHorizontal :size="16" :stroke-width="1.7" />
+          </template>
+          <template #default="{ close }">
+            <button
+              type="button"
+              class="notes-menu__item"
+              :disabled="exporting || !canExportPdf"
+              @click="exportPanelPdf(close)"
+            >
+              <Download :size="14" :stroke-width="1.7" />
+              EXPORT AS PDF
+            </button>
+            <button
+              type="button"
+              class="notes-menu__item"
+              @click="togglePanelOutline(close)"
+            >
+              <ListTree :size="14" :stroke-width="1.7" />
+              {{ notesState.outlineEnabled ? 'HIDE OUTLINE' : 'SHOW OUTLINE' }}
+            </button>
+          </template>
+        </NotesMenuButton>
         <button
           type="button"
           class="notes-icon-button notes-pane__close"

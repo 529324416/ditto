@@ -80,8 +80,10 @@ const slash = reactive({
   top: 0
 })
 const slashItems = computed(() =>
-  // Canvas cards are too small for a block card; links are inserted from Notes.
-  filterNotesSlashItems(slash.query).filter((item) => item.id !== 'ditto')
+  // Canvas cards do not host note-level references or the block Ditto card.
+  filterNotesSlashItems(slash.query).filter(
+    (item) => item.id !== 'ditto' && item.id !== 'reference'
+  )
 )
 
 type PickerPurpose = 'file' | 'image' | 'video'

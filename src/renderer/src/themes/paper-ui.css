@@ -228,7 +228,6 @@
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
-:root[data-theme='paper'] .notes-action,
 :root[data-theme='paper'] .notes-mode-switch {
   border-radius: 3px;
 }
