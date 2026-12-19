@@ -72,6 +72,10 @@ type NotesEditorExpose = NotesFindApi & {
     newText: string
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
+  applyMarkdownContent: (
+    expected: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
 }
 const editorRef = ref<NotesEditorExpose | null>(null)
 const sourceEditor = ref<(NotesEditorExpose & { scrollToLine: (line: number) => void }) | null>(null)
@@ -451,6 +455,15 @@ function applyMarkdownInsert(
   return editor.applyMarkdownInsert(text)
 }
 
+function applyMarkdownContent(
+  expected: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
+  if (!editor) return { ok: false, error: 'The note editor is not ready.' }
+  return editor.applyMarkdownContent(expected, text)
+}
+
 function applyCanvasDocument(
   expectedOld: string,
   text: string
@@ -472,6 +485,7 @@ defineExpose({
   focusEditor,
   applyMarkdownReplacement,
   applyMarkdownInsert,
+  applyMarkdownContent,
   applyCanvasDocument,
   scrollToLine,
   openFind,

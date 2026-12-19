@@ -22,6 +22,7 @@ export interface TodoSearchFilters {
   query: string
   status: TodoSearchStatus
   priority: TodoPriorityFilter
+  aiPending: boolean | null
   tags: string[]
   tagMatch: TodoTagMatch
 }
@@ -32,6 +33,7 @@ export const DEFAULT_TODO_SEARCH_FILTERS: TodoSearchFilters = {
   query: '',
   status: 'all',
   priority: 'all',
+  aiPending: null,
   tags: [],
   tagMatch: 'any'
 }
@@ -104,6 +106,7 @@ export function searchTodoTasks(
     if (filters.scope === 'open' && archived) continue
     if (filters.status !== 'all' && node.status !== filters.status) continue
     if (filters.priority !== 'all' && node.priority !== filters.priority) continue
+    if (filters.aiPending !== null && node.aiPending !== filters.aiPending) continue
     if (query && !node.title.toLowerCase().includes(query)) continue
     if (!matchesTags(node, filters)) continue
 

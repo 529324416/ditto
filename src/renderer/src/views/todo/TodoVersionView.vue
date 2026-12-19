@@ -26,7 +26,7 @@ import {
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
-import { Check, ChevronLeft, ChevronRight, GripVertical } from '@lucide/vue'
+import { Check, ChevronLeft, ChevronRight, GripVertical, Sparkles } from '@lucide/vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
 
@@ -494,6 +494,11 @@ function deleteSelectedVersion(): void {
 function toggleVersionTask(task: TodoTask): void {
   if (archived.value) return
   store.toggleTask(task.id)
+}
+
+function toggleVersionAiPending(task: TodoTask): void {
+  if (archived.value || task.status !== 'open') return
+  store.toggleAiPending(task.id)
 }
 
 /* Task detail modal -------------------------------------------------------- */
@@ -1472,6 +1477,28 @@ onBeforeUnmount(() => {
                     :disabled="archived"
                     @click.stop="toggleVersionTask(task)"
                   />
+                  <button
+                    v-if="task.status === 'open'"
+                    type="button"
+                    class="version-detail__ai"
+                    :class="{ 'is-active': task.aiPending }"
+                    :aria-pressed="task.aiPending"
+                    :aria-label="
+                      task.aiPending
+                        ? `Clear AI pending mark for ${task.title}`
+                        : `Mark ${task.title} for AI completion`
+                    "
+                    :title="
+                      task.aiPending
+                        ? 'AI PENDING — click to clear'
+                        : 'Mark for AI completion'
+                    "
+                    :disabled="archived"
+                    @click.stop="toggleVersionAiPending(task)"
+                  >
+                    <Sparkles :size="11" :stroke-width="1.7" />
+                    <span>AI</span>
+                  </button>
                   <button
                     type="button"
                     class="version-detail__remove"
@@ -2974,6 +3001,47 @@ onBeforeUnmount(() => {
 .version-detail__remove:disabled {
   cursor: not-allowed;
   opacity: 0.34;
+}
+
+.version-detail__ai {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.04em;
+  transition:
+    border-color 130ms var(--ease-out),
+    background-color 130ms var(--ease-out),
+    color 130ms var(--ease-out);
+}
+
+.version-detail__ai:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.version-detail__ai.is-active {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+}
+
+.version-detail__ai:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.version-detail__ai:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Compact completion switch: finishing planned work stays inside VERSION. */

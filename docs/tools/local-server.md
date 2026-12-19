@@ -36,7 +36,9 @@ http://127.0.0.1:43110
   "token": "…",
   "createdAt": "…",
   "routes": {
-    "mcp": { "enabled": false }
+    "mcp": { "enabled": false },
+    "message-box": { "enabled": true },
+    "cli": { "enabled": true }
   }
 }
 ```
@@ -76,12 +78,15 @@ Current routes:
 | --- | --- | --- |
 | `mcp` | `POST /mcp` | Streamable HTTP, stateless, read-only tool filter in `McpToolHost` |
 | `message-box` | `POST / GET / DELETE /api/v1/message-box` | Multi-window popup API; see [Message Box](message-box.md) |
+| `cli` | `POST /api/v1/cli` | ditto CLI Tasks and Notes tools; Tasks writes and open Notes reads / writes go through the renderer; see [ditto CLI](ditto-cli.md) |
 
 `GET /api/v1/health` and `GET /api/v1/capabilities` are built into the
 LocalServer and require the bearer token like every other request.
 
-The `message-box` route is enabled by default; the MCP route is disabled by
-default. A route cannot be reached while disabled, even with a valid token.
+The `message-box` and `cli` routes are enabled by default; the MCP route is
+disabled by default. Existing `local-server.json` files without a `cli` entry
+receive it enabled. A route cannot be reached while disabled, even with a valid
+token.
 
 ## UI
 
@@ -133,6 +138,11 @@ hardening step.
 - route interface: `src/main/tools/local-server/types.ts`
 - MCP route: `src/main/tools/local-server/routes/mcp.ts`
 - MCP tool host (unchanged): `src/main/tools/mcp/tool-host.ts`
+- CLI route: `src/main/tools/local-server/routes/cli.ts`
+- CLI service / Tasks bridge: `src/main/tools/cli/service.ts`,
+  `src/main/tools/cli/tasks-broker.ts`, `src/main/tools/cli/notes-broker.ts`,
+  `src/main/tools/cli/notes-service.ts`
+- CLI script: `cli/ditto.mjs`
 - IPC: `localServerGetStatus` / `localServerSetEnabled` /
   `localServerRotateToken` / `localServerSetPort` /
   `localServerSetRouteEnabled` / `localServerClearLog`, plus the existing
@@ -147,7 +157,7 @@ hardening step.
 - `GET /api/v1/health` with the token returns `200`; without it returns `401`;
   a non-loopback `Host` / `Origin` returns `403`.
 - Enable the MCP route, then call `initialize` and `tools/list` on `/mcp`; the
-  six read-only tools must appear and `notes_replace` / `notes_canvas_*` edit
+  seven read-only tools must appear and `notes_replace` / `notes_canvas_*` edit
   tools must not.
 - Send more than 30 requests in a burst: later requests return `429` with
   `Retry-After: 1`; a `200` carries `X-Content-Type-Options: nosniff`.

@@ -10,6 +10,9 @@ export function sendJson(res: ServerResponse, status: number, payload: unknown):
   res.end(JSON.stringify(payload))
 }
 
-export function errorPayload(code: string, message: string): unknown {
-  return { ok: false, error: { code, message } }
+export function errorPayload(code: string, message: string, details?: unknown): unknown {
+  return {
+    ok: false,
+    error: details === undefined ? { code, message } : { code, message, details }
+  }
 }

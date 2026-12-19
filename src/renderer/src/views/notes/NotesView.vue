@@ -191,6 +191,10 @@ type NotesPanelExpose = {
     newText: string
   ) => { ok: boolean; content?: string; error?: string }
   applyMarkdownInsert: (text: string) => { ok: boolean; content?: string; error?: string }
+  applyMarkdownContent: (
+    expected: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
   applyCanvasDocument: (
     expectedOld: string,
     text: string
@@ -1732,7 +1736,9 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
   const result =
     request.kind === 'insert'
       ? editor.applyMarkdownInsert(request.new)
-      : editor.applyMarkdownReplacement(request.old, request.new)
+      : request.kind === 'content'
+        ? editor.applyMarkdownContent(request.old, request.new)
+        : editor.applyMarkdownReplacement(request.old, request.new)
   void bridge.respondNotesEdit({
     requestId: request.requestId,
     ok: result.ok,

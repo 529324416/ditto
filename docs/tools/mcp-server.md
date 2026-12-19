@@ -43,12 +43,14 @@ MCP exposes only tools whose wireclaw `ToolDefinition.annotations.readOnlyHint` 
 - `notes_open` — notes / Canvas files open in the Ditto window (including the external draft)
 - `notes_read` — Markdown text or parsed JSON Canvas document + revision id
 - `notes_diff` — line hunks (Markdown) or node-grouped hunks + structural changes (Canvas)
+- `notes_read_section` — read a Markdown section by heading, including nested sub-headings
 - `notes_view_image` — image bytes as an MCP `image` content block
 - `web_search` — local browser → DeepSeek provider chain
 - `web_fetch` — readable page text / Markdown for a public URL
 
-`notes_replace` and the six `notes_canvas_*` edit tools are hidden: write tools
-wait for the in-app confirmation flow described below. The low-level SDK
+`notes_replace`, `notes_append`, `notes_insert_section_end` and the
+`notes_canvas_*` edit tools are hidden: write tools wait for the in-app
+confirmation flow described below. The low-level SDK
 `Server` is used instead of `McpServer`
 because Ditto's tools already carry plain JSON Schema, not Zod schemas.
 
@@ -95,8 +97,8 @@ This build is strictly read-only:
 
 The next step is an in-app confirmation flow: a write call would create a pending
 request, the main window would show the tool + arguments, and the HTTP request
-would stay open until the user approves or denies it. Until then, keep
-`notes_replace` and the `notes_canvas_*` edit tools out of the MCP surface.
+would stay open until the user approves or denies it. Until then, keep the
+Markdown write tools and the `notes_canvas_*` edit tools out of the MCP surface.
 
 ## Lifecycle and failures
 
@@ -123,7 +125,7 @@ would stay open until the user approves or denies it. Until then, keep
 
 - `npm run typecheck` and `npm run build`.
 - Confirm the LocalServer is running on `#/tools/local-server`, enable the MCP
-  route, then from the client call `tools/list`; the six read tools above must
+  route, then from the client call `tools/list`; the seven read tools above must
   appear and `notes_replace` must not.
 - `tools/call` with `notes_read` for a real note path, and `web_search` for a
   query; confirm the JSON envelope and citations.

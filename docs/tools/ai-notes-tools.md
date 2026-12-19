@@ -8,27 +8,48 @@ adds JSON Canvas read / diff / edit support:
 | `ditto__notes_open` | active Markdown note / Canvas file, external draft window and open PDF readers |
 | `ditto__notes_read` | read Markdown text or a parsed JSON Canvas document and return a revision id |
 | `ditto__notes_diff` | Markdown line hunks, or Canvas node-grouped hunks + structural changes |
-| `ditto__notes_replace` | first exact `old` → `new` replacement in a Markdown note |
+| `ditto__notes_read_section` | read one Markdown section by heading, including all nested sub-headings |
+| `ditto__notes_replace` | replace literal Markdown text; `maxReplacements` 0 = all, 1 = first (default), N = first N |
+| `ditto__notes_append` | append text to the end of a Markdown note |
+| `ditto__notes_insert_section_end` | insert text at the end of a Markdown section selected by heading |
 | `ditto__notes_canvas_add_node` | add a text / list / file / group / link node to a Canvas |
 | `ditto__notes_canvas_update_node` | update a node's content, geometry or color by id |
+| `ditto__notes_canvas_replace_node_text` | replace a text node's text, or a list node's rows |
+| `ditto__notes_canvas_append_node_text` | append text to a text node, or append list rows |
 | `ditto__notes_canvas_remove_node` | remove a node and every edge touching it |
 | `ditto__notes_canvas_add_edge` | connect two existing nodes, optionally from a list row |
 | `ditto__notes_canvas_update_edge` | update edge endpoints / sides / row anchor / label / color |
 | `ditto__notes_canvas_remove_edge` | remove one edge |
 | `ditto__notes_view_image` | read a `files/ref/<id>` image as a tool attachment |
 
-Markdown has exact text replacement (`notes_replace`). Canvas is handled as a
-JSON document: `notes_read` returns the complete parsed JSON Canvas document
-(all node types and edges, including layout fields), and edits go through the
-six node / edge tools rather than text replacement. Images referenced by a note
-as `files/ref/<fileId>.<ext>` can be read with `notes_view_image` when the model
-supports image input. PDFs are read with the separate `pdf` tool module
-([ai-pdf-tools](ai-pdf-tools.md)); `notes_open` only lists them.
+`notes_read_section` resolves an ATX heading (optionally by level when the text
+is duplicated), ignores headings inside fenced code / block math, and returns the
+section from that heading through the next same-or-higher heading (or EOF), with
+a `revisionId` for `notes_diff`. It is read-only and is exposed through MCP.
+
+Markdown edits use `notes_replace` (with `maxReplacements`: 0 = replace all,
+1 = first match, N = first N; default 1), `notes_append` and
+`notes_insert_section_end`. The insert tool uses the same heading resolver as
+`notes_read_section`, inserts before the next same-or-higher heading (or at EOF)
+and keeps one blank line around the inserted block. Edits are applied through the
+active editor (undoable) or an mtime-guarded disk write.
+
+Canvas is handled as a JSON document: `notes_read` returns the complete parsed
+JSON Canvas document (all node types and edges, including layout fields), and
+edits go through the node / edge tools. `notes_canvas_replace_node_text` and
+`notes_canvas_append_node_text` support text nodes and list node rows; replacing
+rows preserves ids by position and drops edges anchored to removed rows. Images
+referenced by a note as `files/ref/<fileId>.<ext>` can be read with
+`notes_view_image` when the model supports image input. PDFs are read with the
+separate `pdf` tool module ([ai-pdf-tools](ai-pdf-tools.md)); `notes_open` only
+lists them.
 
 ## Layers
 
 - tools: `src/main/tools/ai/tools/modules/notes.ts`
 - diff core: `src/main/tools/ai/diff/hunk.ts`, `record.ts`, `canvas-diff.ts`
+- Markdown heading helpers (shared with the CLI): `src/shared/notes-markdown.ts`
+- Canvas text helpers (shared with the CLI): `src/shared/notes-canvas-text.ts`
 - Canvas model (shared by main and renderer): `src/shared/notes-canvas.ts`
   (renderer alias: `src/renderer/src/features/notes/canvas.ts`)
 - editor context: `src/main/tools/ai/context/broker.ts`
@@ -44,8 +65,9 @@ supports image input. PDFs are read with the separate `pdf` tool module
 2. The user edits.
 3. `notes_diff(path, revisionId)` returns hunks (Canvas hunks carry `nodeId` and
    Canvas also returns `structural`) and a new `to` revision id.
-4. Markdown edits use `notes_replace(path, old, new)`; Canvas edits use the
-   `notes_canvas_*` tools.
+4. Markdown edits use `notes_replace(path, old, new, maxReplacements)`,
+   `notes_append(path, text)` or `notes_insert_section_end(...)`; Canvas edits
+   use the `notes_canvas_*` tools.
 
 `notes_read` uses the active editor draft when the note is open, so a just-typed
 paragraph is visible before the 800 ms autosave lands. A closed note is read from
@@ -112,9 +134,8 @@ Canvas edits produce a complete new JSON Canvas document in main and then:
 - **closed canvas**: `NotesStore.write(path, new, mtime)` writes with an mtime
   guard; a conflict or missing file returns a tool error.
 
-All six Canvas edit tools carry `destructiveHint: true` and
-`requiresApproval: true`; they are hidden from the read-only MCP surface just
-like `notes_replace`.
+All Canvas edit tools and the Markdown write tools carry `destructiveHint: true`
+and `requiresApproval: true`; they are hidden from the read-only MCP surface.
 
 ## Image viewing
 

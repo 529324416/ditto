@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Sparkles } from '@lucide/vue'
 import { normalizeExternalUrl } from '@shared/links'
 import {
   buildTodoGroupOptions,
@@ -189,6 +190,12 @@ function toggleMarkCalendar(): void {
   store.updateNode(value.id, { markCalendar: isMarkCalendar.value })
 }
 
+function toggleAiPending(): void {
+  const value = task.value
+  if (!value || readOnly.value) return
+  store.toggleAiPending(value.id)
+}
+
 function commitGroupValue(value: string): void {
   const taskValue = task.value
   if (!taskValue || readOnly.value) return
@@ -320,6 +327,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocumentKeydown)
               <AppIcon id="calendar" :size="12" />
               <span>CALENDAR REMINDER</span>
               <em>{{ isMarkCalendar ? 'ON' : 'OFF' }}</em>
+            </button>
+            <button
+              type="button"
+              class="task-settings__milestone"
+              :class="{ 'is-active': task.aiPending }"
+              :aria-pressed="task.aiPending"
+              :disabled="readOnly"
+              @click="toggleAiPending"
+            >
+              <Sparkles :size="12" :stroke-width="1.7" />
+              <span>AI PENDING</span>
+              <em>{{ task.aiPending ? 'ON' : 'OFF' }}</em>
             </button>
             <label class="task-settings__field">
               <span>NOTES <em>CTRL + ENTER OR BLUR TO SAVE</em></span>

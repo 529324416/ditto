@@ -29,6 +29,16 @@ import {
   type NotesCanvasDocument
 } from '../../../../../shared/notes-canvas'
 import {
+  appendNotesMarkdownText,
+  findNotesMarkdownSection,
+  insertNotesMarkdownInSection,
+  replaceNotesMarkdownText
+} from '../../../../../shared/notes-markdown'
+import {
+  appendCanvasNodeText,
+  replaceCanvasNodeText
+} from '../../../../../shared/notes-canvas-text'
+import {
   DEFAULT_CONTEXT_LENGTH,
   DiffRecordStore,
   MAX_CONTEXT_LENGTH,
@@ -58,6 +68,12 @@ export interface NotesToolEditHost {
   apply(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
   /** Replaces an entire JSON Canvas document through the active canvas view. */
   applyCanvas(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
+  /** Replaces the whole Markdown document through the active editor. */
+  applyContent?(
+    path: string,
+    oldText: string,
+    newText: string
+  ): Promise<AiNotesEditResult>
 }
 
 export interface NotesToolFilesHost {
@@ -543,6 +559,33 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
     return file.content
   }
 
+  const writeMarkdownContent = async (
+    path: string,
+    current: string,
+    next: string
+  ): Promise<void> => {
+    if (next === current) return
+    if (context.findActive(path)) {
+      if (!edit.applyContent) {
+        throw new Error('The active editor does not support whole-content edits.')
+      }
+      const edited = await edit.applyContent(path, current, next)
+      if (!edited.ok) throw new Error(edited.error ?? 'The editor rejected the edit.')
+      return
+    }
+    const file = await notes.read(path)
+    if (file.content !== current) {
+      throw new Error('The note changed on disk; reload it before editing.')
+    }
+    const written = await notes.write(path, next, file.mtimeMs)
+    if (written.status === 'conflict') {
+      throw new Error('The note changed on disk; reload it before editing.')
+    }
+    if (written.status === 'missing') {
+      throw new Error('The note no longer exists on disk.')
+    }
+  }
+
   const loadCanvasSource = async (path: string): Promise<{
     content: string
     document: NotesCanvasDocument
@@ -689,6 +732,91 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             return success({ content, revisionId })
           } catch (error) {
             return failure(error instanceof Error ? error.message : 'Could not read the note.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'read_section',
+          description:
+            'Read one Markdown section by heading. The section starts at the heading line and ' +
+            'runs through all nested sub-headings until the next heading of the same or a higher ' +
+            'level (or the end of the file). ATX headings inside fenced code and block math are ' +
+            'ignored. `level` (1–6) disambiguates headings with the same text. Returns ' +
+            '{"path","heading":{"line","level","text"},"startLine","endLine","content","revisionId"} ' +
+            'in the standard {result,success,error_message} envelope. Keep `revisionId` for ' +
+            '`notes_diff`. The active editor draft is used when the note is open.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: {
+                type: 'string',
+                description: 'The Markdown note path relative to the notes folder.'
+              },
+              heading: {
+                type: 'string',
+                description: 'Heading text (without the leading # markers).'
+              },
+              level: {
+                type: 'number',
+                description: 'Optional heading level 1–6 used to disambiguate duplicate text.'
+              }
+            },
+            required: ['path', 'heading']
+          },
+          annotations: { readOnlyHint: true, idempotentHint: true }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            const heading =
+              typeof params.heading === 'string' ? params.heading.trim() : ''
+            if (!heading) return failure('heading is required.')
+            let level: 1 | 2 | 3 | 4 | 5 | 6 | undefined
+            if (params.level !== undefined) {
+              if (
+                typeof params.level !== 'number' ||
+                !Number.isInteger(params.level) ||
+                params.level < 1 ||
+                params.level > 6
+              ) {
+                return failure('level must be an integer from 1 to 6.')
+              }
+              level = params.level as 1 | 2 | 3 | 4 | 5 | 6
+            }
+            const content = await currentContent(path)
+            const lookup = findNotesMarkdownSection(content, heading, level)
+            if (lookup.status === 'not-found') {
+              return failure(`Heading not found: ${heading}`)
+            }
+            if (lookup.status === 'ambiguous') {
+              const candidates = lookup.candidates
+                .map((candidate) => `line ${candidate.line} (h${candidate.level})`)
+                .join(', ')
+              return failure(
+                `Multiple headings match "${heading}"; pass level. Candidates: ${candidates}.`
+              )
+            }
+            const { section } = lookup
+            const store = await getDiffStore()
+            const existing = store.queryLatestRevisionId(path, content)
+            const revisionId = existing ?? (await store.checkpoint(path))
+            return success({
+              path,
+              heading: {
+                line: section.heading.line,
+                level: section.heading.level,
+                text: section.heading.text
+              },
+              startLine: section.startLine,
+              endLine: section.endLine,
+              content: section.content,
+              revisionId
+            })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not read the Markdown section.'
+            )
           }
         }
       },
@@ -1037,17 +1165,25 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'replace',
           description:
-            'Replace the first occurrence of `old` with `new` in a Markdown note. This is ' +
-            'the editing tool: use it after reading the note or its diff. The replacement ' +
-            'is applied through the active editor when the note is open, so it can be ' +
-            'undone with Ctrl/Cmd+Z. For a closed note an mtime-guarded disk write is used. ' +
-            'Returns the standard {result,success,error_message} envelope.',
+            'Replace literal occurrences of `old` with `new` in a Markdown note. ' +
+            '`maxReplacements` controls how many non-overlapping matches are replaced: ' +
+            '0 replaces all, 1 replaces the first match (default), and a positive N ' +
+            'replaces the first N matches. Use it after reading the note or its diff. ' +
+            'The change is applied through the active editor when the note is open and ' +
+            'is one undo step; otherwise an mtime-guarded disk write is used. Returns ' +
+            '{"path","replacedCount"} in the standard {result,success,error_message} ' +
+            'envelope.',
           inputSchema: {
             type: 'object',
             properties: {
               path: { type: 'string', description: 'The note path relative to the notes folder.' },
               old: { type: 'string', description: 'The exact text to replace.' },
-              new: { type: 'string', description: 'The replacement text.' }
+              new: { type: 'string', description: 'The replacement text.' },
+              maxReplacements: {
+                type: 'number',
+                minimum: 0,
+                description: '0 = replace all; 1 = first match (default); N = first N matches.'
+              }
             },
             required: ['path', 'old', 'new']
           },
@@ -1064,30 +1200,249 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             const newText = typeof params.new === 'string' ? params.new : ''
             if (!oldText) return failure('old is required.')
             if (typeof params.new !== 'string') return failure('new must be a string.')
-
-            const current = await currentContent(path)
-            if (!current.includes(oldText)) {
-              return failure('old text was not found in the note.')
+            let maxReplacements = 1
+            if (params.maxReplacements !== undefined) {
+              if (
+                typeof params.maxReplacements !== 'number' ||
+                !Number.isInteger(params.maxReplacements) ||
+                params.maxReplacements < 0
+              ) {
+                return failure('maxReplacements must be a non-negative integer.')
+              }
+              maxReplacements = params.maxReplacements
             }
-
-            if (context.findActive(path)) {
+            if (maxReplacements === 1 && context.findActive(path)) {
               const edited = await edit.apply(path, oldText, newText)
               if (!edited.ok) return failure(edited.error ?? 'The editor rejected the edit.')
-              return success('')
+              return success({ path, replacedCount: 1 })
             }
-
-            const file = await notes.read(path)
-            const updated = file.content.replace(oldText, newText)
-            const written = await notes.write(path, updated, file.mtimeMs)
-            if (written.status === 'conflict') {
-              return failure('The note changed on disk; reload it before editing.')
+            const current = await currentContent(path)
+            const replaced = replaceNotesMarkdownText(
+              current,
+              oldText,
+              newText,
+              maxReplacements
+            )
+            if (replaced.replacedCount === 0) {
+              return failure('old text was not found in the note.')
             }
-            if (written.status === 'missing') {
-              return failure('The note no longer exists on disk.')
-            }
-            return success('')
+            await writeMarkdownContent(path, current, replaced.content)
+            return success({ path, replacedCount: replaced.replacedCount })
           } catch (error) {
             return failure(error instanceof Error ? error.message : 'Could not edit the note.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'append',
+          description:
+            'Append text to the end of a Markdown note. A line break is inserted when ' +
+            'the current content does not already end with one. The active note is ' +
+            'updated through its editor as one undo step; a closed note uses an ' +
+            'mtime-guarded disk write. Returns {"path","changed"} in the standard ' +
+            '{result,success,error_message} envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The note path relative to the notes folder.' },
+              text: { type: 'string', description: 'The non-empty text to append.' }
+            },
+            required: ['path', 'text']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            if (typeof params.text !== 'string' || !params.text) {
+              return failure('text must be a non-empty string.')
+            }
+            const current = await currentContent(path)
+            const next = appendNotesMarkdownText(current, params.text)
+            await writeMarkdownContent(path, current, next)
+            return success({ path, changed: next !== current })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not append to the note.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'insert_section_end',
+          description:
+            'Insert text at the end of a Markdown section selected by heading, before ' +
+            'the next heading of the same or a higher level (or at EOF). Nested ' +
+            'sub-headings are included in the section. The inserted text is separated ' +
+            'from surrounding content by one blank line. `level` (1–6) disambiguates ' +
+            'duplicate heading text. Uses the active editor when the note is open, ' +
+            'otherwise an mtime-guarded disk write. Returns {"path","changed"} in the ' +
+            'standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The note path relative to the notes folder.' },
+              heading: { type: 'string', description: 'Heading text without # markers.' },
+              level: {
+                type: 'number',
+                description: 'Optional heading level 1–6 to disambiguate duplicate text.'
+              },
+              text: { type: 'string', description: 'The non-empty text to insert.' }
+            },
+            required: ['path', 'heading', 'text']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            const heading = typeof params.heading === 'string' ? params.heading.trim() : ''
+            if (!heading) return failure('heading is required.')
+            if (typeof params.text !== 'string' || !params.text) {
+              return failure('text must be a non-empty string.')
+            }
+            let level: 1 | 2 | 3 | 4 | 5 | 6 | undefined
+            if (params.level !== undefined) {
+              if (
+                typeof params.level !== 'number' ||
+                !Number.isInteger(params.level) ||
+                params.level < 1 ||
+                params.level > 6
+              ) {
+                return failure('level must be an integer from 1 to 6.')
+              }
+              level = params.level as 1 | 2 | 3 | 4 | 5 | 6
+            }
+            const current = await currentContent(path)
+            const lookup = findNotesMarkdownSection(current, heading, level)
+            if (lookup.status === 'not-found') {
+              return failure(`Heading not found: ${heading}`)
+            }
+            if (lookup.status === 'ambiguous') {
+              const candidates = lookup.candidates
+                .map((candidate) => `line ${candidate.line} (h${candidate.level})`)
+                .join(', ')
+              return failure(
+                `Multiple headings match "${heading}"; pass level. Candidates: ${candidates}.`
+              )
+            }
+            const next = insertNotesMarkdownInSection(
+              current,
+              lookup.section,
+              params.text
+            )
+            if (next === current) {
+              return failure('text is empty after normalizing blank lines.')
+            }
+            await writeMarkdownContent(path, current, next)
+            return success({ path, changed: true })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not insert into the note.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_replace_node_text',
+          description:
+            'Replace the text of a Canvas text node, or replace a list node rows with ' +
+            'one row per line of `text`. Existing list row ids are preserved by position ' +
+            'where possible; edges anchored to removed rows are dropped. Text / list ' +
+            'nodes only. Geometry and other fields stay unchanged. Returns ' +
+            '{"id","type","changed","rowIds"?} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              nodeId: { type: 'string', description: 'The target node id.' },
+              text: { type: 'string', description: 'The replacement text (empty clears it).' }
+            },
+            required: ['path', 'nodeId', 'text']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const nodeId = nonEmptyString(params.nodeId, 'nodeId')
+            if (typeof params.text !== 'string') return failure('text must be a string.')
+            const source = await loadCanvasSource(path)
+            const result = replaceCanvasNodeText(source.document, nodeId, params.text)
+            const next = serializeCanvasDocument(result.document)
+            await writeCanvasEdit(path, source, result.document)
+            return success({
+              id: result.node.id,
+              type: result.node.type,
+              changed: next !== source.content,
+              ...(result.node.type === 'list'
+                ? { rowIds: (result.node.rows ?? []).map((row) => row.id) }
+                : {})
+            })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not replace the canvas node text.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'canvas_append_node_text',
+          description:
+            'Append text to a Canvas text node, or append one new list row per line of ' +
+            '`text` to a list node. Text / list nodes only. Geometry and existing rows ' +
+            'stay unchanged. Returns {"id","type","changed","addedRowIds"?} in the ' +
+            'standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Canvas path relative to the notes folder.' },
+              nodeId: { type: 'string', description: 'The target node id.' },
+              text: { type: 'string', description: 'The non-empty text to append.' }
+            },
+            required: ['path', 'nodeId', 'text']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireCanvasPath(params.path)
+            const nodeId = nonEmptyString(params.nodeId, 'nodeId')
+            if (typeof params.text !== 'string' || !params.text) {
+              return failure('text must be a non-empty string.')
+            }
+            const source = await loadCanvasSource(path)
+            const result = appendCanvasNodeText(source.document, nodeId, params.text)
+            const next = serializeCanvasDocument(result.document)
+            await writeCanvasEdit(path, source, result.document)
+            return success({
+              id: result.node.id,
+              type: result.node.type,
+              changed: next !== source.content,
+              ...(result.addedRowIds ? { addedRowIds: result.addedRowIds } : {})
+            })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not append to the canvas node text.'
+            )
           }
         }
       },

@@ -3056,6 +3056,22 @@
   color: var(--hg-accent);
 }
 
+:root[data-theme='hangar'] .todo-ai-pending {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .todo-ai-pending.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent);
+  box-shadow:
+    var(--hg-shadow-control),
+    inset 3px 0 0 var(--hg-accent);
+}
+
 :root[data-theme='hangar'] .task-settings__milestone {
   border: 0;
   border-radius: 6px;
@@ -4433,6 +4449,20 @@
   border: 0;
   background: transparent;
   color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__ai {
+  border: 0;
+  border-radius: 4px;
+  background: var(--hg-soft-2);
+  box-shadow: var(--hg-shadow-control);
+  color: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .version-detail__ai.is-active {
+  background: var(--hg-accent-soft);
+  color: var(--hg-accent);
+  box-shadow: none;
 }
 
 :root[data-theme='hangar'] .version-detail__toggle {

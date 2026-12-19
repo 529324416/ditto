@@ -2026,6 +2026,18 @@
   opacity: 1;
 }
 
+:root[data-theme='techwear'] .version-detail__ai {
+  border: 1px solid var(--tw-hair-strong);
+  border-radius: 2px;
+  background: var(--tw-soft);
+  color: var(--tw-on-surface);
+}
+
+:root[data-theme='techwear'] .version-detail__ai.is-active {
+  background: var(--tw-soft-fill);
+  color: var(--tw-on-surface);
+}
+
 :root[data-theme='techwear'] .version-detail__group {
   border: 1px solid var(--tw-hair);
   border-radius: 2px;

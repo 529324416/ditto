@@ -7,7 +7,8 @@ records themselves are created and edited in the Project editor.
 
 ## Model
 
-`TodoVersion` lives in the Tasks document (`versions`, schema 33):
+`TodoVersion` lives in the Tasks document (`versions`, introduced in schema 32;
+`description` added in schema 33; current document schema 34):
 
 - `id`, `projectId`
 - `title` — the user-facing code (`0.1.1`, `0.5.12`). It is unique inside one
@@ -56,7 +57,8 @@ States used by the roadmap: `UNKNOWN` (empty, completion unknown), `IN PROGRESS`
   version block opens a detail drawer that renames the code, edits the
   description, completes / reopens each Task through the same `toggleTask` the
   EDIT row uses (dependency gate, completion history, LOOP retirement and undo
-  included) and removes Tasks from the version (`clearTaskVersion`, which also
+  included), toggles each open Task's `aiPending` flag (`toggleAiPending`) and
+  removes Tasks from the version (`clearTaskVersion`, which also
   works for completed Tasks because membership is planning metadata). The
   drawer also deletes the version itself (two-step confirmation); referenced
   Tasks stay in place and only lose their `versionId`
@@ -119,7 +121,8 @@ It is a planning canvas, not a second EDIT form:
   detail drawer title. Clicking the block opens the detail drawer, and Task rows
   inside VERSION do not navigate to EDIT
 - the detail drawer edits code and description, completes / reopens each Task
-  with a compact switch (no trip to EDIT), opens the shared
+  with a compact switch (no trip to EDIT), toggles its AI-pending mark with an
+  `AI` chip, opens the shared
   `TodoTaskSettingsModal` from a Task title (completed Tasks and archived
   Projects open it read-only), lists every Task, copies all Task titles one per
   line (`COPY`) and removes Tasks from the version

@@ -15,7 +15,7 @@ export const LOCAL_SERVER_TOKEN_MIN_LENGTH = 16
 export const LOCAL_SERVER_TOKEN_MAX_LENGTH = 256
 export const LOCAL_SERVER_MAX_PORT_ATTEMPTS = 10
 
-export const LOCAL_SERVER_ROUTE_IDS = ['mcp', 'message-box'] as const
+export const LOCAL_SERVER_ROUTE_IDS = ['mcp', 'message-box', 'cli'] as const
 export type LocalServerRouteId = (typeof LOCAL_SERVER_ROUTE_IDS)[number]
 
 export interface LocalServerRouteConfig {

@@ -5,7 +5,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 ## Containers
 
 - outer unit: `TodoProject` with `id`, `title`, `description`, `collectionId`, `tagTemplateId`, `tagSingle`, `taskTemplate`, `activity`, `repositoryFolderId`, `repositoryOrder`, `archivedAt`, `lastActivityAt`, timestamps
-- `taskTemplate` (introduced in schema 27; current document schema 33) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
+- `taskTemplate` (introduced in schema 27; current document schema 34) presets the common attributes of new Tasks: default TaskGroup, priority, tags and a relative due offset. Allowed fields, precedence and exclusions are in [project task template](task-template.md); the template never rewrites existing Tasks
 - `TodoCollection` is a flat, user-created Project label: `{ id, title }`; the document stores `collections` in display order and each Project has an optional `collectionId`
 - a Collection is a classification, not a container: no tasks, no nesting, no completion state and no independent archive state
 - Projects are user-owned: there is no built-in or protected Project, and the stored array order is the rail order. The repository tree is a separate hierarchy: `repositoryFolders` is a flat list of `{ id, title, parentId, order, timestamps }`, and each Project carries `repositoryFolderId` / `repositoryOrder`. See [repository](repository.md)
@@ -21,7 +21,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 
 - conceptual hierarchy: `Project → TaskBase → Task | TaskGroup`, implemented as a discriminated union, not serialized classes
 - every node: `id`, `projectId`, `type`, `title`, `notes`, `parentId`, `createdAt`, `updatedAt`
-- `Task` adds `status`, `softDone`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`, `loopTemplateId` and `versionId`
+- `Task` adds `status`, `softDone`, `aiPending`, `priority`, `tagIds`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `completedAt`, `loopTemplateId` and `versionId`
 - nodes stay in one flat list; `parentId` points at a parent TaskGroup (or `null` for a project root), and the renderer builds `childrenByParent` and group progress maps from that list
 - the current Project scopes the visible roots, stats and task mutations
 
@@ -41,6 +41,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 ### Task-only flags
 
 - `softDone` (schema 28) marks an open Task as **in progress**. It is a soft completion: the Task stays open for lists, filters and completion, but TODO AI Helper omits it from its snapshot. Completing or reopening clears the flag; done Tasks are always `softDone: false`
+- `aiPending` is a Task-only boolean (schema 34, default `false`) used as an external AI work queue. Only open Tasks can carry it; completion clears it, done Tasks sanitize to `false`, and reopening does not restore it. TaskGroups never carry it. It is editable from the EDIT row quick toggle, the compact TASK DETAIL chip, TASK SETTINGS and the VERSION detail drawer, and can be filtered as `AI PENDING` or through the CLI `--ai-pending` filter
 - `link` is an optional absolute http(s) URL; it is Task-only and renders as a host chip in the row — presentation in [editing](editing.md)
 - `dependsOn` is a bounded list of same-project prerequisite Task ids (schema 21); TaskGroups never carry it — rules in [dependencies](dependencies.md)
 - `isMilestone` is a boolean Task flag (schema 22); TaskGroups never carry it. It has no completion semantics: the compact property panel renders a star `MILESTONE` badge only when it is true, and the full task settings modal toggles it. The star comes from the icon pool (`AppIcon id="star"`)
@@ -98,6 +99,7 @@ The Tasks document is a Workspace-scoped set of Project trees: `Project → Task
 - selection is bound to the Project template for new tags, but `setTaskTags` validates against every known tag, so older tags survive a template switch; the editor also shows Task tags that are not part of the current template so they can still be removed
 - removing a tag item (or deleting its template) shows the Task usage count, then strips the tag id from every Task that references it, and also removes it from the active tag filter
 - the filter bar has a multi-select `TAGS` popover: it lists every built-in and custom template's tags, supports `ANY` (at least one) / `ALL` (every selected tag), and persists `filter.tags` + `filter.tagMatch`. TaskGroups are kept only when a descendant Task matches; deleting a tag also drops it from the saved filter so the list cannot become permanently empty
+- the filter bar also exposes `AI PENDING` with ALL / MARKED / UNMARKED, persisted as `filter.aiPending` (`boolean | null`). Global Search offers the same filter in session state, and the CLI exposes it as `--ai-pending true|false`
 - merge remaps custom template ids, item ids and the Tasks' `tagIds` together with the imported Projects' bindings; built-in ids are stable across Workspaces
 
 ### Title-derived tags

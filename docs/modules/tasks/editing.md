@@ -14,11 +14,12 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 - the panel has no explicit Save button and keeps only title, priority, due date, tags and dependencies
 - notes and link render as read-only summaries under the title: notes clamp to three lines, the link is a host chip that opens the browser, and both sections disappear when empty
 - a milestone Task shows a star `MILESTONE` badge under the title; the badge is absent otherwise, and the completed read-only card renders it when true. The flag itself lives in the [data model](data-model.md)
+- an AI-pending open Task shows an `AI PENDING` chip with an ON/OFF state under the title; clicking it toggles `aiPending` immediately
 - `DETAILS` opens `TodoTaskSettingsModal.vue`
 
 ## Full settings modal
 
-- CONTENT: title, milestone toggle, calendar reminder, notes, link, TaskGroup, VERSION (the Project's release series, `NO VERSION` allowed)
+- CONTENT: title, milestone toggle, calendar reminder, AI pending toggle, notes, link, TaskGroup, VERSION (the Project's release series, `NO VERSION` allowed)
 - SCHEDULE: priority, expected start, expected end
 - RELATIONS: tags, dependencies
 - METADATA: Project, TaskGroup path, created / completed dates
@@ -40,6 +41,7 @@ Editing is the widest Tasks surface: an inline property panel, a full settings m
 
 - an EDIT row renders at most two lines: the title line carries the priority tag and the due date on the right, the second line is the notes preview
 - an open Task has a small play/pause control next to delete. Play marks it **IN PROGRESS** (`softDone`): the row gets a subtle accent tint and an `IN PROGRESS` badge, but the Task stays open. Pause clears the mark. Task Settings → SCHEDULE exposes the same `IN PROGRESS` ON/OFF control. Completed Tasks are always cleared and read-only
+- an open Task also has a small `Sparkles` quick toggle at the start of its title line for `aiPending`; clicking it marks/unmarks the Task for the external AI work queue. An `AI PENDING` badge appears while it is true. It uses the same accent-on-active language as the other Task flags, and is hidden for completed Tasks
 - in-progress Tasks are omitted from the TODO AI Helper snapshot; they remain in EDIT / KANBAN / focus lists so the user can keep working on them
 - rows without notes stay single-line; group rows use the same shape with the `GROUP` tag and the leaf-task count in place of the priority tag
 - priority and due keep their right-aligned column so the eye can scan dates without reading the whole row; the list does not stack title / notes / meta as three separate lines
@@ -78,10 +80,10 @@ Global search is schema-free; it never writes the document.
 - `features/todo/search.ts` owns the pure filter:
   - `scope: 'all'` includes archived Projects; `scope: 'open'` excludes them
   - `query` is a case-insensitive title contains-match; notes are not indexed
-  - `status` (`all` / `open` / `done`), `priority` (`all` / `high` / `normal` / `low`) and `tags` / `tagMatch` (`any` / `all`) combine with AND
+  - `status` (`all` / `open` / `done`), `priority` (`all` / `high` / `normal` / `low`), `aiPending` and `tags` / `tagMatch` (`any` / `all`) combine with AND
   - only Tasks are indexed; TaskGroups never appear as results
   - results carry the project, archived flag, flattened TaskGroup path and resolved tags, sorted open-first, non-archived-first, then priority, due date and title
-- filters are session state; search never writes `todos.json` and does not change schema 26
+- filters are session state; search never writes `todos.json` and does not change the document schema
 - the right pane is a read-only summary (status, priority, Project / group, dates, tags, notes, link, direct prerequisites). `FOCUS TASK` emits the task id; the page handler calls `focusTask(id)` and switches to EDIT
 - `focusTask` expands collapsed TaskGroups before selecting, switches the rail into the archived view for archived Projects, and calls `resetView()` only when the target would be hidden by the persisted EDIT filter. A DONE task under an OPEN filter (or an OPEN task under DONE) therefore lands on an ALL view; a compatible filter is preserved
 

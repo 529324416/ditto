@@ -105,6 +105,7 @@ then open **only** the documents the task needs.
 | [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
 | [translate.md](tools/translate.md) | Tool-layer Translate object (`#/tools/translate`): Baidu standard API with the user's own APPID / key, direction detection, chunking at 1 QPS, cache and the General Toolbar `翻译` action |
 | [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
+| [ditto-cli.md](tools/ditto-cli.md) | ditto CLI: local command client, `cli` route, Tasks bridge to the renderer store, output and limits |
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
 | [general-toolbar.md](tools/general-toolbar.md) | Cross-application selection toolbar: native `selection-hook` capture, in-app DOM selections, compact action bar, topmost pinned result / explain / search windows (Explain uses an ephemeral AI session), trigger modes and the action contract |

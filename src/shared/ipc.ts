@@ -4,6 +4,12 @@ import type { AiSessionBridge } from './ai-session'
 import type { AiChatBridge } from './ai-chat'
 import type { AiConfigureBridge } from './ai-configure'
 import type {
+  DittoCliNotesBridgeRequest,
+  DittoCliNotesBridgeResult,
+  DittoCliTasksRequest,
+  DittoCliTasksResult
+} from './cli'
+import type {
   CommandBindingOverride,
   CommandConfigDocument,
   CommandGlobalSyncResult,
@@ -258,6 +264,10 @@ export const IPC_CHANNELS = {
   localServerSetPort: 'ditto:local-server:set-port',
   localServerSetRouteEnabled: 'ditto:local-server:set-route-enabled',
   localServerClearLog: 'ditto:local-server:clear-log',
+  cliTasksRequest: 'ditto:cli:tasks-request',
+  cliTasksResult: 'ditto:cli:tasks-result',
+  cliNotesRequest: 'ditto:cli:notes-request',
+  cliNotesResult: 'ditto:cli:notes-result',
   messageBoxGetConfig: 'ditto:message-box:get-config',
   messageBoxUpdateConfig: 'ditto:message-box:update-config',
   messageBoxTest: 'ditto:message-box:test',
@@ -431,6 +441,15 @@ export interface DittoBridge {
     setPort(port: number): Promise<LocalServerStatus>
     setRouteEnabled(id: LocalServerRouteId, enabled: boolean): Promise<LocalServerStatus>
     clearLog(): Promise<LocalServerStatus>
+  }
+  cli: {
+    /** Main process: receives one Tasks command from the `cli` LocalServer route. */
+    onTasksRequest(callback: (request: DittoCliTasksRequest) => void): () => void
+    /** Sends the command result back to main. */
+    respondTasks(result: DittoCliTasksResult): Promise<void>
+    /** Main process: queries an open Notes document draft for the CLI. */
+    onNotesRequest(callback: (request: DittoCliNotesBridgeRequest) => void): () => void
+    respondNotes(result: DittoCliNotesBridgeResult): Promise<void>
   }
   generalToolbar: {
     state(): Promise<GeneralToolbarState>

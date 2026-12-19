@@ -71,6 +71,24 @@ export class AiNotesEditBroker {
     return await this.request(target, requestId, path, oldText, newText, 'canvas')
   }
 
+  /**
+   * Replaces the whole Markdown document inside the active editor. The
+   * renderer compares `oldText` with its current markdown before applying, so a
+   * concurrent user edit becomes a conflict instead of being overwritten.
+   */
+  async applyContent(
+    path: string,
+    oldText: string,
+    newText: string
+  ): Promise<AiNotesEditResult> {
+    const requestId = randomUUID()
+    const target = this.context.findActive(path)
+    if (!target) {
+      return { requestId, ok: false, error: 'The note is not open in an editor.' }
+    }
+    return await this.request(target, requestId, path, oldText, newText, 'content')
+  }
+
   /** Inserts Markdown at the current cursor of the most recently active note. */
   async insert(text: string): Promise<AiNotesEditResult> {
     const requestId = randomUUID()
@@ -97,7 +115,7 @@ export class AiNotesEditBroker {
     path: string,
     oldText: string,
     newText: string,
-    kind: 'replace' | 'insert' | 'canvas'
+    kind: 'replace' | 'insert' | 'canvas' | 'content'
   ): Promise<AiNotesEditResult> {
     if (!target) {
       return { requestId, ok: false, error: 'The note is not open in an editor.' }

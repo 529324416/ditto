@@ -3,6 +3,10 @@ import { sanitizeExternalUrl } from '@shared/links'
 import { notify } from '@renderer/stores/notices'
 import {
   TODO_SCHEMA_VERSION,
+  TODO_NODE_NOTES_MAX,
+  TODO_NODE_TITLE_MAX,
+  TODO_PROJECT_DESCRIPTION_MAX,
+  TODO_PROJECT_TITLE_MAX,
   TODO_TRASH_MAX_ENTRIES,
   TODO_VERSION_DESCRIPTION_MAX,
   TODO_VERSION_TITLE_MAX,
@@ -696,8 +700,8 @@ export function createProject(input: NewProjectInput): TodoProject | null {
   )
   const project: TodoProject = {
     id: createTodoId(),
-    title: title.slice(0, 120),
-    description: input.description?.trim().slice(0, 2000) ?? '',
+    title: title.slice(0, TODO_PROJECT_TITLE_MAX),
+    description: input.description?.trim().slice(0, TODO_PROJECT_DESCRIPTION_MAX) ?? '',
     collectionId,
     tagTemplateId,
     tagSingle,
@@ -749,10 +753,10 @@ export function updateProject(id: string, patch: TodoProjectPatch): boolean {
   if (patch.title !== undefined) {
     const title = patch.title.trim()
     if (!title) return false
-    project.title = title.slice(0, 120)
+    project.title = title.slice(0, TODO_PROJECT_TITLE_MAX)
   }
   if (patch.description !== undefined) {
-    project.description = patch.description.slice(0, 2000)
+    project.description = patch.description.slice(0, TODO_PROJECT_DESCRIPTION_MAX)
   }
   if (patch.collectionId !== undefined) {
     project.collectionId =
@@ -1266,8 +1270,8 @@ export function createNode(input: NewTodoInput): TodoNode | null {
   const base = {
     id: createTodoId(),
     projectId: project.id,
-    title: title.slice(0, 200),
-    notes: input.notes?.trim().slice(0, 4000) ?? '',
+    title: title.slice(0, TODO_NODE_TITLE_MAX),
+    notes: input.notes?.trim().slice(0, TODO_NODE_NOTES_MAX) ?? '',
     parentId,
     createdAt: now,
     updatedAt: now
@@ -1292,6 +1296,7 @@ export function createNode(input: NewTodoInput): TodoNode | null {
       type: 'task',
       status: 'open',
       softDone: false,
+      aiPending: false,
       priority: isTodoPriority(input.priority) ? input.priority : template.priority,
       tagIds: project.tagSingle ? resolvedTagIds.slice(0, 1) : resolvedTagIds,
       link: sanitizeExternalUrl(input.link),
@@ -1350,9 +1355,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
   if (patch.title !== undefined) {
     const title = patch.title.trim()
     if (!title) return false
-    node.title = title.slice(0, 200)
+    node.title = title.slice(0, TODO_NODE_TITLE_MAX)
   }
-  if (patch.notes !== undefined) node.notes = patch.notes.slice(0, 4000)
+  if (patch.notes !== undefined) node.notes = patch.notes.slice(0, TODO_NODE_NOTES_MAX)
   if (isTodoTask(node)) {
     if (patch.priority !== undefined) node.priority = patch.priority
     if (patch.link !== undefined) {
@@ -1395,6 +1400,9 @@ export function updateNode(id: string, patch: TodoPatch): boolean {
     }
     if (patch.softDone !== undefined) {
       node.softDone = patch.softDone === true
+    }
+    if (patch.aiPending !== undefined) {
+      node.aiPending = patch.aiPending === true
     }
     if (patch.versionId !== undefined) {
       const version = patch.versionId ? versionById.value.get(patch.versionId) : null
@@ -1786,6 +1794,7 @@ export function toggleTask(id: string): boolean {
 
   node.status = node.status === 'open' ? 'done' : 'open'
   node.softDone = false
+  node.aiPending = false
   node.completedAt = node.status === 'done' ? now : null
   node.completedDate = node.status === 'done' ? localDateISO(nowDate) : null
   node.updatedAt = now
@@ -1862,6 +1871,17 @@ export function toggleSoftDone(id: string): boolean {
   return updateNode(id, { softDone: !node.softDone })
 }
 
+/**
+ * Marks an open Task for an external AI work queue. The flag clears on
+ * completion and is never assigned to a done Task.
+ */
+export function toggleAiPending(id: string): boolean {
+  const node = nodeById.value.get(id)
+  if (!node || !isTodoTask(node) || node.status !== 'open') return false
+  if (isProjectArchived(node.projectId)) return false
+  return updateNode(id, { aiPending: !node.aiPending })
+}
+
 function cloneNode(node: TodoNode): TodoNode {
   return JSON.parse(JSON.stringify(node)) as TodoNode
 }
@@ -1879,6 +1899,7 @@ interface TaskFieldSnapshot {
   isMilestone: boolean
   markCalendar: boolean
   softDone: boolean
+  aiPending: boolean
   versionId: string | null
   dateChangeCount: number
   updatedAt: string
@@ -1896,6 +1917,7 @@ function snapshotTaskFields(node: TodoTask): TaskFieldSnapshot {
     isMilestone: node.isMilestone,
     markCalendar: node.markCalendar,
     softDone: node.softDone,
+    aiPending: node.aiPending,
     versionId: node.versionId,
     dateChangeCount: node.dateChangeCount,
     updatedAt: node.updatedAt
@@ -1915,6 +1937,7 @@ function applyTaskFields(id: string, snapshot: TaskFieldSnapshot): boolean {
   node.isMilestone = snapshot.isMilestone
   node.markCalendar = snapshot.markCalendar
   node.softDone = snapshot.softDone
+  node.aiPending = snapshot.aiPending
   node.versionId = snapshot.versionId
   node.dateChangeCount = snapshot.dateChangeCount
   node.updatedAt = snapshot.updatedAt
@@ -2007,6 +2030,7 @@ interface CompletionSnapshot {
   status: TodoTask['status']
   completedAt: string | null
   completedDate: string | null
+  aiPending: boolean
   updatedAt: string
 }
 
@@ -2022,6 +2046,7 @@ function completionSnapshot(node: TodoTask): CompletionSnapshot {
     status: node.status,
     completedAt: node.completedAt,
     completedDate: node.completedDate,
+    aiPending: node.aiPending,
     updatedAt: node.updatedAt
   }
 }
@@ -2033,6 +2058,7 @@ function applyCompletionSnapshots(snapshots: readonly CompletionSnapshot[]): voi
     node.status = snapshot.status
     node.completedAt = snapshot.completedAt
     node.completedDate = snapshot.completedDate
+    node.aiPending = snapshot.aiPending
     node.updatedAt = snapshot.updatedAt
   }
   scheduleSave()
@@ -2582,6 +2608,7 @@ export function useTodoStore(): {
   loopOpenTaskCount: typeof loopOpenTaskCount
   toggleTask: typeof toggleTask
   toggleSoftDone: typeof toggleSoftDone
+  toggleAiPending: typeof toggleAiPending
   removeNode: typeof removeNode
   removeTasks: typeof removeTasks
   clearCompletedTasks: typeof clearCompletedTasks
@@ -2680,6 +2707,7 @@ export function useTodoStore(): {
     loopOpenTaskCount,
     toggleTask,
     toggleSoftDone,
+    toggleAiPending,
     removeNode,
     removeTasks,
     clearCompletedTasks,

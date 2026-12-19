@@ -6,6 +6,9 @@
   "description": "Ditto — a personal desktop workspace for tasks, notes, files and scripts.",
   "author": "PrinceBiscuit",
   "license": "MIT",
+  "bin": {
+    "ditto": "cli/ditto.mjs"
+  },
   "main": "./out/main/index.js",
   "build": {
     "appId": "dev.ditto.desktop",

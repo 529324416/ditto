@@ -328,6 +328,23 @@ function applyMarkdownInsert(text: string): { ok: boolean; content?: string; err
   return { ok: true, content: view.state.doc.toString() }
 }
 
+function applyMarkdownContent(
+  expected: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  if (!view) return { ok: false, error: 'The editor is not ready.' }
+  const current = view.state.doc.toString()
+  if (current !== expected) {
+    return { ok: false, error: 'The note changed since it was read; read it again before editing.' }
+  }
+  view.dispatch({
+    changes: { from: 0, to: current.length, insert: text },
+    selection: { anchor: text.length },
+    scrollIntoView: true
+  })
+  return { ok: true, content: view.state.doc.toString() }
+}
+
 /* ----- find / replace ---------------------------------------------------- */
 
 let findState: SourceFindState = EMPTY_SOURCE_FIND
@@ -435,6 +452,7 @@ defineExpose({
   focusEditor,
   applyMarkdownReplacement,
   applyMarkdownInsert,
+  applyMarkdownContent,
   find,
   replace,
   replaceAll,

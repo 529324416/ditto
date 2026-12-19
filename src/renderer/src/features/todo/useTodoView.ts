@@ -90,6 +90,18 @@ export function useTodoView() {
     get: () => state.filter.tagMatch,
     set: (value) => store.updateFilter({ tagMatch: value })
   })
+  const aiPendingFilter = computed<'all' | 'marked' | 'unmarked'>({
+    get: () =>
+      state.filter.aiPending === null
+        ? 'all'
+        : state.filter.aiPending
+          ? 'marked'
+          : 'unmarked',
+    set: (value) =>
+      store.updateFilter({
+        aiPending: value === 'all' ? null : value === 'marked'
+      })
+  })
 
   /** The first id is the primary selection; the rest form a batch. */
   const selectedIds = ref<string[]>([])
@@ -121,6 +133,7 @@ export function useTodoView() {
       query.value.trim().length > 0 ||
       filter.value !== 'all' ||
       priorityFilter.value !== 'all' ||
+      state.filter.aiPending !== null ||
       tagFilter.value.length > 0 ||
       completedOn.value !== null
   )
@@ -137,11 +150,15 @@ export function useTodoView() {
   const priorityFilterLabel = computed(() =>
     priorityFilter.value === 'all' ? 'ALL' : priorityFilter.value.toUpperCase()
   )
+  const aiPendingFilterLabel = computed(() =>
+    aiPendingFilter.value === 'all' ? 'ALL' : aiPendingFilter.value.toUpperCase()
+  )
   const queryFilterLabel = computed(() => query.value.trim() || 'NONE')
   const activeFilterCount = computed(
     () =>
       (filter.value !== 'all' ? 1 : 0) +
       (priorityFilter.value !== 'all' ? 1 : 0) +
+      (state.filter.aiPending !== null ? 1 : 0) +
       (query.value.trim() ? 1 : 0) +
       (tagFilter.value.length > 0 ? 1 : 0) +
       (completedOn.value ? 1 : 0)
@@ -158,11 +175,13 @@ export function useTodoView() {
     const children = store.childrenByParent.value
     const groupStats = store.groupStats.value
     const hasPriorityFilter = priorityFilter.value !== 'all'
+    const hasAiPendingFilter = aiPendingFilter.value !== 'all'
     const hasTextFilter = query.value.trim().length > 0
     const selectedTagIds = tagFilter.value
     const hasTagFilter = selectedTagIds.length > 0
     const tagMatchAll = tagMatch.value === 'all'
-    const noStatusOrPriorityFilter = filter.value === 'all' && !hasPriorityFilter
+    const noTaskFlagFilter =
+      filter.value === 'all' && !hasPriorityFilter && !hasAiPendingFilter
 
     const build = (node: TodoNode, ignoreQuery: boolean): FilteredNode | null => {
       const textMatch = nodeMatchesText(node, ignoreQuery)
@@ -172,6 +191,9 @@ export function useTodoView() {
         if (filter.value === 'open' && node.status !== 'open') return null
         if (filter.value === 'done' && node.status !== 'done') return null
         if (hasPriorityFilter && node.priority !== priorityFilter.value) return null
+        if (hasAiPendingFilter && node.aiPending !== (aiPendingFilter.value === 'marked')) {
+          return null
+        }
         if (hasTagFilter) {
           const matches = tagMatchAll
             ? selectedTagIds.every((id) => node.tagIds.includes(id))
@@ -189,8 +211,9 @@ export function useTodoView() {
       // Groups are structure, not tasks: the status filter (ALL / OPEN / DONE)
       // never hides them, so an empty group or a fully completed group stays in
       // the list. Only the task-level filters (priority, text search) can prune
-      // a group, and only when neither it nor its descendants match.
-      const ignoreQueryForChildren = ignoreQuery || (textMatch && noStatusOrPriorityFilter)
+      // a group, and only when neither it nor its descendants match. The AI
+      // pending filter is task-level too and prunes groups the same way.
+      const ignoreQueryForChildren = ignoreQuery || (textMatch && noTaskFlagFilter)
       const childResults = (children.get(node.id) ?? [])
         .map((child) => build(child, ignoreQueryForChildren))
         .filter((child): child is FilteredNode => Boolean(child))
@@ -210,6 +233,7 @@ export function useTodoView() {
       }
 
       if (hasPriorityFilter && childResults.length === 0) return null
+      if (hasAiPendingFilter && childResults.length === 0) return null
       if (hasTagFilter && childResults.length === 0) return null
       if (hasTextFilter && !textMatch && childResults.length === 0) return null
       // A completed-day filter is task-level: keep only groups that contain a
@@ -340,7 +364,8 @@ export function useTodoView() {
   })
 
   watch(
-    () => `${state.filter.status}|${state.filter.priority}|${state.filter.query}`,
+    () =>
+      `${state.filter.status}|${state.filter.priority}|${state.filter.aiPending}|${state.filter.query}`,
     () => {
       // A filter change reveals matches once; after that the user can collapse a
       // group again even while the filter stays active.
@@ -430,7 +455,14 @@ export function useTodoView() {
 
     focusProject(targetId)
     completedOn.value = date
-    store.updateFilter({ status: 'all', priority: 'all', query: '', tags: [], tagMatch: 'any' })
+    store.updateFilter({
+      status: 'all',
+      priority: 'all',
+      query: '',
+      tags: [],
+      tagMatch: 'any',
+      aiPending: null
+    })
     clearSelection()
     return true
   }
@@ -786,6 +818,10 @@ export function useTodoView() {
     store.toggleSoftDone(id)
   }
 
+  function toggleAiPending(id: string): void {
+    store.toggleAiPending(id)
+  }
+
   function removeNode(id: string): void {
     store.removeNode(id)
   }
@@ -824,7 +860,9 @@ export function useTodoView() {
     query,
     tagFilter,
     tagMatch,
+    aiPendingFilter,
     tagFilterLabel,
+    aiPendingFilterLabel,
     tagTemplates: store.tagTemplates,
     filtersActive,
     showFinishedGroups,
@@ -884,6 +922,7 @@ export function useTodoView() {
     commitDueDate,
     toggleTask,
     toggleSoftDone,
+    toggleAiPending,
     removeNode,
     clearCompleted,
     restoreActiveProject,

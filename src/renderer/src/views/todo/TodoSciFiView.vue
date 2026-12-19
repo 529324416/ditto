@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X
 } from '@lucide/vue'
@@ -68,10 +69,12 @@ const {
   activeProjectArchived,
   filter,
   priorityFilter,
+  aiPendingFilter,
   query,
   tagFilter,
   tagMatch,
   tagFilterLabel,
+  aiPendingFilterLabel,
   tagTemplates,
   filtersActive,
   showFinishedGroups,
@@ -124,6 +127,7 @@ const {
   commitDueDate,
   toggleTask,
   toggleSoftDone,
+  toggleAiPending,
   removeNode,
   clearCompleted,
   restoreActiveProject,
@@ -142,6 +146,11 @@ const priorityOptions = [
   { value: 'high', label: 'HIGH' },
   { value: 'normal', label: 'NORMAL' },
   { value: 'low', label: 'LOW' }
+] as const
+const aiPendingOptions = [
+  { value: 'all', label: 'ALL' },
+  { value: 'marked', label: 'MARKED' },
+  { value: 'unmarked', label: 'UNMARKED' }
 ] as const
 
 const completionHeatmap = useTodoCompletionHeatmap()
@@ -272,6 +281,10 @@ function taskDone(row: TodoRow): boolean {
 
 function taskSoftDone(row: TodoRow): boolean {
   return row.node.type === 'task' && row.node.status === 'open' && row.node.softDone
+}
+
+function taskAiPending(row: TodoRow): boolean {
+  return row.node.type === 'task' && row.node.status === 'open' && row.node.aiPending
 }
 
 function taskPriority(row: TodoRow): 'low' | 'normal' | 'high' {
@@ -476,6 +489,13 @@ function openCompletedDay(date: string): void {
             :options="priorityOptions"
           />
 
+          <TodoFilterSelect
+            v-model="aiPendingFilter"
+            label="AI PENDING"
+            variant="scifi"
+            :options="aiPendingOptions"
+          />
+
           <TodoTagFilter
             v-model="tagFilter"
             v-model:match="tagMatch"
@@ -617,8 +637,32 @@ function openCompletedDay(date: string): void {
                 </button>
                 <div class="tsf-row__copy">
                   <div class="tsf-row__line">
+                    <button
+                      v-if="!taskDone(row)"
+                      type="button"
+                      class="tsf-ai-toggle"
+                      :class="{ 'is-active': taskAiPending(row) }"
+                      :aria-label="
+                        taskAiPending(row)
+                          ? 'Clear AI pending mark'
+                          : 'Mark task for AI completion'
+                      "
+                      :aria-pressed="taskAiPending(row)"
+                      :title="
+                        taskAiPending(row)
+                          ? 'AI PENDING — click to clear'
+                          : 'Mark task for AI completion'
+                      "
+                      :disabled="activeProjectArchived"
+                      @click.stop="toggleAiPending(row.node.id)"
+                    >
+                      <Sparkles :size="11" :stroke-width="1.7" />
+                    </button>
                     <TodoTagStrip v-if="row.tags.length" :tags="row.tags" />
                     <span class="tsf-row__title">{{ row.node.title }}</span>
+                    <span v-if="taskAiPending(row)" class="tsf-ai-badge">
+                      AI PENDING
+                    </span>
                     <TodoLinkChip
                       v-if="taskLink(row)"
                       :url="taskLink(row)"
@@ -801,6 +845,25 @@ function openCompletedDay(date: string): void {
               variant="scifi"
             />
 
+            <button
+              v-if="selectedTask"
+              type="button"
+              class="tsf-ai-pending"
+              :class="{ 'is-active': selectedTask.aiPending }"
+              :aria-pressed="selectedTask.aiPending"
+              :disabled="activeProjectArchived"
+              :title="
+                selectedTask.aiPending
+                  ? 'Clear AI pending mark'
+                  : 'Mark task for AI completion'
+              "
+              @click="toggleAiPending(selectedTask.id)"
+            >
+              <Sparkles :size="11" :stroke-width="1.7" />
+              <span>AI PENDING</span>
+              <em>{{ selectedTask.aiPending ? 'ON' : 'OFF' }}</em>
+            </button>
+
             <label v-if="selectedIsGroup" class="tsf-field tsf-field--stacked">
               <span>NOTES <em>CTRL + ENTER TO SAVE</em></span>
               <UiTextarea
@@ -906,6 +969,7 @@ function openCompletedDay(date: string): void {
             <dl>
               <div><dt>STATUS</dt><dd>{{ filterLabel }}</dd></div>
               <div><dt>PRIORITY</dt><dd>{{ priorityFilterLabel }}</dd></div>
+              <div><dt>AI PENDING</dt><dd>{{ aiPendingFilterLabel }}</dd></div>
               <div><dt>TAGS</dt><dd>{{ tagFilterLabel }}</dd></div>
               <div><dt>SEARCH</dt><dd>{{ queryFilterLabel }}</dd></div>
               <div><dt>DATE</dt><dd>{{ completedOn ?? 'ALL' }}</dd></div>
@@ -1712,6 +1776,69 @@ function openCompletedDay(date: string): void {
   min-width: 0;
 }
 
+.tsf-ai-toggle {
+  display: grid;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+  place-items: center;
+  transition: color 130ms var(--ease-out);
+}
+
+.tsf-ai-toggle:hover,
+.tsf-ai-toggle.is-active {
+  color: var(--accent);
+}
+
+.tsf-ai-toggle:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.tsf-ai-pending {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: fit-content;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.06em;
+  transition:
+    background-color 130ms var(--ease-out),
+    border-color 130ms var(--ease-out),
+    color 130ms var(--ease-out);
+}
+
+.tsf-ai-pending em {
+  color: var(--text-faint);
+  font-style: normal;
+}
+
+.tsf-ai-pending:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.tsf-ai-pending.is-active {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+}
+
+.tsf-ai-pending.is-active em {
+  color: var(--accent);
+}
+
+.tsf-ai-pending:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
 .tsf-row__meta {
   display: flex;
   flex: 0 0 auto;
@@ -1736,6 +1863,18 @@ function openCompletedDay(date: string): void {
 .tsf-priority.is-high {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   color: var(--accent);
+}
+
+.tsf-ai-badge {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 6px;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .tsf-due {
@@ -2598,5 +2737,3 @@ function openCompletedDay(date: string): void {
   font-size: 9px;
 }
 </style>
-
-

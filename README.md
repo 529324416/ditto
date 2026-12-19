@@ -16,8 +16,9 @@ the same app, dressed in eight switchable themes.
 
 ## What's inside
 
-- **Tasks** — projects, groups, tags, dependencies, milestones, project release
-  versions and recurring tasks (including stackable daily increments), with
+- **Tasks** — projects, groups, tags, dependencies, milestones, an AI-pending
+  work-queue flag for external agents, project release versions and recurring
+  tasks (including stackable daily increments), with
   EDIT, Kanban, Version (roadmap), Report (daily work report with a 7-day
   scrollable timeline, 168-hour heat and an optional AI review), Stats, Gantt,
   Calendar, Loop and Flow views.
@@ -59,7 +60,7 @@ the same app, dressed in eight switchable themes.
   Notes. Canvas files are read as JSON Canvas documents with every node and edge,
   and can be edited node-by-node through the approval-gated tools.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
-  Message Box are the first routes.
+  Message Box and the ditto CLI are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
   translation cards, alarms and other tools can coexist.
 - **General Toolbar** — select text in any application (or inside Ditto) and a
@@ -138,6 +139,23 @@ runs typecheck, the production build and electron-builder. The output is
 `release/Ditto-<version>-Setup.exe` (NSIS, x64, per-machine): the installer
 installs for all users and always asks for administrator approval (UAC). It is
 not code-signed, so Windows SmartScreen may warn on first launch.
+
+### ditto CLI
+
+The source checkout also ships a dependency-free Node CLI that exposes the
+current Workspace to local AI agents:
+
+```bash
+npm link        # once, from the repository root
+ditto --help
+ditto project list --json
+```
+
+It requires Ditto to be running with the Local Server enabled; the `Ditto CLI`
+route is enabled by default and can be toggled under Settings → Local Server.
+It currently exposes the TODO tools plus Notes read / diff / edit commands.
+See [docs/tools/ditto-cli.md](docs/tools/ditto-cli.md) for the current commands
+and connection details.
 
 ## Tech stack
 

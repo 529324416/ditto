@@ -55,7 +55,8 @@ export class LocalServerConfigStore {
           token: typeof legacy?.token === 'string' ? legacy.token : undefined,
           routes: {
             mcp: { enabled: legacy?.enabled === true },
-            'message-box': { enabled: true }
+            'message-box': { enabled: true },
+            cli: { enabled: true }
           }
         },
         createToken()
@@ -73,6 +74,15 @@ export class LocalServerConfigStore {
       this.config = {
         ...this.config,
         routes: { ...this.config.routes, 'message-box': { enabled: true } }
+      }
+    }
+    // The CLI route is a read/write Tasks surface; it ships enabled and can be
+    // turned off on the Local Server page. Existing configs without the entry
+    // are upgraded here instead of surfacing as disabled after an update.
+    if (!this.config.routes.cli) {
+      this.config = {
+        ...this.config,
+        routes: { ...this.config.routes, cli: { enabled: true } }
       }
     }
     this.persist()

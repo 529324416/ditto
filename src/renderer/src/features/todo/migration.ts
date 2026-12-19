@@ -581,6 +581,24 @@ function migrateV32ToV33(data: unknown): unknown {
   return { ...source, versions }
 }
 
+// Schema 34 adds the AI-pending Task flag. Existing Tasks start unflagged and
+// the persisted filter starts showing all Tasks.
+function migrateV33ToV34(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const source = data as Record<string, unknown>
+  const filter =
+    source.filter && typeof source.filter === 'object'
+      ? { ...(source.filter as Record<string, unknown>), aiPending: null }
+      : defaultTodoFilterState()
+  return {
+    ...source,
+    filter,
+    items: itemsFrom(data).map((item) =>
+      item.type === 'group' ? item : { ...item, aiPending: false }
+    )
+  }
+}
+
 registerModuleMigration({
   id: 'todos',
   currentVersion: TODO_SCHEMA_VERSION,
@@ -616,7 +634,8 @@ registerModuleMigration({
     { from: 29, to: 30, migrate: migrateV29ToV30 },
     { from: 30, to: 31, migrate: migrateV30ToV31 },
     { from: 31, to: 32, migrate: migrateV31ToV32 },
-    { from: 32, to: 33, migrate: migrateV32ToV33 }
+    { from: 32, to: 33, migrate: migrateV32ToV33 },
+    { from: 33, to: 34, migrate: migrateV33ToV34 }
   ],
   normalize(data) {
     return sanitizeTodoDocument(data) satisfies TodoDocument

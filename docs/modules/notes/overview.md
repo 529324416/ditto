@@ -31,6 +31,7 @@ Main store:
 IPC / preload:
 
 - `src/shared/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts` (`notes:*` and `fonts:list`)
+- main → renderer CLI draft query: `src/renderer/src/features/notes/cli-bridge.ts` (see [ditto CLI](../../tools/ditto-cli.md))
 
 Renderer model / repository / store:
 

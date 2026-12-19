@@ -54,6 +54,14 @@ const priorityOptions = [
   { value: 'normal', label: 'NORMAL' },
   { value: 'low', label: 'LOW' }
 ]
+const aiPendingOptions = [
+  { value: 'all', label: 'ALL' },
+  { value: 'marked', label: 'MARKED' },
+  { value: 'unmarked', label: 'UNMARKED' }
+]
+const aiPendingValue = computed(() =>
+  filters.aiPending === null ? 'all' : filters.aiPending ? 'marked' : 'unmarked'
+)
 
 const results = computed<TodoSearchItem[]>(() =>
   searchTodoTasks(store.state.items, store.state.projects, store.tagTemplates.value, filters)
@@ -73,6 +81,7 @@ const hasActiveFilters = computed(
     filters.query.trim().length > 0 ||
     filters.status !== 'all' ||
     filters.priority !== 'all' ||
+    filters.aiPending !== null ||
     filters.tags.length > 0
 )
 
@@ -107,6 +116,10 @@ function setPriority(value: string): void {
   const next: TodoPriorityFilter =
     value === 'high' || value === 'normal' || value === 'low' ? value : 'all'
   filters.priority = next
+}
+
+function setAiPending(value: string): void {
+  filters.aiPending = value === 'marked' ? true : value === 'unmarked' ? false : null
 }
 
 function setTags(value: string[]): void {
@@ -231,6 +244,17 @@ onBeforeUnmount(() => {
               :variant="props.variant"
               label="Task priority"
               @update:model-value="setPriority"
+            />
+          </div>
+
+          <div class="todo-gsearch__field">
+            <span>AI PENDING</span>
+            <TodoSelect
+              :model-value="aiPendingValue"
+              :options="aiPendingOptions"
+              :variant="props.variant"
+              label="AI pending"
+              @update:model-value="setAiPending"
             />
           </div>
 

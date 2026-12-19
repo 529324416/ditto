@@ -118,9 +118,12 @@ export const AI_PDF_MIN_TEXT_CHARS = 24
 export interface AiNotesEditRequest {
   requestId: string
   path: string
-  /** Defaults to replace; insert puts `new` at the current selection. */
-  /** `canvas` replaces the whole JSON Canvas document (old/new are JSON text). */
-  kind?: 'replace' | 'insert' | 'canvas'
+  /**
+   * Defaults to replace. `insert` puts `new` at the current selection.
+   * `canvas` replaces the whole JSON Canvas document (old/new are JSON text).
+   * `content` replaces the whole Markdown document (old is the expected text).
+   */
+  kind?: 'replace' | 'insert' | 'canvas' | 'content'
   old: string
   new: string
 }

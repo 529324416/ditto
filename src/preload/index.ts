@@ -67,6 +67,12 @@ import type {
 } from '../shared/workers'
 import type { DocumentWriteOptions, JsonDocument } from '../shared/documents'
 import type {
+  DittoCliNotesBridgeRequest,
+  DittoCliNotesBridgeResult,
+  DittoCliTasksRequest,
+  DittoCliTasksResult
+} from '../shared/cli'
+import type {
   FilesFile,
   FilesFolder,
   FilesHiddenAttachment,
@@ -612,6 +618,32 @@ const bridge: DittoBridge = {
       ) as Promise<LocalServerStatus>,
     clearLog: () =>
       ipcRenderer.invoke(IPC_CHANNELS.localServerClearLog) as Promise<LocalServerStatus>
+  },
+  cli: {
+    onTasksRequest: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        request: DittoCliTasksRequest
+      ): void => {
+        callback(request)
+      }
+      ipcRenderer.on(IPC_CHANNELS.cliTasksRequest, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.cliTasksRequest, listener)
+    },
+    respondTasks: (result: DittoCliTasksResult) =>
+      ipcRenderer.invoke(IPC_CHANNELS.cliTasksResult, result) as Promise<void>,
+    onNotesRequest: (callback) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        request: DittoCliNotesBridgeRequest
+      ): void => {
+        callback(request)
+      }
+      ipcRenderer.on(IPC_CHANNELS.cliNotesRequest, listener)
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.cliNotesRequest, listener)
+    },
+    respondNotes: (result: DittoCliNotesBridgeResult) =>
+      ipcRenderer.invoke(IPC_CHANNELS.cliNotesResult, result) as Promise<void>
   },
   generalToolbar: {
     state: () => ipcRenderer.invoke(IPC_CHANNELS.generalToolbarState) as Promise<GeneralToolbarState>,

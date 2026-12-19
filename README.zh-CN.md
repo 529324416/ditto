@@ -15,7 +15,7 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
 
 ## 功能
 
-- **任务** — Project、分组、标签、依赖、里程碑、项目版本与循环任务（含可累积的每日增量）；
+- **任务** — Project、分组、标签、依赖、里程碑、供外部 AI 筛选的待完成标记、项目版本与循环任务（含可累积的每日增量）；
   EDIT / 看板 / 版本路线图 / 工作日报（7 天可滚动时间轴、168 小时热力与可选 AI 复盘）/
   统计 / 甘特图 / 日历 / Loop / Flow 九种视图。
 - **版本路线图** — Project 内的版本号、release notes 与可选到期日；按天吸附的时间轴支持
@@ -43,7 +43,7 @@ Ditto 是一个本地优先的桌面应用，把日常会用到的几个小工�
   流，以及阅读 PDF：助手可以读取你在笔记里正在看的那一页和选中的文字。
   Canvas 会作为 JSON Canvas 文档读取（包含全部节点与连线），并可通过需审批的
   节点级工具修改。
-- **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP 与消息盒是第一批路由。
+- **本地服务** — 只绑定 127.0.0.1 的 HTTP 端点与 Bearer token；MCP、消息盒与 ditto CLI 是第一批路由。
 - **消息盒** — 通过 Local Server API 创建的可配置多窗口弹窗；翻译卡片、闹钟等可以同时存在。
 - **划词工具栏** — 在任意应用里选中文字（包括 Ditto 内部）后在选区旁弹出动作栏；
   取词链路已打通（原生可访问性 API + 可选剪贴板兜底，Ditto 内部走 DOM 选区），
@@ -112,6 +112,21 @@ build.bat -v 0.1.2   # 先设置版本，再打包
 electron-builder。产物为 `release/Ditto-<version>-Setup.exe`（NSIS，x64，
 per-machine）：安装程序为所有用户安装，并且始终要求管理员权限（UAC）。
 安装包未签名，首次运行时 Windows SmartScreen 可能提示未知发布者。
+
+### ditto CLI
+
+仓库还提供一个无额外依赖的 Node CLI，把当前 Workspace 开放给本地 AI 代理：
+
+```bash
+npm link        # 在仓库根目录执行一次
+ditto --help
+ditto project list --json
+```
+
+它要求 Ditto 正在运行且 Local Server 已启用；`Ditto CLI` 路由默认开启，可在
+设置 → Local Server 中切换。当前提供 TODO 工具以及 Notes 的读取 / 差异 / 编辑命令；
+命令与连接方式见
+[docs/tools/ditto-cli.md](docs/tools/ditto-cli.md)。
 
 ## 技术栈
 

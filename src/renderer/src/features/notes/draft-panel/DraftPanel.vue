@@ -304,7 +304,9 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
   const result =
     request.kind === 'insert'
       ? editorRef.value?.applyMarkdownInsert(request.new)
-      : editorRef.value?.applyMarkdownReplacement(request.old, request.new)
+      : request.kind === 'content'
+        ? editorRef.value?.applyMarkdownContent(request.old, request.new)
+        : editorRef.value?.applyMarkdownReplacement(request.old, request.new)
   if (!result) {
     fail('The draft editor is not ready.')
     return

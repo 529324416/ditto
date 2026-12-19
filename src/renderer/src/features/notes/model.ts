@@ -7,6 +7,12 @@ import {
   type NotesEntry,
   type NotesPdfRef
 } from '@shared/notes'
+import {
+  parseNotesHeadings,
+  type NotesOutlineItem
+} from '@shared/notes-markdown'
+
+export type { NotesOutlineItem } from '@shared/notes-markdown'
 
 export interface NotesWordStats {
   words: number
@@ -32,78 +38,12 @@ export function notesWordStats(markdown: string): NotesWordStats {
   return { words: latinWords + cjkCharacters, characters, lines }
 }
 
-export interface NotesOutlineItem {
-  /** Zero-based index among rendered headings (used for WYSIWYG DOM jumps). */
-  index: number
-  /** One-based source line (used for SOURCE jumps). */
-  line: number
-  level: 1 | 2 | 3 | 4 | 5 | 6
-  text: string
-}
-
-function cleanOutlineText(value: string): string {
-  return value
-    .replace(/!\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\*\*|__|~~|\*/g, '')
-    .trim()
-}
-
 /**
  * ATX headings for the floating outline. Fenced code and block math are
  * skipped so placeholder headings inside code samples never appear.
  */
 export function notesOutline(markdown: string): NotesOutlineItem[] {
-  const items: NotesOutlineItem[] = []
-  let fence: string | null = null
-  let inMath = false
-  let headingIndex = 0
-  const lines = markdown.split(/\r\n|\r|\n/)
-
-  for (let position = 0; position < lines.length; position += 1) {
-    const line = lines[position] ?? ''
-    const fenceMatch = /^ {0,3}(`{3,}|~{3,})/.exec(line)
-    if (fence) {
-      if (
-        fenceMatch &&
-        fenceMatch[1]?.[0] === fence[0] &&
-        (fenceMatch[1]?.length ?? 0) >= fence.length
-      ) {
-        fence = null
-      }
-      continue
-    }
-    if (fenceMatch) {
-      fence = fenceMatch[1] ?? '```'
-      continue
-    }
-
-    const trimmed = line.trimStart()
-    if (trimmed.startsWith('$$')) {
-      if (!inMath && trimmed.length > 4 && trimmed.trimEnd().endsWith('$$')) {
-        continue
-      }
-      inMath = !inMath
-      continue
-    }
-    if (inMath) continue
-
-    const match = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line)
-    if (!match) continue
-    const level = match[1].length as NotesOutlineItem['level']
-    const text = cleanOutlineText(match[2] ?? '')
-    if (!text) continue
-    items.push({
-      index: headingIndex,
-      line: position + 1,
-      level,
-      text
-    })
-    headingIndex += 1
-  }
-  return items
+  return parseNotesHeadings(markdown)
 }
 
 export function notesBreadcrumbs(path: string): { label: string; path: string }[] {

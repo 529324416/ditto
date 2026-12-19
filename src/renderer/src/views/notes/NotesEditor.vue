@@ -1318,6 +1318,28 @@ function applyMarkdownInsert(text: string): { ok: boolean; content?: string; err
   return { ok: true, content: normalized }
 }
 
+/** Replaces the whole Markdown document after checking the expected content. */
+function applyMarkdownContent(
+  expected: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  const instance = editor.value
+  if (!instance) return { ok: false, error: 'The editor is not ready.' }
+  const current = instance.getMarkdown()
+  if (current !== expected) {
+    return { ok: false, error: 'The note changed since it was read; read it again before editing.' }
+  }
+  if (text.trim()) {
+    instance.commands.setContent(text, { contentType: 'markdown', emitUpdate: false })
+  } else {
+    instance.commands.setContent(EMPTY_EDITOR_DOC, { emitUpdate: false })
+  }
+  const normalized = instance.getMarkdown()
+  lastEmitted.value = normalized
+  emit('update:modelValue', normalized)
+  return { ok: true, content: normalized }
+}
+
 /* ----- find / replace ---------------------------------------------------- */
 
 let findState: EditorFindState = EMPTY_EDITOR_FIND
@@ -1421,6 +1443,7 @@ defineExpose({
   focusEditor,
   applyMarkdownReplacement,
   applyMarkdownInsert,
+  applyMarkdownContent,
   find,
   replace,
   replaceAll,

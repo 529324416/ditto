@@ -28,8 +28,9 @@ export const TODO_DOCUMENT_KEY = 'todos'
 // stores the last browse mode so each Workspace reopens on its own view.
 // Schema 31 adds the LOOP `allowMulti` generation switch. Schema 32 adds
 // Project versions and the Task → version reference. Schema 33 adds the version
-// description used by the VERSION roadmap.
-export const TODO_SCHEMA_VERSION = 33
+// description used by the VERSION roadmap. Schema 34 adds the AI-pending Task
+// flag used to mark a subset of open Tasks for an AI work queue.
+export const TODO_SCHEMA_VERSION = 34
 
 /**
  * Browse views in mode-switch order; also the ← / → cycle order. The persisted
@@ -57,6 +58,11 @@ export const TODO_TRASH_RETENTION_DAYS = 30
 /** The trash is bounded; the oldest entries fall off beyond this count. */
 export const TODO_TRASH_MAX_ENTRIES = 200
 
+export const TODO_PROJECT_TITLE_MAX = 120
+export const TODO_PROJECT_DESCRIPTION_MAX = 2000
+export const TODO_NODE_TITLE_MAX = 200
+export const TODO_NODE_NOTES_MAX = 4000
+
 /**
  * Legacy project id created automatically by schemas 3–9. Schema 10 no longer
  * creates a default project; the v9 → v10 migration retires this id.
@@ -78,6 +84,8 @@ export interface TodoFilterState {
   tags: string[]
   /** `any` = at least one selected tag; `all` = every selected tag. */
   tagMatch: TodoTagMatch
+  /** `null` = any Task; `true` = aiPending Tasks only; `false` = the rest. */
+  aiPending: boolean | null
 }
 
 export interface TodoCollection {
@@ -306,6 +314,11 @@ export interface TodoTask extends TodoNodeBase {
    * open for lists / completion, while TODO AI Helper omits it from its brief.
    */
   softDone: boolean
+  /**
+   * Work-queue flag used by external AI agents. Only open Tasks can carry it;
+   * completion clears it (like softDone), and reopen does not restore it.
+   */
+  aiPending: boolean
   priority: TodoPriority
   tagIds: string[]
   /** Optional external reference; only absolute http(s) URLs are stored. */
@@ -429,6 +442,7 @@ export interface TodoPatch {
   isMilestone?: boolean
   markCalendar?: boolean
   softDone?: boolean
+  aiPending?: boolean
   versionId?: string | null
 }
 
@@ -529,7 +543,8 @@ export function defaultTodoFilterState(): TodoFilterState {
     priority: 'all',
     query: '',
     tags: [],
-    tagMatch: 'any'
+    tagMatch: 'any',
+    aiPending: null
   }
 }
 
@@ -711,8 +726,11 @@ export function sanitizeTodoProject(
 
   return {
     id,
-    title: title.slice(0, 120),
-    description: typeof value.description === 'string' ? value.description.slice(0, 2000) : '',
+    title: title.slice(0, TODO_PROJECT_TITLE_MAX),
+    description:
+      typeof value.description === 'string'
+        ? value.description.slice(0, TODO_PROJECT_DESCRIPTION_MAX)
+        : '',
     collectionId,
     tagTemplateId,
     tagSingle: value.tagSingle === true,
@@ -866,8 +884,8 @@ export function sanitizeTodoLoop(
       typeof value.id === 'string' && value.id.length > 0
         ? value.id.slice(0, 120)
         : createTodoId(),
-    title: title.slice(0, 200),
-    notes: typeof value.notes === 'string' ? value.notes.slice(0, 4000) : '',
+    title: title.slice(0, TODO_NODE_TITLE_MAX),
+    notes: typeof value.notes === 'string' ? value.notes.slice(0, TODO_NODE_NOTES_MAX) : '',
     priority: isTodoPriority(value.priority) ? value.priority : 'normal',
     tagIds: sanitizeTagIds(value.tagIds, validTagIds),
     projectId,
@@ -984,7 +1002,9 @@ export function sanitizeTodoFilter(
   const query = typeof value.query === 'string' ? value.query.slice(0, 200) : ''
   const tags = sanitizeTagIds(value.tags, validTagIds)
   const tagMatch: TodoTagMatch = value.tagMatch === 'all' ? 'all' : 'any'
-  return { status, priority, query, tags, tagMatch }
+  const aiPending =
+    value.aiPending === true || value.aiPending === false ? value.aiPending : null
+  return { status, priority, query, tags, tagMatch, aiPending }
 }
 
 /**
@@ -1301,8 +1321,8 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
   const base = {
     id: typeof value.id === 'string' && value.id.length > 0 ? value.id.slice(0, 120) : createTodoId(),
     projectId,
-    title: title.slice(0, 200),
-    notes: typeof value.notes === 'string' ? value.notes.slice(0, 4000) : '',
+    title: title.slice(0, TODO_NODE_TITLE_MAX),
+    notes: typeof value.notes === 'string' ? value.notes.slice(0, TODO_NODE_NOTES_MAX) : '',
     parentId:
       typeof value.parentId === 'string' && value.parentId.length > 0
         ? value.parentId.slice(0, 120)
@@ -1335,6 +1355,7 @@ export function sanitizeTodoNode(raw: unknown, validTagIds?: ReadonlySet<string>
     type: 'task',
     status,
     softDone: status === 'open' && value.softDone === true,
+    aiPending: status === 'open' && value.aiPending === true,
     priority: isTodoPriority(value.priority) ? value.priority : 'normal',
     tagIds: sanitizeTagIds(value.tagIds, validTagIds),
     link: sanitizeExternalUrl(value.link),

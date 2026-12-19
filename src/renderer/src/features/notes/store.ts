@@ -11,6 +11,7 @@ import {
   notesParentPath,
   notesPathAncestors,
   notesPdfRefIdFromPath,
+  normalizeNotesPath,
   type NotesEditorMode,
   type NotesEntry,
   type NotesFile,
@@ -1381,6 +1382,63 @@ export function updateDocumentDraft(documentId: string, content: string): void {
 
 export function notesDocumentDraft(documentId: string | null): string {
   return documentId ? (documents[documentId]?.draft ?? '') : ''
+}
+
+export interface NotesOpenDocumentSnapshot {
+  open: boolean
+  content?: string
+  conflict?: boolean
+  missing?: boolean
+}
+
+/**
+ * Main-process query for a note currently open in a Notes panel. Only loaded
+ * documents count: an unloaded restored panel has no buffer yet and the caller
+ * should fall back to the NotesStore on disk.
+ */
+export function openNotesDocumentSnapshot(path: string): NotesOpenDocumentSnapshot {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return { open: false }
+  const doc = documents[normalized]
+  if (!doc || doc.kind === 'pdf' || !doc.loaded) return { open: false }
+  return {
+    open: true,
+    content: doc.draft,
+    conflict: doc.conflict,
+    missing: doc.missing
+  }
+}
+
+export interface NotesOpenDocumentApplyResult {
+  ok: boolean
+  reason?: 'not-open' | 'conflict' | 'missing' | 'changed' | 'save-failed'
+}
+
+/**
+ * Applies a whole-document draft from the CLI to an open Notes document. The
+ * caller supplies the content it edited from; a mismatch means the user kept
+ * typing, so the edit is rejected instead of overwriting the newer buffer.
+ */
+export async function applyOpenNotesDocument(
+  path: string,
+  expected: string,
+  content: string
+): Promise<NotesOpenDocumentApplyResult> {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return { ok: false, reason: 'not-open' }
+  const doc = documents[normalized]
+  if (!doc || doc.kind === 'pdf' || !doc.loaded) {
+    return { ok: false, reason: 'not-open' }
+  }
+  if (doc.conflict) return { ok: false, reason: 'conflict' }
+  if (doc.missing) return { ok: false, reason: 'missing' }
+  if (doc.draft !== expected) return { ok: false, reason: 'changed' }
+  updateDocumentDraft(doc.id, content)
+  const saved = await saveDocumentNow(doc.id)
+  if (saved) return { ok: true }
+  if (doc.conflict) return { ok: false, reason: 'conflict' }
+  if (doc.missing) return { ok: false, reason: 'missing' }
+  return { ok: false, reason: 'save-failed' }
 }
 
 export async function reloadConflictingNote(): Promise<boolean> {

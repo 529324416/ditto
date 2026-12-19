@@ -13,6 +13,7 @@ Model, store and view state:
 - dependency graph rules / validation: `dependencies.ts`
 - repository: `repository.ts`
 - headless store: `store.ts`
+- CLI bridge / query / create / mutate layer (main → renderer commands from the LocalServer `cli` route): `cli-bridge.ts`, `cli-query.ts`, `cli-create.ts`, `cli-mutate.ts`, `cli-error.ts`
 - view state: `useTodoView.ts`
 - active metrics: `metrics.ts`
 - browse mode: `browse-mode.ts`; ← / → shortcut: `mode-shortcuts.ts`
@@ -76,10 +77,10 @@ Dashboard and shared widgets:
 
 ## Persisted and ephemeral state
 
-Persisted in the Tasks document (schema 33):
+Persisted in the Tasks document (schema 34):
 
-- Tasks with `softDone`, `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `loopTemplateId` and `versionId`
-- `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`) and `lastBrowseMode` (the view restored when the Workspace's Tasks page opens)
+- Tasks with `softDone`, `aiPending`, `tagIds`, `link`, `dependsOn`, `isMilestone`, `markCalendar`, `dateChangeCount`, `flowX`, `flowY`, `fixed`, `dueStartDate`, `dueDate`, `createdDate`, `completedDate`, `loopTemplateId` and `versionId`
+- `filter` at document root (`status`, `priority`, `query`, `tags`, `tagMatch`, `aiPending`) and `lastBrowseMode` (the view restored when the Workspace's Tasks page opens)
 - Project `collectionId`, `lastActivityAt`, `tagTemplateId`, `tagSingle`, `activity`, `repositoryFolderId`, `repositoryOrder` and `taskTemplate`; `collections`; `repositoryFolders`
 - custom `tagTemplates` (with `singleTag`) and `lastTagTemplateId`
 - `trash` snapshots and recurring `loops` (with `enabled`, `allowMulti` and `completedCount`)

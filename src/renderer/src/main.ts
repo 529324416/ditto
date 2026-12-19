@@ -82,6 +82,8 @@ import { setModuleDataLifecycle } from './stores/moduleData'
 import { setCloudSyncLifecycle } from './stores/cloudSync'
 import { installSingleVideoPlayback } from './tools/video-playback'
 import { installGeneralToolbarSelection } from './tools/general-toolbar/selection'
+import { installCliTaskHandler } from './features/todo/cli-bridge'
+import { installCliNotesHandler } from './features/notes/cli-bridge'
 import {
   onGitSyncWorkspaceChanged,
   setGitSyncLifecycle,
@@ -180,6 +182,8 @@ async function bootstrap(): Promise<void> {
   installNotesOpenHandler()
   installNotesSidebarHandler()
   installGeneralToolbarSelection()
+  installCliTaskHandler()
+  installCliNotesHandler()
   // Providers must be registered before a panel can forward a link; the
   // listener only exists in the main window, which owns module routing.
   window.ditto?.links?.onOpen((href) => {

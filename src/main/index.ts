@@ -71,6 +71,11 @@ import { TranslateConfigStore } from './tools/translate/config-store'
 import { TranslateService } from './tools/translate/service'
 import { LocalServerService } from './tools/local-server/service'
 import { McpRoute } from './tools/local-server/routes/mcp'
+import { CliRoute } from './tools/local-server/routes/cli'
+import { CliTasksBroker } from './tools/cli/tasks-broker'
+import { DittoCliService } from './tools/cli/service'
+import { CliNotesBroker } from './tools/cli/notes-broker'
+import { NotesCliService } from './tools/cli/notes-service'
 import { MessageBoxManager } from './tools/message-box/manager'
 import { GeneralToolbarService } from './tools/general-toolbar/service'
 import { MessageBoxRoute } from './tools/message-box/route'
@@ -642,7 +647,9 @@ function registerIpc(
   panels: PanelManager,
   pythonEnv: PythonEnvService,
   scripts: ScriptsStore,
-  generalToolbar: GeneralToolbarService
+  generalToolbar: GeneralToolbarService,
+  cliTasks: CliTasksBroker,
+  cliNotes: CliNotesBroker
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGet, () => getSettings())
 
@@ -1030,6 +1037,8 @@ function registerIpc(
     aiContext.clearAll()
     aiNotesEdit.cancelAll('The workspace changed.')
     aiPdf.cancelAll('The workspace changed.')
+    cliTasks.cancelAll('The workspace changed.')
+    cliNotes.cancelAll('The workspace changed.')
     await aiAttachments.closeAll()
     panels.hideAll()
   }
@@ -1878,6 +1887,12 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.aiPdfResult, (event, result: unknown) => {
     aiPdf.handleResult(event.sender, result)
   })
+  ipcMain.handle(IPC_CHANNELS.cliTasksResult, (event, result: unknown) => {
+    cliTasks.handleResult(event.sender, result)
+  })
+  ipcMain.handle(IPC_CHANNELS.cliNotesResult, (event, result: unknown) => {
+    cliNotes.handleResult(event.sender, result)
+  })
   ipcMain.handle(IPC_CHANNELS.aiNotesInsert, async (_event, text: unknown) => {
     const result = await aiNotesEdit.insert(typeof text === 'string' ? text : '')
     return result.ok
@@ -2440,10 +2455,39 @@ if (!singleInstance) {
     generalToolbar.load()
     generalToolbarService = generalToolbar
     const messageBoxRoute = new MessageBoxRoute(messageBox)
+    const cliTasks = new CliTasksBroker({
+      getWorkspaceId: () => workspace.getState().current?.id ?? null,
+      getWebContents: () => mainWindow?.webContents ?? null
+    })
+    const cliNotes = new CliNotesBroker({
+      getWorkspaceId: () => workspace.getState().current?.id ?? null,
+      getWebContents: () => mainWindow?.webContents ?? null
+    })
+    const notesCli = new NotesCliService({
+      userDataPath,
+      getWorkspaceId: () => workspace.getState().current?.id ?? null,
+      notes,
+      openDrafts: cliNotes,
+      findActiveDraft: (path) => aiContext.findActive(path)?.context.draft ?? null,
+      applyActiveContent: (path, oldText, newText) =>
+        aiNotesEdit.applyContent(path, oldText, newText),
+      applyActiveCanvas: (path, oldText, newText) =>
+        aiNotesEdit.applyCanvas(path, oldText, newText)
+    })
+    const cliService = new DittoCliService({
+      getAppVersion: () => app.getVersion(),
+      getWorkspace: () => {
+        const current = workspace.getState().current
+        return current ? { id: current.id, name: current.name } : null
+      },
+      tasks: cliTasks,
+      notes: notesCli
+    })
+    const cliRoute = new CliRoute({ service: cliService })
     const localServer = new LocalServerService({
       userDataPath,
       getAppVersion: () => app.getVersion(),
-      routes: [mcpRoute, messageBoxRoute]
+      routes: [mcpRoute, messageBoxRoute, cliRoute]
     })
     localServerService = localServer
     const notices = new NoticeBus(() => mainWindow?.webContents ?? null)
@@ -2512,7 +2556,9 @@ if (!singleInstance) {
       panelRuntime,
       pythonEnv,
       scripts,
-      generalToolbar
+      generalToolbar,
+      cliTasks,
+      cliNotes
     )
     await localServer.initialize()
     powerMonitor.on('resume', () => {
