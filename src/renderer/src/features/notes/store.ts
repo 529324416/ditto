@@ -3,9 +3,11 @@ import { flattenFilesEntries } from '@shared/files'
 import { listFilesNames } from '@renderer/features/files/repository'
 import {
   NOTES_CANVAS_EXTENSION,
+  NOTES_TIMELINE_EXTENSION,
   findNotesEntry,
   flattenNotesEntries,
   isNotesCanvasPath,
+  isNotesTimelinePath,
   notesDisplayName,
   notesFileExtension,
   notesParentPath,
@@ -35,6 +37,7 @@ import {
   type NotesTabSize
 } from './editor-fonts'
 import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
+import { emptyTimelineDocument, serializeTimelineDocument } from './timeline'
 import { uniqueNotesName, notesDirectoryPaths, notesPdfRefEntry } from './model'
 import { remapViewTemplatePaths } from './view-templates'
 import {
@@ -84,7 +87,7 @@ export interface NotesEditorPreferences {
  * later be shown in two panes without two competing drafts. PDF documents are
  * read-only views onto a Files blob and carry no buffer.
  */
-export type NotesDocumentKind = 'markdown' | 'canvas' | 'pdf'
+export type NotesDocumentKind = 'markdown' | 'canvas' | 'timeline' | 'pdf'
 
 export interface NotesDocument {
   /** Stable key: the notes-relative path, or `pdf:<fileId>` for a PDF. */
@@ -248,7 +251,9 @@ function documentOf(tab: NotesTab): NotesDocument | null {
 }
 
 function markdownKindOf(path: string): NotesDocumentKind {
-  return isNotesCanvasPath(path) ? 'canvas' : 'markdown'
+  if (isNotesCanvasPath(path)) return 'canvas'
+  if (isNotesTimelinePath(path)) return 'timeline'
+  return 'markdown'
 }
 
 function ensureDocumentShell(path: string): NotesDocument {
@@ -1576,6 +1581,40 @@ export async function createCanvas(parentPath: string, name: string): Promise<No
     expandFolder(parentPath)
     await openNote(entry.path)
     updateDraft(serializeCanvasDocument(emptyCanvasDocument()))
+    await saveNow()
+    return entry
+  } catch (error) {
+    fail(error)
+    return null
+  } finally {
+    state.busy = false
+  }
+}
+
+function ensureTimelineFileName(name: string): string {
+  const trimmed = name.trim()
+  if (notesFileExtension(trimmed) === NOTES_TIMELINE_EXTENSION) return trimmed
+  const base = notesFileExtension(trimmed)
+    ? trimmed.slice(0, -notesFileExtension(trimmed)!.length)
+    : trimmed
+  return `${base}${NOTES_TIMELINE_EXTENSION}`
+}
+
+/**
+ * Creates an empty Timeline document and opens it. Like Canvas, the seed is
+ * written immediately so the file is never an empty / unparsable JSON file.
+ */
+export async function createTimeline(parentPath: string, name: string): Promise<NotesEntry | null> {
+  if (!(await flushNotesStore())) return null
+  state.busy = true
+  state.error = null
+  try {
+    const entry = await createNotesFile(parentPath, ensureTimelineFileName(name))
+    await refreshEntries()
+    pruneExpanded(state.entries)
+    expandFolder(parentPath)
+    await openNote(entry.path)
+    updateDraft(serializeTimelineDocument(emptyTimelineDocument()))
     await saveNow()
     return entry
   } catch (error) {

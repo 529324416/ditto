@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Folder, FolderOpen, LayoutDashboard } from '@lucide/vue'
+import { FileText, Folder, FolderOpen, LayoutDashboard, Milestone } from '@lucide/vue'
 import AppIcon from '@renderer/components/AppIcon.vue'
 
 withDefaults(
@@ -10,8 +10,10 @@ withDefaults(
     size?: number
     /** Render the canvas glyph instead of the note glyph. */
     canvas?: boolean
+    /** Render the timeline glyph instead of the note glyph. */
+    timeline?: boolean
   }>(),
-  { expanded: false, iconId: null, size: 15, canvas: false }
+  { expanded: false, iconId: null, size: 15, canvas: false, timeline: false }
 )
 </script>
 
@@ -31,7 +33,9 @@ withDefaults(
           : Folder
         : canvas
           ? LayoutDashboard
-          : FileText
+          : timeline
+            ? Milestone
+            : FileText
     "
     v-else
     class="notes-entry-icon"

@@ -11,7 +11,11 @@ import {
   MoreHorizontal,
   X
 } from '@lucide/vue'
-import { isNotesCanvasPath, type NotesEditorMode } from '@shared/notes'
+import {
+  isNotesCanvasPath,
+  isNotesTimelinePath,
+  type NotesEditorMode
+} from '@shared/notes'
 import {
   NOTES_PANEL_DRAG_MIME,
   notesBreadcrumbs,
@@ -42,6 +46,7 @@ import { useWorkspaceStore } from '@renderer/stores/workspace'
 import NotesEditor from './NotesEditor.vue'
 import NotesSourceEditor from './NotesSourceEditor.vue'
 import NotesCanvasView from './NotesCanvasView.vue'
+import NotesTimelineView from './NotesTimelineView.vue'
 import NotesPdfView from './NotesPdfView.vue'
 import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesButton from './NotesButton.vue'
@@ -137,12 +142,14 @@ onBeforeUnmount(() => {
 })
 
 const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
+const isTimeline = computed(() => isNotesTimelinePath(activePath.value))
+const isStructured = computed(() => isCanvas.value || isTimeline.value)
 const isPdf = computed(() => doc.value?.kind === 'pdf')
-const showPanelMenu = computed(() => Boolean(activeFile.value) && !isCanvas.value)
+const showPanelMenu = computed(() => Boolean(activeFile.value) && !isStructured.value)
 const canExportPdf = computed(
   () =>
     Boolean(activeFile.value) &&
-    !isCanvas.value &&
+    !isStructured.value &&
     !doc.value?.conflict &&
     !doc.value?.missing
 )
@@ -186,7 +193,7 @@ function focusFindMatch(): void {
 }
 
 function openFind(): void {
-  if (!activeFile.value || isCanvas.value || isPdf.value) return
+  if (!activeFile.value || isStructured.value || isPdf.value) return
   if (findOpen.value) {
     findBarRef.value?.focus()
     return
@@ -500,7 +507,7 @@ defineExpose({
  * the text column moves focus into this pane's editor.
  */
 function onDocumentPaneClick(event: MouseEvent): void {
-  if (event.button !== 0 || isCanvas.value || !activeFile.value) return
+  if (event.button !== 0 || isStructured.value || !activeFile.value) return
   const domSelection = window.getSelection()
   if (domSelection && !domSelection.isCollapsed && domSelection.rangeCount > 0) return
   const target = event.target as HTMLElement | null
@@ -560,7 +567,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
         </div>
         <span class="notes-save-state" :class="saveStateClass">{{ saveLabel }}</span>
         <button
-          v-if="!isCanvas && !isPdf"
+          v-if="!isStructured && !isPdf"
           type="button"
           class="notes-icon-button"
           :class="{ 'is-active': notesState.wideMode }"
@@ -582,7 +589,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           <Columns2 :size="16" :stroke-width="1.7" />
         </button>
         <div
-          v-if="!isCanvas && !isPdf"
+          v-if="!isStructured && !isPdf"
           class="notes-mode-switch"
           role="group"
           aria-label="Editor mode"
@@ -691,6 +698,11 @@ function onDocumentPaneClick(event: MouseEvent): void {
             :key="activePath"
             :document-id="activePath"
           />
+          <NotesTimelineView
+            v-else-if="isTimeline"
+            :key="activePath"
+            :document-id="activePath"
+          />
           <NotesEditor
             v-else-if="activeMode === 'wysiwyg'"
             :key="activePath"
@@ -721,7 +733,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           </NotesButton>
         </div>
         <div
-          v-if="!zen && activeFile && notesState.outlineEnabled && !isCanvas"
+          v-if="!zen && activeFile && notesState.outlineEnabled && !isStructured"
           class="notes-outline-hover"
           :class="[`is-${notesState.outlineSide}`, { 'is-visible': outlineVisible }]"
           @mouseenter="showOutline"
@@ -747,12 +759,13 @@ function onDocumentPaneClick(event: MouseEvent): void {
       </div>
 
       <footer v-if="!zen && activeFile" class="notes-doc-foot">
-        <template v-if="!isCanvas">
+        <template v-if="!isStructured">
           <span>{{ wordStats.words }} WORDS</span>
           <span>{{ wordStats.characters }} CHARS</span>
           <span>{{ wordStats.lines }} LINES</span>
         </template>
-        <span v-else>JSON CANVAS</span>
+        <span v-else-if="isCanvas">JSON CANVAS</span>
+        <span v-else>JSON TIMELINE</span>
         <span class="notes-doc-foot__path">{{ activePath }}</span>
         <span>{{ saveLabel }}</span>
       </footer>

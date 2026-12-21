@@ -4,6 +4,7 @@ import {
   notesFileKind,
   type NotesEntry
 } from '@shared/notes'
+import { parseTimelineDocument } from '@shared/notes-timeline'
 
 /**
  * Pure search model for the Notes global search. The modal owns the async read
@@ -11,7 +12,7 @@ import {
  * results so the matching rules stay testable without Electron.
  */
 
-export type NotesSearchFileKind = 'markdown' | 'canvas'
+export type NotesSearchFileKind = 'markdown' | 'canvas' | 'timeline'
 
 export interface NotesSearchFile {
   path: string
@@ -27,9 +28,9 @@ export interface NotesSearchSegment {
 }
 
 export interface NotesSearchMatch {
-  /** One-based Markdown source line; 0 for a canvas field. */
+  /** One-based Markdown source line; 0 for a structured file field. */
   line: number
-  /** `L12` for Markdown, `CARD 3` for canvas text. */
+  /** `L12` for Markdown, `CARD 3` / `MILESTONE 3` for structured files. */
   label: string
   /** Plain snippet used for `title` / accessibility. */
   text: string
@@ -211,6 +212,45 @@ export function searchCanvasContent(
   return { matches, totalMatches }
 }
 
+function timelineTextLines(content: string): CanvasTextLine[] {
+  const { document } = parseTimelineDocument(content)
+  const lines: CanvasTextLine[] = []
+  document.nodes.forEach((node, index) => {
+    const label = `MILESTONE ${index + 1}`
+    for (const value of [node.title, node.description]) {
+      for (const line of value.split(/\r\n|\r|\n/)) {
+        if (line.trim()) lines.push({ label, text: line })
+      }
+    }
+  })
+  return lines
+}
+
+export function searchTimelineContent(
+  content: string,
+  query: string
+): { matches: NotesSearchMatch[]; totalMatches: number } {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return { matches: [], totalMatches: 0 }
+  const matches: NotesSearchMatch[] = []
+  let totalMatches = 0
+  for (const entry of timelineTextLines(content)) {
+    const count = countOccurrences(entry.text, needle)
+    if (count === 0) continue
+    totalMatches += count
+    if (matches.length >= NOTES_SEARCH_MAX_LINES) continue
+    const snippet = notesSearchSnippet(entry.text, query)
+    if (!snippet) continue
+    matches.push({
+      line: 0,
+      label: entry.label,
+      text: snippet.text,
+      segments: snippet.segments
+    })
+  }
+  return { matches, totalMatches }
+}
+
 /** One file's search result, or null when nothing matches. */
 export function searchNoteFile(
   file: NotesSearchFile,
@@ -222,7 +262,9 @@ export function searchNoteFile(
   const found =
     file.kind === 'canvas'
       ? searchCanvasContent(content, trimmed)
-      : searchMarkdownContent(content, trimmed)
+      : file.kind === 'timeline'
+        ? searchTimelineContent(content, trimmed)
+        : searchMarkdownContent(content, trimmed)
   if (found.totalMatches === 0) return null
   return { ...file, matches: found.matches, totalMatches: found.totalMatches }
 }

@@ -202,6 +202,7 @@ onBeforeUnmount(cancelSearch)
                 kind="file"
                 :icon-id="file.iconId"
                 :canvas="file.kind === 'canvas'"
+                :timeline="file.kind === 'timeline'"
                 :size="14"
               />
               <span class="notes-search__file-name">{{ file.name }}</span>

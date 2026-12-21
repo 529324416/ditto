@@ -139,7 +139,7 @@ then open **only** the documents the task needs.
 | [lists.md](modules/tasks/lists.md) | Drag ordering, cross-Project moves, recycle bin, group rows and visibility |
 | [dependencies.md](modules/tasks/dependencies.md) | Dependency graph, completion gate, reopen cascade |
 | [loop.md](modules/tasks/loop.md) | Recurring task templates and generation rules |
-| [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion, the VERSION roadmap and its detail-drawer task actions |
+| [versions.md](modules/tasks/versions.md) | Project release versions: unique title code, description, optional due date, Task reference, derived completion, the VERSION roadmap, detail-drawer task actions and AI changelog generation |
 | [health.md](modules/tasks/health.md) | Completion history, project health dimensions, completion heatmap |
 | [views.md](modules/tasks/views.md) | Browse modes, stats, Gantt, Calendar, Kanban / Focus and the VERSION roadmap |
 | [report.md](modules/tasks/report.md) | Daily work report (REPORT): a session-frozen report day, fixed 168-hour heat panel, 7-day scrollable timeline, newspaper paper, optional manual AI review and its limits |
@@ -155,7 +155,8 @@ then open **only** the documents the task needs.
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, find / replace, code blocks, math, slash menu, typography (font / opacity / colour brightness) |
 | [references.md](modules/notes/references.md) | Markdown reference structure: superscript citations, generated `参考` list, first-occurrence numbering, edit / delete dialog |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
-| [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, links, collapse, settings and AI read / diff / edit |
+| [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, document-reference and image nodes, links, collapse, settings and AI read / diff / edit |
+| [timeline.md](modules/notes/timeline.md) | Ditto Timeline `.timeline` files: dated milestone JSON, derived 110% main axis, horizontal / vertical direction and proportional / fixed-interval view modes, stacked card layout, context-menu creation and milestone editor |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |

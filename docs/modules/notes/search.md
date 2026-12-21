@@ -49,12 +49,14 @@ their text size, which matches the module's current native-file model.
   every occurrence so the file header can show `6 / 42`
 - Canvas: parses the JSON and searches node `text`, `label`, `file`, `url`, list
   row `text` and edge `label`; each hit is labelled `CARD n` / `EDGE`
+- Timeline: parses the JSON and searches milestone `title` / `description`;
+  hits are labelled `MILESTONE n`
 - snippet: whitespace is collapsed; lines over 180 characters keep a window
   around the first hit with leading / trailing `…`
 - every occurrence inside a displayed line is highlighted; one line is one row
 - files are grouped with their tree icon, display name, relative path and match
   count; clicking the file header or any hit opens that file through
-  `openNote(path)` (canvas files included)
+  `openNote(path)` (Canvas and Timeline files included)
 
 ## Known scope
 

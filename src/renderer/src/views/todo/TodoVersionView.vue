@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
+  buildTodoGroupOptions,
   formatTodoDue,
   isTodoTask,
   localDateISO,
@@ -29,6 +30,8 @@ import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
 import { Check, ChevronLeft, ChevronRight, GripVertical, Sparkles } from '@lucide/vue'
 import TodoSelect from './TodoSelect.vue'
 import TodoTaskSettingsModal from './TodoTaskSettingsModal.vue'
+import TodoVersionChangelogModal from './TodoVersionChangelogModal.vue'
+import type { TodoVersionChangelogTask } from '@renderer/features/todo/version-changelog'
 
 const props = defineProps<{
   variant: 'business' | 'scifi'
@@ -398,6 +401,18 @@ const versionDescriptionDraft = ref('')
 const versionError = ref<string | null>(null)
 const versionDeleteArmed = ref(false)
 
+interface VersionChangelogTarget {
+  versionId: string
+  versionTitle: string
+  projectTitle: string
+  existingDescription: string
+  tagOrder: string[]
+  tasks: TodoVersionChangelogTask[]
+}
+
+const changelogOpen = ref(false)
+const changelogTarget = ref<VersionChangelogTarget | null>(null)
+
 const newVersionOpen = ref(false)
 const newVersionTitle = ref('')
 const newVersionDueDate = ref('')
@@ -462,6 +477,55 @@ function commitVersionDescription(): void {
   if (!version) return
   if (versionDescriptionDraft.value === version.description) return
   store.updateVersion(version.id, { description: versionDescriptionDraft.value })
+}
+
+function openVersionChangelog(): void {
+  const version = selectedVersion.value
+  if (!version || archived.value || versionTasks.value.length === 0) return
+  commitVersionDescription()
+  versionDeleteArmed.value = false
+
+  const project = store.projectById.value.get(version.projectId)
+  const tagTitles = new Map<string, string>()
+  for (const template of store.tagTemplates.value) {
+    for (const item of template.items) tagTitles.set(item.id, item.title)
+  }
+  const projectTemplate = project?.tagTemplateId
+    ? store.tagTemplateById.value.get(project.tagTemplateId)
+    : undefined
+  const groupPaths = new Map(
+    buildTodoGroupOptions(store.state.items, version.projectId).map((option) => [
+      option.id,
+      option.path
+    ])
+  )
+
+  changelogTarget.value = {
+    versionId: version.id,
+    versionTitle: version.title,
+    projectTitle: project?.title ?? '',
+    existingDescription: version.description,
+    tagOrder: (projectTemplate?.items ?? []).map((item) => item.title),
+    tasks: versionTasks.value.map((task) => ({
+      title: task.title,
+      notes: task.notes,
+      group: task.parentId ? (groupPaths.get(task.parentId) ?? 'ROOT') : 'ROOT',
+      tags: task.tagIds.map((id) => tagTitles.get(id) ?? id)
+    }))
+  }
+  changelogOpen.value = true
+}
+
+function applyVersionChangelog(text: string): void {
+  const target = changelogTarget.value
+  if (!target) return
+  const version = store.versionById.value.get(target.versionId)
+  if (!version || store.projectById.value.get(version.projectId)?.archivedAt) return
+  if (!store.updateVersion(target.versionId, { description: text })) return
+  if (selectedVersionId.value === target.versionId) {
+    versionDescriptionDraft.value = version.description
+    versionError.value = null
+  }
 }
 
 function removeTaskFromVersion(task: TodoTask): void {
@@ -1541,6 +1605,27 @@ onBeforeUnmount(() => {
           >
             MOVE TO ROOT
           </div>
+          <div class="version-detail__changelog">
+            <button
+              type="button"
+              class="version-detail__generate"
+              :disabled="archived || versionTasks.length === 0"
+              :title="
+                archived
+                  ? 'Archived projects are read-only'
+                  : versionTasks.length === 0
+                    ? 'Add tasks to this version first'
+                    : 'Generate release notes from this version’s tasks with AI'
+              "
+              @click="openVersionChangelog"
+            >
+              <Sparkles :size="11" :stroke-width="1.7" />
+              GENERATE CHANGELOG
+            </button>
+            <small v-if="archived">ARCHIVED PROJECT IS READ-ONLY.</small>
+            <small v-else-if="versionTasks.length === 0">ADD TASKS TO GENERATE A CHANGELOG.</small>
+            <small v-else>AI MERGES THIS VERSION'S TASKS INTO RELEASE NOTES.</small>
+          </div>
         </div>
         <p v-else class="version-detail__empty-panel">
           SELECT A VERSION BLOCK TO EDIT ITS CODE, NOTES AND TASKS
@@ -1553,6 +1638,18 @@ onBeforeUnmount(() => {
       :variant="variant"
       :task-id="settingsTaskId"
       @close="closeTaskDetails"
+    />
+    <TodoVersionChangelogModal
+      v-if="changelogTarget"
+      :open="changelogOpen"
+      :version-title="changelogTarget.versionTitle"
+      :project-title="changelogTarget.projectTitle"
+      :existing-description="changelogTarget.existingDescription"
+      :tag-order="changelogTarget.tagOrder"
+      :tasks="changelogTarget.tasks"
+      :variant="variant"
+      @close="changelogOpen = false"
+      @apply="applyVersionChangelog"
     />
   </section>
 </template>
@@ -2364,6 +2461,7 @@ onBeforeUnmount(() => {
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  white-space: pre-line;
 }
 
 .version-block__tasks {
@@ -3120,6 +3218,51 @@ onBeforeUnmount(() => {
   font-size: 8px;
   letter-spacing: 0.03em;
   line-height: 1.5;
+}
+
+.version-detail__changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.version-detail__changelog small {
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.version-detail__generate {
+  display: inline-flex;
+  gap: 6px;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  color: var(--text-soft);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.version-detail__generate:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.version-detail__generate:disabled {
+  cursor: not-allowed;
+  opacity: 0.34;
+}
+
+.version-detail__generate:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
 }
 
 .version-detail__delete {

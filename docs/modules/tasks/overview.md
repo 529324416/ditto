@@ -25,7 +25,7 @@ Pure builders and adapters:
 - Focus / Kanban: `focus.ts`, `kanban.ts`; adapters `useTodoFocus.ts`, `useTodoKanban.ts`
 - completion history + Project health: `health/model.ts`, `health/repository.ts`, `health/store.ts`
 - recurring tasks: `loop.ts`; store actions `createLoop` / `updateLoop` / `deleteLoop` / `refreshTodoLoops`
-- Project versions: `version.ts` (version tasks and derived completion), `version-timeline.ts` (VERSION roadmap layout); store actions `createVersion` / `updateVersion` / `deleteVersion`
+- Project versions: `version.ts` (version tasks and derived completion), `version-timeline.ts` (VERSION roadmap layout), `version-changelog.ts` (AI changelog grouping / prompt); store actions `createVersion` / `updateVersion` / `deleteVersion`
 - daily work report: `report.ts` (completion collection, 24-hour / 168-hour buckets, seven-day `weekEvents`, Project grouping, derived rhythm stats); report-day session `report-session.ts`; AI prompt / parser `report-ai.ts`, AI state / cache `useTodoReportAi.ts`
 - today brief: `brief/model.ts`, `brief/snapshot.ts`, `brief/fingerprint.ts`, `brief/prompt.ts`; Worker side `workers/runtime.ts`, `workers/definitions/todo-ai-helper.ts`
 - global search: `search.ts`; batch selection / editing: `batch.ts`
@@ -35,7 +35,7 @@ Browse surfaces:
 - pages: `views/todo/`
 - FLOW canvas / nodes: `views/todo/TodoFlowView.vue`, `TodoFlowNode.vue`, `TodoFlowNodeBody.vue`; timeline / inspector: `TodoFlowTimeline.vue`, `TodoFlowInspector.vue`
 - loop editor: `views/todo/TodoLoopView.vue`
-- version roadmap: `views/todo/TodoVersionView.vue`
+- version roadmap: `views/todo/TodoVersionView.vue`; AI changelog modal: `views/todo/TodoVersionChangelogModal.vue`
 - daily work report: `views/todo/TodoReportView.vue`
 - stats presentation: `TodoStatsView.vue`, `TodoProjectActivityChart.vue`, `TodoProjectRanking.vue`
 - Gantt / Calendar / Kanban presentation: `TodoGanttView.vue`, `TodoCalendarView.vue`, `TodoKanbanView.vue`

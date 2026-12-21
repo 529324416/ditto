@@ -773,7 +773,8 @@ async function main() {
     'due-from',
     'due-to',
     'milestone',
-    'calendar'
+    'calendar',
+    'ai-pending'
   ]
   if (positionals.length === 1 && group === 'status') {
     assertAllowedFlags(used, [], 'status')

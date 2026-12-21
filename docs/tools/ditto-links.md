@@ -118,6 +118,14 @@ Notes renders every `ditto://` link as a normal underlined link; clicking jumps.
 Pasting a bare link becomes a titled link (`[live title](ditto://…)`). The
 Markdown source keeps the plain link, so save round-trip is unchanged.
 
+Canvas document-reference `file` nodes reuse the same Notes provider for their
+title, preview and click-to-open behaviour, but store the notes-relative `file`
+path and a `title` rather than a `ditto://` URL. See [canvas](../modules/notes/canvas.md).
+
+Ditto Timeline files are listed and resolved like Notes files too; their card
+preview summarises milestone titles and descriptions. See
+[timeline](../modules/notes/timeline.md).
+
 ## Notes rendering
 
 The same address has two representations:

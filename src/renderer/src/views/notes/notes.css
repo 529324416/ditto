@@ -402,6 +402,7 @@
 .notes-view .notes-prose,
 .notes-view .notes-source,
 .notes-view .notes-canvas__node,
+.notes-view .notes-timeline__card,
 .draft-panel .notes-prose {
   --text: color-mix(
     in srgb,
@@ -1048,7 +1049,9 @@
 .notes-tree__foot {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   gap: 4px;
+  row-gap: 3px;
   align-items: center;
   min-height: 40px;
   padding: 5px 8px;

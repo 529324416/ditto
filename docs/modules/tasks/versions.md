@@ -66,6 +66,38 @@ States used by the roadmap: `UNKNOWN` (empty, completion unknown), `IN PROGRESS`
   (`createVersion` / `updateVersion` / `deleteVersion`), so the Project form's
   own Save button only commits the Project fields
 
+## AI changelog
+
+- the VERSION detail drawer has `GENERATE CHANGELOG` at its bottom. It opens
+  `views/todo/TodoVersionChangelogModal.vue`, a standalone modal. A version with
+  an empty description generates immediately with the active AI provider /
+  model; a version that already has a non-empty description shows that text and
+  does not call AI again until the user clicks `REGENERATE`. The entry button is
+  disabled for archived Projects and versions with no Tasks
+- every Task of the version is sent, whether open or done. The prompt explicitly
+  treats all of them as completed and allows generation before the version is
+  marked complete
+- pure `features/todo/version-changelog.ts` does the grouping and prompt
+  building: a Task's first tag is its group, groups follow the Project's tag
+  template order, unknown tags keep first-seen order, and untagged Tasks go to
+  `其他` last. The prompt asks the model to merge related Tasks inside a group
+  and output plain-text release notes (tag line + `- ` bullets), without task
+  ids, statuses or counts. Long Task notes are capped and the prompt shrinks
+  note length if needed to stay well below the shared AI message limit
+- the modal can switch AI provider / model and regenerate. The latest successful
+  result replaces the Version's `description` (truncated to the 2000-character
+  limit) and updates the drawer draft; failed or cancelled requests leave the
+  previous description untouched
+- a `LANGUAGE` selector switches the generated changelog between `中文` and
+  `English`. Language is only a generation parameter: it creates no separate
+  field or cached copy, so regenerating in another language overwrites the same
+  `Version.description`. When an existing description is shown, the selector is
+  preset from its text (CJK vs Latin); an empty version starts on Chinese
+- no new persisted data is added: the provider / model selection is read from
+  the active AI config when the modal opens, the language selector is transient,
+  and the generated changelog lives in `Version.description`, so it is normal
+  Workspace data
+
 ## VERSION roadmap
 
 `views/todo/TodoVersionView.vue` is the VERSION browse surface (the third mode,

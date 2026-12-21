@@ -10,6 +10,10 @@
  * main-process AI Canvas tools.
  */
 
+import { filesExtension, guessFilesMime, parseFilesRefPath } from './files'
+import { mediaViewerKind } from './media'
+import { isNotesFilePath } from './notes'
+
 export const CANVAS_DEFAULT_NODE_WIDTH = 260
 export const CANVAS_DEFAULT_NODE_HEIGHT = 180
 export const CANVAS_NODE_MIN_SIZE = 40
@@ -35,6 +39,8 @@ export interface CanvasViewport {
 }
 
 export type CanvasNodeType = 'text' | 'file' | 'group' | 'link' | 'list' | (string & {})
+/** How Ditto renders a JSON Canvas `file` node. */
+export type CanvasFileNodeKind = 'image' | 'document' | 'file'
 export type CanvasSide = 'top' | 'right' | 'bottom' | 'left'
 
 export const CANVAS_SIDES: readonly CanvasSide[] = ['top', 'right', 'bottom', 'left']
@@ -63,9 +69,14 @@ export interface CanvasNode {
   text?: string
   /** `list` nodes: ordered rows, each with its own outgoing port. */
   rows?: CanvasListRow[]
-  /** `file` nodes: vault-relative path. */
+  /** `file` nodes: notes-relative document path or `files/ref/<fileId>.<ext>`. */
   file?: string
   subpath?: string
+  /**
+   * `file` nodes: Ditto document references store the live-ish title next to
+   * the notes-relative `file` path. Plain image / file nodes leave it unset.
+   */
+  title?: string
   /** `group` nodes. */
   label?: string
   background?: string
@@ -193,6 +204,9 @@ function sanitizeNode(raw: unknown, usedIds: Set<string>): CanvasNode | null {
     const subpath = text(raw.subpath, 512)
     if (subpath) node.subpath = subpath
     else delete node.subpath
+    const title = text(raw.title, 512)
+    if (title) node.title = title
+    else delete node.title
   } else if (type === 'group') {
     node.label = text(raw.label, 1024)
   } else if (type === 'link') {
@@ -298,6 +312,40 @@ export function createTextCanvasNode(
     id,
     type: 'text',
     text: '',
+    x: Math.round(point.x),
+    y: Math.round(point.y),
+    width: CANVAS_DEFAULT_NODE_WIDTH,
+    height: CANVAS_DEFAULT_NODE_HEIGHT
+  }
+}
+
+/**
+ * Classify a JSON Canvas `file` node. Notes paths are document references,
+ * Files image refs render as image cards, everything else stays a plain file.
+ */
+export function canvasFileNodeKind(file: unknown): CanvasFileNodeKind {
+  if (typeof file !== 'string' || !file) return 'file'
+  if (parseFilesRefPath(file)) {
+    const ext = filesExtension(file)
+    return mediaViewerKind(guessFilesMime(ext), ext) === 'image' ? 'image' : 'file'
+  }
+  return isNotesFilePath(file) ? 'document' : 'file'
+}
+
+/** New `file` node; `title` is set for document reference cards only. */
+export function createFileCanvasNode(
+  point: CanvasPoint,
+  existingIds: ReadonlySet<string>,
+  file: string,
+  title?: string
+): CanvasNode {
+  let id = createCanvasId()
+  while (existingIds.has(id)) id = createCanvasId()
+  return {
+    id,
+    type: 'file',
+    file,
+    ...(title ? { title } : {}),
     x: Math.round(point.x),
     y: Math.round(point.y),
     width: CANVAS_DEFAULT_NODE_WIDTH,

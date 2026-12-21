@@ -14,6 +14,8 @@ but rendered as a pannable canvas instead of a text editor.
 - machine-local view state and canvas settings: `src/renderer/src/features/notes/canvas-storage.ts`
 - page: `src/renderer/src/views/notes/NotesCanvasView.vue`
 - card WYSIWYG editor: `src/renderer/src/views/notes/CanvasCardEditor.vue`
+- document reference card: `src/renderer/src/views/notes/CanvasDocumentCard.vue`
+- document reference picker: `src/renderer/src/views/notes/CanvasDocumentPicker.vue`
 - static Markdown → HTML for cards: `src/renderer/src/views/notes/canvas-markdown.ts`
 - canvas-only settings modal: `src/renderer/src/views/notes/NotesCanvasSettingsModal.vue`
 - surface styles: `src/renderer/src/views/notes/notes-canvas.css`
@@ -51,10 +53,26 @@ but rendered as a pannable canvas instead of a text editor.
 }
 ```
 
-- `type` is `text` / `file` / `group` / `link`; Ditto creates and edits **text**
-  cards (and its own `list` cards, see below), and renders the other three
-  read-only (file path, group label, URL). Unknown node / edge types fall back to
-  the same read-only card.
+- `type` is `text` / `file` / `group` / `link`; Ditto authors **text** cards,
+  its own `list` cards (see below), and two `file` card kinds: Notes document
+  references and Files image cards. Remaining file targets, group labels and
+  URLs render read-only. Unknown node / edge types fall back to the same
+  read-only card.
+- A `file` node is a **document reference** when `file` is a notes-relative
+  Markdown / Canvas / Timeline path. Ditto stores the display `title` next to it as an
+  extra JSON Canvas field, renders a document card with the target's title,
+  path and content preview, and opens it through the Notes Ditto Link provider.
+  The target's content is never copied into the node; moving or renaming the
+  target makes the card `MISSING`, like other Ditto Links.
+- A `file` node is an **image card** when `file` is a Files reference
+  `files/ref/<fileId>.<ext>` whose extension resolves to an image. It renders
+  the asset through `ditto-file://` without a node title bar; clicking it opens
+  the tool-layer Media Viewer and dragging moves the card. A new image card is
+  sized to the image's own aspect ratio (largest side fits the default 260 px
+  card width), and resizing scales the card proportionally. An existing image
+  node whose stored ratio disagrees with its image is refitted on load while
+  keeping its current longest side. Other `files/ref` file types keep the plain
+  read-only path rendering.
 - Ditto defines one extra node type, `list`, and one extra edge field,
   `fromRow`:
   - `list` rows live in a `rows` array of `{ "id", "text" }`; the card height is
@@ -128,6 +146,9 @@ Markdown-only assumptions that remain are documented under
   `height` from the file). Dragging a card moves it; dragging any card that is
   part of the selection moves the whole selection. A card is resized from the
   bottom-right grip, clamped to 40–4000 px; sizes are written on pointer-up.
+  Image cards keep their aspect ratio while resizing: the resize factor is
+  clamped so both sides stay inside 40–4000 px, and the other side is derived
+  from the same factor.
 - The toolbar `SNAP` toggle aligns card moves, card sizes and new card placement
   to the 24 px world grid (the same spacing as the background dots). It is a
   machine-local preference stored with the other canvas settings.
@@ -174,9 +195,10 @@ Markdown-only assumptions that remain are documented under
   `EMPTY` placeholder, toolbar, stubs) keeps the theme mono face.
 - **Images and videos use the same `files/ref` nodes as Notes** (`FileImage` /
   `FileVideo`), resolved through the `ditto-file://` protocol, so no separate
-  media pipeline exists. Clicking an image or video opens the tool-layer Media
-  Viewer; links inside a card open the browser (or the file) externally. Media
-  and links keep their own pointer behaviour and never start a card drag.
+  media pipeline exists. Standalone image cards use the same reference in a
+  `file` node. Clicking an image or video opens the tool-layer Media Viewer;
+  links inside a card open the browser (or the file) externally. Media and
+  links keep their own pointer behaviour and never start a card drag.
 - Rendering is cached per Markdown string, so dragging a card or panning does not
   re-parse its content. Code blocks render monochrome inside a card: the Visual
   Studio syntax palette stays scoped to the Notes editor. They also **soft-wrap
@@ -186,6 +208,12 @@ Markdown-only assumptions that remain are documented under
 - Creating: right-click empty canvas → `ADD CARD`, double-click empty canvas,
   or the toolbar `CARD` button. The new card is placed at the pointer / viewport
   centre and immediately enters edit mode.
+- The empty-canvas menu also offers `REFERENCE DOCUMENT` and `INSERT IMAGE`.
+  The first opens `CanvasDocumentPicker.vue` with every Markdown / Canvas / Timeline
+  document in the Notes tree (searchable; Files-backed PDF references are not
+  listed). The second opens the shared `FilePicker` in image mode. Both create a
+  `file` node at the menu point, select it and record one undo step. The
+  floating menu is the only authoring entry point for these two card kinds.
 - **List cards** (`LIST` in the toolbar, or `ADD LIST CARD` in the canvas menu)
   are the storage/outline unit:
   - A list card is an ordered stack of single-line rows. Double-clicking the card
@@ -256,11 +284,15 @@ editor:
   selection / drag path.
 - **Dropping / pasting media**: dropping on a text card appends the media
   Markdown to that card; dropping on empty canvas (or a non-text card) creates a
-  new text card at the drop point. Pasting while no card editor is open creates a
-  card at the viewport center. OS file drops are imported into the Files library
-  first; Files drags and copied `files/ref` text reuse the existing asset. Inside
-  the card editor, drop / paste inserts the media at the caret. See
-  [multimedia](multimedia.md#drag-drop-and-paste).
+  new text card at the drop point. With no card editor open, pasting image media
+  (a clipboard bitmap, a copied Files image, or copied `files/ref` text) creates
+  image `file` nodes directly at the viewport centre as one undo step; several
+  pasted images are laid out in a horizontal strip. Pasting a clipboard bitmap
+  reuses the existing hidden Notes attachment import. Non-image media still
+  creates a text card at the viewport centre. OS file drops are imported into the
+  Files library first; Files drags and copied `files/ref` text reuse the existing
+  asset. Inside the card editor, drop / paste inserts the media at the caret.
+  See [multimedia](multimedia.md#drag-drop-and-paste).
 - The editor inherits the card's typography through
   `.notes-canvas__node-body.is-rich`; only the in-place math widgets get a
   card-scoped compact style, because the Notes versions are scoped to
@@ -346,7 +378,7 @@ reverting restores the whole board rather than replaying inverse commands.
 
 - Bounded to **200 actions** (fixed, not configurable). A new edit clears the
   redo stack; the oldest entry falls off when the limit is reached.
-- Recorded: creating cards (text / list), moving and resizing cards, deleting
+- Recorded: creating cards (text / list / file), moving and resizing cards, deleting
   cards or a multi-selection, editing card content (WYSIWYG or `SOURCE` commit),
   list row edits and height changes, creating / deleting links, releasing a
   stash (it changes positions), pasting cards, and `ADD CARD` / `ADD LIST CARD`.
@@ -373,6 +405,13 @@ AI tools treat a `.canvas` file as a JSON document rather than as text:
   document: all node types (`text`, `list`, `file`, `group`, `link`), every
   edge and the layout fields. This is intentionally the complete document;
   there is no `#ignore` or non-text visibility filter.
+- Document reference `file` nodes are returned with their `title` and
+  notes-relative `file` path; the AI can pass that path to `notes_read`
+  (Timeline targets are not readable by AI yet).
+  Image `file` nodes carry their `files/ref/<fileId>.<ext>` reference, which
+  `notes_view_image` accepts, so the image can be read as a tool attachment.
+  `notes_canvas_add_node` / `notes_canvas_update_node` accept `title` on `file`
+  nodes.
 - `notes_diff` aligns nodes and edges by `id`. Text nodes produce line hunks
   tagged with `nodeId`; list nodes diff their rows one row per line. Structural
   node / edge additions, removals and semantic field updates are reported in
@@ -429,10 +468,12 @@ change.
 
 ## Known scope for this version
 
-- `file` / `group` / `link` cards render read-only and cannot be created from
-  the Canvas UI; text and list cards are the UI-authored types. The AI Canvas
-  tools can add / update / remove all five node types, including these read-only
-  UI cards, and their edges.
+- `group` and `link` cards, and non-image `file` targets, remain read-only and
+  cannot be created from the Canvas UI; text, list, document-reference and image
+  cards are the UI-authored types. The AI Canvas tools can add / update / remove
+  all five node types, including these read-only UI cards, and their edges.
+- Document references store the notes-relative path and a title; moving or
+  renaming the target breaks the link (the Ditto Link v1 limitation applies).
 - `list` cards and `fromRow` row anchors are Ditto extensions — import from
   Obsidian is one-way, and Obsidian does not render Ditto list cards.
 - List rows are single-level plain text; there is no row-level Markdown and no

@@ -17,6 +17,7 @@ import {
   FolderPlus,
   LayoutDashboard,
   Link2,
+  Milestone,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
@@ -31,6 +32,7 @@ import {
   notesDisplayName,
   notesFileExtension,
   isNotesCanvasPath,
+  isNotesTimelinePath,
   type NotesEntry
 } from '@shared/notes'
 import type { FilesEntry } from '@shared/files'
@@ -66,6 +68,7 @@ import {
   createCanvas,
   createFolder,
   createNote,
+  createTimeline,
   discardMissingNote,
   flushNotesStore,
   focusedTabId,
@@ -135,7 +138,7 @@ import {
   zenMode
 } from '@renderer/stores/ui'
 
-type PromptKind = 'note' | 'folder' | 'canvas' | 'rename'
+type PromptKind = 'note' | 'folder' | 'canvas' | 'timeline' | 'rename'
 
 const prompt = reactive<{
   open: boolean
@@ -808,6 +811,8 @@ const activeTitle = computed(() => {
 })
 
 const isCanvas = computed(() => isNotesCanvasPath(notesState.activePath))
+const isTimeline = computed(() => isNotesTimelinePath(notesState.activePath))
+const isStructured = computed(() => isCanvas.value || isTimeline.value)
 
 const activeParent = computed(() => {
   if (!notesState.activePath) return ''
@@ -887,6 +892,7 @@ const promptTitle = computed(() => {
   if (prompt.kind === 'note') return 'New note'
   if (prompt.kind === 'folder') return 'New folder'
   if (prompt.kind === 'canvas') return 'New canvas'
+  if (prompt.kind === 'timeline') return 'New timeline'
   return 'Rename'
 })
 
@@ -894,6 +900,7 @@ const promptKicker = computed(() => {
   if (prompt.kind === 'note') return 'NOTES / NEW NOTE'
   if (prompt.kind === 'folder') return 'NOTES / NEW FOLDER'
   if (prompt.kind === 'canvas') return 'NOTES / NEW CANVAS'
+  if (prompt.kind === 'timeline') return 'NOTES / NEW TIMELINE'
   return 'NOTES / RENAME'
 })
 
@@ -901,13 +908,16 @@ const promptLabel = computed(() => {
   if (prompt.kind === 'folder' || (prompt.kind === 'rename' && prompt.entryKind === 'folder')) {
     return 'FOLDER NAME'
   }
-  return prompt.kind === 'canvas' ? 'CANVAS NAME' : 'NOTE NAME'
+  if (prompt.kind === 'canvas') return 'CANVAS NAME'
+  if (prompt.kind === 'timeline') return 'TIMELINE NAME'
+  return 'NOTE NAME'
 })
 
 const promptSubmit = computed(() => {
   if (prompt.kind === 'note') return 'CREATE NOTE'
   if (prompt.kind === 'folder') return 'CREATE FOLDER'
   if (prompt.kind === 'canvas') return 'CREATE CANVAS'
+  if (prompt.kind === 'timeline') return 'CREATE TIMELINE'
   return 'RENAME'
 })
 
@@ -969,6 +979,17 @@ function openNewCanvas(parent = activeParent.value): void {
   menu.open = false
 }
 
+function openNewTimeline(parent = activeParent.value): void {
+  prompt.kind = 'timeline'
+  prompt.entryKind = 'file'
+  prompt.parent = parent
+  prompt.path = ''
+  prompt.initial = ''
+  prompt.error = null
+  prompt.open = true
+  menu.open = false
+}
+
 function openRename(entry: NotesEntry): void {
   prompt.kind = 'rename'
   prompt.entryKind = entry.kind === 'folder' ? 'folder' : 'file'
@@ -1015,6 +1036,12 @@ async function submitPrompt(value: string): Promise<void> {
     const entry = await createCanvas(prompt.parent, value)
     if (entry) clearPrompt()
     else prompt.error = notesState.error ?? 'Could not create the canvas.'
+    return
+  }
+  if (prompt.kind === 'timeline') {
+    const entry = await createTimeline(prompt.parent, value)
+    if (entry) clearPrompt()
+    else prompt.error = notesState.error ?? 'Could not create the timeline.'
     return
   }
   const entry = await renameEntry(prompt.path, value)
@@ -1272,7 +1299,7 @@ function focusActiveEditor(position: 'end' | 'keep' = 'end'): void {
 }
 
 function enterZen(): void {
-  if (zenMode.value || isCanvas.value || (!notesState.activeFile && !isPdf.value)) return
+  if (zenMode.value || isStructured.value || (!notesState.activeFile && !isPdf.value)) return
   if (modalOpen()) return
   toggleZenMode()
   // Keep the caret / selection; the layout change must not move the cursor.
@@ -1295,14 +1322,14 @@ function toggleZen(): void {
 // may legitimately hold a canvas or a PDF, so only collapse when the focused
 // panel cannot show a document anymore.
 watch(
-  [isCanvas, () => focusedDocument.value?.id ?? '', () => notesPanels.value.length],
-  ([canvas, documentId]) => {
+  [isStructured, () => focusedDocument.value?.id ?? '', () => notesPanels.value.length],
+  ([structured, documentId]) => {
     if (!zenMode.value) return
     if (!documentId) {
       exitZenMode()
       return
     }
-    if (canvas) {
+    if (structured) {
       if (notesPanels.value.length <= 1) exitZenMode()
       return
     }
@@ -1342,7 +1369,7 @@ async function exportPdf(panelId?: string): Promise<void> {
     const activated = await activateTab(panelId)
     if (!activated) return
   }
-  if (isCanvas.value || !notesState.activeFile) return
+  if (isStructured.value || !notesState.activeFile) return
   if (notesState.conflict || notesState.missing) return
   exportingPdf.value = true
   const previousMode = activeMode()
@@ -1467,7 +1494,7 @@ async function onPdfDrop(event: DragEvent): Promise<void> {
 function onFindShortcut(event: KeyboardEvent): void {
   if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
   if (event.code !== 'KeyF') return
-  if (modalOpen() || !notesState.activeFile || isCanvas.value || isPdf.value) return
+  if (modalOpen() || !notesState.activeFile || isStructured.value || isPdf.value) return
   event.preventDefault()
   event.stopPropagation()
   focusedPane()?.openFind()
@@ -1513,7 +1540,7 @@ function onKeydown(event: KeyboardEvent): void {
     !event.altKey &&
     event.code === 'Slash'
   ) {
-    if (!notesState.activeFile || isCanvas.value || modalOpen()) return
+    if (!notesState.activeFile || isStructured.value || modalOpen()) return
     event.preventDefault()
     const nextMode = activeMode() === 'wysiwyg' ? 'source' : 'wysiwyg'
     const tabId = focusedTabId()
@@ -1594,6 +1621,7 @@ function activeAiOpenNotes(): AiOpenNote[] {
   for (const tab of notesPanels.value) {
     const doc = tabDocument(tab)
     if (!doc || doc.kind === 'pdf') continue
+    if (isNotesTimelinePath(tab.documentId)) continue
     if (seen.has(tab.documentId)) continue
     seen.add(tab.documentId)
     result.push({ path: tab.documentId, name: noteName(tab.documentId) })
@@ -1642,7 +1670,7 @@ function publishAiContext(): void {
   const workspaceId = workspaceStore.current.value?.id
   if (!workspaceId || !window.ditto?.ai) return
   const active =
-    notesState.activePath && notesState.activeFile
+    notesState.activePath && notesState.activeFile && !isTimeline.value
       ? {
           path: notesState.activePath,
           name: noteName(notesState.activePath),
@@ -1701,6 +1729,10 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
 
   if (!notesState.activeFile || request.path !== notesState.activePath) {
     fail('The note is no longer active.')
+    return
+  }
+  if (isTimeline.value) {
+    fail('Timeline files do not support AI reads or edits yet.')
     return
   }
   if (isCanvas.value) {
@@ -1802,14 +1834,15 @@ onMounted(() => {
     },
     'notes.zen': {
       run: toggleZen,
-      when: () => !modalOpen() && (Boolean(notesState.activeFile) || isPdf.value) && !isCanvas.value
+      when: () =>
+        !modalOpen() && (Boolean(notesState.activeFile) || isPdf.value) && !isStructured.value
     },
     'notes.export-pdf': {
       run: () => void exportPdf(),
       when: () =>
         !modalOpen() &&
         Boolean(notesState.activeFile) &&
-        !isCanvas.value &&
+        !isStructured.value &&
         !notesState.conflict &&
         !notesState.missing &&
         !exportingPdf.value
@@ -1917,7 +1950,7 @@ onBeforeUnmount(() => {
           <NotesTreeMenu
             :templates="viewTemplates"
             :can-save="notesPanels.length > 0"
-            :zen-disabled="(!notesState.activeFile && !isPdf) || isCanvas"
+            :zen-disabled="(!notesState.activeFile && !isPdf) || isStructured"
             :sidebar-open="sidebarState.open"
             :refreshing="notesState.loading"
             @new-note="openNewNote()"
@@ -1974,6 +2007,7 @@ onBeforeUnmount(() => {
             @create-note="openNewNote"
             @create-folder="openNewFolder"
             @create-canvas="openNewCanvas"
+            @create-timeline="openNewTimeline"
             @drop-pdf-files="onDropPdfFiles"
           />
           <div class="notes-tree-resizer" title="Resize file tree" @pointerdown="startResize" />
@@ -2037,7 +2071,12 @@ onBeforeUnmount(() => {
         @click.stop
       >
         <div class="notes-menu__head">
-          <NotesTreeIcon :kind="menuEntry.kind" :icon-id="menuEntry.iconId" />
+          <NotesTreeIcon
+            :kind="menuEntry.kind"
+            :icon-id="menuEntry.iconId"
+            :canvas="menuEntry.kind === 'file' && isNotesCanvasPath(menuEntry.path)"
+            :timeline="menuEntry.kind === 'file' && isNotesTimelinePath(menuEntry.path)"
+          />
           <span>{{ notesEntryLabel(menuEntry) }}</span>
         </div>
         <button
@@ -2066,6 +2105,15 @@ onBeforeUnmount(() => {
         >
           <LayoutDashboard :size="14" :stroke-width="1.7" />
           NEW CANVAS HERE
+        </button>
+        <button
+          v-if="menuEntry.kind !== 'pdf'"
+          type="button"
+          class="notes-menu__item"
+          @click="openNewTimeline(menuParent)"
+        >
+          <Milestone :size="14" :stroke-width="1.7" />
+          NEW TIMELINE HERE
         </button>
         <button
           type="button"

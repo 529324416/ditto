@@ -1,12 +1,13 @@
 # Notes module
 
 Notes is a native tree of files and folders under the workspace: Markdown notes
-edited in a WYSIWYG or SOURCE editor, and JSON Canvas boards edited on a pannable
-canvas. There is no JSON module document. This page is the module entry point:
-the file map, the module position and the full-page surface. Detail lives in
-[storage](storage.md), [editor](editor.md), [multimedia](multimedia.md),
-[canvas](canvas.md), the [sidebar](sidebar.md), the [draft panel](draft-panel.md)
-and the [QA gate](qa.md).
+edited in a WYSIWYG or SOURCE editor, JSON Canvas boards edited on a pannable
+canvas, and Ditto Timeline boards. There is no JSON module document. This page
+is the module entry point: the file map, the module position and the full-page
+surface. Detail lives in [storage](storage.md), [editor](editor.md),
+[multimedia](multimedia.md), [canvas](canvas.md), [timeline](timeline.md), the
+[sidebar](sidebar.md), the [draft panel](draft-panel.md) and the
+[QA gate](qa.md).
 
 ## Module position
 
@@ -35,11 +36,11 @@ IPC / preload:
 
 Renderer model / repository / store:
 
-- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `search.ts`
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `search.ts`
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `NotesCanvasSettingsModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelineEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
@@ -78,7 +79,7 @@ see [AI chat](../../tools/ai-chat.md#multiple-hosts).
 Panels are the document container: a single click replaces the focused panel's
 document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and each panel's
 `New Panel` button duplicates that panel's document into another panel. Panels can
-show Markdown, Canvas and Files-backed PDF documents; the same buffer can be
+show Markdown, Canvas, Timeline and Files-backed PDF documents; the same buffer can be
 shown in two panels with independent scroll. Up to 4 panels fit side by side;
 each pair of expanded panels has an invisible draggable 6px divider (only the
 column-resize cursor; double-click resets to equal widths) and trailing panels
@@ -119,13 +120,13 @@ Wide mode:
 
 Zen mode:
 
-- `F11` or `notes.zen` toggles Zen for the active **Markdown** note; entering with a `.canvas` focused is refused, a PDF is allowed
+- `F11` or `notes.zen` toggles Zen for the active **Markdown** note; entering with a `.canvas` or `.timeline` focused is refused, a PDF is allowed
 - the carrier removes `AppTitleBar` / `AppStatusBar` and collapses the app grid to one row; `ThemeAtmosphere` is hidden; the file tree, panel headers, outline handle, formatting toolbar and word-count footer are not rendered
 - the panel row stays: Zen keeps every panel (and any collapsed `…` strips), so the multi-document research layout remains usable with the maximum document height. A `NEW PANEL` button in the Zen bar adds another panel without leaving Zen
 - the only chrome is a 30px top strip: `ZEN`, the focused panel title, save state, a `NEW PANEL` button, a sidebar toggle, `EXIT ZEN`, and a `-webkit-app-region: drag` surface so the frameless window stays movable. The exit button is no-drag; leaving Zen returns focus to the active editor. The Notes sidebar stays visible when it is open
 - WYSIWYG uses a centered 960px reading column with 40px side padding; SOURCE uses 1000px / 40px. These widths are independent of the persisted Wide mode flag
 - entering Zen focuses the editor at the end; `Esc` exits only when no modal, search, slash / math editor, media viewer, command palette or other Notes surface consumed the key. The state is session-only and is cleared on unmount / route change
-- focusing a canvas exits Zen only when it is the single panel; with several panels another one may hold a Markdown note or PDF, so Zen stays. Tree width / collapsed state and Wide mode survive the round-trip
+- focusing a Canvas or Timeline exits Zen only when it is the single panel; with several panels another one may hold a Markdown note or PDF, so Zen stays. Tree width / collapsed state and Wide mode survive the round-trip
 
 PDF export:
 

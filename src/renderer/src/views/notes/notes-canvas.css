@@ -149,6 +149,11 @@
   border-style: dashed;
 }
 
+.notes-canvas__node.is-file.is-doc,
+.notes-canvas__node.is-file.is-image {
+  border-style: solid;
+}
+
 .notes-canvas__node-head {
   display: flex;
   flex: 0 0 auto;
@@ -176,6 +181,106 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* File nodes: image cards and Notes document references ------------------ */
+
+.notes-canvas__node-body.is-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+  white-space: normal;
+}
+
+.notes-canvas__node-body.is-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.notes-canvas__image-fallback {
+  padding: 9px 11px;
+  overflow-wrap: anywhere;
+}
+
+.notes-canvas__doc {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.notes-canvas__doc:disabled {
+  cursor: default;
+}
+
+.notes-canvas__doc-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.notes-canvas__doc-badge {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+
+.notes-canvas__doc-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-canvas__doc-path {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.55;
+}
+
+.notes-canvas__doc-preview {
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  opacity: 0.82;
+}
+
+.notes-canvas__doc-preview.is-muted {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  opacity: 0.55;
 }
 
 /* Rich Markdown inside a card -------------------------------------------- */

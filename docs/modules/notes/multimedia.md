@@ -68,7 +68,7 @@ files/ref/<id>.<ext>
 - videos are not representable as clipboard bitmaps: the Files entry is materialized as a real file with its display name (hard link, copy fallback) and put on the clipboard as a Windows file-drop list via `Set-Clipboard -LiteralPath`; Explorer and chat clients then receive the video file itself
 - the renderer only sends file ids / PNG bytes; the main process resolves the Files manifest and validates the payload, so the renderer never holds a host path
 - text copy is untouched: the handler only intercepts a `NodeSelection` of `fileImage` / `fileVideo`. Success and failure are reported through the shared notice bus
-- **pasting an image** (a copied web image / screenshot with no host path) goes through `clipboard` → `FilesStore.importBytes`: the main process reads the current clipboard bitmap, writes it as a normal content-addressed PNG (or the clipboard's image MIME), creates a `pasted-image-<timestamp>.<ext>` entry in the **hidden Notes attachment scope**, and returns the `files/ref` node. WYSIWYG / Canvas card paste inserts the image atom; SOURCE paste inserts the equivalent `![alt](files/ref/...)` Markdown
+- **pasting an image** (a copied web image / screenshot with no host path) goes through `clipboard` → `FilesStore.importBytes`: the main process reads the current clipboard bitmap, writes it as a normal content-addressed PNG (or the clipboard's image MIME), creates a `pasted-image-<timestamp>.<ext>` entry in the **hidden Notes attachment scope**, and returns the `files/ref` node. WYSIWYG / Canvas card editor paste inserts the image atom; SOURCE paste inserts the equivalent `![alt](files/ref/...)` Markdown; pasting on an empty Canvas creates an image `file` node directly
 - the image is never embedded as a base64 data URL, so Markdown stays content-addressed and deletion still goes through the Files store; the hidden entry is not listed in the Files page / FilePicker, but `ditto-file`, thumbnails and `refs()` resolve it. Clipboard images with a real host path keep the existing path-import route
 
 ## Drag, drop and paste
@@ -89,10 +89,13 @@ files/ref/<id>.<ext>
   ProseMirror's own drop handling remain unchanged.
 - Canvas: dropping on a text card appends the Markdown to that card; dropping on
   empty canvas (or a non-text card) creates a new text card at the drop point;
-  pasting with no card editor open creates a card at the viewport center. Inside
-  a card editor, drop / paste inserts at the caret.
-- Clipboard-only bitmaps (for example a screenshot with no host path) are not
-  imported; copy the file through Files or drag the file instead.
+  pasting image media with no card editor open creates image `file` nodes at the
+  viewport center (several images form one horizontal strip), while non-image
+  media still creates a text card. Inside a card editor, drop / paste inserts at
+  the caret.
+- Clipboard-only bitmaps (for example a screenshot with no host path) are
+  imported through the dedicated clipboard image bridge into the hidden Notes
+  attachment scope; the path-based media-transfer route does not see them.
 
 ## Toolbar media buttons
 

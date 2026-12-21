@@ -28,7 +28,10 @@ the same app, dressed in eight switchable themes.
   TaskGroup (ungrouped under ROOT, regrouped by dragging in the drawer), and a
   detail drawer that completes, reopens, edits and copies the version's tasks
   (or deletes the version itself, clearing only the tasks' version link) without
-  leaving the roadmap.
+  leaving the roadmap. A `GENERATE CHANGELOG` action in that drawer asks AI to
+  merge the version's tasks into tag-grouped release notes, with provider/model
+  and Chinese/English language switching; reopening shows the existing notes
+  without regenerating.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
   to four, same file in two views, draggable widths, drag a tree row onto a panel
   title bar to open beside it), PDFs referenced from the file library as tree
@@ -36,7 +39,8 @@ the same app, dressed in eight switchable themes.
   source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
   code blocks, image / video / file attachments, an in-note find / replace bar
   (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
-  boards, plus Markdown references: inline superscript citations numbered by
+  boards with direct image cards and clickable document-reference cards, plus
+  Markdown references: inline superscript citations numbered by
   first appearance and a generated reference block at the end. Named saved
   views restore a panel set, its widths, editor modes, Zen and the AI sidebar in
   one click; saving a view can overwrite an existing one from a dropdown. The
@@ -44,7 +48,10 @@ the same app, dressed in eight switchable themes.
   notes / folders, search, refresh, Zen, the sidebar and Notes settings;
   collapsing it leaves a narrow rail with just Menu and expand. Each panel
   title bar has New Panel plus a panel Menu for PDF export and the per-note
-  outline.
+  outline. Ditto `.timeline` files render dated milestone nodes on a derived
+  main axis (first / last node span plus 5% on each side), with horizontal or
+  vertical direction, proportional or fixed-interval scaling, and right-click
+  creation.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope
@@ -58,7 +65,9 @@ the same app, dressed in eight switchable themes.
   KaTeX-rendered answers with an auto-following thinking stream, and PDF reading:
   the assistant can read the page and the text selection you are viewing in
   Notes. Canvas files are read as JSON Canvas documents with every node and edge,
-  and can be edited node-by-node through the approval-gated tools.
+  including document references (title + path) and image references that the
+  assistant can view, and can be edited node-by-node through the approval-gated
+  tools.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box and the ditto CLI are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;

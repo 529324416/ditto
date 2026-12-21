@@ -9,7 +9,7 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 - tree entry: `{ path, name, kind: 'file' | 'folder' | 'pdf', updatedAt, mtimeMs, size, iconId, fileId?, children? }`; `kind: 'pdf'` only ever describes a virtual tree reference built in the renderer
 - `path` is a POSIX-style path relative to the notes root, `iconId` is a pool id or `null`, and the renderer never receives an absolute path
 - file contract: `{ path, name, content, updatedAt, mtimeMs, size }`
-- `.md` / `.markdown` files are Markdown notes; `.canvas` files are JSON Canvas boards ([canvas](canvas.md)).
+- `.md` / `.markdown` files are Markdown notes; `.canvas` files are JSON Canvas boards ([canvas](canvas.md)); `.timeline` files are Ditto Timeline boards ([timeline](timeline.md)).
   Both are plain UTF-8 text and share the same list / read / write / archive path
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data
 - the hidden metadata sidecar `notes/.ditto/notes.json` is the exception (`schemaVersion: 1`, `icons` map, the optional `panel.draftFolder` used by the draft window and `pdfRefs`, the virtual PDF tree references) and is read/written only by `NotesStore`
@@ -23,7 +23,7 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 ## Path and file rules
 
 - `normalizeNotesPath` accepts only relative POSIX segments; it rejects `..`, empty segments, backslashes, absolute paths, drive letters, control characters, hidden segments and invalid Windows names
-- `normalizeNotesName` trims create/rename input and applies the same segment rules; files without an extension get `.md`, folders may not end in `.md`. Canvas creation appends `.canvas` instead ([canvas](canvas.md))
+- `normalizeNotesName` trims create/rename input and applies the same segment rules; files without an extension get `.md`, folders may not end in `.md`. Canvas and Timeline creation append `.canvas` / `.timeline` instead ([canvas](canvas.md), [timeline](timeline.md))
 - every operation resolves the target under the notes root and walks each path component with `lstat`; a symlink anywhere in the chain is rejected
 - reads strip a UTF-8 BOM and reject NUL bytes
 - writes are temp-file + rename (copy fallback for Windows) and check the previous `mtimeMs`

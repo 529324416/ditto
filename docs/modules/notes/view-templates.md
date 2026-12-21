@@ -57,7 +57,8 @@ arrangement without reopening documents one by one.
 - Key: `ditto:notes:view-templates:<workspace-id>`.
 - Version 1 shape:
   `{ version: 1, templates: [{ id, title, panels, active, weights, zen, sidebarOpen, createdAt, updatedAt }] }`.
-  A Markdown / Canvas panel is `{ path, mode }`, a PDF panel is `{ fileId }`.
+  A Markdown / Canvas / Timeline panel is `{ path, mode }` (`mode` is only
+  meaningful for Markdown), a PDF panel is `{ fileId }`.
 - Machine-local UI state only: it does not enter the Workspace, `.ditto`,
   cloud sync or `ditto-config`.
 - Renaming or moving a note rewrites the stored panel paths, the same way the

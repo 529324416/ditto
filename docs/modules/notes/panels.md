@@ -22,7 +22,7 @@ The whole arrangement can be saved and restored as a named view — see
   independent scroll positions.
 - Dragging a file-tree row onto an existing panel's title bar opens that document
   in a new panel inserted on the half of the title bar where it is dropped: the
-  left half inserts before that panel, the right half after it. Markdown / Canvas
+  left half inserts before that panel, the right half after it. Markdown / Canvas / Timeline
   rows send their Notes path and PDF-reference rows send their Files id, so a PDF
   opens as a read-only panel; folder rows carry no payload and are ignored. The
   new panel becomes focused, the 4-panel limit still applies, and the title bar
@@ -62,7 +62,7 @@ The whole arrangement can be saved and restored as a named view — see
 - Key: `ditto:notes:workspace:<workspace-id>`.
 - Version 4 shape:
   `{ version: 4, panels: [ { path } | { fileId } ], active: number }`.
-  A Markdown / Canvas panel stores its Notes-relative path, a PDF panel stores
+  A Markdown / Canvas / Timeline panel stores its Notes-relative path, a PDF panel stores
   its Files blob id.
 - Version 1–3 shells stored tabs (v2/v3 optionally in two panes). They are read
   once and flattened into the panel list in order; the active tab of the stored

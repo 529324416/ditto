@@ -44,6 +44,17 @@ referenced by a note as `files/ref/<fileId>.<ext>` can be read with
 separate `pdf` tool module ([ai-pdf-tools](ai-pdf-tools.md)); `notes_open` only
 lists them.
 
+Canvas `file` nodes have two Ditto meanings that the AI reads directly:
+document references store a notes-relative Markdown / Canvas / Timeline `file` path and a
+display `title` (the path can be passed to `notes_read`), while image cards store
+`file: "files/ref/<fileId>.<ext>"` (the reference can be passed to
+`notes_view_image`). `notes_canvas_add_node` / `notes_canvas_update_node` accept
+`title` for document reference nodes.
+
+Ditto Timeline `.timeline` files are not exposed to AI yet: they are filtered out
+of the renderer AI context, `notes_open` / `notes_read` reject them, and the
+Markdown / Canvas edit tools do not accept them.
+
 ## Layers
 
 - tools: `src/main/tools/ai/tools/modules/notes.ts`

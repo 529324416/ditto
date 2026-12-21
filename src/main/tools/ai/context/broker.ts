@@ -11,7 +11,11 @@ import {
   type AiPdfSelection
 } from '../../../../shared/ai-context'
 import { isFilesId } from '../../../../shared/files'
-import { isNotesFilePath, normalizeNotesPath } from '../../../../shared/notes'
+import {
+  isNotesFilePath,
+  isNotesTimelinePath,
+  normalizeNotesPath
+} from '../../../../shared/notes'
 
 interface ContextEntry {
   webContents: WebContents
@@ -44,7 +48,7 @@ function cleanOpenNotes(value: unknown): AiOpenNote[] {
     if (!entry || typeof entry !== 'object') continue
     const raw = entry as Record<string, unknown>
     const path = normalizeNotesPath(raw.path)
-    if (!path || !isNotesFilePath(path) || seen.has(path)) continue
+    if (!path || !isNotesFilePath(path) || isNotesTimelinePath(path) || seen.has(path)) continue
     seen.add(path)
     notes.push({
       path,
@@ -58,7 +62,7 @@ function cleanActive(value: unknown): AiActiveNoteContext | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
   const path = normalizeNotesPath(raw.path)
-  if (!path || !isNotesFilePath(path)) return null
+  if (!path || !isNotesFilePath(path) || isNotesTimelinePath(path)) return null
   const mode =
     raw.mode === 'source' || raw.mode === 'canvas' || raw.mode === 'wysiwyg'
       ? raw.mode

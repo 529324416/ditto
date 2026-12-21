@@ -10,9 +10,13 @@
 import {
   findNotesEntry,
   flattenNotesEntries,
+  isNotesCanvasPath,
+  isNotesTimelinePath,
   notesBaseName,
   notesParentPath
 } from '@shared/notes'
+import { parseCanvasDocument } from '@shared/notes-canvas'
+import { parseTimelineDocument } from '@shared/notes-timeline'
 import { registerDittoLinkProvider } from '@renderer/tools/ditto-links/registry'
 import type { DittoLinkTarget } from '@shared/ditto-link'
 import { ensureModuleRoute } from '@renderer/tools/ditto-links/navigate'
@@ -27,7 +31,7 @@ import { readNotes } from './repository'
 const PREVIEW_LENGTH = 200
 
 /** Flatten Markdown to a single readable line for the card body. */
-function notePreviewText(markdown: string): string {
+function markdownPreviewText(markdown: string): string {
   return markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
@@ -42,12 +46,47 @@ function notePreviewText(markdown: string): string {
     .trim()
 }
 
+/** Summarise a Canvas by its card text so a document reference stays readable. */
+function canvasPreviewText(source: string): string {
+  const { document } = parseCanvasDocument(source)
+  return document.nodes
+    .map((node) => {
+      if (node.type === 'text') return node.text ?? ''
+      if (node.type === 'list') {
+        return (node.rows ?? []).map((row) => row.text).join(' ')
+      }
+      if (node.type === 'file') return node.title || node.file || ''
+      if (node.type === 'group') return node.label || ''
+      if (node.type === 'link') return node.url || ''
+      return ''
+    })
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Summarise a Timeline by its milestone titles and descriptions. */
+function timelinePreviewText(source: string): string {
+  const { document } = parseTimelineDocument(source)
+  return document.nodes
+    .map((node) => [node.title, node.description].filter(Boolean).join(' '))
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 async function loadPreview(target: DittoLinkTarget): Promise<string | null> {
   try {
     // The open note may have unsaved text; prefer the live draft.
     const content =
       state.activePath === target.id ? state.draft : (await readNotes(target.id)).content
-    const text = notePreviewText(content)
+    const text = isNotesCanvasPath(target.id)
+      ? canvasPreviewText(content)
+      : isNotesTimelinePath(target.id)
+        ? timelinePreviewText(content)
+        : markdownPreviewText(content)
     if (!text) return null
     return text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text
   } catch {

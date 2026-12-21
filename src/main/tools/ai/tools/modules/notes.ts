@@ -335,6 +335,9 @@ function addCanvasNode(
     if (raw.subpath !== undefined && raw.subpath !== null && typeof raw.subpath !== 'string') {
       throw new Error('subpath must be a string.')
     }
+    if (raw.title !== undefined && raw.title !== null && typeof raw.title !== 'string') {
+      throw new Error('title must be a string.')
+    }
     raw.file = typeof raw.file === 'string' ? raw.file : ''
     delete raw.text
     delete raw.rows
@@ -390,7 +393,7 @@ function updateCanvasNode(
   for (const field of ['x', 'y', 'width', 'height'] as const) {
     if (patch[field] !== undefined) optionalNumber(patch[field], field)
   }
-  for (const field of ['text', 'file', 'subpath', 'label', 'url', 'color'] as const) {
+  for (const field of ['text', 'file', 'subpath', 'title', 'label', 'url', 'color'] as const) {
     if (patch[field] !== undefined) optionalString(patch[field], field)
   }
 
@@ -701,6 +704,9 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             'Read a Markdown note or .canvas file by its path, relative to the notes folder. ' +
             'For Markdown, content is the note text. For a Canvas, content is the parsed ' +
             'JSON Canvas document with every node type and edge, including layout fields. ' +
+            'A file node with a notes-relative .md / .canvas `file` is a document reference ' +
+            '(its `title` and `file` path are returned); a file node with a `files/ref/...` ' +
+            'image is returned by its reference so it can be read with `notes_view_image`. ' +
             'Returns {"content":string|object,"revisionId":string} wrapped in the standard ' +
             "{result,success,error_message} envelope. Keep `revisionId` and pass it to " +
             "`notes_diff` to see what changed since this read. The active unsaved editor " +
@@ -892,7 +898,9 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             'Add a node to a .canvas file. Read the canvas with notes_read first. `type` is ' +
             'text / list / file / group / link; geometry and color are optional. For list ' +
             'nodes pass rows as {id?, text}; existing row ids are preserved, new rows get ' +
-            'generated ids returned in `rowIds`. Returns {id,rowIds?} in the standard ' +
+            'generated ids returned in `rowIds`. A file node with a notes-relative .md / ' +
+            '.canvas `file` is a document reference (optional `title`); a files/ref/... image ' +
+            '`file` renders as an image card. Returns {id,rowIds?} in the standard ' +
             'envelope. The edit is one undo step when the canvas is open.',
           inputSchema: {
             type: 'object',
@@ -924,8 +932,16 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
                   required: ['text']
                 }
               },
-              file: { type: 'string', description: 'Vault-relative path for file nodes.' },
+              file: {
+                type: 'string',
+                description:
+                  'Notes-relative .md / .canvas path for a document reference, or a files/ref/... image reference.'
+              },
               subpath: { type: 'string', description: 'Optional subpath for file nodes.' },
+              title: {
+                type: 'string',
+                description: 'Optional display title for a document reference file node.'
+              },
               label: { type: 'string', description: 'Label for group nodes.' },
               url: { type: 'string', description: 'URL for link nodes.' },
               color: { type: 'string', description: 'Optional node color.' },
@@ -963,7 +979,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
           description:
             'Update fields on an existing canvas node by id. Pass only changed fields in ' +
             '`patch`: text for text nodes; rows (with existing row ids) for list nodes; ' +
-            'file / subpath for file nodes; label for group nodes; url for link nodes; plus ' +
+            'file / subpath / title for file nodes; label for group nodes; url for link nodes; plus ' +
             'geometry and color. Type and id cannot be changed (remove and add instead). ' +
             'Returns {id,rowIds?}; the edit is one undo step when the canvas is open.',
           inputSchema: {
@@ -975,7 +991,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
                 type: 'object',
                 additionalProperties: true,
                 description:
-                  'Partial node fields: text, rows, file, subpath, label, url, x, y, width, height, color, background, backgroundStyle; extra JSON Canvas fields are preserved.'
+                  'Partial node fields: text, rows, file, subpath, title, label, url, x, y, width, height, color, background, backgroundStyle; extra JSON Canvas fields are preserved.'
               }
             },
             required: ['path', 'id', 'patch']
@@ -1450,9 +1466,9 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'view_image',
           description:
-            'Read an image referenced as `files/ref/<fileId>.<ext>` in a note and return ' +
-            'the image bytes as a tool attachment. Use this when the user asks about an ' +
-            "image and `notes_read` returned a `files/ref/...` path. The selected model " +
+            'Read an image referenced as `files/ref/<fileId>.<ext>` in a note or Canvas ' +
+            'file node and return the image bytes as a tool attachment. Use this when the ' +
+            "user asks about an image and `notes_read` returned a `files/ref/...` path. The selected model " +
             'must support image input; text-only models will receive a media placeholder. ' +
             'Returns the standard {result,success,error_message} envelope and attaches the ' +
             'image to this tool result.',

@@ -3,7 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import {
   ClipboardPaste,
   Copy,
+  FileText,
   Grid3x3,
+  Image as ImageIcon,
   List,
   Maximize2,
   Minimize2,
@@ -14,7 +16,14 @@ import {
   Trash2,
   Undo2
 } from '@lucide/vue'
-import { filesExtension, guessFilesMime, parseFilesRefPath } from '@shared/files'
+import {
+  filesExtension,
+  filesProtocolUrl,
+  filesRefPath,
+  guessFilesMime,
+  parseFilesRefPath,
+  type FilesEntry
+} from '@shared/files'
 import { mediaViewerKind } from '@shared/media'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { openMediaViewer } from '@renderer/stores/media-viewer'
@@ -26,6 +35,8 @@ import {
   CANVAS_LIST_ROW_HEIGHT,
   CANVAS_MAX_EDGES,
   CANVAS_MAX_NODES,
+  CANVAS_DEFAULT_NODE_HEIGHT,
+  CANVAS_DEFAULT_NODE_WIDTH,
   CANVAS_NODE_MAX_SIZE,
   CANVAS_NODE_MIN_SIZE,
   CANVAS_SIDES,
@@ -37,6 +48,7 @@ import {
   canvasDescendants,
   canvasDraftEdgePathFromAnchor,
   canvasEdgeGeometryFromAnchors,
+  canvasFileNodeKind,
   canvasFitViewport,
   canvasIdsInRect,
   canvasListNodeHeight,
@@ -55,6 +67,7 @@ import {
   canvasZoomLevel,
   canvasZoomStep,
   createCanvasId,
+  createFileCanvasNode,
   createListNode,
   createTextCanvasNode,
   parseCanvasDocument,
@@ -91,14 +104,21 @@ import {
   updateDocumentDraft
 } from '@renderer/features/notes/store'
 import {
+  hasClipboardImage,
   hasMediaTransfer,
+  importClipboardImageFiles,
   mediaMarkdown,
+  mediaKind,
+  mediaRef,
   resolveMediaFiles,
   type MediaFile
 } from '@renderer/features/notes/media-transfer'
 import { renderCanvasMarkdown } from './canvas-markdown'
 import CanvasCardEditor from './CanvasCardEditor.vue'
+import CanvasDocumentCard from './CanvasDocumentCard.vue'
+import CanvasDocumentPicker from './CanvasDocumentPicker.vue'
 import NotesCanvasSettingsModal from './NotesCanvasSettingsModal.vue'
+import FilePicker from '@renderer/components/FilePicker.vue'
 
 const props = defineProps<{ documentId: string }>()
 
@@ -165,6 +185,18 @@ const menu = reactive<CanvasMenuState>({
   nodeId: null,
   edgeId: null
 })
+
+/** The two canvas-menu pickers keep the world point they were opened at. */
+const documentPicker = reactive<{ open: boolean; point: CanvasPoint }>({
+  open: false,
+  point: { x: 0, y: 0 }
+})
+const imagePicker = reactive<{ open: boolean; point: CanvasPoint }>({
+  open: false,
+  point: { x: 0, y: 0 }
+})
+/** Set on unmount so an async image-size lookup cannot edit a closed canvas. */
+let disposed = false
 
 const linking = reactive<{
   active: boolean
@@ -388,6 +420,13 @@ function toContainer(clientX: number, clientY: number): CanvasPoint {
   return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) }
 }
 
+function viewportCenterPoint(): CanvasPoint {
+  return {
+    x: (containerSize.width / 2 - viewport.x) / viewport.scale,
+    y: (containerSize.height / 2 - viewport.y) / viewport.scale
+  }
+}
+
 function onCanvasPointerMove(event: PointerEvent): void {
   const target = event.target as HTMLElement | null
   if (target?.closest('.notes-canvas__minimap')) {
@@ -569,6 +608,7 @@ function loadFromDraft(options: { keepViewport?: boolean } = {}): void {
       if (pendingFit) fitView()
     })
   }
+  void normalizeImageNodeAspects(lastSerialized.value)
 }
 
 watch(
@@ -753,6 +793,7 @@ onMounted(() => {
 let sizeObserver: ResizeObserver | null = null
 
 onBeforeUnmount(() => {
+  disposed = true
   detachPointerListeners()
   window.removeEventListener('keydown', onLinkKeydown, true)
   window.removeEventListener('keydown', onWindowKeyDown)
@@ -801,6 +842,8 @@ let drag: CanvasDrag | null = null
  * end of the same gesture must be swallowed exactly once.
  */
 let suppressContextMenu = false
+/** A click that ends a card drag must not open an image node. */
+let suppressImageClick = false
 
 function setSelection(ids: string[]): void {
   selectedIds.value = [...new Set(ids)]
@@ -881,6 +924,33 @@ function onPointerMove(event: PointerEvent): void {
   if (drag.kind === 'resize') {
     const node = nodeIndex.value.get(drag.nodeId)
     if (!node) return
+    if (isImageCanvasNode(node)) {
+      // Image cards scale as one piece: clamp the factor, then derive the
+      // other side so the node keeps the image's aspect ratio.
+      const originWidth = Math.max(1, drag.originWidth)
+      const originHeight = Math.max(1, drag.originHeight)
+      const widthScale = (originWidth + dx / viewport.scale) / originWidth
+      const heightScale = (originHeight + dy / viewport.scale) / originHeight
+      let scale =
+        Math.abs(widthScale - 1) >= Math.abs(heightScale - 1) ? widthScale : heightScale
+      const minScale = Math.max(
+        CANVAS_NODE_MIN_SIZE / originWidth,
+        CANVAS_NODE_MIN_SIZE / originHeight
+      )
+      const maxScale = Math.min(
+        CANVAS_NODE_MAX_SIZE / originWidth,
+        CANVAS_NODE_MAX_SIZE / originHeight
+      )
+      scale = Math.min(maxScale, Math.max(minScale, scale))
+      if (originWidth >= originHeight) {
+        node.width = Math.round(originWidth * scale)
+        node.height = Math.max(1, Math.round(node.width * (originHeight / originWidth)))
+      } else {
+        node.height = Math.round(originHeight * scale)
+        node.width = Math.max(1, Math.round(node.height * (originWidth / originHeight)))
+      }
+      return
+    }
     const nextWidth = Math.max(CANVAS_NODE_MIN_SIZE, drag.originWidth + dx / viewport.scale)
     node.width = Math.round(
       Math.min(
@@ -919,6 +989,7 @@ function onPointerUp(event: PointerEvent): void {
   drag = null
   if (!active) return
   if (active.kind === 'node') {
+    suppressImageClick = active.moved
     if (active.moved) commit()
     return
   }
@@ -1008,6 +1079,7 @@ function onBackgroundPointerDown(event: PointerEvent): void {
 }
 
 function onNodePointerDown(event: PointerEvent, node: CanvasNode): void {
+  suppressImageClick = false
   if (event.button === 2) {
     event.preventDefault()
     closeMenu()
@@ -1859,6 +1931,230 @@ function addListFromMenu(): void {
   addListCard(toWorld(menu.x, menu.y))
 }
 
+/** Natural pixel size of an image `files/ref`, resolved through the asset URL. */
+function loadImageNaturalSize(ref: string): Promise<{ width: number; height: number } | null> {
+  const id = parseFilesRefPath(ref)
+  if (!id) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => {
+      const width = image.naturalWidth
+      const height = image.naturalHeight
+      resolve(width > 0 && height > 0 ? { width, height } : null)
+    }
+    image.onerror = () => resolve(null)
+    image.src = filesProtocolUrl(id)
+  })
+}
+
+/**
+ * Size an image node from its natural ratio and a target longest side. The
+ * short side is kept at least at the global node minimum.
+ */
+function imageNodeSizeForLongestSide(
+  natural: { width: number; height: number },
+  longestSide: number
+): {
+  width: number
+  height: number
+} {
+  let scale = longestSide / Math.max(natural.width, natural.height)
+  const shortSide = Math.min(natural.width, natural.height)
+  if (shortSide * scale < CANVAS_NODE_MIN_SIZE) scale = CANVAS_NODE_MIN_SIZE / shortSide
+  scale = Math.min(scale, CANVAS_NODE_MAX_SIZE / Math.max(natural.width, natural.height))
+  return {
+    width: Math.min(
+      CANVAS_NODE_MAX_SIZE,
+      Math.max(CANVAS_NODE_MIN_SIZE, Math.round(natural.width * scale))
+    ),
+    height: Math.min(
+      CANVAS_NODE_MAX_SIZE,
+      Math.max(CANVAS_NODE_MIN_SIZE, Math.round(natural.height * scale))
+    )
+  }
+}
+
+/** New image cards fit the default card footprint. */
+function fitImageNodeSize(natural: { width: number; height: number }): {
+  width: number
+  height: number
+} {
+  return imageNodeSizeForLongestSide(natural, CANVAS_DEFAULT_NODE_WIDTH)
+}
+
+/**
+ * Existing image nodes written before the aspect-ratio rule (or added by AI)
+ * are corrected once when the canvas loads, keeping their current longest side.
+ */
+async function normalizeImageNodeAspects(expectedText: string): Promise<void> {
+  const targets = board.value.nodes
+    .filter((node) => isImageCanvasNode(node) && typeof node.file === 'string')
+    .map((node) => ({
+      id: node.id,
+      file: node.file as string,
+      width: node.width,
+      height: node.height
+    }))
+  if (targets.length === 0) return
+
+  const updates: { id: string; width: number; height: number; fromWidth: number; fromHeight: number }[] =
+    []
+  for (const target of targets) {
+    const natural = await loadImageNaturalSize(target.file)
+    if (disposed) return
+    if (!natural) continue
+    const size = imageNodeSizeForLongestSide(
+      natural,
+      Math.max(target.width, target.height)
+    )
+    if (size.width === target.width && size.height === target.height) continue
+    updates.push({
+      id: target.id,
+      ...size,
+      fromWidth: target.width,
+      fromHeight: target.height
+    })
+  }
+  if (disposed || updates.length === 0) return
+  if (lastSerialized.value !== expectedText) return
+  if (drag || editingId.value || listEditId.value || linking.active) return
+
+  const byId = new Map(updates.map((update) => [update.id, update]))
+  let changed = false
+  for (const node of board.value.nodes) {
+    const update = byId.get(node.id)
+    if (!update || !isImageCanvasNode(node)) continue
+    // The user changed this node while the images were loading.
+    if (node.width !== update.fromWidth || node.height !== update.fromHeight) continue
+    node.width = update.width
+    node.height = update.height
+    changed = true
+  }
+  if (!changed) return
+  const text = serializeCanvasDocument(board.value)
+  lastSerialized.value = text
+  updateDocumentDraft(props.documentId, text)
+}
+
+/** Adds a `file` node for a Notes document or a Files image reference. */
+function addFileNode(
+  point: CanvasPoint,
+  file: string,
+  title?: string,
+  imageSize?: { width: number; height: number }
+): void {
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+  const node = createFileCanvasNode(
+    point,
+    new Set(board.value.nodes.map((item) => item.id)),
+    file,
+    title
+  )
+  if (imageSize) {
+    node.width = imageSize.width
+    node.height = imageSize.height
+  }
+  if (settings.snapGrid) {
+    node.x = snapCanvasValue(node.x)
+    node.y = snapCanvasValue(node.y)
+    // An image node's size must stay proportional; only its position snaps.
+    if (!imageSize) {
+      node.width = snapCanvasValue(node.width)
+      node.height = snapCanvasValue(node.height)
+    }
+  }
+  board.value.nodes.push(node)
+  setSelection([node.id])
+  commit()
+}
+
+function referenceDocumentFromMenu(): void {
+  const point = toWorld(menu.x, menu.y)
+  closeMenu()
+  documentPicker.point = point
+  documentPicker.open = true
+}
+
+function insertDocumentFromPicker(payload: { path: string; title: string }): void {
+  documentPicker.open = false
+  addFileNode(documentPicker.point, payload.path, payload.title)
+}
+
+function insertImageFromMenu(): void {
+  const point = toWorld(menu.x, menu.y)
+  closeMenu()
+  imagePicker.point = point
+  imagePicker.open = true
+}
+
+async function insertImageFromPicker(entry: FilesEntry): Promise<void> {
+  imagePicker.open = false
+  const point = imagePicker.point
+  const file = filesRefPath({ id: entry.id, ext: entry.ext })
+  const natural = await loadImageNaturalSize(file)
+  if (disposed) return
+  addFileNode(
+    point,
+    file,
+    undefined,
+    natural ? fitImageNodeSize(natural) : undefined
+  )
+}
+
+/**
+ * Pasting one or more images creates image cards directly (one undo step).
+ * Multiple images are laid out in one horizontal strip centred on `center`.
+ */
+async function addImageNodesFromFiles(files: MediaFile[], center: CanvasPoint): Promise<void> {
+  const imageFiles = files.filter((file) => mediaKind(file) === 'image')
+  if (imageFiles.length === 0) return
+  if (editingId.value) commitEditing()
+  if (listEditId.value) commitListEdit()
+
+  const prepared: { file: string; width: number; height: number }[] = []
+  for (const file of imageFiles) {
+    const ref = mediaRef(file)
+    const natural = await loadImageNaturalSize(ref)
+    if (disposed) return
+    const size = natural
+      ? fitImageNodeSize(natural)
+      : { width: CANVAS_DEFAULT_NODE_WIDTH, height: CANVAS_DEFAULT_NODE_HEIGHT }
+    prepared.push({ file: ref, ...size })
+  }
+  if (prepared.length === 0) return
+
+  const gap = CANVAS_GRID_SIZE
+  const totalWidth =
+    prepared.reduce((sum, item) => sum + item.width, 0) + gap * (prepared.length - 1)
+  const maxHeight = Math.max(...prepared.map((item) => item.height))
+  let startX = center.x - totalWidth / 2
+  let startY = center.y - maxHeight / 2
+  if (settings.snapGrid) {
+    startX = snapCanvasValue(startX)
+    startY = snapCanvasValue(startY)
+  }
+
+  const ids = new Set(board.value.nodes.map((item) => item.id))
+  const nodes: CanvasNode[] = []
+  let x = startX
+  for (const item of prepared) {
+    const node = createFileCanvasNode(
+      { x, y: startY + (maxHeight - item.height) / 2 },
+      ids,
+      item.file
+    )
+    node.width = item.width
+    node.height = item.height
+    ids.add(node.id)
+    nodes.push(node)
+    x += item.width + gap
+  }
+  board.value.nodes.push(...nodes)
+  setSelection(nodes.map((node) => node.id))
+  commit()
+}
+
 function addMediaCard(point: CanvasPoint, markdown: string): void {
   if (editingId.value) commitEditing()
   if (listEditId.value) commitListEdit()
@@ -1936,10 +2232,28 @@ async function onCanvasPaste(event: ClipboardEvent): Promise<void> {
     if (clipboard?.token === token && pasteNodes()) event.preventDefault()
     return
   }
-  if (clipboard?.tokenless && !hasMediaTransfer(event.clipboardData)) {
+  if (
+    clipboard?.tokenless &&
+    !hasMediaTransfer(event.clipboardData) &&
+    !hasClipboardImage(event.clipboardData)
+  ) {
     // A menu copy cannot populate `clipboardData`; its explicit paste still
     // uses the in-memory snapshot unless the OS clipboard holds real media.
     if (pasteNodes()) event.preventDefault()
+    return
+  }
+  const center = viewportCenterPoint()
+  if (hasClipboardImage(event.clipboardData)) {
+    event.preventDefault()
+    let files: MediaFile[] = []
+    try {
+      files = await importClipboardImageFiles()
+    } catch (error) {
+      console.warn('[ditto] canvas clipboard image paste failed', error)
+      return
+    }
+    if (files.length === 0) return
+    await addImageNodesFromFiles(files, center)
     return
   }
   if (!hasMediaTransfer(event.clipboardData)) return
@@ -1952,13 +2266,13 @@ async function onCanvasPaste(event: ClipboardEvent): Promise<void> {
     return
   }
   if (files.length === 0) return
-  addMediaCard(
-    {
-      x: (containerSize.width / 2 - viewport.x) / viewport.scale,
-      y: (containerSize.height / 2 - viewport.y) / viewport.scale
-    },
-    mediaMarkdown(files)
-  )
+  const images = files.filter((file) => mediaKind(file) === 'image')
+  const others = files.filter((file) => mediaKind(file) !== 'image')
+  if (images.length > 0) {
+    await addImageNodesFromFiles(images, center)
+    if (disposed) return
+  }
+  if (others.length > 0) addMediaCard(center, mediaMarkdown(others))
 }
 
 /** `EDIT` in the node menu: text cards edit Markdown, list cards edit rows. */
@@ -2143,6 +2457,11 @@ function toggleSnapGrid(): void {
 
 function nodeTypeLabel(node: CanvasNode): string {
   if (node.type === 'text') return 'CARD'
+  if (node.type === 'file') {
+    const kind = canvasFileNodeKind(node.file)
+    if (kind === 'document') return 'DOC'
+    if (kind === 'image') return 'IMAGE'
+  }
   return node.type.toUpperCase()
 }
 
@@ -2166,6 +2485,17 @@ function openFileRef(ref: string, host: Element | null = null): void {
     return
   }
   void window.ditto?.files?.open(fileId)
+}
+
+function isImageCanvasNode(node: CanvasNode): boolean {
+  return node.type === 'file' && canvasFileNodeKind(node.file) === 'image'
+}
+
+/** Renderable URL of an image `file` node, or null for any other file. */
+function imageNodeSrc(node: CanvasNode): string | null {
+  if (!isImageCanvasNode(node)) return null
+  const id = parseFilesRefPath(node.file)
+  return id ? filesProtocolUrl(id) : null
 }
 
 /** Media, links and form controls inside a card keep their native behaviour. */
@@ -2220,6 +2550,14 @@ function onNodeDoubleClick(event: MouseEvent, node: CanvasNode): void {
   }
   if (editingId.value === node.id) return
   startEditing(node)
+}
+
+function onImageNodeClick(node: CanvasNode): void {
+  if (suppressImageClick) {
+    suppressImageClick = false
+    return
+  }
+  openFileRef(node.file ?? '')
 }
 
 function nodeBody(node: CanvasNode): string {
@@ -2299,6 +2637,9 @@ defineExpose({ applyCanvasDocument })
             'is-link-target': linkTarget?.nodeId === node.id,
             'is-list': node.type === 'list',
             'is-file': node.type === 'file',
+            'is-doc':
+              node.type === 'file' && canvasFileNodeKind(node.file) === 'document',
+            'is-image': isImageCanvasNode(node),
             'is-group': node.type === 'group',
             'is-link': node.type === 'link'
           }"
@@ -2308,7 +2649,7 @@ defineExpose({ applyCanvasDocument })
           @dblclick.stop="onNodeDoubleClick($event, node)"
           @contextmenu="onNodeContextMenu($event, node)"
         >
-          <header class="notes-canvas__node-head">
+          <header v-if="!isImageCanvasNode(node)" class="notes-canvas__node-head">
             <span class="notes-canvas__node-type">{{ nodeTypeLabel(node) }}</span>
             <button
               v-if="listEditId === node.id"
@@ -2428,6 +2769,28 @@ defineExpose({ applyCanvasDocument })
             @dblclick.stop="onNodeDoubleClick($event, node)"
             v-html="bodyHtml.get(node.id) ?? ''"
           />
+          <CanvasDocumentCard
+            v-else-if="
+              node.type === 'file' && canvasFileNodeKind(node.file) === 'document'
+            "
+            :path="node.file ?? ''"
+            :title="typeof node.title === 'string' ? node.title : ''"
+          />
+          <div
+            v-else-if="isImageCanvasNode(node)"
+            class="notes-canvas__node-body is-image"
+            title="Click to open the image; drag to move"
+            @dblclick.stop
+            @click.stop="onImageNodeClick(node)"
+          >
+            <img
+              v-if="imageNodeSrc(node)"
+              :src="imageNodeSrc(node) ?? undefined"
+              alt=""
+              draggable="false"
+            />
+            <span v-else class="notes-canvas__image-fallback">{{ node.file }}</span>
+          </div>
           <div v-else class="notes-canvas__node-body">{{ nodeBody(node) }}</div>
           <span
             v-if="editingId !== node.id && listEditId !== node.id"
@@ -2643,6 +3006,18 @@ defineExpose({ applyCanvasDocument })
             ADD LIST CARD
           </button>
           <button
+            type="button"
+            class="notes-menu__item"
+            @click="referenceDocumentFromMenu"
+          >
+            <FileText :size="14" :stroke-width="1.7" />
+            REFERENCE DOCUMENT
+          </button>
+          <button type="button" class="notes-menu__item" @click="insertImageFromMenu">
+            <ImageIcon :size="14" :stroke-width="1.7" />
+            INSERT IMAGE
+          </button>
+          <button
             v-if="hasNodeClipboard"
             type="button"
             class="notes-menu__item"
@@ -2696,6 +3071,21 @@ defineExpose({ applyCanvasDocument })
         </template>
       </div>
     </Teleport>
+
+    <CanvasDocumentPicker
+      :open="documentPicker.open"
+      @select="insertDocumentFromPicker"
+      @close="documentPicker.open = false"
+    />
+
+    <FilePicker
+      :open="imagePicker.open"
+      mode="image"
+      title="Insert an image"
+      empty-label="ADD FILES IN THE FILES MODULE FIRST"
+      @select="insertImageFromPicker"
+      @close="imagePicker.open = false"
+    />
 
     <NotesCanvasSettingsModal
       :open="settingsOpen"

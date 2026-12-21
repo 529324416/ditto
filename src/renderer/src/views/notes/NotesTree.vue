@@ -5,6 +5,7 @@ import {
   canMoveNotesEntry,
   flattenNotesEntries,
   isNotesCanvasPath,
+  isNotesTimelinePath,
   notesParentPath,
   type NotesEntry
 } from '@shared/notes'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   createNote: [parentPath: string]
   createFolder: [parentPath: string]
   createCanvas: [parentPath: string]
+  createTimeline: [parentPath: string]
   dropPdfFiles: [files: File[], parentPath: string]
 }>()
 
@@ -356,6 +358,10 @@ function requestCreate(entry: NotesEntry, kind: 'note' | 'folder'): void {
 function isCanvasEntry(entry: NotesEntry): boolean {
   return entry.kind === 'file' && isNotesCanvasPath(entry.path)
 }
+
+function isTimelineEntry(entry: NotesEntry): boolean {
+  return entry.kind === 'file' && isNotesTimelinePath(entry.path)
+}
 </script>
 
 <template>
@@ -409,6 +415,7 @@ function isCanvasEntry(entry: NotesEntry): boolean {
           :expanded="isFolder(row.entry) && isFolderExpanded(row.entry.path)"
           :icon-id="row.entry.iconId"
           :canvas="isCanvasEntry(row.entry)"
+          :timeline="isTimelineEntry(row.entry)"
         />
         <span class="notes-tree-row__name" :title="notesEntryLabel(row.entry)">{{
           notesEntryLabel(row.entry)
@@ -470,6 +477,14 @@ function isCanvasEntry(entry: NotesEntry): boolean {
       >
         <Plus :size="13" :stroke-width="1.8" />
         CANVAS
+      </button>
+      <button
+        type="button"
+        class="notes-tree__foot-button"
+        @click="emit('createTimeline', footerParent)"
+      >
+        <Plus :size="13" :stroke-width="1.8" />
+        TIMELINE
       </button>
     </footer>
   </div>

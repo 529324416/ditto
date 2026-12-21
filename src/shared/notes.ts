@@ -15,7 +15,14 @@ export const NOTES_META_FILE_NAME = 'notes.json'
 export const NOTES_META_SCHEMA_VERSION = 1
 /** JSON Canvas document used by the Notes canvas view (Obsidian-compatible). */
 export const NOTES_CANVAS_EXTENSION = '.canvas'
-export const NOTES_FILE_EXTENSIONS = ['.md', '.markdown', NOTES_CANVAS_EXTENSION] as const
+/** Ditto Timeline document rendered by the Notes timeline view. */
+export const NOTES_TIMELINE_EXTENSION = '.timeline'
+export const NOTES_FILE_EXTENSIONS = [
+  '.md',
+  '.markdown',
+  NOTES_CANVAS_EXTENSION,
+  NOTES_TIMELINE_EXTENSION
+] as const
 export const NOTES_MAX_FILE_BYTES = 5 * 1024 * 1024
 export const NOTES_MAX_META_BYTES = 2 * 1024 * 1024
 export const NOTES_MAX_DEPTH = 32
@@ -355,16 +362,23 @@ export function notesFileExtension(name: string): string | null {
   return NOTES_FILE_EXTENSIONS.find((extension) => lower.endsWith(extension)) ?? null
 }
 
-/** `canvas` for `.canvas` files, `markdown` for everything else Notes opens. */
-export type NotesFileKind = 'markdown' | 'canvas'
+/** Structured file kinds plus Markdown for everything else Notes opens. */
+export type NotesFileKind = 'markdown' | 'canvas' | 'timeline'
 
 export function notesFileKind(name: string | null | undefined): NotesFileKind {
   if (typeof name !== 'string') return 'markdown'
-  return name.toLowerCase().endsWith(NOTES_CANVAS_EXTENSION) ? 'canvas' : 'markdown'
+  const lower = name.toLowerCase()
+  if (lower.endsWith(NOTES_CANVAS_EXTENSION)) return 'canvas'
+  if (lower.endsWith(NOTES_TIMELINE_EXTENSION)) return 'timeline'
+  return 'markdown'
 }
 
 export function isNotesCanvasPath(path: string | null | undefined): boolean {
   return notesFileKind(path) === 'canvas'
+}
+
+export function isNotesTimelinePath(path: string | null | undefined): boolean {
+  return notesFileKind(path) === 'timeline'
 }
 
 /** Append `.md` when the entered name has no Markdown extension. */

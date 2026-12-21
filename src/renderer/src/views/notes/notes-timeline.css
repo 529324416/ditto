@@ -1,0 +1,247 @@
+/* Notes Timeline (`.timeline`): one derived main axis plus dated milestones.
+   Base surface uses semantic tokens only. */
+
+.notes-timeline {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  inset: 0;
+}
+
+.notes-timeline__bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.notes-timeline__bar-title {
+  color: var(--accent);
+  letter-spacing: 0.12em;
+}
+
+.notes-timeline__bar-field {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.notes-timeline__bar-label {
+  color: var(--text-faint);
+  letter-spacing: 0.06em;
+}
+
+.notes-timeline__bar-field .ui-select {
+  min-width: 108px;
+}
+
+.notes-timeline__viewport {
+  position: relative;
+  flex: 1;
+  cursor: default;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.notes-timeline__canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.notes-timeline__axis {
+  position: absolute;
+  z-index: 1;
+  height: 2px;
+  background: var(--line-strong);
+  transform: translateY(-50%);
+}
+
+.notes-timeline__canvas.is-vertical .notes-timeline__axis {
+  transform: translateX(-50%);
+}
+
+.notes-timeline__axis-hit {
+  position: absolute;
+  z-index: 2;
+  cursor: context-menu;
+}
+
+.notes-timeline__tick {
+  position: absolute;
+  width: 1px;
+  height: 10px;
+  background: var(--line-strong);
+  opacity: 0.55;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.notes-timeline__canvas.is-vertical .notes-timeline__tick {
+  width: 10px;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.notes-timeline__tick-label {
+  position: absolute;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.notes-timeline__canvas.is-vertical .notes-timeline__tick-label {
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.notes-timeline__stem {
+  position: absolute;
+  width: 1px;
+  background: var(--line-strong);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.notes-timeline__dot {
+  position: absolute;
+  z-index: 3;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface-raised);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--line-strong);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.notes-timeline__card {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.notes-timeline__card:hover {
+  border-color: var(--accent);
+}
+
+.notes-timeline__card-head {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.notes-timeline__card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 7px 0 0;
+  color: var(--text);
+  font-family: var(--notes-editor-font, var(--font-theme-body));
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.notes-timeline__card-desc {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-family: var(--notes-editor-font, var(--font-theme-body));
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.notes-timeline__empty {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  pointer-events: none;
+  inset: 0;
+  text-align: center;
+}
+
+.notes-timeline__empty-kicker {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.notes-timeline__empty p {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.notes-timeline__empty small {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.notes-timeline__warning {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  padding: 6px 11px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  transform: translateX(-50%);
+}
+
+.notes-timeline-menu {
+  position: fixed;
+  z-index: 360;
+}
