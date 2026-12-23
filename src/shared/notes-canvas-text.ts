@@ -73,7 +73,8 @@ function replaceNode(
 ): CanvasTextNodeChange {
   const sanitized = sanitizeCanvasDocument({
     nodes: document.nodes.map((entry) => (entry.id === nodeId ? { ...entry, ...raw } : entry)),
-    edges
+    edges,
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const node = sanitized.nodes.find((entry) => entry.id === nodeId)
   if (!node) throw new Error('The node could not be updated; check its fields.')
@@ -122,7 +123,8 @@ export function addCanvasTextNode(
   }
   const sanitized = sanitizeCanvasDocument({
     nodes: [...document.nodes, raw],
-    edges: document.edges
+    edges: document.edges,
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const node = sanitized.nodes.find((entry) => entry.id === id)
   if (!node || sanitized.nodes.length !== document.nodes.length + 1) {

@@ -281,6 +281,10 @@ Behavior:
   structural changes / Timeline structural record changes as the Notes AI
   tools. `--context true` includes unchanged lines; `--context-length` is
   clamped to 32–128 with a default of 48.
+- Markdown text includes its leading YAML frontmatter; heading / section
+  resolution skips the frontmatter block. Document tags are metadata (see
+  `docs/modules/notes/collections.md`) and currently have no dedicated CLI
+  command; edit them in the Notes tag UI.
 - `note md section` resolves ATX headings (ignoring fenced code and block math),
   optionally disambiguated by `--level`. The returned section starts at the
   heading line and includes every nested sub-heading until the next heading of

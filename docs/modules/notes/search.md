@@ -47,6 +47,9 @@ their text size, which matches the module's current native-file model.
 - Markdown: every source line is checked; results carry the one-based line
   number (`L12`). Lines are capped at six per file, while `totalMatches` counts
   every occurrence so the file header can show `6 / 42`
+- Markdown frontmatter (`---` block at the top) is not part of the body scan:
+  tag / metadata lines do not produce content matches. Per-document tags are
+  browsed through the [tag index](collections.md) instead.
 - Canvas: parses the JSON and searches node `text`, `label`, `file`, `url`, list
   row `text` and edge `label`; each hit is labelled `CARD n` / `EDGE`
 - Timeline: parses the JSON and searches milestone and region `title` /

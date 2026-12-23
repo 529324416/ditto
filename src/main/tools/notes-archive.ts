@@ -16,6 +16,7 @@ import {
   isSafeNotesSegment,
   isValidNotesIconId,
   normalizeNotesPath,
+  sanitizeNotesCollectionFolders,
   sanitizeNotesPdfRefs,
   type NotesArchive,
   type NotesPdfRef
@@ -60,6 +61,7 @@ interface NotesMetadata {
   icons: Record<string, string>
   panel: { draftFolder: string | null }
   pdfRefs: NotesPdfRef[]
+  collectionFolders: string[]
 }
 
 async function readCommentSidecars(
@@ -114,7 +116,12 @@ async function readCommentSidecars(
 }
 
 async function readMetadata(root: string): Promise<NotesMetadata> {
-  const empty: NotesMetadata = { icons: {}, panel: { draftFolder: null }, pdfRefs: [] }
+  const empty: NotesMetadata = {
+    icons: {},
+    panel: { draftFolder: null },
+    pdfRefs: [],
+    collectionFolders: []
+  }
   const directory = join(root, NOTES_META_DIR_NAME)
   const dirInfo = await pathExists(directory)
   if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) return empty
@@ -159,7 +166,8 @@ async function readMetadata(root: string): Promise<NotesMetadata> {
     return {
       icons,
       panel: { draftFolder },
-      pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs)
+      pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs),
+      collectionFolders: sanitizeNotesCollectionFolders(record.collectionFolders)
     }
   } catch {
     return empty
@@ -237,6 +245,9 @@ export async function exportNotesArchive(rootPath: string): Promise<NotesArchive
     icons: metadata.icons,
     panel: metadata.panel,
     pdfRefs: metadata.pdfRefs,
+    ...(metadata.collectionFolders.length
+      ? { collectionFolders: metadata.collectionFolders }
+      : {}),
     ...(commentData.sidecars.length ? { comments: commentData.sidecars } : {})
   }
 }
@@ -320,13 +331,19 @@ export async function importNotesArchive(rootPath: string, value: unknown): Prom
     const icons = archive.icons
     const panel = archive.panel ?? { draftFolder: null }
     const pdfRefs = sanitizeNotesPdfRefs(archive.pdfRefs)
-    if (Object.keys(icons).length > 0 || panel.draftFolder || pdfRefs.length > 0) {
+    const collectionFolders = sanitizeNotesCollectionFolders(archive.collectionFolders)
+    if (
+      Object.keys(icons).length > 0 ||
+      panel.draftFolder ||
+      pdfRefs.length > 0 ||
+      collectionFolders.length > 0
+    ) {
       const metaDir = join(temp, NOTES_META_DIR_NAME)
       await mkdir(metaDir, { recursive: true })
       await writeFile(
         join(metaDir, NOTES_META_FILE_NAME),
         `${JSON.stringify(
-          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons, panel, pdfRefs },
+          { schemaVersion: NOTES_META_SCHEMA_VERSION, icons, panel, pdfRefs, collectionFolders },
           null,
           2
         )}\n`,

@@ -95,6 +95,7 @@ export const IPC_CHANNELS = {
   notesRemovePdfRef: 'ditto:notes:remove-pdf-ref',
   notesPanelConfigGet: 'ditto:notes:panel-config-get',
   notesPanelConfigSet: 'ditto:notes:panel-config-set',
+  notesSetCollectionFolder: 'ditto:notes:set-collection-folder',
   notesOpenInMain: 'ditto:notes:open-in-main',
   notesOpenInMainEvent: 'ditto:notes:open-in-main-event',
   notesOpenSidebar: 'ditto:notes:open-sidebar',

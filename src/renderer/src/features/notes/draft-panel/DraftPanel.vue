@@ -11,6 +11,7 @@ import {
 import { ArrowUpRight, FilePlus2, History } from '@lucide/vue'
 import type { AiNotesEditRequest, AiOpenNote } from '@shared/ai-context'
 import { notesBaseName } from '@shared/notes'
+import { splitNotesFrontmatter } from '@shared/notes-frontmatter'
 import NotesEditor from '@renderer/views/notes/NotesEditor.vue'
 import PanelShell from '@renderer/tools/panels/PanelShell.vue'
 import {
@@ -99,8 +100,11 @@ function readTypography(): DraftTypography {
 const typography = ref<DraftTypography>(readTypography())
 
 const content = computed({
-  get: () => draftState.content,
-  set: (value: string) => setDraftContent(value)
+  get: () => splitNotesFrontmatter(draftState.content).body,
+  set: (value: string) => {
+    const prefix = splitNotesFrontmatter(draftState.content).frontmatter ?? ''
+    setDraftContent(`${prefix}${value}`)
+  }
 })
 
 /** Base text lightness, refreshed only after the theme has painted. */
@@ -162,7 +166,7 @@ const statusClass = computed(() => {
   return ''
 })
 
-const wordCount = computed(() => draftWordCount(draftState.content))
+const wordCount = computed(() => draftWordCount(content.value))
 const folderLabel = computed(() => draftState.folder || 'NOTES ROOT')
 
 function draftTime(mtimeMs: number): string {
@@ -305,17 +309,23 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
     request.kind === 'insert'
       ? editorRef.value?.applyMarkdownInsert(request.new)
       : request.kind === 'content'
-        ? editorRef.value?.applyMarkdownContent(request.old, request.new)
+        ? editorRef.value?.applyMarkdownContent(
+            splitNotesFrontmatter(request.old).body,
+            splitNotesFrontmatter(request.new).body
+          )
         : editorRef.value?.applyMarkdownReplacement(request.old, request.new)
   if (!result) {
     fail('The draft editor is not ready.')
     return
   }
+  const prefix = splitNotesFrontmatter(draftState.content).frontmatter ?? ''
+  const contentWithPrefix =
+    result.content !== undefined ? `${prefix}${result.content}` : undefined
   void bridge.respondNotesEdit({
     requestId: request.requestId,
     ok: result.ok,
     ...(result.error ? { error: result.error } : {}),
-    ...(result.content !== undefined ? { content: result.content } : {})
+    ...(contentWithPrefix !== undefined ? { content: contentWithPrefix } : {})
   })
 }
 

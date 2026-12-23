@@ -1,4 +1,12 @@
 import type { NotesEditorMode } from '@shared/notes'
+import {
+  NOTES_COLLECTION_DEFAULT_MODE,
+  sanitizeNotesCollectionMode,
+  sanitizeNotesCollectionRails,
+  sanitizeNotesCollectionSource,
+  type NotesCollectionMode,
+  type NotesCollectionSource
+} from './collection-model'
 
 /**
  * One panel inside a saved Notes view. A Markdown / Canvas panel stores its
@@ -9,6 +17,9 @@ export interface NotesViewTemplatePanel {
   path?: string
   fileId?: string
   mode?: NotesEditorMode | null
+  collection?: NotesCollectionSource
+  collectionMode?: NotesCollectionMode
+  collectionRails?: string[]
 }
 
 /**
@@ -53,15 +64,23 @@ function workspaceKey(workspaceId: string): string {
 function sanitizePanel(value: unknown): NotesViewTemplatePanel | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
+  const collection = sanitizeNotesCollectionSource(record.collection) ?? undefined
+  const collectionMode = sanitizeNotesCollectionMode(record.collectionMode)
+  const collectionRails = sanitizeNotesCollectionRails(record.collectionRails)
+  const extra = {
+    ...(collection ? { collection } : {}),
+    ...(collectionMode !== NOTES_COLLECTION_DEFAULT_MODE ? { collectionMode } : {}),
+    ...(collectionRails.length ? { collectionRails } : {})
+  }
   if (typeof record.fileId === 'string' && record.fileId.trim()) {
-    return { fileId: record.fileId.trim(), mode: null }
+    return { fileId: record.fileId.trim(), mode: null, ...extra }
   }
   if (typeof record.path === 'string' && record.path.trim()) {
     const mode =
       typeof record.mode === 'string' && EDITOR_MODES.includes(record.mode as NotesEditorMode)
         ? (record.mode as NotesEditorMode)
         : null
-    return { path: record.path.trim(), mode }
+    return { path: record.path.trim(), mode, ...extra }
   }
   return null
 }
@@ -159,19 +178,41 @@ export function remapViewTemplatePaths(
   const templates = readViewTemplates(workspaceId)
   if (!templates.length) return
   let changed = false
+  const remap = (path: string): string => {
+    if (path === oldPath) return newPath
+    if (path.startsWith(`${oldPath}/`)) return `${newPath}${path.slice(oldPath.length)}`
+    return path
+  }
+  const remapCollection = (
+    collection: NotesCollectionSource | undefined
+  ): NotesCollectionSource | undefined => {
+    if (!collection || collection.kind !== 'folder') return collection
+    const next = remap(collection.path)
+    if (next === collection.path) return collection
+    changed = true
+    return { kind: 'folder', path: next }
+  }
   const next = templates.map((template) => ({
     ...template,
     panels: template.panels.map((panel) => {
-      if (!panel.path) return panel
-      if (panel.path === oldPath) {
-        changed = true
-        return { ...panel, path: newPath }
+      const collection = remapCollection(panel.collection)
+      const collectionRails = panel.collectionRails?.map(remap)
+      const railsChanged =
+        collectionRails?.some((path, index) => path !== panel.collectionRails?.[index]) ?? false
+      let nextPanel = panel
+      if (panel.path) {
+        const mappedPath = remap(panel.path)
+        if (mappedPath !== panel.path) {
+          changed = true
+          nextPanel = { ...nextPanel, path: mappedPath }
+        }
       }
-      if (panel.path.startsWith(`${oldPath}/`)) {
+      if (collection !== panel.collection) nextPanel = { ...nextPanel, collection }
+      if (railsChanged && collectionRails) {
         changed = true
-        return { ...panel, path: `${newPath}${panel.path.slice(oldPath.length)}` }
+        nextPanel = { ...nextPanel, collectionRails }
       }
-      return panel
+      return nextPanel
     })
   }))
   if (changed) writeViewTemplates(workspaceId, next)

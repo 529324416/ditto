@@ -1112,7 +1112,11 @@ watch(
   () => documentDraft.value,
   (value) => {
     if (value === lastSerialized.value) return
-    if (editor.open || regionEditor.open || pinEditor.open) return
+    if (editor.open || regionEditor.open || pinEditor.open) {
+      const parsed = parseTimelineDocument(value)
+      if (!parsed.error) timeline.value.tags = parsed.document.tags
+      return
+    }
     loadFromDraft()
   }
 )

@@ -13,6 +13,7 @@
 import { filesExtension, guessFilesMime, parseFilesRefPath } from './files'
 import { mediaViewerKind } from './media'
 import { isNotesFilePath } from './notes'
+import { normalizeNotesTags } from './notes-tags'
 
 export const CANVAS_DEFAULT_NODE_WIDTH = 260
 export const CANVAS_DEFAULT_NODE_HEIGHT = 180
@@ -108,6 +109,8 @@ export interface CanvasEdge {
 export interface NotesCanvasDocument {
   nodes: CanvasNode[]
   edges: CanvasEdge[]
+  /** Ditto document tags; omitted for canvases without tags. */
+  tags?: string[]
 }
 
 export interface CanvasPoint {
@@ -275,7 +278,8 @@ export function sanitizeCanvasDocument(input: unknown): NotesCanvasDocument {
     if (edge) edges.push(edge)
   }
 
-  return { nodes, edges }
+  const tags = normalizeNotesTags(isRecord(input) ? input.tags : [])
+  return tags.length ? { nodes, edges, tags } : { nodes, edges }
 }
 
 export interface CanvasParseResult {
@@ -299,7 +303,12 @@ export function parseCanvasDocument(raw: string): CanvasParseResult {
 }
 
 export function serializeCanvasDocument(document: NotesCanvasDocument): string {
-  return `${JSON.stringify({ nodes: document.nodes, edges: document.edges }, null, 2)}\n`
+  const tags = normalizeNotesTags(document.tags ?? [])
+  return `${JSON.stringify(
+    { nodes: document.nodes, edges: document.edges, ...(tags.length ? { tags } : {}) },
+    null,
+    2
+  )}\n`
 }
 
 export function createTextCanvasNode(

@@ -15,6 +15,10 @@ window lifecycle, bounds and pin state do not live in Notes.
   formatting toolbar hidden for compactness; keyboard shortcuts and the `/`
   insertion menu still work. An empty draft shows a compact `START WRITING…`
   hint.
+- Leading YAML frontmatter in the draft is hidden from the WYSIWYG body and
+  reattached on save, using the same body / prefix split as the main Notes editor
+  (`notes-frontmatter.ts`); SOURCE is not available in the draft panel, so
+  tags are normally assigned later through the collection rail / tag index.
 - Footer: save status, word count, `OPEN IN NOTES`, folder label.
 - Reopening the window returns focus to the editor without moving an existing
   caret: `PanelManager.show()` sends a `focus` action and the panel also listens

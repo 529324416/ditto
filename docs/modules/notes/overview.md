@@ -2,7 +2,9 @@
 
 Notes is a native tree of files and folders under the workspace: Markdown notes
 edited in a WYSIWYG or SOURCE editor, JSON Canvas boards edited on a pannable
-canvas, and Ditto Timeline boards. There is no JSON module document. This page
+canvas, and Ditto Timeline boards. A folder can be marked as a collection and
+opened as a card rail inside its panel; documents carry personal tags. There is
+no JSON module document. This page
 is the module entry point: the file map, the module position and the full-page
 surface. Detail lives in [storage](storage.md), [editor](editor.md),
 [multimedia](multimedia.md), [canvas](canvas.md), [timeline](timeline.md), the
@@ -22,7 +24,7 @@ surface. Detail lives in [storage](storage.md), [editor](editor.md),
 
 Contract / path rules:
 
-- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers; `src/shared/notes-comments.ts` — comment sidecar types, limits and sanitizers
+- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers; `src/shared/notes-comments.ts` — comment sidecar types, limits and sanitizers; `src/shared/notes-tags.ts` — tag grammar / system tags; `src/shared/notes-frontmatter.ts` — Markdown frontmatter tag split / read / write
 
 Main store:
 
@@ -36,11 +38,11 @@ IPC / preload:
 
 Renderer model / repository / store:
 
-- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `timeline-print.ts`, `search.ts`
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `timeline-print.ts`, `search.ts`, `collection-model.ts`, `collection-data.ts`, `collection-cache.ts`
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `extensions/Comments.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `NotesCollectionRail.vue`, `NotesTagEditorModal.vue`, `NotesTagIndexModal.vue`, `NotesCollectionMoveModal.vue`, `extensions/Comments.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
@@ -77,6 +79,15 @@ column with the AI chat as its first view. It stays available in Zen and Canvas,
 is hidden from PDF output, and never auto-collapses the file tree. The AI panel's
 dock button and the sidebar's pop-out button open the other host as a live mirror;
 see [AI chat](../../tools/ai-chat.md#multiple-hosts).
+
+Collection folders are marked from the file tree context menu and open the
+[collection rail](collections.md) inside the focused panel; other panels remain
+normal documents. The root folder rail's A / B toggle (A by default) switches
+between browsing inside the current rail and opening up to six nested folder
+rails to the right.
+The Notes tree header and Notes Menu expose the tag index, the
+Markdown WYSIWYG hides leading frontmatter tags while SOURCE keeps them editable,
+and the panel title bar offers per-document tag editing.
 
 Panels are the document container: a single click replaces the focused panel's
 document, right-clicking a tree row offers `OPEN IN NEW PANEL`, and each panel's

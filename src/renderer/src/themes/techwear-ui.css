@@ -2191,3 +2191,58 @@
 :root[data-theme='techwear'] .todo-report .report-leaders line {
   stroke: rgb(255 255 255 / 24%);
 }
+
+/* Notes collection / tags -------------------------------------------------- */
+
+:root[data-theme='techwear'] .notes-collection {
+  border-right: 1px solid var(--tw-hair);
+  background: var(--tw-glass);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-collection__head {
+  border-bottom: 1px solid var(--tw-hair);
+  background: var(--tw-paper-strong);
+}
+
+:root[data-theme='techwear'] .notes-collection__head .notes-icon-button {
+  border-color: transparent;
+  background: transparent;
+}
+
+:root[data-theme='techwear'] .notes-collection-card {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+}
+
+:root[data-theme='techwear'] .notes-collection-card.is-current,
+:root[data-theme='techwear'] .notes-collection-card.is-selected {
+  border-color: var(--tw-hair-strong);
+  background: rgb(255 255 255 / 6%);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='techwear'] .notes-collection__bulk {
+  background: var(--tw-glass-soft);
+}
+
+:root[data-theme='techwear'] .notes-collection__search,
+:root[data-theme='techwear'] .notes-collection__sort,
+:root[data-theme='techwear'] .notes-tag-chip,
+:root[data-theme='techwear'] .notes-collection__bulk-button,
+:root[data-theme='techwear'] .notes-tag-index__tag,
+:root[data-theme='techwear'] .notes-tags-editor__select,
+:root[data-theme='techwear'] .notes-tags-editor__star {
+  border: 1px solid var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-glass-soft);
+  box-shadow: none;
+}
+
+:root[data-theme='techwear'] .notes-tag-chip,
+:root[data-theme='techwear'] .notes-collection__bulk-button,
+:root[data-theme='techwear'] .notes-tag-index__tag {
+  background: transparent;
+  color: var(--text-soft);
+}

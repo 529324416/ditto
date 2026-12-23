@@ -8,6 +8,7 @@ import {
   Save,
   Search,
   Settings,
+  Tags,
   Trash2
 } from '@lucide/vue'
 import type { NotesViewTemplate } from '@renderer/features/notes/view-templates'
@@ -35,6 +36,7 @@ const emit = defineEmits<{
   renameView: [template: NotesViewTemplate]
   removeView: [template: NotesViewTemplate]
   search: []
+  tags: []
   refresh: []
   zen: []
   settings: []
@@ -127,6 +129,14 @@ function action(close: () => void, run: () => void): void {
 
       <div class="notes-menu__divider" />
 
+      <button
+        type="button"
+        class="notes-menu__item"
+        @click="action(close, () => emit('tags'))"
+      >
+        <Tags :size="14" :stroke-width="1.7" />
+        TAGS
+      </button>
       <button
         type="button"
         class="notes-menu__item"

@@ -11,6 +11,8 @@
  * any future consumer (AI reading is intentionally not implemented yet).
  */
 
+import { normalizeNotesTags } from './notes-tags'
+
 export const TIMELINE_MAX_NODES = 500
 export const TIMELINE_MAX_REGIONS = 200
 export const TIMELINE_MAX_PINS = 500
@@ -99,6 +101,8 @@ export interface NotesTimelineDocument {
   nodes: TimelineNode[]
   regions: TimelineRegion[]
   pins: TimelinePin[]
+  /** Ditto document tags; omitted for timelines without tags. */
+  tags?: string[]
 }
 
 export function emptyTimelineDocument(): NotesTimelineDocument {
@@ -231,7 +235,8 @@ export function sanitizeTimelineDocument(input: unknown): NotesTimelineDocument 
       title: stringValue(raw.title, TIMELINE_NODE_TITLE_MAX) ?? ''
     })
   }
-  return { nodes, regions, pins }
+  const tags = normalizeNotesTags(input.tags)
+  return tags.length ? { nodes, regions, pins, tags } : { nodes, regions, pins }
 }
 
 export interface TimelineParseResult {
@@ -258,11 +263,13 @@ export function parseTimelineDocument(raw: string): TimelineParseResult {
 }
 
 export function serializeTimelineDocument(document: NotesTimelineDocument): string {
+  const tags = normalizeNotesTags(document.tags ?? [])
   return `${JSON.stringify(
     {
       nodes: document.nodes,
       regions: document.regions ?? [],
-      pins: document.pins ?? []
+      pins: document.pins ?? [],
+      ...(tags.length ? { tags } : {})
     },
     null,
     2

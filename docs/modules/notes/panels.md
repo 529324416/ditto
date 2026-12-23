@@ -11,6 +11,10 @@ The whole arrangement can be saved and restored as a named view — see
 - A single click on a file-tree row, a search result or a Ditto Link opens the
   document in the focused panel, replacing that panel's document after flushing
   its draft. Double-click and middle-click no longer have a special meaning.
+- A folder marked as a collection opens its [card rail](collections.md) in the
+  focused panel without replacing the current document; other panels stay
+  ordinary document panels. Searching, following a Ditto Link or opening a
+  normal tree row clears that panel's rail. Selecting a card keeps the rail.
 - Right-click a file row → `OPEN IN NEW PANEL` creates a side-by-side panel with
   that document and focuses it. The same action is available for a panel's
   document through the `New Panel` button in that panel's title bar. Files'
@@ -50,6 +54,14 @@ The whole arrangement can be saved and restored as a named view — see
   Markdown panel menus hold Export PDF and the per-note Show / Hide outline
   toggle; Timeline panel menus hold Export PDF only. PDF panels show `READ ONLY`
   and no mode switch.
+- A collection panel has a card navigation column on the left of its body and
+  the current document on the right. The rail has its own source title /
+  breadcrumb, search, sort, refresh, close button, selection bar and item
+  count; Markdown cards show a title and first-lines excerpt while Canvas,
+  Timeline and PDF cards are type placeholders. Folder cards open the child
+  folder in the current rail (mode B) or in a new rail to its right (mode A,
+  root toggle, at most six nested rails); see [collections](collections.md). The
+  panel title bar and document footer remain the panel's own.
 - When `panels × 300px + gaps` does not fit the surface, the trailing panel(s)
   collapse to a 48px strip whose title is `…` (the full title is in the
   tooltip). Clicking a collapsed strip swaps it with the last full panel, so the
@@ -65,9 +77,14 @@ The whole arrangement can be saved and restored as a named view — see
 
 - Key: `ditto:notes:workspace:<workspace-id>`.
 - Version 4 shape:
-  `{ version: 4, panels: [ { path } | { fileId } ], active: number }`.
+  `{ version: 4, panels: [ { path, collection?, collectionMode?, collectionRails? } | { fileId, collection?, collectionMode?, collectionRails? } ], active: number }`.
   A Markdown / Canvas / Timeline panel stores its Notes-relative path, a PDF panel stores
-  its Files blob id.
+  its Files blob id, and a collection panel stores its folder / tag source in
+  `collection` (`{ kind: 'folder', path }` or `{ kind: 'tag', tag }`). The field
+  is optional, so existing version-4 data still restores as ordinary panels.
+  `collectionMode` is `replace` (B) or `nest` (A); `collectionRails` lists the
+  child folder paths in A, at most six. A is the default when `collectionMode`
+  is absent. Saved Notes views carry the same optional fields.
 - Version 1–3 shells stored tabs (v2/v3 optionally in two panes). They are read
   once and flattened into the panel list in order; the active tab of the stored
   active pane becomes the focused panel. Extra tabs beyond the 4-panel limit are
@@ -113,6 +130,8 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 ## Files
 
 - `features/notes/store.ts` — panel list, open / close / move, v4 persistence
+- `features/notes/store.ts` — panel list, collection source, open / close / move,
+  v4 persistence; saved Notes views carry the same `collection` field
 - `features/notes/model.ts` — panel drag payload (`NOTES_PANEL_DRAG_MIME`,
   `parseNotesPanelDrag`) shared by the tree and the title bar
 - `views/notes/NotesView.vue` — panel row, divider drag / reset, overflow
@@ -123,5 +142,6 @@ documents of all panels, skipping PDFs (a `pdf:` id is not a notes path).
 - `views/notes/NotesTreeMenu.vue` — file tree Menu, saved-view section and
   remaining Notes actions
 - `views/notes/NotesTree.vue` — single-click open
+- `views/notes/NotesCollectionRail.vue` — panel-local card rail and rail actions
 - `features/notes/open-in-main.ts` — Files / external entry points
 - `docs/modules/notes/pdf.md` — PDF document kind inside a panel

@@ -445,7 +445,8 @@ function addCanvasNode(
 
   const sanitized = sanitizeCanvasDocument({
     nodes: [...document.nodes, raw],
-    edges: document.edges
+    edges: document.edges,
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const node = sanitized.nodes.find((entry) => entry.id === id)
   if (!node || sanitized.nodes.length !== document.nodes.length + 1) {
@@ -500,7 +501,8 @@ function updateCanvasNode(
 
   const sanitized = sanitizeCanvasDocument({
     nodes: document.nodes.map((entry) => (entry.id === id ? raw : entry)),
-    edges
+    edges,
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const updated = sanitized.nodes.find((entry) => entry.id === id)
   if (!updated) throw new Error('The node could not be updated; check its fields.')
@@ -519,6 +521,7 @@ function removeCanvasNode(
     .map((edge) => edge.id)
   return {
     document: {
+      ...document,
       nodes: document.nodes.filter((node) => node.id !== id),
       edges: document.edges.filter((edge) => edge.fromNode !== id && edge.toNode !== id)
     },
@@ -552,7 +555,8 @@ function addCanvasEdge(
 
   const sanitized = sanitizeCanvasDocument({
     nodes: document.nodes,
-    edges: [...document.edges, raw]
+    edges: [...document.edges, raw],
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const edge = sanitized.edges.find((entry) => entry.id === id)
   if (!edge || sanitized.edges.length !== document.edges.length + 1) {
@@ -577,7 +581,8 @@ function updateCanvasEdge(
 
   const sanitized = sanitizeCanvasDocument({
     nodes: document.nodes,
-    edges: document.edges.map((entry) => (entry.id === id ? raw : entry))
+    edges: document.edges.map((entry) => (entry.id === id ? raw : entry)),
+    ...(document.tags?.length ? { tags: document.tags } : {})
   })
   const updated = sanitized.edges.find((entry) => entry.id === id)
   if (!updated) throw new Error('The edge could not be updated; check its endpoints and fields.')

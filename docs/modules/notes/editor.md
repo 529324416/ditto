@@ -15,6 +15,15 @@ The Notes editor is the Markdown editing surface: a Tiptap WYSIWYG view, a CodeM
 
 Markdown text is the single persisted form. The editor serializes on every transaction (`editor.getMarkdown()`), then the store debounces the disk write; loading a file parses Markdown into Tiptap. Markdown syntax that Tiptap does not model can be normalized when switching from SOURCE to WYSIWYG; SOURCE edits themselves are saved verbatim.
 
+Leading YAML frontmatter is document metadata, not body content: the WYSIWYG
+editor receives and emits the body only while `NotesDocumentPane` reattaches the
+raw frontmatter block; SOURCE receives the full file and keeps the block
+editable. The frontmatter `tags` field is therefore hidden in WYSIWYG, remains
+visible / manually editable in SOURCE, preserves every other field, and is
+written by the panel tag button or the collection rail. DraftPanel uses the same
+body / prefix split. Outline, word counts and global search skip the frontmatter
+block, so a tag line is not reported as a body heading or content match.
+
 ## Code blocks
 
 - `StarterKit.codeBlock` is disabled and `CodeBlockLowlight` supplies highlighting through the shared `features/notes/code-highlight.ts` registry (`lowlight.createLowlight(all)`). All highlight.js grammars are registered, so the code block's language menu lists the full grammar set rather than the old `common` subset; the WYSIWYG editor, Canvas card editor and headless Canvas Markdown renderer use the same registry

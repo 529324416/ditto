@@ -228,6 +228,17 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - Techwear 例外：全局 `:focus-visible` 使用 `--tw-neon`，但 Notes 正文 contenteditable 是文字表面，不应出现绿色 focus 边框；`techwear-ui.css` 必须显式把 `.notes-prose:focus` / `:focus-visible` 的 outline 置空。
 - 新表面检查：默认、hover、active / selected、focus-visible、disabled、空文件树、冲突 / 缺失文件提示、长文件名、长正文、折叠树、1440×920 与 1120×720 都必须看。
 
+### Notes 集合与标签
+
+- 集合 rail 是 Notes Panel 内部的左侧独立列（卡片导航 / 搜索 / 排序 / 面包屑 / 多选条 / 标签编辑 / 标签索引），基础结构在 `views/notes/notes.css` 的 `notes-collection*` / `notes-tag*`；卡片、标签 chip、标签编辑 Modal 与标签索引 Modal 全部使用 `surface*` / `line*` / `text*` / `accent` / `radius-*` 语义 token。
+- A 模式的子 rail 复用同一材质（`.notes-collection.is-child` 略窄），根 rail 的 A/B 切换复用 `notes-icon-button` 的 active 状态；超过显示宽度的 rail 栈在 Panel 内横向滚动。
+- 集合 rail 的底色与 Notes 文件树一致（base 使用 `--surface`；Hangar 使用 `--hg-paper`，Retro-Futurism 使用 `--rtf-paper`，Techwear 使用 `--tw-glass`），不单独叠加深色；A/B 默认值为 A。
+- Business / Sci-Fi 用 token；Sci-Fi 需要检查方角、Light 反色与红色信号是否只落在 accent / 选中态。
+- Hangar 用白纸卡片 + 6px + 软阴影、黑标题条、蓝色选中；Retro-Futurism 用纸面 + 1px 墨线 + 方角 + 红左线；Techwear 用玻璃 + hairline + 中性选中（不使用 `--tw-neon`）；这些覆盖在对应 `*-ui.css` 的 Notes collection / tags 段。
+- Studio / Echo / Paper 走共享 token 的圆角 / 方角 / 纸面 / 洋红信号与卡片层级，本轮未新增模块专用规则；标记为 token-only 决策，实机主题验收仍需检查。
+- 状态检查：卡片默认 / hover / active（当前文档）/ 多选选中 / 右键选中 / 长标题 / 长摘录 / 多标签换行 / 空集合 / 仅非 Markdown 或仅子文件夹 / 面包屑导航 / 标签编辑 / 标签索引 / 批量条 / 1120×720 窄 Panel。
+- 第一版不做卡片动画；卡片列表按每页 80 条渲染，标签扫描按文档内容缓存，避免一次性挂载全部卡片。
+
 ## 字体选择器表面（Notes / Appearance 共用）
 
 - 共享组件 `src/renderer/src/ui/UiFontPicker.vue`，类名 `ui-font-picker*`；Notes 排版设置与 Settings → Appearance → Interface font 使用同一份实现。结构：按钮触发器（显示当前家族，空值为 `Theme default` / `None`）打开一个传送到 `body` 的浮层；浮层内是独立搜索框 + 过滤后的家族列表 + 自定义 `USE "<typed>"` 行。搜索框与取值分离，输入不会与选择互相抢焦点；↑ / ↓ / Enter / Esc 与点击外部关闭都在这一个组件里。
@@ -309,6 +320,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 
 | Surface | Business | Sci-Fi | Hangar | Retro-Futurism | Techwear |
 | --- | --- | --- | --- | --- | --- |
+| Notes 集合与标签（集合 rail / 卡片 / 标签 chip / 标签编辑与索引） | 共享 token + `notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 6px / 软阴影 / 黑标题条 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 红左线） | `techwear-ui.css`（玻璃 / hairline / 2px / 中性选中，无 neon） |
 | Dashboard | 共享 | 专属 | 专属 | 专属 | 专属：`TechwearPanel` SVG 轮廓 + 可替换背景 + Operator Log |
 | Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | `retro-futurism.css` + `-ui.css`（黑结构条 / 方角 / 红信号） | `techwear.css`（中性玻璃 chrome / 无绿色信号） |
 | Theme / Workspace popover | 共享 | 共享 | `hangar-ui.css`（黑头条 / 软阴影 / 蓝选中） | `retro-futurism.css`（纸面 / 1px 墨线 / 硬阴影 / 红选中） | `techwear.css`（玻璃 / 中性选中 / 软阴影） |
@@ -367,6 +379,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 
 | Surface | Studio |
 | --- | --- |
+| Notes 集合与标签 | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；12 / 6 / 2 圆角与 primary 选中，本轮 token-only |
 | Dashboard | 专属 `StudioDashboard.vue`：紧凑 Tasks tile / Notes 左入口 + 右最近文档 / 6 模块 Matrix / Settings / Files / AI / Workers 说明卡 / Library 条 |
 | Header / Status / Command Palette / Theme popover | `studio.css` + token；近黑 / 纯白 chrome，扁平、无背景网格 |
 | Tasks EDIT / KANBAN / VERSION / REPORT / STATS / GANTT / CALENDAR / LOOP / FLOW + 全部 Modal | 共享 Business 页面 + `studio-ui.css`；12px 卡片 / 6px 控件 / 2px 小按钮、soft primary 选中、accent 危险态、secondary 完成态；VERSION 版本块用 `surface-raised` 提升对比；REPORT 纸面与 24h 热力走 token |
@@ -390,6 +403,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 
 | Surface | Echo |
 | --- | --- |
+| Notes 集合与标签 | 共享 `notes.css` + `themes/ui/echo.css` + `echo-ui.css`；方角、hairline 与洋红选中左线，本轮 token-only |
 | Dashboard | 专属 `EchoDashboard.vue`：`BEYOND / HUMAN` Anton hero、coordinate / signal / orbit 遥测卡、真实 OPEN / OVERDUE / DONE / COMPLETE、TASK FOCUS / SYSTEM MODULES / ARCHIVE 三面板、hazard + barcode footer；1120 收掉 orbit / ARCHIVE / footer |
 | Header / Status / Command Palette / Theme popover | `echo.css`：黑场 chrome + 方角 + hairline；信号点 / 选中左线 / focus 走 `#ba466b`，小号文字提亮到 `#cf6083` |
 | Tasks EDIT / KANBAN / VERSION / REPORT / STATS / GANTT / CALENDAR / LOOP / FLOW + 全部 Modal | 共享 Business 页面 + `echo-ui.css`；方角面板、2px 洋红选中左线、约 8% 选中 tint、mono 标签、Anton 页面标题 / 统计数字；KANBAN OVERDUE / TODAY 继续走 `--danger` / `--accent`；REPORT 热力走 accent，纸面方角 |

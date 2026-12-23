@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ChevronRight, MoreHorizontal, Plus } from '@lucide/vue'
+import { ChevronRight, Layers, MoreHorizontal, Plus } from '@lucide/vue'
 import {
   canMoveNotesEntry,
   flattenNotesEntries,
@@ -14,8 +14,11 @@ import {
   mergeNotesPdfRefs,
   notesEntryLabel
 } from '@renderer/features/notes/model'
+import { NOTES_COLLECTION_DRAG_MIME } from '@renderer/features/notes/collection-model'
 import {
   isFolderExpanded,
+  isCollectionFolder,
+  openCollection,
   openNote,
   openPdf,
   state as notesState,
@@ -60,6 +63,7 @@ const rows = computed<Row[]>(() => {
       if (
         entry.kind === 'folder' &&
         entry.children?.length &&
+        !isCollectionFolder(entry.path) &&
         isFolderExpanded(entry.path)
       ) {
         visit(entry.children, depth + 1)
@@ -125,6 +129,10 @@ function isActive(entry: NotesEntry): boolean {
   return notesState.activeDocumentId === entry.path
 }
 
+function isCollection(entry: NotesEntry): boolean {
+  return entry.kind === 'folder' && isCollectionFolder(entry.path)
+}
+
 function isSelected(entry: NotesEntry): boolean {
   return selectedPaths.value.includes(entry.path)
 }
@@ -171,6 +179,10 @@ function selectRange(entry: NotesEntry, additive: boolean): void {
 
 function activateRow(entry: NotesEntry): void {
   if (entry.kind === 'folder') {
+    if (isCollectionFolder(entry.path)) {
+      void openCollection({ kind: 'folder', path: entry.path })
+      return
+    }
     // Expanding / collapsing is structural and must not drop a multi-selection
     // the user is building across folders.
     toggleFolder(entry.path)
@@ -257,6 +269,14 @@ function allowsDrop(targetFolder: string): boolean {
 }
 
 function onRowDragOver(event: DragEvent, entry: NotesEntry): void {
+  if (hasCollectionDrag(event)) {
+    if (entry.kind !== 'folder') return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+    dropTarget.value = entry.path
+    return
+  }
   if (hasExternalFiles(event)) {
     if (entry.kind === 'folder') onTreeDragOver(event, entry.path)
     return
@@ -273,6 +293,15 @@ function onRowDragLeave(entry: NotesEntry): void {
 }
 
 function onRowDrop(event: DragEvent, entry: NotesEntry): void {
+  if (hasCollectionDrag(event)) {
+    if (entry.kind !== 'folder') return
+    event.preventDefault()
+    event.stopPropagation()
+    const path = event.dataTransfer?.getData(NOTES_COLLECTION_DRAG_MIME) ?? ''
+    endDrag()
+    if (path) emit('move', path, entry.path)
+    return
+  }
   if (hasExternalFiles(event)) {
     if (entry.kind === 'folder') onTreeDrop(event, entry.path)
     return
@@ -302,6 +331,11 @@ function onRootDrop(event: DragEvent): void {
 }
 
 /* ----- external PDF drop -------------------------------------------------- */
+
+function hasCollectionDrag(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types
+  return Boolean(types && [...types].includes(NOTES_COLLECTION_DRAG_MIME))
+}
 
 /** True while the OS drag carries files rather than a tree row. */
 function hasExternalFiles(event: DragEvent): boolean {
@@ -385,12 +419,17 @@ function isTimelineEntry(entry: NotesEntry): boolean {
           'is-selected': isSelected(row.entry),
           'is-folder': isFolder(row.entry),
           'is-pdf': isPdfRef(row.entry),
+          'is-collection': isCollection(row.entry),
           'is-drop-target': dropTarget === row.entry.path,
           'is-dragging': draggingPath === row.entry.path
         }"
         :style="{ paddingLeft: `${10 + row.depth * 15}px` }"
         role="treeitem"
-        :aria-expanded="isFolder(row.entry) ? isFolderExpanded(row.entry.path) : undefined"
+        :aria-expanded="
+          isFolder(row.entry) && !isCollection(row.entry)
+            ? isFolderExpanded(row.entry.path)
+            : undefined
+        "
         :aria-selected="isSelected(row.entry)"
         :tabindex="0"
         draggable="true"
@@ -406,9 +445,15 @@ function isTimelineEntry(entry: NotesEntry): boolean {
         <span
           class="notes-tree-row__chevron"
           :class="{ 'is-open': isFolder(row.entry) && isFolderExpanded(row.entry.path) }"
-          @click.stop="isFolder(row.entry) && toggleFolder(row.entry.path)"
+          @click.stop="
+            isFolder(row.entry) &&
+              (isCollection(row.entry)
+                ? openCollection({ kind: 'folder', path: row.entry.path })
+                : toggleFolder(row.entry.path))
+          "
         >
-          <ChevronRight v-if="isFolder(row.entry)" :size="13" :stroke-width="1.8" />
+          <Layers v-if="isCollection(row.entry)" :size="13" :stroke-width="1.8" />
+          <ChevronRight v-else-if="isFolder(row.entry)" :size="13" :stroke-width="1.8" />
         </span>
         <NotesTreeIcon
           :kind="row.entry.kind"
@@ -421,6 +466,7 @@ function isTimelineEntry(entry: NotesEntry): boolean {
           notesEntryLabel(row.entry)
         }}</span>
         <span v-if="isPdfRef(row.entry)" class="notes-tree-row__badge">PDF</span>
+        <span v-if="isCollection(row.entry)" class="notes-tree-row__badge">CARDS</span>
         <span class="notes-tree-row__actions">
           <button
             v-if="!isPdfRef(row.entry)"

@@ -63,9 +63,13 @@ export function addNotesPdfRef(
 
 export function updateNotesPdfRef(
   id: string,
-  patch: { parentPath?: string; iconId?: string | null }
+  patch: { parentPath?: string; iconId?: string | null; tags?: string[] }
 ): Promise<NotesPdfRef> {
   return bridge().updatePdfRef(id, patch)
+}
+
+export function setNotesCollectionFolder(path: string, enabled: boolean): Promise<string[]> {
+  return bridge().setCollectionFolder(path, enabled)
 }
 
 export function removeNotesPdfRef(id: string): Promise<void> {

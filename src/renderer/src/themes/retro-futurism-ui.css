@@ -2065,3 +2065,65 @@
 :root[data-theme='retro-futurism'] .todo-report .report-leaders line {
   stroke: var(--rtf-ink);
 }
+
+/* Notes collection / tags -------------------------------------------------- */
+
+:root[data-theme='retro-futurism'] .notes-collection {
+  border-right: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__title strong {
+  color: var(--rtf-paper-hi);
+  font-weight: 400;
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__kicker {
+  color: color-mix(in srgb, var(--rtf-paper-hi) 62%, transparent);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__head .notes-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection-card {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: none;
+}
+
+:root[data-theme='retro-futurism'] .notes-collection-card.is-current,
+:root[data-theme='retro-futurism'] .notes-collection-card.is-selected {
+  border-color: var(--rtf-ink);
+  background: var(--rtf-paper-hi);
+  box-shadow: inset 3px 0 0 var(--rtf-red);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__bulk {
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .notes-collection__search,
+:root[data-theme='retro-futurism'] .notes-collection__sort,
+:root[data-theme='retro-futurism'] .notes-tag-chip,
+:root[data-theme='retro-futurism'] .notes-collection__bulk-button,
+:root[data-theme='retro-futurism'] .notes-tag-index__tag,
+:root[data-theme='retro-futurism'] .notes-tags-editor__select,
+:root[data-theme='retro-futurism'] .notes-tags-editor__star {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: none;
+}
+
+:root[data-theme='retro-futurism'] .notes-tag-chip {
+  font-family: var(--font-mono);
+}

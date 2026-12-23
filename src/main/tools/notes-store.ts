@@ -36,6 +36,7 @@ import {
   notesBaseName,
   notesFileExtension,
   notesParentPath,
+  sanitizeNotesCollectionFolders,
   sanitizeNotesPdfRefs,
   sortNotesEntries,
   type NotesEntry,
@@ -45,6 +46,7 @@ import {
   type NotesTree,
   type NotesWriteResult
 } from '../../shared/notes'
+import { normalizeNotesTags } from '../../shared/notes-tags'
 import {
   NOTES_COMMENTS_DIR_NAME,
   NOTES_COMMENTS_SCHEMA_VERSION,
@@ -66,6 +68,7 @@ interface NotesMetaFile {
   icons: Record<string, string>
   panel: NotesPanelConfig
   pdfRefs: NotesPdfRef[]
+  collectionFolders: string[]
 }
 
 interface NotesStoreOptions {
@@ -248,7 +251,8 @@ export class NotesStore {
       schemaVersion: NOTES_META_SCHEMA_VERSION,
       icons: {},
       panel: { draftFolder: null },
-      pdfRefs: []
+      pdfRefs: [],
+      collectionFolders: []
     }
   }
 
@@ -286,7 +290,8 @@ export class NotesStore {
         schemaVersion: NOTES_META_SCHEMA_VERSION,
         icons,
         panel: { draftFolder },
-        pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs)
+        pdfRefs: sanitizeNotesPdfRefs(record.pdfRefs),
+        collectionFolders: sanitizeNotesCollectionFolders(record.collectionFolders)
       }
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') return this.emptyMeta()
@@ -395,7 +400,8 @@ export class NotesStore {
       name: displayName,
       parentPath: parent,
       iconId: null,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      tags: []
     }
     meta.pdfRefs.push(ref)
     await this.writeMeta(meta)
@@ -424,6 +430,9 @@ export class NotesStore {
       const value = raw.iconId === null || raw.iconId === '' ? null : raw.iconId
       if (value !== null && !isValidNotesIconId(value)) throw new Error('Invalid icon id')
       ref.iconId = value
+    }
+    if ('tags' in raw) {
+      ref.tags = normalizeNotesTags(raw.tags)
     }
     await this.writeMeta(meta)
     await this.notifyChanged()
@@ -458,6 +467,23 @@ export class NotesStore {
     return { ...meta.panel }
   }
 
+  /** Marks or unmarks a folder as a card collection in the notes sidecar. */
+  async setCollectionFolder(path: unknown, enabled: unknown): Promise<string[]> {
+    await this.ensureRoot()
+    const relativePath = this.requirePath(path)
+    await this.assertNoSymlink(relativePath)
+    const info = await lstat(this.absolutePath(relativePath))
+    if (!info.isDirectory()) throw new Error('Only folders can be collections')
+    const meta = await this.readMeta()
+    const folders = new Set(meta.collectionFolders)
+    if (enabled) folders.add(relativePath)
+    else folders.delete(relativePath)
+    meta.collectionFolders = sanitizeNotesCollectionFolders([...folders])
+    await this.writeMeta(meta)
+    await this.notifyChanged()
+    return meta.collectionFolders
+  }
+
   private async remapIcons(source: string, target: string): Promise<string | null> {
     const meta = await this.readMeta()
     const icons: Record<string, string> = {}
@@ -472,6 +498,18 @@ export class NotesStore {
       }
       return ref
     })
+    const collectionFolders = new Set<string>()
+    for (const folder of meta.collectionFolders) {
+      if (folder === source) {
+        collectionFolders.add(target)
+        changed = true
+      } else if (folder.startsWith(`${source}/`)) {
+        collectionFolders.add(`${target}${folder.slice(source.length)}`)
+        changed = true
+      } else {
+        collectionFolders.add(folder)
+      }
+    }
     for (const [key, value] of Object.entries(meta.icons)) {
       if (key === source) {
         icons[target] = value
@@ -488,7 +526,8 @@ export class NotesStore {
       schemaVersion: NOTES_META_SCHEMA_VERSION,
       icons,
       panel: meta.panel,
-      pdfRefs
+      pdfRefs,
+      collectionFolders: sanitizeNotesCollectionFolders([...collectionFolders])
     }
     try {
       await this.writeMeta(next)
@@ -513,13 +552,18 @@ export class NotesStore {
       (ref) => ref.parentPath !== path && !ref.parentPath.startsWith(`${path}/`)
     )
     if (pdfRefs.length !== meta.pdfRefs.length) changed = true
+    const collectionFolders = meta.collectionFolders.filter(
+      (folder) => folder !== path && !folder.startsWith(`${path}/`)
+    )
+    if (collectionFolders.length !== meta.collectionFolders.length) changed = true
     if (!changed) return
     try {
       await this.writeMeta({
         schemaVersion: NOTES_META_SCHEMA_VERSION,
         icons,
         panel: meta.panel,
-        pdfRefs
+        pdfRefs,
+        collectionFolders
       })
     } catch (error) {
       console.warn('[ditto] notes icons could not be cleaned up', error)
@@ -571,7 +615,8 @@ export class NotesStore {
     return {
       entries,
       totalFiles: countNotesFiles(entries),
-      pdfRefs: meta.pdfRefs
+      pdfRefs: meta.pdfRefs,
+      collectionFolders: meta.collectionFolders
     }
   }
 

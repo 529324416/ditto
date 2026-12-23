@@ -218,7 +218,7 @@ const bridge: DittoBridge = {
       ) as Promise<NotesPdfRef>,
     updatePdfRef: (
       id: string,
-      patch: { parentPath?: string; iconId?: string | null }
+      patch: { parentPath?: string; iconId?: string | null; tags?: string[] }
     ) =>
       ipcRenderer.invoke(
         IPC_CHANNELS.notesUpdatePdfRef,
@@ -266,6 +266,12 @@ const bridge: DittoBridge = {
         IPC_CHANNELS.notesPanelConfigSet,
         config
       ) as Promise<NotesPanelConfig>,
+    setCollectionFolder: (path: string, enabled: boolean) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesSetCollectionFolder,
+        path,
+        enabled
+      ) as Promise<string[]>,
     openInMain: (path: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesOpenInMain, path) as Promise<void>,
     onOpenInMain: (callback) => {

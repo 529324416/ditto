@@ -70,6 +70,21 @@ the same app, dressed in eight switchable themes.
   the surface is drawn at 125% and large timelines scroll in the normal
   viewport (horizontal mode disables vertical scrolling and maps the wheel to
   horizontal scroll; fixed mode also offers 2- and 3-week intervals).
+- **Collections & tags** — mark any folder as a collection and open it as a
+  card rail inside the focused panel, keeping the current document on the
+  right while other panels stay ordinary documents. Subfolders appear as
+  navigable folder cards and Canvas / Timeline / PDF entries participate as
+  type cards. Per-document tags follow the document: Markdown uses leading YAML
+  frontmatter (hidden in WYSIWYG, editable in SOURCE), Canvas and Timeline use
+  their JSON metadata, and PDF references keep tags on the reference record.
+  Favorites, Status and ordinary tags share one tag index and cross-folder tag
+  view; the reserved `___systag___` system prefix identifies system tags.
+  Cards support filtering, sorting, multi-select, bulk tag / favorite / move /
+  delete, drag-to-folder and opening selected documents side by side in the
+  existing panels. The root folder rail has an A / B toggle (A is the default):
+  B opens a child folder inside the current rail, while A opens nested folder
+  rails to its right (up to six levels). Right-clicking a document card toggles
+  its selection checkbox without opening the system context menu.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope

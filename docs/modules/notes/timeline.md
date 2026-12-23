@@ -31,6 +31,10 @@ positions are always derived from their dates and the active view settings.
 
 `<workspace>/notes/**/*.timeline` is a JSON document:
 
+An optional top-level `tags` string array carries Ditto document tags (see
+[collections](collections.md)); it is preserved by record edits and omitted when
+empty.
+
 ```json
 {
   "nodes": [

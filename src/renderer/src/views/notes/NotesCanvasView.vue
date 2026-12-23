@@ -623,7 +623,11 @@ watch(
   () => documentDraft.value,
   (value) => {
     if (value === lastSerialized.value) return
-    if (editingId.value) return
+    if (editingId.value || listEditId.value) {
+      const parsed = parseCanvasDocument(value)
+      if (!parsed.error) board.value.tags = parsed.document.tags
+      return
+    }
     loadFromDraft({ keepViewport: true })
   }
 )

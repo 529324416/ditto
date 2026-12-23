@@ -15,6 +15,7 @@ import type {
   NotesCommentMutation,
   NotesCommentPatch
 } from './notes-comments'
+import { normalizeNotesTags } from './notes-tags'
 
 export const NOTES_DIR_NAME = 'notes'
 export const NOTES_META_DIR_NAME = '.ditto'
@@ -82,6 +83,8 @@ export interface NotesPdfRef {
   iconId: string | null
   /** Creation order; keeps references stable when the Files name changes. */
   createdAt: number
+  /** Document tags stored with the virtual reference. */
+  tags?: string[]
 }
 
 export interface NotesTree {
@@ -89,6 +92,8 @@ export interface NotesTree {
   totalFiles: number
   /** Virtual PDF tree references; empty for workspaces without any. */
   pdfRefs: NotesPdfRef[]
+  /** Folders marked as a card collection (Notes-relative folder paths). */
+  collectionFolders?: string[]
 }
 
 export interface NotesFile {
@@ -131,7 +136,7 @@ export interface NotesBridge {
   addPdfRef(fileId: string, name: string, parentPath: string): Promise<NotesPdfRef>
   updatePdfRef(
     id: string,
-    patch: { parentPath?: string; iconId?: string | null }
+    patch: { parentPath?: string; iconId?: string | null; tags?: string[] }
   ): Promise<NotesPdfRef>
   removePdfRef(id: string): Promise<void>
   readComments(path: string): Promise<NotesComment[]>
@@ -145,6 +150,8 @@ export interface NotesBridge {
   onCommentsChanged(callback: (path: string) => void): () => void
   panelConfig(): Promise<NotesPanelConfig>
   setPanelConfig(config: NotesPanelConfig): Promise<NotesPanelConfig>
+  /** Marks or unmarks a folder as a card collection; returns the next set. */
+  setCollectionFolder(path: string, enabled: boolean): Promise<string[]>
   /** Opens a note in the main window (used by the external draft panel). */
   openInMain(path: string): Promise<void>
   onOpenInMain(callback: (path: string) => void): () => void
@@ -188,6 +195,24 @@ export interface NotesArchive {
   pdfRefs?: NotesPdfRef[]
   /** Optional Markdown comment sidecars. */
   comments?: NotesArchiveCommentSidecar[]
+  /** Optional folders marked as card collections. */
+  collectionFolders?: string[]
+}
+
+/** Normalizes the persisted folder-collection markers. */
+export function sanitizeNotesCollectionFolders(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const result: string[] = []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (result.length >= NOTES_MAX_ENTRIES) break
+    if (typeof item !== 'string') continue
+    const path = normalizeNotesPath(item)
+    if (!path || isNotesFilePath(path) || seen.has(path)) continue
+    seen.add(path)
+    result.push(path)
+  }
+  return result
 }
 
 /** Synthetic tree path of a PDF reference, e.g. `Inbox/#pdf:<refId>`. */
@@ -250,7 +275,8 @@ export function sanitizeNotesPdfRefs(value: unknown): NotesPdfRef[] {
       name: record.name,
       parentPath,
       iconId: isValidNotesIconId(record.iconId) ? record.iconId : null,
-      createdAt
+      createdAt,
+      tags: normalizeNotesTags(record.tags)
     })
   }
   return result
@@ -284,6 +310,12 @@ export function isNotesArchive(value: unknown): value is NotesArchive {
         return false
       }
       if (!Array.isArray(sidecar.comments)) return false
+    }
+  }
+  if (archive.collectionFolders !== undefined) {
+    if (!Array.isArray(archive.collectionFolders)) return false
+    if (sanitizeNotesCollectionFolders(archive.collectionFolders).length !== archive.collectionFolders.length) {
+      return false
     }
   }
 

@@ -5,6 +5,8 @@
  * contract.
  */
 
+import { splitNotesFrontmatter } from './notes-frontmatter'
+
 export interface NotesOutlineItem {
   /** Zero-based index among rendered headings (used for WYSIWYG DOM jumps). */
   index: number
@@ -42,7 +44,11 @@ export function parseNotesHeadings(markdown: string): NotesOutlineItem[] {
   let fence: string | null = null
   let inMath = false
   let headingIndex = 0
-  const lines = markdown.split(/\r\n|\r|\n/)
+  const parts = splitNotesFrontmatter(markdown)
+  const offset = parts.frontmatter
+    ? (parts.frontmatter.match(/\r\n|\r|\n/g)?.length ?? 0)
+    : 0
+  const lines = parts.body.split(/\r\n|\r|\n/)
 
   for (let position = 0; position < lines.length; position += 1) {
     const line = lines[position] ?? ''
@@ -79,7 +85,7 @@ export function parseNotesHeadings(markdown: string): NotesOutlineItem[] {
     if (!text) continue
     items.push({
       index: headingIndex,
-      line: position + 1,
+      line: position + 1 + offset,
       level,
       text
     })

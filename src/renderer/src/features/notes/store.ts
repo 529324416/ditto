@@ -14,11 +14,31 @@ import {
   notesPathAncestors,
   notesPdfRefIdFromPath,
   normalizeNotesPath,
+  notesFileKind,
   type NotesEditorMode,
   type NotesEntry,
   type NotesFile,
   type NotesPdfRef
 } from '@shared/notes'
+import {
+  normalizeNotesTags,
+  readNotesJsonTags,
+  writeNotesJsonTags
+} from '@shared/notes-tags'
+import {
+  readNotesFrontmatterTags,
+  writeNotesFrontmatterTags
+} from '@shared/notes-frontmatter'
+import {
+  NOTES_COLLECTION_DEFAULT_MODE,
+  NOTES_COLLECTION_MAX_DEPTH,
+  sanitizeNotesCollectionMode,
+  sanitizeNotesCollectionRails,
+  sanitizeNotesCollectionSource,
+  type NotesCollectionMode,
+  type NotesCollectionSource
+} from './collection-model'
+import { invalidateNotesCollectionContentCache } from './collection-cache'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notify } from '@renderer/stores/notices'
 import {
@@ -59,6 +79,7 @@ import {
   removeNotesPdfRef,
   renameNotesEntry,
   revealNotesEntry,
+  setNotesCollectionFolder,
   setNotesIcon,
   updateNotesComment,
   updateNotesPdfRef,
@@ -136,6 +157,12 @@ export interface NotesPanel {
   documentId: string | null
   /** Temporary per-panel editor mode; null follows the global default. */
   modeOverride: NotesEditorMode | null
+  /** A folder/tag card rail shown inside this panel, or null. */
+  collection: NotesCollectionSource | null
+  /** A = open child folder rails, B = browse inside the current rail. */
+  collectionMode: NotesCollectionMode
+  /** Nested folder rails to the right of the root rail (max depth 6). */
+  collectionRails: string[]
 }
 
 /** Internal storage record for one panel (historically a "tab"). */
@@ -150,6 +177,7 @@ export interface NotesState {
   entries: NotesEntry[]
   /** Virtual PDF references from the notes metadata, shown in the file tree. */
   pdfRefs: NotesPdfRef[]
+  collectionFolders: string[]
   totalFiles: number
   readonly activeDocumentId: string | null
   readonly activePath: string | null
@@ -173,6 +201,7 @@ export interface NotesState {
   expanded: string[]
   settingsOpen: boolean
   loaded: boolean
+  collectionRevision: number
 }
 
 interface PersistedNotesPanel {
@@ -180,6 +209,12 @@ interface PersistedNotesPanel {
   path?: string
   /** Files blob id for PDF documents. */
   fileId?: string
+  /** Collection rail source for this panel. */
+  collection?: NotesCollectionSource
+  /** A = recursive nested rails, B = current-rail browsing. */
+  collectionMode?: NotesCollectionMode
+  /** Nested child folder rails. */
+  collectionRails?: string[]
 }
 
 /** Alias kept for the persistence helpers written against the tab shell. */
@@ -345,10 +380,20 @@ function workspaceTabsKey(): string {
 
 function readPersistedEntry(value: unknown): PersistedNotesPanel | null {
   const record = (value ?? {}) as Record<string, unknown>
-  if (typeof record.fileId === 'string' && record.fileId.trim()) {
-    return { fileId: record.fileId }
+  const collection = sanitizeNotesCollectionSource(record.collection) ?? undefined
+  const collectionMode = sanitizeNotesCollectionMode(record.collectionMode)
+  const collectionRails = sanitizeNotesCollectionRails(record.collectionRails)
+  const extra = {
+    ...(collection ? { collection } : {}),
+    ...(collectionMode !== NOTES_COLLECTION_DEFAULT_MODE ? { collectionMode } : {}),
+    ...(collectionRails.length ? { collectionRails } : {})
   }
-  if (typeof record.path === 'string' && record.path) return { path: record.path }
+  if (typeof record.fileId === 'string' && record.fileId.trim()) {
+    return { fileId: record.fileId, ...extra }
+  }
+  if (typeof record.path === 'string' && record.path) {
+    return { path: record.path, ...extra }
+  }
   return null
 }
 
@@ -426,8 +471,20 @@ function readTabsWorkspace(): PersistedNotesWorkspace | null {
 
 function persistTabEntry(tab: NotesTab): PersistedNotesTab {
   const doc = documents[tab.documentId]
-  if (doc?.kind === 'pdf' && doc.fileId) return { fileId: doc.fileId }
-  return { path: tab.documentId }
+  const extra = {
+    ...(tab.collection ? { collection: tab.collection } : {}),
+    ...(tab.collectionMode !== NOTES_COLLECTION_DEFAULT_MODE
+      ? { collectionMode: tab.collectionMode }
+      : {}),
+    ...(tab.collectionRails.length ? { collectionRails: tab.collectionRails } : {})
+  }
+  if (doc?.kind === 'pdf' && doc.fileId) {
+    return { fileId: doc.fileId, ...extra }
+  }
+  return {
+    path: tab.documentId,
+    ...extra
+  }
 }
 
 function persistTabsWorkspace(): void {
@@ -447,6 +504,7 @@ function createState(): NotesState {
   return {
     entries: [],
     pdfRefs: [],
+    collectionFolders: [],
     totalFiles: 0,
     loading: false,
     busy: false,
@@ -461,6 +519,7 @@ function createState(): NotesState {
     expanded: [],
     settingsOpen: false,
     loaded: false,
+    collectionRevision: 0,
     get activeDocumentId(): string | null {
       return activeTab()?.documentId ?? null
     },
@@ -877,6 +936,8 @@ export interface OpenNoteOptions {
   newPanel?: boolean
   /** Panel index for a new panel; ignored when the focused panel is replaced. */
   insertIndex?: number
+  /** Keep the panel's collection rail; normal tree / search opens clear it. */
+  keepCollection?: boolean
 }
 
 /**
@@ -904,6 +965,10 @@ async function openDocumentPanel(
       current.documentId = documentId
       current.modeOverride = null
       current.preview = false
+      if (!options.keepCollection) {
+        current.collection = null
+        current.collectionRails = []
+      }
       dropDocumentIfOrphaned(previousId)
     }
     workspaceTabs.panes.a.activeId = current.id
@@ -925,7 +990,10 @@ async function openDocumentPanel(
     documentId,
     paneId: 'a',
     preview: false,
-    modeOverride: null
+    modeOverride: null,
+    collection: null,
+    collectionMode: NOTES_COLLECTION_DEFAULT_MODE,
+    collectionRails: []
   }
   const requested = options.insertIndex
   const index =
@@ -974,10 +1042,311 @@ export async function openPdf(
   return openDocumentPanel(pdfDocumentId(fileId), options, async () => true)
 }
 
+/** Marks a folder as a collection / removes the marker. */
+export async function setFolderCollection(
+  path: string,
+  enabled: boolean
+): Promise<boolean> {
+  state.busy = true
+  state.error = null
+  try {
+    state.collectionFolders = await setNotesCollectionFolder(path, enabled)
+    state.collectionRevision += 1
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  } finally {
+    state.busy = false
+  }
+}
+
+export function isCollectionFolder(path: string): boolean {
+  return state.collectionFolders.includes(path)
+}
+
+/**
+ * Attaches a collection rail to the focused panel. The current document is
+ * kept when one is already open; a rail never replaces documents by itself.
+ */
+export async function openCollection(
+  source: NotesCollectionSource,
+  options: { newPanel?: boolean } = {}
+): Promise<boolean> {
+  const safe = sanitizeNotesCollectionSource(source)
+  if (!safe) return false
+  if (safe.kind === 'folder' && safe.path) {
+    const folder = findNotesEntry(state.entries, safe.path)
+    if (!folder || folder.kind !== 'folder') return false
+  }
+
+  if (options.newPanel) {
+    const current = activeTab()
+    if (current) {
+      if (!(await flushActiveDocument())) return false
+      if (!canAddTab()) {
+        notifyTabLimit()
+        return false
+      }
+      if (!(await ensureDocumentLoaded(current.documentId))) return false
+      const tab: NotesTab = {
+        id: nextTabId(current.documentId),
+        documentId: current.documentId,
+        paneId: 'a',
+        preview: false,
+        modeOverride: null,
+        collection: safe,
+        collectionMode: current.collectionMode,
+        collectionRails: []
+      }
+      workspaceTabs.tabs.push(tab)
+      workspaceTabs.panes.a.activeId = tab.id
+      workspaceTabs.activePaneId = 'a'
+      state.collectionRevision += 1
+      persistTabsWorkspace()
+      return true
+    }
+  }
+
+  if (!activeTab()) {
+    const fallback = firstFile(state.entries)
+    if (!fallback) {
+      notify({
+        level: 'info',
+        title: 'NO DOCUMENTS',
+        message: 'Create a note before opening a collection.',
+        source: 'NOTES'
+      })
+      return false
+    }
+    if (!(await openNote(fallback.path))) return false
+  }
+  const current = activeTab()
+  if (!current) return false
+  current.collection = safe
+  current.collectionRails = []
+  workspaceTabs.activePaneId = 'a'
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+  return true
+}
+
+/** Replaces one panel's collection source (subfolder navigation / tag chips). */
+export function setPanelCollectionSource(
+  panelId: string,
+  source: NotesCollectionSource | null
+): boolean {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab) return false
+  if (source) {
+    const safe = sanitizeNotesCollectionSource(source)
+    if (!safe) return false
+    tab.collection = safe
+  } else {
+    tab.collection = null
+  }
+  tab.collectionRails = []
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+  return true
+}
+
+export function closePanelCollection(panelId: string): void {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab || !tab.collection) return
+  tab.collection = null
+  tab.collectionRails = []
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+}
+
+/** Switches one panel between B (replace in current rail) and A (nested rails). */
+export function setPanelCollectionMode(
+  panelId: string,
+  mode: NotesCollectionMode
+): boolean {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab) return false
+  const next = sanitizeNotesCollectionMode(mode)
+  if (tab.collectionMode === next) return false
+  tab.collectionMode = next
+  tab.collectionRails = []
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+  return true
+}
+
+/**
+ * Mode A: opens a child folder rail to the right of the rail that was clicked.
+ * A new branch replaces rails deeper than that rail; the root rail never moves.
+ */
+export function openCollectionChildRail(
+  panelId: string,
+  fromRailIndex: number,
+  childPath: string
+): boolean {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab?.collection || tab.collectionMode !== 'nest') return false
+  const index = Math.floor(fromRailIndex)
+  if (!Number.isFinite(index) || index < 0) return false
+  if (index >= NOTES_COLLECTION_MAX_DEPTH) return false
+  if (index > tab.collectionRails.length) return false
+  const normalized = normalizeNotesPath(childPath)
+  if (!normalized) return false
+  const child = findNotesEntry(state.entries, normalized)
+  if (!child || child.kind !== 'folder') return false
+  const parentPath =
+    index === 0
+      ? tab.collection.kind === 'folder'
+        ? tab.collection.path
+        : null
+      : tab.collectionRails[index - 1]
+  if (!parentPath || notesParentPath(normalized) !== parentPath) return false
+  tab.collectionRails = [...tab.collectionRails.slice(0, index), normalized]
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+  return true
+}
+
+/** Closes one nested rail and every rail to its right. */
+export function closePanelCollectionRail(panelId: string, railIndex: number): boolean {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab?.collection) return false
+  const index = Math.floor(railIndex)
+  if (!Number.isFinite(index) || index < 0) return false
+  if (index === 0) {
+    closePanelCollection(panelId)
+    return true
+  }
+  if (index > tab.collectionRails.length) return false
+  tab.collectionRails = tab.collectionRails.slice(0, index - 1)
+  state.collectionRevision += 1
+  persistTabsWorkspace()
+  return true
+}
+
+/** Opens a document inside a collection panel without dropping its rail. */
+export async function openCollectionNote(panelId: string, path: string): Promise<boolean> {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab) return false
+  if (!(await activateTab(panelId))) return false
+  return openNote(path, { keepCollection: true })
+}
+
+export async function openCollectionPdf(
+  panelId: string,
+  fileId: string,
+  title: string
+): Promise<boolean> {
+  const tab = workspaceTabs.tabs.find((item) => item.id === panelId)
+  if (!tab) return false
+  if (!(await activateTab(panelId))) return false
+  return openPdf(fileId, title, { keepCollection: true })
+}
+
+function tagsFromNotesContent(kind: string, content: string): string[] {
+  if (kind === 'markdown') return readNotesFrontmatterTags(content)
+  return readNotesJsonTags(content)
+}
+
+function contentWithNotesTags(
+  kind: string,
+  content: string,
+  tags: readonly string[]
+): string | null {
+  if (kind === 'markdown') return writeNotesFrontmatterTags(content, tags)
+  try {
+    JSON.parse(content)
+  } catch {
+    return null
+  }
+  return writeNotesJsonTags(content, tags)
+}
+
+/** Reads tags from an open draft first, then from disk / PDF reference metadata. */
+export async function readNotesDocumentTags(path: string): Promise<string[]> {
+  if (notesPdfRefIdFromPath(path)) {
+    const ref = state.pdfRefs.find((item) => notesPdfRefIdFromPath(path) === item.id)
+    return normalizeNotesTags(ref?.tags ?? [])
+  }
+  const doc = documents[path]
+  if (doc && doc.loaded && doc.file && doc.kind !== 'pdf') {
+    return normalizeNotesTags(tagsFromNotesContent(doc.kind, doc.draft))
+  }
+  try {
+    const file = await readNotes(path)
+    return normalizeNotesTags(tagsFromNotesContent(notesFileKind(path), file.content))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Writes tags to one document. Open documents go through the shared draft /
+ * autosave path; closed documents use an mtime-guarded write. PDF references
+ * keep tags in their Notes metadata entry.
+ */
+export async function setNotesDocumentTags(
+  path: string,
+  tags: readonly string[]
+): Promise<boolean> {
+  const normalized = normalizeNotesTags(tags)
+  const pdfRefId = notesPdfRefIdFromPath(path)
+  if (pdfRefId) {
+    const ref = state.pdfRefs.find((item) => item.id === pdfRefId)
+    if (!ref) return false
+    try {
+      const next = await updateNotesPdfRef(pdfRefId, { tags: normalized })
+      const current = state.pdfRefs.find((item) => item.id === pdfRefId)
+      if (current) current.tags = next.tags ?? normalized
+      invalidateNotesCollectionContentCache()
+      state.collectionRevision += 1
+      return true
+    } catch (error) {
+      fail(error)
+      return false
+    }
+  }
+
+  const entry = findNotesEntry(state.entries, path)
+  if (!entry || entry.kind !== 'file') return false
+  const kind = notesFileKind(path)
+  try {
+    const doc = documents[path]
+    if (doc && doc.loaded && doc.file && doc.kind !== 'pdf') {
+      const next = contentWithNotesTags(doc.kind, doc.draft, normalized)
+      if (next === null) return false
+      if (next !== doc.draft) {
+        updateDocumentDraft(path, next)
+        if (!(await saveDocumentNow(path))) return false
+      }
+      invalidateNotesCollectionContentCache()
+      state.collectionRevision += 1
+      return true
+    }
+    const file = await readNotes(path)
+    const next = contentWithNotesTags(kind, file.content, normalized)
+    if (next === null) return false
+    if (next !== file.content) {
+      const result = await writeNotes(path, next, file.mtimeMs)
+      if (result.status !== 'saved') return false
+    }
+    invalidateNotesCollectionContentCache()
+    state.collectionRevision += 1
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  }
+}
+
 export interface NotesRestorePanel {
   path?: string
   fileId?: string
   mode?: NotesEditorMode | null
+  collection?: NotesCollectionSource | null
+  collectionMode?: NotesCollectionMode
+  collectionRails?: string[]
 }
 
 export type NotesRestoreOutcome =
@@ -1005,7 +1374,14 @@ export async function restoreNotesPanels(
       .filter((fileId): fileId is string => typeof fileId === 'string' && Boolean(fileId))
   )
   const pdfNames = pdfIds.size ? await loadFilesNames() : new Map<string, string>()
-  const resolved: Array<{ documentId: string; mode: NotesEditorMode | null; source: number }> = []
+  const resolved: Array<{
+    documentId: string
+    mode: NotesEditorMode | null
+    collection: NotesCollectionSource | null
+    collectionMode: NotesCollectionMode
+    collectionRails: string[]
+    source: number
+  }> = []
   let missing = 0
 
   for (let source = 0; source < requested.length; source += 1) {
@@ -1017,7 +1393,14 @@ export async function restoreNotesPanels(
         missing += 1
         continue
       }
-      resolved.push({ documentId: ensurePdfDocument(entry.fileId, name).id, mode: null, source })
+      resolved.push({
+        documentId: ensurePdfDocument(entry.fileId, name).id,
+        mode: null,
+        collection: sanitizeNotesCollectionSource(entry.collection),
+        collectionMode: sanitizeNotesCollectionMode(entry.collectionMode),
+        collectionRails: sanitizeNotesCollectionRails(entry.collectionRails),
+        source
+      })
       continue
     }
     if (!entry.path) {
@@ -1034,7 +1417,14 @@ export async function restoreNotesPanels(
       missing += 1
       continue
     }
-    resolved.push({ documentId: entry.path, mode: entry.mode ?? null, source })
+    resolved.push({
+      documentId: entry.path,
+      mode: entry.mode ?? null,
+      collection: sanitizeNotesCollectionSource(entry.collection),
+      collectionMode: sanitizeNotesCollectionMode(entry.collectionMode),
+      collectionRails: sanitizeNotesCollectionRails(entry.collectionRails),
+      source
+    })
   }
 
   if (!resolved.length) {
@@ -1057,7 +1447,10 @@ export async function restoreNotesPanels(
     documentId: item.documentId,
     paneId: 'a',
     preview: false,
-    modeOverride: item.mode && item.mode !== state.mode ? item.mode : null
+    modeOverride: item.mode && item.mode !== state.mode ? item.mode : null,
+    collection: item.collection,
+    collectionMode: item.collectionMode,
+    collectionRails: item.collectionRails
   }))
   const previousDocuments = Object.keys(documents)
 
@@ -1258,7 +1651,10 @@ export async function openInOtherPane(tabId: string): Promise<boolean> {
     documentId: tab.documentId,
     paneId: other,
     preview: false,
-    modeOverride: tab.modeOverride
+    modeOverride: tab.modeOverride,
+    collection: tab.collection,
+    collectionMode: tab.collectionMode,
+    collectionRails: [...tab.collectionRails]
   }
   workspaceTabs.tabs.push(next)
   workspaceTabs.panes[other].activeId = next.id
@@ -1379,6 +1775,7 @@ async function performSave(documentId: string): Promise<boolean> {
       doc.savedContent = content
       doc.conflict = false
       doc.missing = false
+      invalidateNotesCollectionContentCache()
       if (doc.draft === content) {
         doc.saveState = 'saved'
       } else {
@@ -1980,6 +2377,9 @@ async function refreshEntries(): Promise<void> {
   state.entries = tree.entries
   state.totalFiles = tree.totalFiles
   state.pdfRefs = tree.pdfRefs ?? []
+  state.collectionFolders = tree.collectionFolders ?? []
+  invalidateNotesCollectionContentCache()
+  state.collectionRevision += 1
 }
 
 /**
@@ -2105,7 +2505,10 @@ async function restoreWorkspaceTabs(): Promise<void> {
       documentId,
       paneId: 'a',
       preview: false,
-      modeOverride: null
+      modeOverride: null,
+      collection: entry.collection ?? null,
+      collectionMode: sanitizeNotesCollectionMode(entry.collectionMode),
+      collectionRails: sanitizeNotesCollectionRails(entry.collectionRails)
     })
   }
 

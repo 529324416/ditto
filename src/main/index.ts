@@ -802,6 +802,10 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.notesPanelConfigSet, (_event, config: unknown) =>
     notes.setPanelConfig(config)
   )
+  ipcMain.handle(
+    IPC_CHANNELS.notesSetCollectionFolder,
+    (_event, path: unknown, enabled: unknown) => notes.setCollectionFolder(path, enabled)
+  )
   ipcMain.handle(IPC_CHANNELS.notesOpenInMain, async (_event, path: unknown) => {
     // resolvePath validates the relative path before the main window sees it.
     await notes.resolvePath(path)

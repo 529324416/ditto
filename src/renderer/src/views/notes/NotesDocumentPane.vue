@@ -11,6 +11,7 @@ import {
   Minimize2,
   MoreHorizontal,
   PanelRight,
+  Tag,
   X
 } from '@lucide/vue'
 import {
@@ -18,6 +19,11 @@ import {
   isNotesTimelinePath,
   type NotesEditorMode
 } from '@shared/notes'
+import {
+  notesMarkdownBody,
+  splitNotesFrontmatter
+} from '@shared/notes-frontmatter'
+import type { NotesCollectionSource } from '@renderer/features/notes/collection-model'
 import {
   NOTES_PANEL_DRAG_MIME,
   notesBreadcrumbs,
@@ -38,6 +44,8 @@ import {
   openNote,
   openPdf,
   panelDocument,
+  readNotesDocumentTags,
+  setNotesDocumentTags,
   setMode,
   setTabMode,
   state as notesState,
@@ -59,6 +67,8 @@ import NotesOutlinePanel from './NotesOutlinePanel.vue'
 import NotesButton from './NotesButton.vue'
 import NotesFindBar from './NotesFindBar.vue'
 import NotesMenuButton from './NotesMenuButton.vue'
+import NotesCollectionRail from './NotesCollectionRail.vue'
+import NotesTagEditorModal from './NotesTagEditorModal.vue'
 import type { NotesFindApi, NotesFindDirection } from '@renderer/features/notes/find'
 
 const props = defineProps<{
@@ -163,6 +173,26 @@ const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
 const isTimeline = computed(() => isNotesTimelinePath(activePath.value))
 const isStructured = computed(() => isCanvas.value || isTimeline.value)
 const isPdf = computed(() => doc.value?.kind === 'pdf')
+const isMarkdown = computed(
+  () => Boolean(activeFile.value) && !isCanvas.value && !isTimeline.value && !isPdf.value
+)
+const collectionSources = computed<NotesCollectionSource[]>(() => {
+  const current = panel.value
+  if (!current?.collection) return []
+  const sources = [current.collection]
+  if (current.collectionMode === 'nest') {
+    for (const path of current.collectionRails) {
+      sources.push({ kind: 'folder', path })
+    }
+  }
+  return sources
+})
+const markdownBodyDraft = computed(() =>
+  isMarkdown.value ? splitNotesFrontmatter(displayDraft.value).body : displayDraft.value
+)
+const editorDraft = computed(() =>
+  isMarkdown.value && activeMode.value === 'wysiwyg' ? markdownBodyDraft.value : displayDraft.value
+)
 const showPanelMenu = computed(
   () => Boolean(activeFile.value) && (!isStructured.value || isTimeline.value)
 )
@@ -275,6 +305,30 @@ const activeTitle = computed(() => {
   return activeFile.value ? noteName(activePath.value) : 'No note selected'
 })
 
+const tagEditorOpen = ref(false)
+const tagEditorBusy = ref(false)
+const tagEditorItems = ref<{ path: string; title: string; tags: string[] }[]>([])
+
+async function openTagEditor(): Promise<void> {
+  const path = activePath.value
+  if (!path || isPdf.value) return
+  const tags = await readNotesDocumentTags(path)
+  tagEditorItems.value = [{ path, title: activeTitle.value, tags }]
+  tagEditorOpen.value = true
+}
+
+async function applyTagEditor(changes: { path: string; tags: string[] }[]): Promise<void> {
+  tagEditorBusy.value = true
+  try {
+    for (const change of changes) {
+      await setNotesDocumentTags(change.path, change.tags)
+    }
+    tagEditorOpen.value = false
+  } finally {
+    tagEditorBusy.value = false
+  }
+}
+
 const breadcrumb = computed(() =>
   notesBreadcrumbs(activePath.value ?? '')
     .map((item) => item.label)
@@ -315,7 +369,9 @@ const saveStateClass = computed(() => {
   return 'is-saved'
 })
 
-const wordStats = computed(() => notesWordStats(draft.value))
+const wordStats = computed(() =>
+  notesWordStats(isMarkdown.value ? notesMarkdownBody(draft.value) : draft.value)
+)
 const outlineItems = computed(() => notesOutline(draft.value))
 
 const scrollKey = computed(() => {
@@ -391,7 +447,12 @@ function focusEditor(position: 'end' | 'keep' = 'end'): void {
 function onEditorUpdate(content: string): void {
   const current = panel.value
   if (!current) return
-  updateTabDraft(current.id, content)
+  let next = content
+  if (isMarkdown.value && activeMode.value === 'wysiwyg') {
+    const prefix = splitNotesFrontmatter(draft.value).frontmatter ?? ''
+    next = `${prefix}${content}`
+  }
+  updateTabDraft(current.id, next)
 }
 
 function closePanel(): void {
@@ -493,7 +554,7 @@ function applyMarkdownReplacement(
 ): { ok: boolean; content?: string; error?: string } {
   const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
   if (!editor) return { ok: false, error: 'The note editor is not ready.' }
-  return editor.applyMarkdownReplacement(oldText, newText)
+  return annotateMarkdownResult(editor.applyMarkdownReplacement(oldText, newText))
 }
 
 function applyMarkdownInsert(
@@ -501,7 +562,7 @@ function applyMarkdownInsert(
 ): { ok: boolean; content?: string; error?: string } {
   const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
   if (!editor) return { ok: false, error: 'The note editor is not ready.' }
-  return editor.applyMarkdownInsert(text)
+  return annotateMarkdownResult(editor.applyMarkdownInsert(text))
 }
 
 function applyMarkdownContent(
@@ -510,7 +571,27 @@ function applyMarkdownContent(
 ): { ok: boolean; content?: string; error?: string } {
   const editor = activeMode.value === 'wysiwyg' ? editorRef.value : sourceEditor.value
   if (!editor) return { ok: false, error: 'The note editor is not ready.' }
+  if (activeMode.value === 'wysiwyg' && isMarkdown.value) {
+    return annotateMarkdownResult(
+      editor.applyMarkdownContent(
+        splitNotesFrontmatter(expected).body,
+        splitNotesFrontmatter(text).body
+      )
+    )
+  }
   return editor.applyMarkdownContent(expected, text)
+}
+
+/** The WYSIWYG editor edits only the body; expose full Markdown to AI bridges. */
+function annotateMarkdownResult(result: {
+  ok: boolean
+  content?: string
+  error?: string
+}): { ok: boolean; content?: string; error?: string } {
+  if (!result.ok || result.content === undefined) return result
+  if (!isMarkdown.value || activeMode.value !== 'wysiwyg') return result
+  const prefix = splitNotesFrontmatter(draft.value).frontmatter ?? ''
+  return { ...result, content: `${prefix}${result.content}` }
 }
 
 function applyCanvasDocument(
@@ -683,6 +764,16 @@ function onDocumentPaneClick(event: MouseEvent): void {
         >
           <MessageSquare :size="16" :stroke-width="1.7" />
         </button>
+        <button
+          v-if="!isPdf && activePath"
+          type="button"
+          class="notes-icon-button"
+          title="Edit tags"
+          aria-label="Edit tags"
+          @click="openTagEditor"
+        >
+          <Tag :size="16" :stroke-width="1.7" />
+        </button>
         <div
           v-if="!isStructured && !isPdf"
           class="notes-mode-switch"
@@ -756,7 +847,25 @@ function onDocumentPaneClick(event: MouseEvent): void {
         <span>{{ notesState.error }}</span>
       </div>
 
-      <div class="notes-doc-body" @click="onDocumentPaneClick">
+      <div
+        class="notes-doc-body"
+        :class="{
+          'has-collection': Boolean(panel?.collection),
+          'has-nested-rails': collectionSources.length > 1
+        }"
+      >
+        <template v-if="panel?.collection">
+          <NotesCollectionRail
+            v-for="(source, index) in collectionSources"
+            :key="`${props.panelId}:${index}:${source.kind === 'folder' ? source.path : source.tag}`"
+            :panel-id="props.panelId"
+            :current-document-id="activePath"
+            :source="source"
+            :rail-index="index"
+            :mode="panel.collectionMode"
+          />
+        </template>
+        <div class="notes-doc-main" @click="onDocumentPaneClick">
         <NotesFindBar
           v-if="findOpen"
           ref="findBarRef"
@@ -804,7 +913,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
             v-else-if="activeMode === 'wysiwyg'"
             :key="activePath"
             ref="editorRef"
-            :model-value="displayDraft"
+            :model-value="editorDraft"
             :tab-size="notesState.editor.tabSize"
             :show-toolbar="notesState.editor.showToolbar"
             :slash-menu="notesState.editor.slashMenu"
@@ -860,6 +969,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
             @jump="jumpToOutline"
           />
         </div>
+        </div>
       </div>
 
       <footer v-if="!zen && activeFile" class="notes-doc-foot">
@@ -873,6 +983,13 @@ function onDocumentPaneClick(event: MouseEvent): void {
         <span class="notes-doc-foot__path">{{ activePath }}</span>
         <span>{{ saveLabel }}</span>
       </footer>
+      <NotesTagEditorModal
+        :open="tagEditorOpen"
+        :items="tagEditorItems"
+        :busy="tagEditorBusy"
+        @close="tagEditorOpen = false"
+        @apply="applyTagEditor"
+      />
     </section>
   </div>
 </template>

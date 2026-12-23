@@ -15,6 +15,7 @@ import {
   FileText,
   FolderOpen,
   FolderPlus,
+  Layers,
   LayoutDashboard,
   Link2,
   Milestone,
@@ -24,6 +25,7 @@ import {
   Pencil,
   Save,
   Shapes,
+  Tags,
   Trash2
 } from '@lucide/vue'
 import {
@@ -53,6 +55,7 @@ import {
 } from '@renderer/features/notes/pdf-view-state'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notesEntryLabel } from '@renderer/features/notes/model'
+import { NOTES_COLLECTION_DEFAULT_MODE } from '@renderer/features/notes/collection-model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
 import { textLightnessShift, themeTextLightness } from '@renderer/features/notes/editor-colors'
 import {
@@ -95,6 +98,9 @@ import {
   revealEntry,
   saveNow,
   setEntryIcon,
+  isCollectionFolder,
+  openCollection,
+  setFolderCollection,
   setTabMode,
   setTreeWidth,
   suggestFolderName,
@@ -129,6 +135,7 @@ import NotesPromptModal from './NotesPromptModal.vue'
 import NotesConfirmModal from './NotesConfirmModal.vue'
 import NotesConflictModal from './NotesConflictModal.vue'
 import NotesSearchModal from './NotesSearchModal.vue'
+import NotesTagIndexModal from './NotesTagIndexModal.vue'
 import NotesButton from './NotesButton.vue'
 import { bindSurfaceCommands, unbindSurfaceCommands } from '@renderer/tools/commands'
 import { notify } from '@renderer/stores/notices'
@@ -179,6 +186,7 @@ const menu = reactive<{ open: boolean; x: number; y: number; entry: NotesEntry |
 
 const conflictOpen = ref(false)
 const searchOpen = ref(false)
+const tagIndexOpen = ref(false)
 const resolveBusy = ref(false)
 const exportingPdf = ref(false)
 let stopResize: (() => void) | null = null
@@ -420,14 +428,27 @@ function captureViewPanels(): NotesViewTemplatePanel[] {
   for (const panel of notesPanels.value) {
     const document = panelDocument(panel)
     if (!document) continue
+    const collectionState = panel.collection
+      ? {
+          collection: panel.collection,
+          ...(panel.collectionMode !== NOTES_COLLECTION_DEFAULT_MODE
+            ? { collectionMode: panel.collectionMode }
+            : {}),
+          ...(panel.collectionRails.length ? { collectionRails: panel.collectionRails } : {})
+        }
+      : {}
     if (document.kind === 'pdf' && document.fileId) {
-      panels.push({ fileId: document.fileId })
+      panels.push({
+        fileId: document.fileId,
+        ...collectionState
+      })
       continue
     }
     if (document.path) {
       panels.push({
         path: document.path,
-        mode: document.kind === 'markdown' ? tabMode(panel) : null
+        mode: document.kind === 'markdown' ? tabMode(panel) : null,
+        ...collectionState
       })
     }
   }
@@ -1079,6 +1100,18 @@ function openMenuInNewPanel(): void {
   void openNote(entry.path, { newPanel: true })
 }
 
+function toggleMenuCollection(): void {
+  const entry = menu.entry
+  menu.open = false
+  if (!entry || entry.kind !== 'folder') return
+  void setFolderCollection(entry.path, !isCollectionFolder(entry.path))
+}
+
+async function openTagCollection(source: Parameters<typeof openCollection>[0]): Promise<void> {
+  tagIndexOpen.value = false
+  await openCollection(source)
+}
+
 function deleteMenuEntry(): void {
   if (menu.entry) requestDelete(menu.entry)
 }
@@ -1203,7 +1236,7 @@ async function onDropPdfFiles(files: File[], parentPath: string): Promise<void> 
 
 function openMenu(entry: NotesEntry, x: number, y: number): void {
   const width = 224
-  const height = 380
+  const height = 424
   menu.entry = entry
   menu.x = Math.max(8, Math.min(x, window.innerWidth - width))
   menu.y = Math.max(8, Math.min(y, window.innerHeight - height))
@@ -2002,6 +2035,7 @@ onBeforeUnmount(() => {
             @save-view="openSaveViewPrompt"
             @rename-view="openRenameViewPrompt"
             @remove-view="openDeleteViewConfirm"
+            @tags="tagIndexOpen = true"
             @search="openSearch"
             @refresh="onRefresh"
             @zen="enterZen"
@@ -2011,6 +2045,15 @@ onBeforeUnmount(() => {
             <span class="notes-tree-head__title">FILE TREE</span>
             <div class="notes-tree-head__actions">
               <span class="notes-tree-head__count">{{ notesState.totalFiles }} NOTES</span>
+              <button
+                type="button"
+                class="notes-icon-button"
+                title="Tags"
+                aria-label="Tags"
+                @click="tagIndexOpen = true"
+              >
+                <Tags :size="14" :stroke-width="1.7" />
+              </button>
               <button
                 type="button"
                 class="notes-icon-button"
@@ -2208,6 +2251,15 @@ onBeforeUnmount(() => {
           SET ICON
         </button>
         <button
+          v-if="menuEntry.kind === 'folder'"
+          type="button"
+          class="notes-menu__item"
+          @click="toggleMenuCollection"
+        >
+          <Layers :size="14" :stroke-width="1.7" />
+          {{ isCollectionFolder(menuEntry.path) ? 'UNMARK COLLECTION' : 'MARK AS COLLECTION' }}
+        </button>
+        <button
           type="button"
           class="notes-menu__item is-danger"
           @click="deleteMenuEntry"
@@ -2298,6 +2350,12 @@ onBeforeUnmount(() => {
     <NotesSettingsModal :open="notesState.settingsOpen" @close="closeNotesSettings" />
 
     <NotesSearchModal :open="searchOpen" @close="searchOpen = false" />
+
+    <NotesTagIndexModal
+      :open="tagIndexOpen"
+      @close="tagIndexOpen = false"
+      @select="openTagCollection"
+    />
 
     <NotesIconModal
       :open="iconState.open"

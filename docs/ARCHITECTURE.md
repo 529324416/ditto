@@ -158,6 +158,7 @@ then open **only** the documents the task needs.
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, document-reference and image nodes, links, collapse, settings and AI read / diff / edit |
 | [timeline.md](modules/notes/timeline.md) | Ditto Timeline `.timeline` files: milestones, regions and TIMEPIN pins, derived 110% main axis, direction / render modes, view layout and editors, vertical A4 PDF export, AI read / diff / add / update / remove |
+| [collections.md](modules/notes/collections.md) | Folder collection mode and panel-local card rail, tag index, per-document tags (Markdown frontmatter / Canvas & Timeline JSON / PDF references), Favorites and Status system tags, collection management |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |

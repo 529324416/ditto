@@ -27,6 +27,10 @@ but rendered as a pannable canvas instead of a text editor.
 
 `<workspace>/notes/**/*.canvas` is a JSON Canvas document:
 
+An optional top-level `tags` string array carries Ditto document tags (see
+[collections](collections.md)); it is preserved by node / edge edits and omitted
+when empty.
+
 ```json
 {
   "nodes": [

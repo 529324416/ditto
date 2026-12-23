@@ -4640,3 +4640,87 @@
 :root[data-theme='hangar'] .todo-report .report-leaders line {
   stroke: var(--hg-hair-strong);
 }
+
+/* Notes collection / tags -------------------------------------------------- */
+
+:root[data-theme='hangar'] .notes-collection {
+  border-right: 0;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-collection__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+}
+
+:root[data-theme='hangar'] .notes-collection__title strong {
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-collection__kicker {
+  color: color-mix(in srgb, var(--hg-paper) 62%, transparent);
+}
+
+:root[data-theme='hangar'] .notes-collection__head .notes-icon-button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-collection__head .notes-icon-button:hover {
+  background: rgb(255 255 255 / 12%);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-collection-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-collection-card:hover {
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-panel);
+}
+
+:root[data-theme='hangar'] .notes-collection-card.is-current {
+  border: 0;
+  background: var(--hg-accent-soft);
+  box-shadow: inset 3px 0 0 var(--hg-accent), var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-collection-card.is-selected {
+  border: 0;
+  background: var(--hg-accent-soft);
+}
+
+:root[data-theme='hangar'] .notes-collection__bulk {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .notes-collection__search,
+:root[data-theme='hangar'] .notes-collection__sort,
+:root[data-theme='hangar'] .notes-tag-chip,
+:root[data-theme='hangar'] .notes-collection__bulk-button {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-tag-index__tag,
+:root[data-theme='hangar'] .notes-tags-editor__select,
+:root[data-theme='hangar'] .notes-tags-editor__star {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-tag-index__tag:hover:not(:disabled) {
+  background: var(--hg-accent-soft);
+  color: var(--text);
+}

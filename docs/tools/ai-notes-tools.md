@@ -38,6 +38,9 @@ adds JSON Canvas read / diff / edit support:
 is duplicated), ignores headings inside fenced code / block math, and returns the
 section from that heading through the next same-or-higher heading (or EOF), with
 a `revisionId` for `notes_diff`. It is read-only and is exposed through MCP.
+Leading YAML frontmatter is part of the Markdown file for `notes_read` /
+`notes_diff` / replacements, but heading resolution, section reads and outline
+helpers skip that block; document tags therefore never become content headings.
 
 Markdown edits use `notes_replace` (with `maxReplacements`: 0 = replace all,
 1 = first match, N = first N; default 1), `notes_append` and

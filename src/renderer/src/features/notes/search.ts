@@ -5,6 +5,7 @@ import {
   type NotesEntry
 } from '@shared/notes'
 import { parseTimelineDocument } from '@shared/notes-timeline'
+import { splitNotesFrontmatter } from '@shared/notes-frontmatter'
 
 /**
  * Pure search model for the Notes global search. The modal owns the async read
@@ -126,7 +127,11 @@ export function searchMarkdownContent(
 ): { matches: NotesSearchMatch[]; totalMatches: number } {
   const needle = query.trim().toLowerCase()
   if (!needle) return { matches: [], totalMatches: 0 }
-  const lines = content.split(/\r\n|\r|\n/)
+  const parts = splitNotesFrontmatter(content)
+  const offset = parts.frontmatter
+    ? (parts.frontmatter.match(/\r\n|\r|\n/g)?.length ?? 0)
+    : 0
+  const lines = parts.body.split(/\r\n|\r|\n/)
   const matches: NotesSearchMatch[] = []
   let totalMatches = 0
   for (let index = 0; index < lines.length; index += 1) {
@@ -138,8 +143,8 @@ export function searchMarkdownContent(
     const snippet = notesSearchSnippet(line, query)
     if (!snippet) continue
     matches.push({
-      line: index + 1,
-      label: `L${index + 1}`,
+      line: index + 1 + offset,
+      label: `L${index + 1 + offset}`,
       text: snippet.text,
       segments: snippet.segments
     })
