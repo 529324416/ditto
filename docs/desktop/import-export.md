@@ -39,7 +39,8 @@ the main process. The v1 Notes archive helper lives in
   version, export time, workspace name / timestamps, module metadata, Notes count
   and Files stats. It does not duplicate module data.
 - `workspace.json`; `modules/<id>.json`; `notes/...` including empty directory
-  entries and `notes/.ditto/notes.json`; `files/.ditto/files.json`,
+  entries, `notes/.ditto/notes.json` and `notes/.ditto/comments/<hash>.json`;
+  `files/.ditto/files.json`,
   `files/blobs/<2>/<sha256>`, `files/lfs/<2>/<sha256>`; `ai/sessions/**`
   including `.ditto/sessions.json`.
 - `.wireclaw` attachments are deliberately not exported in the first version.
@@ -56,8 +57,8 @@ the main process. The v1 Notes archive helper lives in
     oversized entry / too many entries
   - `workspace.json`, module envelopes and manifest schema; module files must
     match `bundle.json`
-  - Notes paths / Markdown extensions / `.ditto/notes.json` icon metadata and
-    empty folders
+  - Notes paths / Markdown extensions / `.ditto/notes.json` icon metadata /
+    `.ditto/comments/<hash>.json` Markdown comment sidecars and empty folders
   - Files manifest sanitizer; every blob / LFS object must exist with the
     manifest size and matching SHA-256; tier must match the 5 MB threshold
   - AI sessions: paths match `ai/sessions/...`, each envelope passes the Ditto

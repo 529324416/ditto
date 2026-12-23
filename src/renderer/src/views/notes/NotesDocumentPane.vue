@@ -7,8 +7,10 @@ import {
   FileText,
   ListTree,
   Maximize2,
+  MessageSquare,
   Minimize2,
   MoreHorizontal,
+  PanelRight,
   X
 } from '@lucide/vue'
 import {
@@ -26,7 +28,10 @@ import {
 } from '@renderer/features/notes/model'
 import {
   activateTab,
+  addNoteComment,
   closeTab,
+  deleteNoteComment,
+  editNoteComment,
   noteName,
   notesActivePanelId,
   notesPanels,
@@ -38,10 +43,12 @@ import {
   state as notesState,
   tabMode,
   toggleOutlineEnabled,
+  toggleDocumentCommentsVisible,
   toggleWideMode,
   updateTabDraft,
   type NotesTab
 } from '@renderer/features/notes/store'
+import type { NotesCommentInput, NotesCommentPatch } from '@shared/notes-comments'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import NotesEditor from './NotesEditor.vue'
 import NotesSourceEditor from './NotesSourceEditor.vue'
@@ -59,6 +66,7 @@ const props = defineProps<{
   zen?: boolean
   collapsed?: boolean
   exporting?: boolean
+  sidebarOpen?: boolean
 }>()
 const emit = defineEmits<{
   newNote: []
@@ -66,6 +74,7 @@ const emit = defineEmits<{
   reveal: []
   newPanel: [panelId: string]
   exportPdf: [panelId: string]
+  sidebar: []
 }>()
 
 const workspaceStore = useWorkspaceStore()
@@ -409,6 +418,28 @@ function togglePanelOutline(close: () => void): void {
   toggleOutlineEnabled()
 }
 
+function onAddComment(input: NotesCommentInput): void {
+  if (!activePath.value) return
+  void addNoteComment(activePath.value, input)
+}
+
+function onUpdateComment(id: string, patch: NotesCommentPatch): void {
+  if (!activePath.value) return
+  void editNoteComment(activePath.value, id, patch)
+}
+
+function onRemoveComment(id: string): void {
+  if (!activePath.value) return
+  void deleteNoteComment(activePath.value, id)
+}
+
+function onCommentsVisibility(visible: boolean): void {
+  const path = activePath.value
+  const current = doc.value
+  if (!path || !current || current.commentsVisible === visible) return
+  toggleDocumentCommentsVisible(path)
+}
+
 /* ----- title-bar drop (open beside this panel) ---------------------------- */
 
 const headDropSide = ref<'before' | 'after' | null>(null)
@@ -629,6 +660,29 @@ function onDocumentPaneClick(event: MouseEvent): void {
         >
           <Columns2 :size="16" :stroke-width="1.7" />
         </button>
+        <button
+          type="button"
+          class="notes-icon-button"
+          :class="{ 'is-active': sidebarOpen }"
+          :title="sidebarOpen ? 'Close side panel' : 'Open side panel'"
+          :aria-label="sidebarOpen ? 'Close side panel' : 'Open side panel'"
+          :aria-pressed="sidebarOpen"
+          @click="emit('sidebar')"
+        >
+          <PanelRight :size="16" :stroke-width="1.7" />
+        </button>
+        <button
+          v-if="!isStructured && !isPdf && activeMode === 'wysiwyg'"
+          type="button"
+          class="notes-icon-button"
+          :class="{ 'is-active': Boolean(doc?.commentsVisible) }"
+          :title="doc?.commentsVisible ? 'Hide comments' : 'Show comments'"
+          :aria-label="doc?.commentsVisible ? 'Hide comments' : 'Show comments'"
+          :aria-pressed="Boolean(doc?.commentsVisible)"
+          @click="toggleDocumentCommentsVisible(activePath)"
+        >
+          <MessageSquare :size="16" :stroke-width="1.7" />
+        </button>
         <div
           v-if="!isStructured && !isPdf"
           class="notes-mode-switch"
@@ -755,7 +809,14 @@ function onDocumentPaneClick(event: MouseEvent): void {
             :show-toolbar="notesState.editor.showToolbar"
             :slash-menu="notesState.editor.slashMenu"
             :scroll-key="scrollKey"
+            :comments="doc?.comments ?? []"
+            :comments-visible="Boolean(doc?.commentsVisible)"
+            :comments-enabled="true"
             @update:model-value="onEditorUpdate"
+            @add-comment="onAddComment"
+            @update-comment="onUpdateComment"
+            @remove-comment="onRemoveComment"
+            @comments-visibility="onCommentsVisibility"
           />
           <NotesSourceEditor
             v-else

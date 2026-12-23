@@ -48,8 +48,9 @@ A cloud workspace binds an ordinary workspace folder to a Git repository, so the
 ## Data scope
 
 - Included in a sync: `workspace.json`, `modules/*.json`, the native `notes/`
-  tree and `files/` (the Files manifest plus the content-addressed `blobs/` /
-  `lfs/` stores).
+  tree (including hidden `.ditto` metadata and Markdown comment sidecars) and
+  `files/` (the Files manifest plus the content-addressed `blobs/` / `lfs/`
+  stores).
 - Excluded: `todo-brief.json` (regenerable Worker output), `backups/`, `*.bak`,
   `*.tmp` and `files/tmp/`, including `notes/**/*.tmp`.
 - A pull deletes the local `todo-brief.json` so it regenerates from the new

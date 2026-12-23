@@ -35,6 +35,14 @@ import {
   isValidNotesIconId,
   normalizeNotesPath
 } from '../../shared/notes'
+import {
+  NOTES_COMMENTS_SCHEMA_VERSION,
+  NOTES_MAX_COMMENTS_FILE_BYTES,
+  isMarkdownNotesPath,
+  isNotesCommentSidecarPath,
+  sanitizeNotesComments
+} from '../../shared/notes-comments'
+import { notesCommentSidecarRelative } from './notes-comments'
 import { sanitizeScriptsDocument } from '../../shared/scripts'
 import {
   AI_SESSION_MAX_BYTES,
@@ -513,6 +521,33 @@ async function validateNotesDirectory(
           throw new Error('Workspace archive has invalid Notes icon metadata')
         }
       }
+      continue
+    }
+    if (relativePath.startsWith('.ditto/comments/')) {
+      if (!isNotesCommentSidecarPath(relativePath)) {
+        throw new Error(`Unsupported Notes file: ${relativePath}`)
+      }
+      if ((await stat(child)).size > NOTES_MAX_COMMENTS_FILE_BYTES) {
+        throw new Error(`Notes comment sidecar is too large: ${relativePath}`)
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(await readFile(child, 'utf8'))
+      } catch {
+        throw new Error(`Invalid Notes comment sidecar: ${relativePath}`)
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(`Invalid Notes comment sidecar: ${relativePath}`)
+      }
+      const record = parsed as Record<string, unknown>
+      if (
+        record.schemaVersion !== NOTES_COMMENTS_SCHEMA_VERSION ||
+        !isMarkdownNotesPath(record.notePath) ||
+        notesCommentSidecarRelative(record.notePath) !== relativePath
+      ) {
+        throw new Error(`Invalid Notes comment sidecar: ${relativePath}`)
+      }
+      sanitizeNotesComments(record.comments)
       continue
     }
     if (normalizeNotesPath(relativePath) !== relativePath || !isNotesFilePath(relativePath)) {

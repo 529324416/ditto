@@ -771,6 +771,22 @@ function registerIpc(
   ipcMain.handle(IPC_CHANNELS.notesSetIcon, (_event, path: unknown, iconId: unknown) =>
     notes.setIcon(path, iconId)
   )
+  ipcMain.handle(IPC_CHANNELS.notesCommentsRead, (_event, path: unknown) =>
+    notes.readComments(path)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.notesCommentsAdd,
+    (_event, path: unknown, input: unknown) => notes.addComment(path, input)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.notesCommentsUpdate,
+    (_event, path: unknown, id: unknown, patch: unknown) =>
+      notes.updateComment(path, id, patch)
+  )
+  ipcMain.handle(
+    IPC_CHANNELS.notesCommentsRemove,
+    (_event, path: unknown, id: unknown) => notes.removeComment(path, id)
+  )
   ipcMain.handle(
     IPC_CHANNELS.notesAddPdfRef,
     (_event, fileId: unknown, name: unknown, parentPath: unknown) =>
@@ -2318,6 +2334,11 @@ if (!singleInstance) {
       onNotesChanged: () => {
         workspace.touchCurrent()
         notesChanged?.()
+      },
+      onCommentsChanged: (path) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send(IPC_CHANNELS.notesCommentsChangedEvent, path)
+        }
       }
     })
     const filesThumbnailer = new FilesThumbnailer(FILES_THUMBNAIL_MAX_SIZE, (id) =>

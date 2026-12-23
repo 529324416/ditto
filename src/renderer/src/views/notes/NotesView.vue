@@ -87,6 +87,7 @@ import {
   openPdf,
   overwriteConflictingNote,
   recreateMissingNote,
+  refreshNoteComments,
   refreshNotesStore,
   reloadConflictingNote,
   removeEntry,
@@ -102,6 +103,7 @@ import {
   tabMode,
   toggleTreeCollapsed
 } from '@renderer/features/notes/store'
+import { onNotesCommentsChanged } from '@renderer/features/notes/repository'
 import {
   createViewTemplateId,
   readViewTemplates,
@@ -1632,6 +1634,7 @@ function onKeydown(event: KeyboardEvent): void {
 let aiContextTimer: ReturnType<typeof setTimeout> | null = null
 let stopAiEditRequest: (() => void) | null = null
 let stopAiPdfRequest: (() => void) | null = null
+let stopCommentsChanged: (() => void) | null = null
 
 function activeAiOpenNotes(): AiOpenNote[] {
   const seen = new Set<string>()
@@ -1848,6 +1851,9 @@ onMounted(() => {
     window.ditto?.ai?.onPdfRequest((request) => {
       void handleAiPdfRequest(request)
     }) ?? null
+  stopCommentsChanged = onNotesCommentsChanged((path) => {
+    void refreshNoteComments(path)
+  })
   publishAiContext()
   refreshThemeBaseLightness()
   stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
@@ -1894,6 +1900,8 @@ onBeforeUnmount(() => {
   stopAiEditRequest = null
   stopAiPdfRequest?.()
   stopAiPdfRequest = null
+  stopCommentsChanged?.()
+  stopCommentsChanged = null
   stopAppearanceApplied?.()
   stopAppearanceApplied = null
   if (aiContextTimer) clearTimeout(aiContextTimer)
@@ -1987,7 +1995,6 @@ onBeforeUnmount(() => {
             :templates="viewTemplates"
             :can-save="notesPanels.length > 0"
             :zen-disabled="(!notesState.activeFile && !isPdf) || isStructured"
-            :sidebar-open="sidebarState.open"
             :refreshing="notesState.loading"
             @new-note="openNewNote()"
             @new-folder="openNewFolder()"
@@ -1998,7 +2005,6 @@ onBeforeUnmount(() => {
             @search="openSearch"
             @refresh="onRefresh"
             @zen="enterZen"
-            @sidebar="toggleNotesSidebar"
             @settings="openNotesSettings"
           />
           <template v-if="!notesState.treeCollapsed">
@@ -2070,9 +2076,11 @@ onBeforeUnmount(() => {
             :zen="zenMode"
             :collapsed="isCollapsedPanel(panel.id)"
             :exporting="exportingPdf"
+            :sidebar-open="sidebarState.open"
             :style="panelStyle(panel.id)"
             @new-note="openNewNote()"
             @new-panel="addPanel"
+            @sidebar="toggleNotesSidebar"
             @export-pdf="exportPdf"
             @resolve-conflict="conflictOpen = true"
             @reveal="revealPanel(panel.id)"

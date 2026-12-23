@@ -160,6 +160,14 @@
   border-radius: 2px;
 }
 
+:root[data-theme='studio'] .notes-comment {
+  border-radius: 12px;
+}
+
+:root[data-theme='studio'] .notes-comment__action {
+  border-radius: 2px;
+}
+
 /* Tasks — popovers are cards, their internal rows are small controls ------ */
 
 :root[data-theme='studio'] :is(

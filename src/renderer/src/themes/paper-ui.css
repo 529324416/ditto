@@ -272,6 +272,22 @@
   background: var(--accent-soft);
 }
 
+:root[data-theme='paper'] .notes-comment {
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--paper-shadow-raise);
+}
+
+:root[data-theme='paper'] .notes-comment__action {
+  border-radius: 2px;
+}
+
+:root[data-theme='paper'] .notes-comment-anchor {
+  border-bottom-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 /*
  * Markdown WYSIWYG viewport grid. One 24px rhythm only: no 120px major lines.
  * Painted on the scroll viewport, not on the content element, so a content

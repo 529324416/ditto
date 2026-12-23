@@ -20,6 +20,18 @@ import {
   type NotesArchive,
   type NotesPdfRef
 } from '../../shared/notes'
+import {
+  NOTES_COMMENTS_DIR_NAME,
+  NOTES_COMMENTS_SCHEMA_VERSION,
+  NOTES_MAX_COMMENTS_FILE_BYTES,
+  NOTES_MAX_COMMENT_SIDECARS,
+  isMarkdownNotesPath,
+  isNotesCommentSidecarFileName,
+  sanitizeNotesArchiveComments,
+  sanitizeNotesComments,
+  type NotesArchiveCommentSidecar
+} from '../../shared/notes-comments'
+import { notesCommentSidecarRelative } from './notes-comments'
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && 'code' in error
@@ -48,6 +60,57 @@ interface NotesMetadata {
   icons: Record<string, string>
   panel: { draftFolder: string | null }
   pdfRefs: NotesPdfRef[]
+}
+
+async function readCommentSidecars(
+  root: string
+): Promise<{ sidecars: NotesArchiveCommentSidecar[]; bytes: number }> {
+  const metaDir = join(root, NOTES_META_DIR_NAME)
+  const metaInfo = await pathExists(metaDir)
+  if (!metaInfo || metaInfo.isSymbolicLink() || !metaInfo.isDirectory()) {
+    return { sidecars: [], bytes: 0 }
+  }
+  const directory = join(root, NOTES_META_DIR_NAME, NOTES_COMMENTS_DIR_NAME)
+  const dirInfo = await pathExists(directory)
+  if (!dirInfo || dirInfo.isSymbolicLink() || !dirInfo.isDirectory()) {
+    return { sidecars: [], bytes: 0 }
+  }
+  const entries = await readdir(directory, { withFileTypes: true })
+  const sidecars: NotesArchiveCommentSidecar[] = []
+  let bytes = 0
+  for (const entry of entries) {
+    if (!entry.isFile() || entry.isSymbolicLink()) continue
+    if (!isNotesCommentSidecarFileName(entry.name)) continue
+    if (sidecars.length >= NOTES_MAX_COMMENT_SIDECARS) {
+      throw new Error('Notes contain too many Markdown comment sidecars')
+    }
+    const file = join(directory, entry.name)
+    const info = await lstat(file)
+    if (info.size > NOTES_MAX_COMMENTS_FILE_BYTES) {
+      throw new Error('A Markdown comment sidecar is too large')
+    }
+    const raw = await readFile(file, 'utf8')
+    bytes += Buffer.byteLength(raw, 'utf8')
+    if (bytes > NOTES_ARCHIVE_MAX_BYTES) {
+      throw new Error('Notes exceed the 25 MB export limit')
+    }
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+      const record = parsed as Record<string, unknown>
+      if (record.schemaVersion !== NOTES_COMMENTS_SCHEMA_VERSION) continue
+      if (!isMarkdownNotesPath(record.notePath)) continue
+      if (notesCommentSidecarRelative(record.notePath) !== `${NOTES_META_DIR_NAME}/${NOTES_COMMENTS_DIR_NAME}/${entry.name}`) {
+        continue
+      }
+      const comments = sanitizeNotesComments(record.comments)
+      if (!comments.length) continue
+      sidecars.push({ notePath: record.notePath, comments })
+    } catch (error) {
+      console.warn('[ditto] notes comments could not be read for export', error)
+    }
+  }
+  return { sidecars, bytes }
 }
 
 async function readMetadata(root: string): Promise<NotesMetadata> {
@@ -161,6 +224,11 @@ export async function exportNotesArchive(rootPath: string): Promise<NotesArchive
   folders.sort((a, b) => a.localeCompare(b))
   files.sort((a, b) => a.path.localeCompare(b.path))
   const metadata = await readMetadata(root)
+  const commentData = await readCommentSidecars(root)
+  totalBytes += commentData.bytes
+  if (totalBytes > NOTES_ARCHIVE_MAX_BYTES) {
+    throw new Error('Notes exceed the 25 MB export limit')
+  }
 
   return {
     version: NOTES_ARCHIVE_VERSION,
@@ -168,7 +236,8 @@ export async function exportNotesArchive(rootPath: string): Promise<NotesArchive
     files,
     icons: metadata.icons,
     panel: metadata.panel,
-    pdfRefs: metadata.pdfRefs
+    pdfRefs: metadata.pdfRefs,
+    ...(commentData.sidecars.length ? { comments: commentData.sidecars } : {})
   }
 }
 
@@ -191,6 +260,25 @@ export async function importNotesArchive(rootPath: string, value: unknown): Prom
       throw new Error('Notes snapshot exceeds the 25 MB limit')
     }
   }
+  const commentSidecars = (sanitizeNotesArchiveComments(archive.comments ?? []) ?? []).map(
+    (sidecar) => {
+      const relative = notesCommentSidecarRelative(sidecar.notePath)
+      const serialized = JSON.stringify(
+        {
+          schemaVersion: NOTES_COMMENTS_SCHEMA_VERSION,
+          notePath: sidecar.notePath,
+          comments: sidecar.comments
+        },
+        null,
+        2
+      )
+      totalBytes += Buffer.byteLength(serialized, 'utf8')
+      if (totalBytes > NOTES_ARCHIVE_MAX_BYTES) {
+        throw new Error('Notes snapshot exceeds the 25 MB limit')
+      }
+      return { relative, serialized }
+    }
+  )
 
   const temp = join(parent, `.notes-import-${randomUUID()}`)
   const previous = join(parent, `.notes-previous-${randomUUID()}`)
@@ -220,6 +308,13 @@ export async function importNotesArchive(rootPath: string, value: unknown): Prom
           await utimes(absolute, date, date).catch(() => undefined)
         }
       }
+    }
+
+    for (const sidecar of commentSidecars) {
+      const absolute = resolve(temp, ...sidecar.relative.split('/'))
+      if (!inside(temp, absolute)) throw new Error('Comment sidecar escapes the import root')
+      await mkdir(dirname(absolute), { recursive: true })
+      await writeFile(absolute, sidecar.serialized, 'utf8')
     }
 
     const icons = archive.icons

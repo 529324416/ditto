@@ -153,6 +153,7 @@ then open **only** the documents the task needs.
 | [overview.md](modules/notes/overview.md) | Module position, page surface, Zen, PDF export, tree, outline, settings |
 | [storage.md](modules/notes/storage.md) | Path rules, `NotesStore`, metadata sidecar, IPC, renderer state |
 | [editor.md](modules/notes/editor.md) | Tiptap / CodeMirror editors, find / replace, code blocks, math, slash menu, typography (font / opacity / colour brightness) |
+| [comments.md](modules/notes/comments.md) | Markdown comments: hidden per-note JSON sidecars, quote / context anchoring, WYSIWYG rail and AI read / add / edit |
 | [references.md](modules/notes/references.md) | Markdown reference structure: superscript citations, generated `参考` list, first-occurrence numbering, edit / delete dialog |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, document-reference and image nodes, links, collapse, settings and AI read / diff / edit |

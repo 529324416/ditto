@@ -3,7 +3,6 @@ import {
   FilePlus2,
   FolderPlus,
   Focus,
-  PanelRight,
   Pencil,
   RefreshCw,
   Save,
@@ -19,13 +18,11 @@ withDefaults(
     templates: NotesViewTemplate[]
     canSave?: boolean
     zenDisabled?: boolean
-    sidebarOpen?: boolean
     refreshing?: boolean
   }>(),
   {
     canSave: false,
     zenDisabled: false,
-    sidebarOpen: false,
     refreshing: false
   }
 )
@@ -40,7 +37,6 @@ const emit = defineEmits<{
   search: []
   refresh: []
   zen: []
-  sidebar: []
   settings: []
 }>()
 
@@ -158,14 +154,6 @@ function action(close: () => void, run: () => void): void {
         <Focus :size="14" :stroke-width="1.7" />
         ZEN MODE
         <span class="notes-menu__hint">F11</span>
-      </button>
-      <button
-        type="button"
-        class="notes-menu__item"
-        @click="action(close, () => emit('sidebar'))"
-      >
-        <PanelRight :size="14" :stroke-width="1.7" />
-        {{ sidebarOpen ? 'CLOSE SIDE PANEL' : 'OPEN SIDE PANEL' }}
       </button>
       <button
         type="button"

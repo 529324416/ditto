@@ -45,6 +45,21 @@ import {
   type NotesTree,
   type NotesWriteResult
 } from '../../shared/notes'
+import {
+  NOTES_COMMENTS_DIR_NAME,
+  NOTES_COMMENTS_SCHEMA_VERSION,
+  NOTES_MAX_COMMENTS_FILE_BYTES,
+  NOTES_MAX_COMMENTS_PER_NOTE,
+  isMarkdownNotesPath,
+  isNotesCommentId,
+  isNotesCommentSidecarFileName,
+  normalizeNotesCommentInput,
+  normalizeNotesCommentPatch,
+  sanitizeNotesComments,
+  type NotesComment,
+  type NotesCommentMutation
+} from '../../shared/notes-comments'
+import { notesCommentSidecarRelative } from './notes-comments'
 
 interface NotesMetaFile {
   schemaVersion: number
@@ -60,6 +75,8 @@ interface NotesStoreOptions {
   trashItem?: (absolutePath: string) => Promise<void>
   /** Touch the workspace manifest so folder-cloud sync sees native note changes. */
   onNotesChanged?: () => Promise<void> | void
+  /** Notify renderer windows after a Markdown comment sidecar changes. */
+  onCommentsChanged?: (path: string) => void
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
@@ -79,11 +96,13 @@ export class NotesStore {
   private readonly getWorkspaceRoot: () => string
   private readonly trashItem?: (absolutePath: string) => Promise<void>
   private readonly onNotesChanged?: () => Promise<void> | void
+  private readonly onCommentsChanged?: (path: string) => void
 
   constructor(options: NotesStoreOptions) {
     this.getWorkspaceRoot = options.getWorkspaceRoot
     this.trashItem = options.trashItem
     this.onNotesChanged = options.onNotesChanged
+    this.onCommentsChanged = options.onCommentsChanged
   }
 
   private async notifyChanged(): Promise<void> {
@@ -609,6 +628,263 @@ export class NotesStore {
     return { status: 'saved', file: await this.readFileAt(relativePath) }
   }
 
+  private commentsDirRelative(): string {
+    return `${NOTES_META_DIR_NAME}/${NOTES_COMMENTS_DIR_NAME}`
+  }
+
+  private commentSidecarRelative(notePath: string): string {
+    return notesCommentSidecarRelative(notePath)
+  }
+
+  private requireCommentNotePath(value: unknown): string {
+    const notePath = this.requirePath(value)
+    if (!isMarkdownNotesPath(notePath)) {
+      throw new Error('Comments are only available for Markdown notes')
+    }
+    return notePath
+  }
+
+  private async requireExistingMarkdownNote(value: unknown): Promise<string> {
+    await this.ensureRoot()
+    const notePath = this.requireCommentNotePath(value)
+    await this.assertNoSymlink(notePath)
+    const info = await lstat(this.absolutePath(notePath))
+    if (!info.isFile()) throw new Error(`Note not found: ${notePath}`)
+    return notePath
+  }
+
+  private async ensureCommentsDirectory(): Promise<void> {
+    await this.ensureRoot()
+    const dir = this.commentsDirRelative()
+    await this.assertNoSymlink(NOTES_META_DIR_NAME, true)
+    await mkdir(this.absolutePath(dir), { recursive: true })
+    await this.assertNoSymlink(dir)
+  }
+
+  private async readCommentsFile(notePath: string): Promise<NotesComment[]> {
+    const sidecar = this.commentSidecarRelative(notePath)
+    await this.assertNoSymlink(sidecar, true)
+    let raw: string
+    try {
+      raw = await readFile(this.absolutePath(sidecar), 'utf8')
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOENT') return []
+      throw error
+    }
+    if (Buffer.byteLength(raw, 'utf8') > NOTES_MAX_COMMENTS_FILE_BYTES) {
+      throw new Error('Notes comments exceed the 512 KB limit')
+    }
+    if (raw.includes('\u0000')) throw new Error('Notes comments are not a text file')
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      throw new Error('Notes comments file is not valid JSON')
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Notes comments file is invalid')
+    }
+    const record = parsed as Record<string, unknown>
+    if (record.schemaVersion !== NOTES_COMMENTS_SCHEMA_VERSION) {
+      throw new Error('Notes comments have an unsupported schema version')
+    }
+    if (record.notePath !== notePath) {
+      throw new Error('Notes comments do not belong to this note')
+    }
+    return sanitizeNotesComments(record.comments)
+  }
+
+  private async writeCommentsFile(notePath: string, comments: NotesComment[]): Promise<void> {
+    await this.ensureCommentsDirectory()
+    const sidecar = this.commentSidecarRelative(notePath)
+    await this.assertNoSymlink(sidecar, true)
+    const serialized = JSON.stringify(
+      { schemaVersion: NOTES_COMMENTS_SCHEMA_VERSION, notePath, comments },
+      null,
+      2
+    )
+    if (Buffer.byteLength(serialized, 'utf8') > NOTES_MAX_COMMENTS_FILE_BYTES) {
+      throw new Error('Notes comments exceed the 512 KB limit')
+    }
+    await this.writeAtomic(this.absolutePath(sidecar), serialized)
+  }
+
+  private async removeCommentSidecar(notePath: string): Promise<void> {
+    const sidecar = this.commentSidecarRelative(notePath)
+    await this.assertNoSymlink(sidecar, true)
+    await rm(this.absolutePath(sidecar), { force: true })
+  }
+
+  private async notifyCommentsChanged(notePath: string): Promise<void> {
+    await this.notifyChanged()
+    try {
+      this.onCommentsChanged?.(notePath)
+    } catch (error) {
+      console.warn('[ditto] notes comment listeners could not be notified', error)
+    }
+  }
+
+  private async commentSidecarNames(): Promise<string[]> {
+    await this.assertNoSymlink(this.commentsDirRelative(), true)
+    let entries
+    try {
+      entries = await readdir(this.absolutePath(this.commentsDirRelative()), {
+        withFileTypes: true
+      })
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOENT') return []
+      throw error
+    }
+    return entries
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          !entry.isSymbolicLink() &&
+          isNotesCommentSidecarFileName(entry.name)
+      )
+      .map((entry) => entry.name)
+  }
+
+  /** Reads every comment attached to one Markdown note. */
+  async readComments(path: unknown): Promise<NotesComment[]> {
+    const notePath = await this.requireExistingMarkdownNote(path)
+    return this.readCommentsFile(notePath)
+  }
+
+  /** Adds one plain-text comment to a Markdown note. */
+  async addComment(path: unknown, input: unknown): Promise<NotesCommentMutation> {
+    const notePath = await this.requireExistingMarkdownNote(path)
+    const normalized = normalizeNotesCommentInput(input)
+    const comments = await this.readCommentsFile(notePath)
+    if (comments.length >= NOTES_MAX_COMMENTS_PER_NOTE) {
+      throw new Error('This note has too many comments')
+    }
+    const now = Date.now()
+    const comment: NotesComment = {
+      id: randomUUID(),
+      body: normalized.body,
+      quote: normalized.quote,
+      prefix: normalized.prefix ?? '',
+      suffix: normalized.suffix ?? '',
+      resolved: false,
+      createdAt: now,
+      updatedAt: now
+    }
+    comments.push(comment)
+    await this.writeCommentsFile(notePath, comments)
+    await this.notifyCommentsChanged(notePath)
+    return { comment, comments }
+  }
+
+  /** Edits a comment body or flips its resolved flag. */
+  async updateComment(
+    path: unknown,
+    id: unknown,
+    patch: unknown
+  ): Promise<NotesCommentMutation> {
+    const notePath = await this.requireExistingMarkdownNote(path)
+    if (!isNotesCommentId(id)) throw new Error('Invalid comment id')
+    const normalized = normalizeNotesCommentPatch(patch)
+    const comments = await this.readCommentsFile(notePath)
+    const index = comments.findIndex((comment) => comment.id === id)
+    if (index < 0) throw new Error('Comment not found')
+    const current = comments[index]!
+    const next: NotesComment = {
+      ...current,
+      ...(normalized.body !== undefined ? { body: normalized.body } : {}),
+      ...(normalized.resolved !== undefined ? { resolved: normalized.resolved } : {}),
+      updatedAt: Date.now()
+    }
+    comments[index] = next
+    await this.writeCommentsFile(notePath, comments)
+    await this.notifyCommentsChanged(notePath)
+    return { comment: next, comments }
+  }
+
+  /** Removes one comment; the sidecar is deleted when the last one goes. */
+  async removeComment(path: unknown, id: unknown): Promise<NotesCommentMutation> {
+    const notePath = await this.requireExistingMarkdownNote(path)
+    if (!isNotesCommentId(id)) throw new Error('Invalid comment id')
+    const comments = await this.readCommentsFile(notePath)
+    const index = comments.findIndex((comment) => comment.id === id)
+    if (index < 0) throw new Error('Comment not found')
+    comments.splice(index, 1)
+    if (comments.length) {
+      await this.writeCommentsFile(notePath, comments)
+    } else {
+      await this.removeCommentSidecar(notePath)
+    }
+    await this.notifyCommentsChanged(notePath)
+    return { comments }
+  }
+
+  private async remapComments(source: string, target: string): Promise<void> {
+    try {
+      const names = await this.commentSidecarNames()
+      for (const name of names) {
+        const sidecar = `${this.commentsDirRelative()}/${name}`
+        let raw: string
+        try {
+          raw = await readFile(this.absolutePath(sidecar), 'utf8')
+        } catch {
+          continue
+        }
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(raw)
+        } catch {
+          continue
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+        const record = parsed as Record<string, unknown>
+        const notePath = record.notePath
+        if (typeof notePath !== 'string') continue
+        if (notePath !== source && !notePath.startsWith(`${source}/`)) continue
+        const nextPath =
+          notePath === source ? target : `${target}${notePath.slice(source.length)}`
+        const nextSidecar = this.commentSidecarRelative(nextPath)
+        const comments = sanitizeNotesComments(record.comments)
+        if (nextSidecar === sidecar) {
+          await this.writeCommentsFile(nextPath, comments)
+        } else {
+          await this.writeCommentsFile(nextPath, comments)
+          await rm(this.absolutePath(sidecar), { force: true })
+        }
+      }
+    } catch (error) {
+      console.warn('[ditto] notes comments could not be remapped', error)
+    }
+  }
+
+  private async clearComments(path: string): Promise<void> {
+    try {
+      await this.removeCommentSidecar(path).catch(() => undefined)
+      const names = await this.commentSidecarNames()
+      for (const name of names) {
+        const sidecar = `${this.commentsDirRelative()}/${name}`
+        let raw: string
+        try {
+          raw = await readFile(this.absolutePath(sidecar), 'utf8')
+        } catch {
+          continue
+        }
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(raw)
+        } catch {
+          continue
+        }
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+        const notePath = (parsed as Record<string, unknown>).notePath
+        if (typeof notePath !== 'string') continue
+        if (notePath !== path && !notePath.startsWith(`${path}/`)) continue
+        await rm(this.absolutePath(sidecar), { force: true })
+      }
+    } catch (error) {
+      console.warn('[ditto] notes comments could not be cleared', error)
+    }
+  }
+
   async createFile(parentPath: unknown, name: unknown): Promise<NotesEntry> {
     await this.ensureRoot()
     const parent = this.requirePath(parentPath, true)
@@ -631,6 +907,9 @@ export class NotesStore {
       throw error
     }
     const info = await stat(absolute)
+    await this.removeCommentSidecar(relativePath).catch((error) => {
+      console.warn('[ditto] stale notes comments could not be cleared', error)
+    })
     await this.notifyChanged()
     return this.entry(relativePath, info)
   }
@@ -713,6 +992,7 @@ export class NotesStore {
     }
 
     const iconId = await this.remapIcons(relativePath, targetPath)
+    await this.remapComments(relativePath, targetPath)
     await this.notifyChanged()
     const nextInfo = await stat(targetAbsolute)
     return this.entry(
@@ -773,6 +1053,7 @@ export class NotesStore {
 
     await rename(this.absolutePath(relativePath), this.absolutePath(targetPath))
     const iconId = await this.remapIcons(relativePath, targetPath)
+    await this.remapComments(relativePath, targetPath)
     await this.notifyChanged()
     const nextInfo = await stat(this.absolutePath(targetPath))
     return this.entry(
@@ -797,6 +1078,7 @@ export class NotesStore {
       await rm(absolute, { recursive: info.isDirectory(), force: false })
     }
     await this.clearIcons(relativePath)
+    await this.clearComments(relativePath)
     await this.notifyChanged()
   }
 }

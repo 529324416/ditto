@@ -95,6 +95,11 @@ that points at a Files blob — without copying it into `notes/`. See
 - continuous vertical scroll: page placeholders reserve the real aspect ratio,
   pages within ~900px of the viewport render to canvas lazily, and bitmaps more
   than four pages away are released so a long PDF cannot grow unbounded.
+- resizing a panel / window (or changing FIT W / FIT P / zoom) captures the
+  page under the reader's scroll probe plus the relative offset inside that
+  page before re-fitting, then restores that anchor after page heights are laid
+  out. The current page therefore stays put instead of drifting several pages
+  when page height changes.
 - every rendered page also gets a pdf.js `TextLayer` inside a `.notes-pdf__sheet`
   wrapper sized by the canvas, so text is selectable and `::selection` follows the
   theme accent. The layer is rebuilt with the bitmap on zoom and destroyed when

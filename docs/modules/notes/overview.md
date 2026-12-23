@@ -14,7 +14,7 @@ surface. Detail lives in [storage](storage.md), [editor](editor.md),
 - root: `<workspace-folder>/notes/`; it is created lazily on the first list or mutation and is intentionally outside `modules/`
 - notes files have no schema version, JSON envelope or merge path: the folder and file names are the data, and only `.md` / `.markdown` / `.canvas` files are listed and editable
 - Markdown files open in the editor; `.canvas` files open in the [canvas view](canvas.md), which shares the same page, save state and conflict handling but has its own surface and settings
-- the single exception is the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map, the draft panel's `panel.draftFolder` and `pdfRefs`, the virtual PDF tree references), read and written only by `NotesStore`
+- the hidden metadata sidecar `notes/.ditto/notes.json` (`schemaVersion: 1`, `icons` map, the draft panel's `panel.draftFolder` and `pdfRefs`, the virtual PDF tree references) and the Markdown comment sidecars under `notes/.ditto/comments/` are read and written only by `NotesStore`; both live outside the visible tree
 - notes live outside the module store, so a native note edit reaches folder-cloud status by bumping `workspace.json.updatedAt` through `WorkspaceManager.touchCurrent()`; see [workspace data](../../desktop/workspace.md)
 - the renderer addresses notes only through validated relative POSIX paths over `window.ditto.notes` and never receives an absolute path
 
@@ -22,7 +22,7 @@ surface. Detail lives in [storage](storage.md), [editor](editor.md),
 
 Contract / path rules:
 
-- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers
+- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers; `src/shared/notes-comments.ts` — comment sidecar types, limits and sanitizers
 
 Main store:
 
@@ -40,7 +40,7 @@ Renderer model / repository / store:
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `extensions/Comments.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
@@ -56,10 +56,11 @@ side-by-side document panels (one document each, no tab strip), a
 resizable/collapsible file tree whose `FILE TREE` header owns the Notes Menu,
 note count, PDF-reference button and hide control, and a per-panel title bar
 (breadcrumb, save state, Markdown-only Wide mode and WYSIWYG/SOURCE switch,
-New Panel, panel Menu, close button), editor body and
+New Panel, side-panel toggle, comment toggle (WYSIWYG Markdown), panel Menu,
+close button), editor body and
 word/character/line footer. The file tree
-Menu holds saved views, new note / folder, search, refresh, Zen, the sidebar
-and Notes settings; when collapsed the tree keeps a 36px rail with the Menu
+Menu holds saved views, new note / folder, search, refresh, Zen and Notes
+settings; when collapsed the tree keeps a 36px rail with the Menu
 and an expand button. The panel Menu holds Export PDF (Markdown and vertical
 Timeline) and, for Markdown notes, the per-note outline toggle. Functional
 chrome labels are roughly 9–9.5px and tree row names 13.5px;

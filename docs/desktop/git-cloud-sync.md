@@ -23,7 +23,8 @@ A cloud workspace keeps the local folder aligned with its Git remote through a v
 
 - Refs / tree: only regular `100644` blobs at `workspace.json`,
   `modules/<valid-key>.json`, `notes/**/*.md` / `.markdown` or
-  `notes/.ditto/notes.json`, `ai/sessions/**/<session-id>.json` or
+  `notes/.ditto/notes.json` or `notes/.ditto/comments/<sha256>.json`,
+  `ai/sessions/**/<session-id>.json` or
   `ai/sessions/.ditto/sessions.json`, `files/.ditto/files.json`,
   `files/blobs/<2>/<sha256>` or `files/lfs/<2>/<sha256>`. Symlinks, submodules,
   executables, unknown root files, hidden non-metadata Notes paths,

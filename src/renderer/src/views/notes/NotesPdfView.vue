@@ -267,14 +267,59 @@ function resetRendered(): void {
   }
 }
 
-function applyFit(customScale?: number): void {
+interface PdfScrollAnchor {
+  page: number
+  ratio: number
+}
+
+/**
+ * The page currently under the reader's scroll probe, plus how far down that
+ * page the probe sits. Re-fitting the page width/height changes every page's
+ * pixel height; keeping this anchor stops the reader from jumping several pages
+ * when a panel or window is resized.
+ */
+function captureScrollAnchor(): PdfScrollAnchor | null {
+  const element = scroller.value
+  if (!element || !pageHosts.value.length) return null
+  const probe = element.scrollTop + element.clientHeight * 0.4
+  let page = 1
+  let host: HTMLElement | null = null
+  pageHosts.value.forEach((candidate, index) => {
+    if (candidate && candidate.offsetTop <= probe) {
+      page = index + 1
+      host = candidate
+    }
+  })
+  if (!host) return null
+  const anchorHost = host as HTMLElement
+  const ratio =
+    anchorHost.offsetHeight > 0
+      ? Math.min(1, Math.max(0, (probe - anchorHost.offsetTop) / anchorHost.offsetHeight))
+      : 0
+  return { page, ratio }
+}
+
+function restoreScrollAnchor(anchor: PdfScrollAnchor | null): void {
+  const element = scroller.value
+  if (!element || !anchor) return
+  const host = pageHosts.value[anchor.page - 1]
+  if (!host) return
+  const probe = host.offsetTop + host.offsetHeight * anchor.ratio
+  element.scrollTop = Math.max(0, probe - element.clientHeight * 0.4)
+}
+
+function applyFit(customScale?: number, preserveAnchor = true): void {
+  const anchor = preserveAnchor ? captureScrollAnchor() : null
   if (fit.value === 'custom' && customScale) {
     scale.value = clampScale(customScale)
   } else {
     scale.value = clampScale(computeFitScale())
   }
   resetRendered()
-  void nextTick(() => updateVisible())
+  void nextTick(() => {
+    restoreScrollAnchor(anchor)
+    updateVisible()
+  })
 }
 
 /**
@@ -740,11 +785,15 @@ function activateOutline(item: PdfOutlineItem): void {
 }
 
 function zoomBy(factor: number): void {
+  const anchor = captureScrollAnchor()
   fit.value = 'custom'
   scale.value = clampScale(scale.value * factor)
   resetRendered()
   writeState()
-  void nextTick(() => updateVisible())
+  void nextTick(() => {
+    restoreScrollAnchor(anchor)
+    updateVisible()
+  })
 }
 
 function setFit(mode: FitMode): void {
@@ -822,7 +871,7 @@ async function load(): Promise<void> {
     sizes.value = collected
     loading.value = false
     await nextTick()
-    applyFit(state.fit === 'custom' ? state.scale : undefined)
+    applyFit(state.fit === 'custom' ? state.scale : undefined, false)
     await nextTick()
     goToPage(Math.min(Math.max(1, restorePage), Math.max(1, pdf.numPages)), false)
     updateVisible()

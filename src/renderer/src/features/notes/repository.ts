@@ -5,6 +5,12 @@ import type {
   NotesTree,
   NotesWriteResult
 } from '@shared/notes'
+import type {
+  NotesComment,
+  NotesCommentInput,
+  NotesCommentMutation,
+  NotesCommentPatch
+} from '@shared/notes-comments'
 
 function bridge() {
   if (!window.ditto?.notes) throw new Error('Notes bridge is unavailable')
@@ -64,6 +70,36 @@ export function updateNotesPdfRef(
 
 export function removeNotesPdfRef(id: string): Promise<void> {
   return bridge().removePdfRef(id)
+}
+
+export function readNotesComments(path: string): Promise<NotesComment[]> {
+  return bridge().readComments(path)
+}
+
+export function addNotesComment(
+  path: string,
+  input: NotesCommentInput
+): Promise<NotesCommentMutation> {
+  return bridge().addComment(path, input)
+}
+
+export function updateNotesComment(
+  path: string,
+  id: string,
+  patch: NotesCommentPatch
+): Promise<NotesCommentMutation> {
+  return bridge().updateComment(path, id, patch)
+}
+
+export function removeNotesComment(
+  path: string,
+  id: string
+): Promise<NotesCommentMutation> {
+  return bridge().removeComment(path, id)
+}
+
+export function onNotesCommentsChanged(callback: (path: string) => void): () => void {
+  return bridge().onCommentsChanged(callback)
 }
 
 export function revealNotesEntry(path: string): Promise<void> {

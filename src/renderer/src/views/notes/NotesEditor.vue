@@ -26,6 +26,7 @@ import {
   List,
   ListChecks,
   ListOrdered,
+  MessageSquarePlus,
   Minus,
   Paperclip,
   Quote,
@@ -73,6 +74,19 @@ import NotesDittoPicker from './NotesDittoPicker.vue'
 import { EditableBlockMath } from './extensions/EditableBlockMath'
 import { EditableInlineMath } from './extensions/EditableInlineMath'
 import { CompactClipboardText } from './extensions/CompactClipboardText'
+import {
+  NotesComments,
+  commentPluginKey,
+  resolveNotesCommentRanges,
+  type ResolvedNoteComment
+} from './extensions/Comments'
+import NotesCommentsRail, { type NotesCommentRailItem } from './NotesCommentsRail.vue'
+import {
+  NOTES_COMMENT_CONTEXT_CHARS,
+  type NotesComment,
+  type NotesCommentInput,
+  type NotesCommentPatch
+} from '@shared/notes-comments'
 import { stripEmptyVideoBlocks } from './extensions/fileMarkdown'
 import {
   filterNotesSlashItems,
@@ -81,6 +95,7 @@ import {
 } from '@renderer/features/notes/slash-menu'
 import NotesSlashMenu from './NotesSlashMenu.vue'
 import UiInput from '@renderer/ui/UiInput.vue'
+import UiButton from '@renderer/ui/UiButton.vue'
 import UiSelect from '@renderer/ui/UiSelect.vue'
 import { copyNotesMedia } from '@renderer/features/notes/media-clipboard'
 import { handleCodeBlockKeyDown } from '@renderer/features/notes/code-block-keys'
@@ -114,15 +129,34 @@ const props = withDefaults(
     autofocus?: boolean
     /** Workspace-scoped note key used for per-note scroll memory. */
     scrollKey?: string
+    /** Markdown annotations for this note. */
+    comments?: NotesComment[]
+    commentsVisible?: boolean
+    commentsEnabled?: boolean
   }>(),
   {
     showToolbar: true,
     slashMenu: true,
     autofocus: false,
-    scrollKey: ''
+    scrollKey: '',
+    comments: () => [],
+    commentsVisible: false,
+    commentsEnabled: false
   }
 )
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'add-comment': [input: NotesCommentInput]
+  'update-comment': [id: string, patch: NotesCommentPatch]
+  'remove-comment': [id: string]
+  'comments-visibility': [visible: boolean]
+}>()
+
+const commentRanges = ref<ResolvedNoteComment[]>([])
+const commentDraft = ref<{ quote: string; prefix: string; suffix: string } | null>(null)
+const activeCommentId = ref<string | null>(null)
+const commentSelectionReady = ref(false)
+const commentAction = ref<{ left: number; top: number; below: boolean } | null>(null)
 
 type MathMode = 'inline' | 'block'
 
@@ -417,6 +451,7 @@ const editor = useEditor({
     NotesReferenceList,
     FilesLink,
     CompactClipboardText,
+    NotesComments,
     NotesFindExtension,
     NotesReferenceSync
   ],
@@ -642,19 +677,186 @@ const editor = useEditor({
     const cleaned = stripEmptyVideoBlocks(props.modelValue)
     if (cleaned !== props.modelValue) emit('update:modelValue', cleaned)
     if (props.autofocus) instance.commands.focus('end')
+    syncCommentDecorations(instance)
+    refreshCommentRanges(instance)
+    refreshCommentSelection(instance)
   },
   onUpdate: ({ editor: instance }) => {
     const markdown = instance.getMarkdown()
     lastEmitted.value = markdown
     emit('update:modelValue', markdown)
     refreshSlash(instance)
+    refreshCommentRanges(instance)
+    refreshCommentSelection(instance)
   },
   onSelectionUpdate: ({ editor: instance }) => {
+    refreshCommentSelection()
     if (!slash.open) return
     const { selection } = instance.state
     if (!selection.empty || selection.from < slash.from) closeSlash(true)
   }
 })
+
+const commentRailItems = computed<NotesCommentRailItem[]>(() => {
+  const byId = new Map(commentRanges.value.map((entry) => [entry.comment.id, entry]))
+  return props.comments
+    .map((comment) => {
+      const resolved = byId.get(comment.id)
+      return {
+        comment,
+        range: resolved ? { from: resolved.from, to: resolved.to } : null
+      }
+    })
+    .sort((a, b) => {
+      const aFrom = a.range?.from ?? Number.MAX_SAFE_INTEGER
+      const bFrom = b.range?.from ?? Number.MAX_SAFE_INTEGER
+      if (aFrom !== bFrom) return aFrom - bFrom
+      return a.comment.createdAt - b.comment.createdAt
+    })
+})
+
+function refreshCommentRanges(target?: Editor | null): void {
+  const instance = target ?? editor.value
+  commentRanges.value = instance
+    ? resolveNotesCommentRanges(instance.state.doc, props.comments)
+    : []
+}
+
+function syncCommentDecorations(target?: Editor | null): void {
+  const instance = target ?? editor.value
+  if (!instance) return
+  const visibleComments =
+    props.commentsEnabled && props.commentsVisible ? props.comments : []
+  instance.view.dispatch(instance.state.tr.setMeta(commentPluginKey, visibleComments))
+  refreshCommentRanges()
+}
+
+function refreshCommentSelection(target?: Editor | null): void {
+  const instance = target ?? editor.value
+  if (!instance) {
+    commentSelectionReady.value = false
+    commentAction.value = null
+    return
+  }
+  const { selection, doc } = instance.state
+  commentSelectionReady.value =
+    !selection.empty &&
+    doc.textBetween(selection.from, selection.to, '\n').trim().length > 0
+  refreshCommentAction(instance)
+}
+
+function refreshCommentAction(target?: Editor | null): void {
+  const instance = target ?? editor.value
+  const root = editorRoot.value
+  if (
+    !instance ||
+    !root ||
+    !props.commentsEnabled ||
+    !commentSelectionReady.value ||
+    commentDraft.value
+  ) {
+    commentAction.value = null
+    return
+  }
+  const { selection } = instance.state
+  const start = instance.view.coordsAtPos(selection.from)
+  const end = instance.view.coordsAtPos(selection.to, -1)
+  const rootRect = root.getBoundingClientRect()
+  const right = Math.max(start.right, end.right)
+  const top = Math.min(start.top, end.top)
+  const bottom = Math.max(start.bottom, end.bottom)
+  const above = top - 10 - rootRect.top
+  const below = above < 8
+  const left = Math.min(Math.max(right, rootRect.left + 112), rootRect.right - 8)
+  commentAction.value = {
+    left: left - rootRect.left,
+    top: (below ? bottom + 10 : top - 10) - rootRect.top,
+    below
+  }
+}
+
+function onCommentViewportChange(): void {
+  refreshCommentAction()
+}
+
+function startCommentDraft(): void {
+  const instance = editor.value
+  if (!instance || !commentSelectionReady.value) return
+  const { selection, doc } = instance.state
+  const quote = doc.textBetween(selection.from, selection.to, '\n')
+  if (!quote.trim()) return
+  commentDraft.value = {
+    quote,
+    prefix: doc.textBetween(0, selection.from, '\n').slice(-NOTES_COMMENT_CONTEXT_CHARS),
+    suffix: doc.textBetween(selection.to, doc.content.size, '\n').slice(0, NOTES_COMMENT_CONTEXT_CHARS)
+  }
+  activeCommentId.value = null
+  commentAction.value = null
+  emit('comments-visibility', true)
+}
+
+function cancelCommentDraft(): void {
+  commentDraft.value = null
+  void nextTick(() => refreshCommentAction())
+}
+
+function submitCommentDraft(body: string): void {
+  const draft = commentDraft.value
+  const text = body.trim()
+  if (!draft || !text) return
+  emit('add-comment', {
+    quote: draft.quote,
+    prefix: draft.prefix,
+    suffix: draft.suffix,
+    body: text
+  })
+  commentDraft.value = null
+  void nextTick(() => refreshCommentAction())
+}
+
+function updateComment(id: string, patch: NotesCommentPatch): void {
+  emit('update-comment', id, patch)
+}
+
+function removeComment(id: string): void {
+  emit('remove-comment', id)
+  if (activeCommentId.value === id) activeCommentId.value = null
+}
+
+function locateComment(id: string): void {
+  const instance = editor.value
+  const entry = commentRanges.value.find((item) => item.comment.id === id)
+  activeCommentId.value = id
+  if (!instance || !entry) return
+  instance
+    .chain()
+    .focus()
+    .setTextSelection({ from: entry.from, to: entry.to })
+    .scrollIntoView()
+    .run()
+}
+
+watch(
+  () => props.comments,
+  () => {
+    syncCommentDecorations()
+  },
+  { deep: true }
+)
+
+watch(
+  () => props.commentsVisible,
+  () => {
+    syncCommentDecorations()
+  }
+)
+
+watch(
+  () => props.commentsEnabled,
+  () => {
+    refreshCommentAction()
+  }
+)
 
 /**
  * Display text for a Ditto Link: the live title of the target, falling back to
@@ -1110,7 +1312,9 @@ onMounted(() => {
   editorRoot.value?.addEventListener('ditto-reference', onReferenceEvent)
   window.addEventListener('resize', positionSlashMenu)
   window.addEventListener('scroll', onWindowScroll, true)
+  window.addEventListener('resize', onCommentViewportChange)
   scrollEl.value?.addEventListener('scroll', scheduleScrollSave, { passive: true })
+  scrollEl.value?.addEventListener('scroll', onCommentViewportChange, { passive: true })
   void nextTick(() => restoreScrollPosition())
 })
 
@@ -1120,14 +1324,21 @@ onBeforeUnmount(() => {
   scrollSaveTimer = null
   cancelAnimationFrame(scrollRestoreFrame)
   scrollEl.value?.removeEventListener('scroll', scheduleScrollSave)
+  scrollEl.value?.removeEventListener('scroll', onCommentViewportChange)
   document.removeEventListener('mousedown', onDocumentMousedown)
   editorRoot.value?.removeEventListener('ditto-reference', onReferenceEvent)
   window.removeEventListener('resize', positionSlashMenu)
+  window.removeEventListener('resize', onCommentViewportChange)
   window.removeEventListener('scroll', onWindowScroll, true)
 })
 
 function onEditorClick(event: MouseEvent): void {
   const target = event.target as HTMLElement | null
+  const commentAnchor = target?.closest<HTMLElement>('[data-comment-id]')
+  if (commentAnchor) {
+    activeCommentId.value = commentAnchor.getAttribute('data-comment-id')
+    return
+  }
   const button = target?.closest<HTMLElement>(
     '.notes-media__expand, .notes-media__fullscreen-hotspot'
   )
@@ -1455,6 +1666,7 @@ defineExpose({
   <div
     ref="editorRoot"
     class="notes-editor"
+    :class="{ 'has-comments': commentsEnabled && commentsVisible }"
     @click="onEditorClick"
     @dblclick="onEditorDoubleClick"
     @contextmenu="onEditorContextMenu"
@@ -1617,6 +1829,20 @@ defineExpose({
         </button>
       </div>
 
+      <div v-if="commentsEnabled" class="notes-toolbar__group">
+        <button
+          type="button"
+          class="notes-tool"
+          :class="{ 'is-active': commentsVisible }"
+          :disabled="!commentSelectionReady"
+          title="Add a comment to the selected text"
+          aria-label="Add comment"
+          @click="startCommentDraft"
+        >
+          <MessageSquarePlus :size="16" :stroke-width="1.8" />
+        </button>
+      </div>
+
       <div class="notes-toolbar__group">
         <button type="button" class="notes-tool" title="Insert table" @click="insertTable">
           <Table2 :size="16" :stroke-width="1.8" />
@@ -1689,6 +1915,20 @@ defineExpose({
         </button>
       </div>
     </div>
+
+    <UiButton
+      v-if="commentAction"
+      class="notes-selection-comment"
+      :class="{ 'is-below': commentAction.below }"
+      size="xs"
+      :style="{ left: `${commentAction.left}px`, top: `${commentAction.top}px` }"
+      title="Add a comment to the selected text"
+      @mousedown.prevent
+      @click.stop="startCommentDraft"
+    >
+      <MessageSquarePlus :size="13" :stroke-width="1.8" />
+      COMMENT
+    </UiButton>
 
     <div v-if="linkOpen" class="notes-link-popover">
       <div class="notes-link-popover__head">
@@ -1807,9 +2047,22 @@ defineExpose({
       </div>
     </div>
 
-    <div ref="scrollEl" class="notes-editor__scroll">
-      <EditorContent class="notes-editor__content" :editor="editor" />
-      <div class="notes-editor__tail" aria-hidden="true"></div>
+    <div class="notes-editor__body">
+      <div ref="scrollEl" class="notes-editor__scroll">
+        <EditorContent class="notes-editor__content" :editor="editor" />
+        <div class="notes-editor__tail" aria-hidden="true"></div>
+      </div>
+      <NotesCommentsRail
+        v-if="commentsEnabled && commentsVisible"
+        :items="commentRailItems"
+        :draft="commentDraft"
+        :active-id="activeCommentId"
+        @add-comment="submitCommentDraft"
+        @cancel-draft="cancelCommentDraft"
+        @update-comment="updateComment"
+        @remove-comment="removeComment"
+        @locate-comment="locateComment"
+      />
     </div>
 
     <FilePicker

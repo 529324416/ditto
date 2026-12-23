@@ -1184,6 +1184,38 @@
   color: var(--rtf-paper-hi);
 }
 
+:root[data-theme='retro-futurism'] .notes-comments {
+  border-left: 1px solid var(--rtf-ink);
+  background: var(--rtf-paper);
+}
+
+:root[data-theme='retro-futurism'] .notes-comments__head {
+  border-bottom: 1px solid var(--rtf-ink);
+  background: var(--rtf-ink);
+  color: var(--rtf-paper-hi);
+}
+
+:root[data-theme='retro-futurism'] .notes-comment {
+  border: 1px solid var(--rtf-ink);
+  border-radius: 0;
+  background: var(--rtf-paper-hi);
+  box-shadow: none;
+}
+
+:root[data-theme='retro-futurism'] .notes-comment.is-active {
+  border-color: var(--rtf-red);
+  box-shadow: 3px 3px 0 var(--rtf-ink);
+}
+
+:root[data-theme='retro-futurism'] .notes-comment.is-resolved {
+  background: color-mix(in srgb, var(--rtf-ink) 6%, var(--rtf-paper));
+}
+
+:root[data-theme='retro-futurism'] .notes-comment-anchor {
+  border-bottom-color: var(--rtf-red);
+  background: var(--accent-soft);
+}
+
 :root[data-theme='retro-futurism'] .notes-save-state {
   border-color: color-mix(in srgb, var(--rtf-paper-hi) 35%, transparent);
   color: var(--rtf-paper-hi);

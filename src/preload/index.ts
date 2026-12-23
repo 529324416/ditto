@@ -91,6 +91,12 @@ import type {
   NotesTree,
   NotesWriteResult
 } from '../shared/notes'
+import type {
+  NotesComment,
+  NotesCommentInput,
+  NotesCommentMutation,
+  NotesCommentPatch
+} from '../shared/notes-comments'
 import type { IconImportResult, IconMeta } from '../shared/icons'
 import type {
   PythonEnvOperationResult,
@@ -221,6 +227,38 @@ const bridge: DittoBridge = {
       ) as Promise<NotesPdfRef>,
     removePdfRef: (id: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.notesRemovePdfRef, id) as Promise<void>,
+    readComments: (path: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCommentsRead,
+        path
+      ) as Promise<NotesComment[]>,
+    addComment: (path: string, input: NotesCommentInput) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCommentsAdd,
+        path,
+        input
+      ) as Promise<NotesCommentMutation>,
+    updateComment: (path: string, id: string, patch: NotesCommentPatch) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCommentsUpdate,
+        path,
+        id,
+        patch
+      ) as Promise<NotesCommentMutation>,
+    removeComment: (path: string, id: string) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.notesCommentsRemove,
+        path,
+        id
+      ) as Promise<NotesCommentMutation>,
+    onCommentsChanged: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, path: string): void => {
+        callback(path)
+      }
+      ipcRenderer.on(IPC_CHANNELS.notesCommentsChangedEvent, listener)
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.notesCommentsChangedEvent, listener)
+    },
     panelConfig: () =>
       ipcRenderer.invoke(IPC_CHANNELS.notesPanelConfigGet) as Promise<NotesPanelConfig>,
     setPanelConfig: (config) =>

@@ -360,6 +360,21 @@
   color: var(--text);
 }
 
+:root[data-theme='echo'] .notes-comment,
+:root[data-theme='echo'] .notes-comment__action {
+  border-radius: 0;
+}
+
+:root[data-theme='echo'] .notes-comment.is-active {
+  border-color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-theme='echo'] .notes-comment-anchor {
+  border-bottom-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
 :root[data-theme='echo'] .notes-doc-head__title {
   color: var(--text);
 }

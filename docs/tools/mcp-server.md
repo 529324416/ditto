@@ -41,15 +41,16 @@ MCP exposes only tools whose wireclaw `ToolDefinition.annotations.readOnlyHint` 
 `true`. The current list is:
 
 - `notes_open` — notes / Canvas / Timeline files open in the Ditto window (including the external draft)
-- `notes_read` — Markdown text, parsed JSON Canvas or parsed Timeline document + revision id
+- `notes_read` — Markdown text (with comments), parsed JSON Canvas or parsed Timeline document + revision id
 - `notes_diff` — line hunks (Markdown), node-grouped hunks + structural changes (Canvas), or structural record changes (Timeline)
 - `notes_read_section` — read a Markdown section by heading, including nested sub-headings
 - `notes_view_image` — image bytes as an MCP `image` content block
 - `web_search` — local browser → DeepSeek provider chain
 - `web_fetch` — readable page text / Markdown for a public URL
 
-`notes_replace`, `notes_append`, `notes_insert_section_end` and the
-`notes_canvas_*` edit tools and the `notes_timeline_add_*` / `update_*` / `remove_*` tools are hidden: write tools wait for the in-app
+`notes_replace`, `notes_append`, `notes_insert_section_end`, the
+`notes_canvas_*` edit tools, the `notes_timeline_add_*` / `update_*` / `remove_*`
+tools and the `notes_comment_add` / `update` / `remove` tools are hidden: write tools wait for the in-app
 confirmation flow described below. The low-level SDK
 `Server` is used instead of `McpServer`
 because Ditto's tools already carry plain JSON Schema, not Zod schemas.

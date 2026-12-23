@@ -30,6 +30,11 @@ import {
   isValidNotesIconId,
   normalizeNotesPath
 } from '../../../shared/notes'
+import {
+  NOTES_MAX_COMMENTS_FILE_BYTES,
+  NOTES_MAX_COMMENT_SIDECARS,
+  isNotesCommentSidecarPath
+} from '../../../shared/notes-comments'
 import { isScriptId } from '../../../shared/scripts'
 import { WORKSPACE_MANIFEST_SCHEMA_VERSION } from '../../../shared/workspace'
 import { GitSyncError } from './errors'
@@ -93,6 +98,7 @@ export async function validateRemoteWorkspace(
       GIT_SYNC_MAX_AI_SESSIONS +
       GIT_SYNC_MAX_FILES_ENTRIES +
       GIT_SYNC_MAX_SCRIPT_FILES +
+      NOTES_MAX_COMMENT_SIDECARS +
       4
   const maxFileBytes = options.maxFileBytes ?? GIT_SYNC_MAX_REMOTE_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? GIT_SYNC_MAX_REMOTE_TOTAL_BYTES
@@ -108,6 +114,7 @@ export async function validateRemoteWorkspace(
   let filesManifestEntry: GitTreeEntry | null = null
   let aiIndexEntry: GitTreeEntry | null = null
   let notesFileCount = 0
+  let notesCommentCount = 0
   let aiSessionCount = 0
   let scriptFileCount = 0
   const moduleEntries = new Map<string, GitTreeEntry>()
@@ -179,6 +186,21 @@ export async function validateRemoteWorkspace(
 
     if (entry.path === `${GIT_SYNC_SYNC_PATH_NOTES}/.ditto/notes.json`) {
       notesMetaEntry = entry
+      continue
+    }
+
+    if (entry.path.startsWith(`${GIT_SYNC_SYNC_PATH_NOTES}/.ditto/comments/`)) {
+      const relative = entry.path.slice(GIT_SYNC_SYNC_PATH_NOTES.length + 1)
+      if (!isNotesCommentSidecarPath(relative)) {
+        invalid(`Unsupported Notes comment sidecar: ${entry.path}.`)
+      }
+      if (entry.size > NOTES_MAX_COMMENTS_FILE_BYTES) {
+        invalid(`Notes comment sidecar is too large: ${entry.path}.`)
+      }
+      notesCommentCount += 1
+      if (notesCommentCount > NOTES_MAX_COMMENT_SIDECARS) {
+        invalid('The remote workspace contains too many Notes comment sidecars.')
+      }
       continue
     }
 

@@ -1320,6 +1320,32 @@
   background: rgb(255 255 255 / 8%);
 }
 
+:root[data-theme='techwear'] .notes-comments {
+  border-left: 1px solid var(--tw-hair);
+  background: var(--tw-glass);
+  backdrop-filter: blur(18px);
+}
+
+:root[data-theme='techwear'] .notes-comments__head {
+  border-bottom-color: var(--tw-hair);
+}
+
+:root[data-theme='techwear'] .notes-comment {
+  border-color: var(--tw-hair);
+  border-radius: 2px;
+  background: var(--tw-paper-strong);
+}
+
+:root[data-theme='techwear'] .notes-comment.is-active {
+  border-color: var(--tw-hair-strong);
+  box-shadow: 0 0 0 1px var(--tw-hair-strong);
+}
+
+:root[data-theme='techwear'] .notes-comment-anchor {
+  border-bottom-color: var(--line-strong);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
 :root[data-theme='techwear'] .notes-save-state {
   border-color: var(--tw-hair);
   color: var(--text-muted);

@@ -3426,6 +3426,45 @@
   color: color-mix(in srgb, var(--hg-paper) 78%, transparent);
 }
 
+:root[data-theme='hangar'] .notes-comments {
+  border-left: 0;
+  background: transparent;
+}
+
+:root[data-theme='hangar'] .notes-comments__head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--hg-ink);
+  color: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-comments__body {
+  border-radius: 0 0 6px 6px;
+  background: var(--hg-paper);
+}
+
+:root[data-theme='hangar'] .notes-comment {
+  border: 0;
+  border-radius: 6px;
+  background: var(--hg-paper);
+  box-shadow: var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-comment.is-active {
+  box-shadow:
+    0 0 0 2px var(--hg-accent-soft-strong),
+    var(--hg-shadow-control);
+}
+
+:root[data-theme='hangar'] .notes-comment.is-resolved {
+  background: var(--hg-soft-2);
+}
+
+:root[data-theme='hangar'] .notes-comment-anchor {
+  border-bottom-color: var(--hg-accent);
+  background: var(--hg-accent-soft);
+}
+
 :root[data-theme='hangar'] .notes-tree-pane,
 :root[data-theme='hangar'] .notes-doc {
   overflow: hidden;

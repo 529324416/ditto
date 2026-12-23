@@ -47,10 +47,15 @@ the same app, dressed in eight switchable themes.
   views restore a panel set, its widths, editor modes, Zen and the AI sidebar in
   one click; saving a view can overwrite an existing one from a dropdown. The
   `FILE TREE` header owns a Menu for saved views, new
-  notes / folders, search, refresh, Zen, the sidebar and Notes settings;
+  notes / folders, search, refresh, Zen and Notes settings;
   collapsing it leaves a narrow rail with just Menu and expand. Each panel
-  title bar has New Panel plus a panel Menu for PDF export and, on Markdown
-  notes, the per-note outline. Vertical `.timeline` files can export their
+  title bar has New Panel, a side-panel toggle and a panel Menu for PDF export
+  and, on Markdown notes, the per-note outline. Markdown text selections show a
+  floating COMMENT button and can receive plain-text comments shown in a
+  right-side rail (toggled from the panel title bar, with open / resolved
+  states); comments live in hidden JSON
+  sidecars, not in the Markdown, and AI reads and can add or edit them. Vertical
+  `.timeline` files can export their
   paginated A4 timeline to PDF. Timeline files render dated milestone nodes on a
   derived main axis (first / last milestone, region or time pin span plus 5% on
   each side), with
@@ -82,7 +87,8 @@ the same app, dressed in eight switchable themes.
   assistant can view, and can be edited node-by-node through the approval-gated
   tools. Timeline `.timeline` files are read, diffed and edited as structured
   documents (milestones, regions and time pins); AI can add, update and remove
-  records.
+  records. Markdown reads also return the note's comments, and AI can add, edit,
+  resolve and remove them.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box and the ditto CLI are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;

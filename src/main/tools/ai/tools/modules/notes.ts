@@ -57,6 +57,13 @@ import {
   replaceCanvasNodeText
 } from '../../../../../shared/notes-canvas-text'
 import {
+  NOTES_COMMENT_CONTEXT_CHARS,
+  normalizeNotesCommentPatch,
+  type NotesComment,
+  type NotesCommentInput,
+  type NotesCommentMutation
+} from '../../../../../shared/notes-comments'
+import {
   DEFAULT_CONTEXT_LENGTH,
   DiffRecordStore,
   MAX_CONTEXT_LENGTH,
@@ -73,6 +80,10 @@ export interface NotesToolNotesHost {
     content: string,
     expectedMtimeMs?: number
   ): Promise<{ status: 'saved' | 'conflict' | 'missing' }>
+  readComments(path: string): Promise<NotesComment[]>
+  addComment(path: string, input: NotesCommentInput): Promise<NotesCommentMutation>
+  updateComment(path: string, id: string, patch: unknown): Promise<NotesCommentMutation>
+  removeComment(path: string, id: string): Promise<NotesCommentMutation>
 }
 
 export interface NotesToolContextHost {
@@ -173,6 +184,38 @@ function requireTimelinePath(input: unknown): string {
     throw new Error('Expected a Timeline path relative to the notes folder.')
   }
   return normalized
+}
+
+function findCommentQuote(
+  content: string,
+  quote: string,
+  occurrence: number
+): { prefix: string; suffix: string } {
+  let from = 0
+  let found = -1
+  let seen = 0
+  while (from <= content.length) {
+    const index = content.indexOf(quote, from)
+    if (index < 0) break
+    seen += 1
+    if (seen === occurrence) {
+      found = index
+      break
+    }
+    from = index + Math.max(1, quote.length)
+  }
+  if (found < 0) {
+    throw new Error(
+      `quote was not found in the note${occurrence > 1 ? ` at occurrence ${occurrence}` : ''}.`
+    )
+  }
+  return {
+    prefix: content.slice(Math.max(0, found - NOTES_COMMENT_CONTEXT_CHARS), found),
+    suffix: content.slice(
+      found + quote.length,
+      found + quote.length + NOTES_COMMENT_CONTEXT_CHARS
+    )
+  }
 }
 
 function parseCanvas(content: string): NotesCanvasDocument {
@@ -751,7 +794,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
   return {
     id: 'notes',
     description:
-      'Read Markdown notes, JSON Canvas files and Ditto Timeline files; edit Markdown and JSON Canvas, and add / update / remove Timeline records.',
+      'Read Markdown notes, JSON Canvas files and Ditto Timeline files; edit Markdown and JSON Canvas, add / update / remove Timeline records, and add / update / remove Markdown comments.',
     tools: [
       {
         definition: {
@@ -795,6 +838,10 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             'JSON Canvas document with every node type and edge, including layout fields. ' +
             'For a Timeline, content is the parsed Timeline document with milestones, regions ' +
             'and time pins (ids, dates, titles, descriptions and importance). ' +
+            'For Markdown, the result also includes `comments`: every plain-text annotation ' +
+            'attached to the note (id, body, quote, prefix, suffix, resolved, createdAt, ' +
+            'updatedAt). Comments are stored separately from the note text and are not part ' +
+            'of revisionId or notes_diff. ' +
             'A file node with a notes-relative .md / .canvas `file` is a document reference ' +
             '(its `title` and `file` path are returned); a file node with a `files/ref/...` ' +
             'image is returned by its reference so it can be read with `notes_view_image`. ' +
@@ -837,7 +884,8 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             const store = await getDiffStore()
             const existing = store.queryLatestRevisionId(path, content)
             const revisionId = existing ?? (await store.checkpoint(path))
-            return success({ content, revisionId })
+            const comments = await notes.readComments(path)
+            return success({ content, revisionId, comments })
           } catch (error) {
             return failure(error instanceof Error ? error.message : 'Could not read the note.')
           }
@@ -851,7 +899,8 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             'runs through all nested sub-headings until the next heading of the same or a higher ' +
             'level (or the end of the file). ATX headings inside fenced code and block math are ' +
             'ignored. `level` (1–6) disambiguates headings with the same text. Returns ' +
-            '{"path","heading":{"line","level","text"},"startLine","endLine","content","revisionId"} ' +
+            '{"path","heading":{"line","level","text"},"startLine","endLine","content",' +
+            '"revisionId","comments"} ' +
             'in the standard {result,success,error_message} envelope. Keep `revisionId` for ' +
             '`notes_diff`. The active editor draft is used when the note is open.',
           inputSchema: {
@@ -909,6 +958,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             const store = await getDiffStore()
             const existing = store.queryLatestRevisionId(path, content)
             const revisionId = existing ?? (await store.checkpoint(path))
+            const comments = await notes.readComments(path)
             return success({
               path,
               heading: {
@@ -919,7 +969,8 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
               startLine: section.startLine,
               endLine: section.endLine,
               content: section.content,
-              revisionId
+              revisionId,
+              comments
             })
           } catch (error) {
             return failure(
@@ -1968,6 +2019,131 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             return failure(
               error instanceof Error ? error.message : 'Could not remove the time pin.'
             )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'comment_add',
+          description:
+            'Add a plain-text annotation to a Markdown note. `quote` must appear verbatim ' +
+            'in the note as visible text (without Markdown markers where possible) and ' +
+            'selects the text the comment is attached to; `occurrence` ' +
+            '(1-based) disambiguates repeated quotes. `body` is the comment text. ' +
+            'Comments live in a hidden sidecar, not in the Markdown. Returns ' +
+            '{"id","comment"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Markdown path relative to the notes folder.' },
+              quote: { type: 'string', description: 'Selected text that must appear in the note.' },
+              body: { type: 'string', description: 'Plain-text comment body.' },
+              occurrence: {
+                type: 'number',
+                description: 'Optional 1-based occurrence of quote when it appears more than once.'
+              }
+            },
+            required: ['path', 'quote', 'body']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            const quote = nonEmptyString(params.quote, 'quote')
+            const body = nonEmptyString(params.body, 'body')
+            let occurrence = 1
+            if (params.occurrence !== undefined) {
+              if (
+                typeof params.occurrence !== 'number' ||
+                !Number.isInteger(params.occurrence) ||
+                params.occurrence < 1
+              ) {
+                return failure('occurrence must be a positive integer.')
+              }
+              occurrence = params.occurrence
+            }
+            const content = await currentContent(path)
+            const context = findCommentQuote(content, quote, occurrence)
+            const result = await notes.addComment(path, { quote, body, ...context })
+            if (!result.comment) throw new Error('The comment could not be added.')
+            return success({ id: result.comment.id, comment: result.comment })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not add the comment.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'comment_update',
+          description:
+            'Edit a comment on a Markdown note by id. Provide `body` to change its plain ' +
+            'text and/or `resolved` to mark it resolved or unresolved. Anchors cannot be ' +
+            'changed with this tool. Returns {"id","comment"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Markdown path relative to the notes folder.' },
+              id: { type: 'string', description: 'The comment id.' },
+              body: { type: 'string', description: 'Replacement plain-text comment body.' },
+              resolved: { type: 'boolean', description: 'Mark the comment resolved or unresolved.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const patch: Record<string, unknown> = {}
+            if (params.body !== undefined) patch.body = params.body
+            if (params.resolved !== undefined) patch.resolved = params.resolved
+            const normalized = normalizeNotesCommentPatch(patch)
+            const result = await notes.updateComment(path, id, normalized)
+            if (!result.comment) throw new Error('Comment not found.')
+            return success({ id: result.comment.id, comment: result.comment })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not update the comment.')
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'comment_remove',
+          description:
+            'Remove a comment from a Markdown note by id. Returns {"id"} in the standard ' +
+            'envelope. This does not edit the Markdown text.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Markdown path relative to the notes folder.' },
+              id: { type: 'string', description: 'The comment id.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireMarkdownPath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            await notes.removeComment(path, id)
+            return success({ id })
+          } catch (error) {
+            return failure(error instanceof Error ? error.message : 'Could not remove the comment.')
           }
         }
       },

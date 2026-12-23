@@ -40,18 +40,27 @@ import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
 import { createDefaultTimelineDocument, serializeTimelineDocument } from './timeline'
 import { uniqueNotesName, notesDirectoryPaths, notesPdfRefEntry } from './model'
 import { remapViewTemplatePaths } from './view-templates'
+import type {
+  NotesComment,
+  NotesCommentInput,
+  NotesCommentPatch
+} from '@shared/notes-comments'
 import {
+  addNotesComment,
   addNotesPdfRef,
   createNotesFile,
   createNotesFolder,
   listNotes,
   moveNotesEntry,
   readNotes,
+  readNotesComments,
   removeNotesEntry,
+  removeNotesComment,
   removeNotesPdfRef,
   renameNotesEntry,
   revealNotesEntry,
   setNotesIcon,
+  updateNotesComment,
   updateNotesPdfRef,
   writeNotes
 } from './repository'
@@ -106,6 +115,10 @@ export interface NotesDocument {
   conflict: boolean
   missing: boolean
   error: string | null
+  /** Markdown annotations loaded from the hidden comment sidecar. */
+  comments: NotesComment[]
+  /** Whether this note's annotation rail is shown. */
+  commentsVisible: boolean
   /** False until the file has been read (restored tabs load lazily). */
   loaded: boolean
 }
@@ -186,6 +199,7 @@ const TREE_COLLAPSED_KEY = 'ditto:notes:tree-collapsed'
 const WIDE_MODE_KEY = 'ditto:notes:wide-mode'
 const OUTLINE_SIDE_KEY = 'ditto:notes:outline-side'
 const OUTLINE_ENABLED_KEY = 'ditto:notes:outline-enabled'
+const COMMENTS_VISIBLE_KEY = 'ditto:notes:comments-visible'
 const EXPANDED_KEY = 'ditto:notes:expanded'
 const EDITOR_KEY = 'ditto:notes:editor'
 const AUTOSAVE_DELAY = 800
@@ -272,6 +286,8 @@ function ensureDocumentShell(path: string): NotesDocument {
     conflict: false,
     missing: false,
     error: null,
+    comments: [],
+    commentsVisible: false,
     loaded: false
   }
   documents[path] = doc
@@ -305,6 +321,8 @@ function ensurePdfDocument(fileId: string, title: string): NotesDocument {
     conflict: false,
     missing: false,
     error: null,
+    comments: [],
+    commentsVisible: false,
     loaded: true
   }
   documents[id] = doc
@@ -541,6 +559,54 @@ function persistOutlineEnabled(path: string, enabled: boolean): void {
   storage()?.setItem(OUTLINE_ENABLED_KEY, JSON.stringify(map))
 }
 
+function readCommentsVisibleMap(): Record<string, boolean> {
+  const raw = storage()?.getItem(COMMENTS_VISIBLE_KEY)
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const map: Record<string, boolean> = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'boolean') map[key] = value
+    }
+    return map
+  } catch {
+    return {}
+  }
+}
+
+function commentsVisiblePreference(path: string): boolean | undefined {
+  return readCommentsVisibleMap()[path]
+}
+
+function readCommentsVisible(path: string, hasComments: boolean): boolean {
+  return commentsVisiblePreference(path) ?? hasComments
+}
+
+function persistCommentsVisible(path: string, visible: boolean): void {
+  if (!path) return
+  const map = readCommentsVisibleMap()
+  map[path] = visible
+  storage()?.setItem(COMMENTS_VISIBLE_KEY, JSON.stringify(map))
+}
+
+function remapCommentsVisible(oldPath: string, newPath: string): void {
+  const map = readCommentsVisibleMap()
+  let changed = false
+  for (const [path, visible] of Object.entries(map)) {
+    if (path === oldPath) {
+      map[newPath] = visible
+      delete map[path]
+      changed = true
+    } else if (path.startsWith(`${oldPath}/`)) {
+      map[`${newPath}${path.slice(oldPath.length)}`] = visible
+      delete map[path]
+      changed = true
+    }
+  }
+  if (changed) storage()?.setItem(COMMENTS_VISIBLE_KEY, JSON.stringify(map))
+}
+
 function defaultEditorPreferences(): NotesEditorPreferences {
   return {
     bodyFont: NOTES_THEME_FONT,
@@ -761,6 +827,18 @@ async function readDocumentInto(path: string): Promise<boolean> {
     doc.conflict = false
     doc.missing = false
     doc.error = null
+    if (doc.kind === 'markdown') {
+      try {
+        doc.comments = await readNotesComments(path)
+      } catch (error) {
+        console.warn('[ditto] notes comments could not be read', error)
+        doc.comments = []
+      }
+      doc.commentsVisible = readCommentsVisible(path, doc.comments.length > 0)
+    } else {
+      doc.comments = []
+      doc.commentsVisible = false
+    }
     doc.loaded = true
     return true
   } catch (error) {
@@ -1458,6 +1536,14 @@ export async function reloadConflictingNote(): Promise<boolean> {
     doc.missing = false
     doc.loaded = true
     doc.saveState = 'saved'
+    if (doc.kind === 'markdown') {
+      try {
+        doc.comments = await readNotesComments(doc.path)
+        doc.commentsVisible = readCommentsVisible(doc.path, doc.comments.length > 0)
+      } catch (error) {
+        console.warn('[ditto] notes comments could not be read', error)
+      }
+    }
     notify({ level: 'info', title: 'NOTE RELOADED', source: 'NOTES' })
     return true
   } catch (error) {
@@ -1660,6 +1746,7 @@ function renameDocumentId(oldId: string, newId: string): void {
  * the write mtime.
  */
 async function remapOpenDocuments(oldPath: string, newPath: string): Promise<void> {
+  remapCommentsVisible(oldPath, newPath)
   const affected = workspaceTabs.tabs.filter(
     (tab) => tab.documentId === oldPath || tab.documentId.startsWith(`${oldPath}/`)
   )
@@ -2257,6 +2344,80 @@ export function toggleOutlineEnabled(): void {
   if (!path) return
   state.outlineEnabled = !state.outlineEnabled
   persistOutlineEnabled(path, state.outlineEnabled)
+}
+
+export function toggleDocumentCommentsVisible(path = state.activePath): void {
+  if (!path) return
+  const doc = documents[path]
+  if (!doc || doc.kind !== 'markdown') return
+  doc.commentsVisible = !doc.commentsVisible
+  persistCommentsVisible(path, doc.commentsVisible)
+}
+
+export async function addNoteComment(
+  path: string,
+  input: NotesCommentInput
+): Promise<NotesComment | null> {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return null
+  try {
+    const result = await addNotesComment(normalized, input)
+    const doc = documents[normalized]
+    if (doc) doc.comments = result.comments
+    persistCommentsVisible(normalized, true)
+    return result.comment ?? null
+  } catch (error) {
+    fail(error)
+    return null
+  }
+}
+
+export async function editNoteComment(
+  path: string,
+  id: string,
+  patch: NotesCommentPatch
+): Promise<boolean> {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return false
+  try {
+    const result = await updateNotesComment(normalized, id, patch)
+    const doc = documents[normalized]
+    if (doc) doc.comments = result.comments
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  }
+}
+
+export async function deleteNoteComment(path: string, id: string): Promise<boolean> {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return false
+  try {
+    const result = await removeNotesComment(normalized, id)
+    const doc = documents[normalized]
+    if (doc) doc.comments = result.comments
+    return true
+  } catch (error) {
+    fail(error)
+    return false
+  }
+}
+
+/** Refresh an open Markdown document after a comment sidecar changed on disk. */
+export async function refreshNoteComments(path: string): Promise<void> {
+  const normalized = normalizeNotesPath(path)
+  if (!normalized) return
+  const doc = documents[normalized]
+  if (!doc || doc.kind !== 'markdown' || !doc.loaded) return
+  try {
+    doc.comments = await readNotesComments(normalized)
+    if (commentsVisiblePreference(normalized) === undefined && doc.comments.length > 0) {
+      doc.commentsVisible = true
+    }
+  } catch (error) {
+    console.warn('[ditto] notes comments could not be refreshed', error)
+  }
 }
 
 export function setTreeWidth(width: number): void {

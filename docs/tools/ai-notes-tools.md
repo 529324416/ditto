@@ -29,6 +29,9 @@ adds JSON Canvas read / diff / edit support:
 | `ditto__notes_timeline_remove_milestone` | remove a milestone by id |
 | `ditto__notes_timeline_remove_region` | remove a region by id |
 | `ditto__notes_timeline_remove_timepin` | remove a time pin by id |
+| `ditto__notes_comment_add` | attach a plain-text comment to a Markdown quote |
+| `ditto__notes_comment_update` | edit a comment body and / or resolved flag |
+| `ditto__notes_comment_remove` | remove a comment by id |
 | `ditto__notes_view_image` | read a `files/ref/<id>` image as a tool attachment |
 
 `notes_read_section` resolves an ATX heading (optionally by level when the text
@@ -75,6 +78,16 @@ stay unchanged; milestone `importance: "none"` clears it).
 `timeline_remove_timepin` remove records by id. Markdown / Canvas edit tools
 reject Timeline paths.
 
+Markdown reads (`notes_read` and `notes_read_section`) also return the note's
+`comments` array loaded from the hidden sidecar. Comments are not part of the
+Markdown text, `revisionId` or `notes_diff`. `notes_comment_add` takes a
+verbatim `quote` in the note (and optional 1-based `occurrence`) plus a
+plain-text `body`; the main process captures the anchor context.
+`notes_comment_update` edits `body` and / or `resolved`, and
+`notes_comment_remove` deletes by id. All three writes are approval-gated and
+hidden from MCP; the read-only MCP `notes_read` still returns comments. Writes
+broadcast a `notes:comments-changed-event` to open Notes windows.
+
 ## Layers
 
 - tools: `src/main/tools/ai/tools/modules/notes.ts`
@@ -89,6 +102,7 @@ reject Timeline paths.
 - main → renderer edit bridge: `src/main/tools/ai/context/edit-broker.ts`
 - renderer publishers: `NotesView.vue`, `draft-panel/DraftPanel.vue`
 - editor implementations: `NotesEditor.vue` (Tiptap), `NotesSourceEditor.vue` (CodeMirror)
+- Markdown comments contract: `src/shared/notes-comments.ts`; sidecar path helper: `src/main/tools/notes-comments.ts`; UI: `views/notes/extensions/Comments.ts`, `NotesCommentsRail.vue`
 - Canvas view / edit entry: `NotesCanvasView.vue` (`applyCanvasDocument`)
 
 ## Revision workflow

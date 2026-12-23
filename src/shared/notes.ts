@@ -8,6 +8,13 @@
 
 import { FILES_ID_PATTERN } from './files'
 import { ICON_ID_PATTERN } from './icons'
+import type {
+  NotesArchiveCommentSidecar,
+  NotesComment,
+  NotesCommentInput,
+  NotesCommentMutation,
+  NotesCommentPatch
+} from './notes-comments'
 
 export const NOTES_DIR_NAME = 'notes'
 export const NOTES_META_DIR_NAME = '.ditto'
@@ -127,6 +134,15 @@ export interface NotesBridge {
     patch: { parentPath?: string; iconId?: string | null }
   ): Promise<NotesPdfRef>
   removePdfRef(id: string): Promise<void>
+  readComments(path: string): Promise<NotesComment[]>
+  addComment(path: string, input: NotesCommentInput): Promise<NotesCommentMutation>
+  updateComment(
+    path: string,
+    id: string,
+    patch: NotesCommentPatch
+  ): Promise<NotesCommentMutation>
+  removeComment(path: string, id: string): Promise<NotesCommentMutation>
+  onCommentsChanged(callback: (path: string) => void): () => void
   panelConfig(): Promise<NotesPanelConfig>
   setPanelConfig(config: NotesPanelConfig): Promise<NotesPanelConfig>
   /** Opens a note in the main window (used by the external draft panel). */
@@ -170,6 +186,8 @@ export interface NotesArchive {
   panel?: NotesPanelConfig
   /** Optional for archives written before PDF references existed. */
   pdfRefs?: NotesPdfRef[]
+  /** Optional Markdown comment sidecars. */
+  comments?: NotesArchiveCommentSidecar[]
 }
 
 /** Synthetic tree path of a PDF reference, e.g. `Inbox/#pdf:<refId>`. */
@@ -251,6 +269,22 @@ export function isNotesArchive(value: unknown): value is NotesArchive {
     if (!Array.isArray(archive.pdfRefs)) return false
     // Invalid rows are dropped by the importer; only the shape is rejected here.
     if (archive.pdfRefs.length > NOTES_MAX_PDF_REFS) return false
+  }
+  if (archive.comments !== undefined) {
+    if (!Array.isArray(archive.comments) || archive.comments.length > 5000) return false
+    for (const item of archive.comments) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false
+      const sidecar = item as Record<string, unknown>
+      if (
+        typeof sidecar.notePath !== 'string' ||
+        normalizeNotesPath(sidecar.notePath) !== sidecar.notePath ||
+        !isNotesFilePath(sidecar.notePath) ||
+        notesFileKind(sidecar.notePath) !== 'markdown'
+      ) {
+        return false
+      }
+      if (!Array.isArray(sidecar.comments)) return false
+    }
   }
 
   const paths = new Set<string>()
