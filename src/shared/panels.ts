@@ -10,6 +10,7 @@ export const PANEL_CONFIG_SCHEMA_VERSION = 1
 
 export const PANEL_IDS = {
   notesDraft: 'notes-draft',
+  notesPanel: 'notes-panel',
   aiChat: 'ai-chat',
   aiChatSettings: 'ai-chat-settings'
 } as const
@@ -18,6 +19,7 @@ export const PANEL_IDS = {
 export const PANEL_COMMAND_IDS = {
   notesDraftToggle: 'notes.draft.toggle',
   notesDraftNew: 'notes.draft.new',
+  notesPanelToggle: 'notes.panel.toggle',
   aiChatToggle: 'ai.chat.toggle'
 } as const
 
@@ -26,8 +28,24 @@ export const PANEL_PREFERRED_SIZES: Readonly<
   Record<string, { width: number; height: number }>
 > = {
   [PANEL_IDS.notesDraft]: { width: 480, height: 460 },
+  [PANEL_IDS.notesPanel]: { width: 1040, height: 820 },
   [PANEL_IDS.aiChat]: { width: 620, height: 820 },
   [PANEL_IDS.aiChatSettings]: { width: 720, height: 780 }
+}
+
+const PANEL_TOPMOST_LOCKED_IDS = new Set<string>([
+  PANEL_IDS.notesDraft,
+  PANEL_IDS.notesPanel,
+  PANEL_IDS.aiChat
+])
+
+/**
+ * A locked panel is a floating utility window that must stay above normal
+ * application windows. Its topmost state is not user-configurable, so the pin
+ * action is hidden and persisted "false" values are ignored.
+ */
+export function isPanelTopmostLocked(id: string): boolean {
+  return PANEL_TOPMOST_LOCKED_IDS.has(id)
 }
 
 export function preferredPanelSize(id: string): { width: number; height: number } {
@@ -136,7 +154,11 @@ export function sanitizePanelConfigDocument(value: unknown): PanelConfigDocument
     const bounds = sanitizePanelBounds(record.bounds) ?? undefined
     panels[id] = {
       ...(bounds ? { bounds } : {}),
-      alwaysOnTop: typeof record.alwaysOnTop === 'boolean' ? record.alwaysOnTop : true
+      alwaysOnTop: isPanelTopmostLocked(id)
+        ? true
+        : typeof record.alwaysOnTop === 'boolean'
+          ? record.alwaysOnTop
+          : true
     }
   }
 

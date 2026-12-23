@@ -5,12 +5,13 @@ Tiptap editor, restores the last draft, autosaves it into a Notes folder, and
 closes to the tray without a save/discard prompt.
 
 It is a consumer of the generic [external panel](../tools/panels.md) tool; the
-window lifecycle, bounds and pin state do not live in Notes.
+window lifecycle, bounds and locked topmost state do not live in Notes.
 
 ## Behavior
 
 - One window, owned by the `notes-draft` panel id.
-- Header: `DRAFT`, folder label, draft history popover, new draft, pin, hide.
+- Header: `DRAFT`, folder label, draft history popover, new draft, hide. The
+  window is locked topmost, so there is no pin button.
 - Body: the same Tiptap WYSIWYG editor as Notes (`NotesEditor.vue`) with the
   formatting toolbar hidden for compactness; keyboard shortcuts and the `/`
   insertion menu still work. An empty draft shows a compact `START WRITING…`
@@ -39,12 +40,13 @@ window lifecycle, bounds and pin state do not live in Notes.
 - Draft folder: `notes/.ditto/notes.json` → `panel.draftFolder` (validated by
   `NotesStore`). It travels with the Notes archive because `NotesArchive.panel`
   is optional and exported/imported with the tree.
-- The folder, always-on-top state and shortcut are editable in Notes Settings →
-  `DRAFT PANEL`; changing the folder applies on the next panel show (the panel
-  re-reads the config and moves to the latest draft in the new folder).
+- The folder and shortcut display are editable in Notes Settings → `DRAFT
+  PANEL`; changing the folder applies on the next panel show (the panel re-reads
+  the config and moves to the latest draft in the new folder). The window is
+  always on top and cannot be unpinned.
 - Last opened draft: `ditto:notes:draft-last:<workspaceId>` in localStorage
   (machine-level UI state, like Notes' last-file pointer).
-- Panel bounds / always-on-top: `<userData>/panels.json`.
+- Panel bounds / locked always-on-top state: `<userData>/panels.json`.
 - Shortcut: `<userData>/commands.json` (`notes.draft.toggle`).
 
 ## Commands
@@ -90,9 +92,9 @@ why losing DRAFT Panel focus does not break `Ctrl+Alt+N`.
 
 ## Current scope / follow-ups
 
-- Draft folder, always-on-top and shortcut display are available in Notes
-  Settings; the sidecar field and IPC (`notes.panelConfig` / `notes.setPanelConfig`)
-  are the source of truth.
+- Draft folder and shortcut display are available in Notes Settings; the sidecar
+  field and IPC (`notes.panelConfig` / `notes.setPanelConfig`) are the source of
+  truth.
 - `OPEN IN NOTES` is implemented.
 - Cross-window external-change broadcast and quit-time flush are not implemented
   yet; both windows use the existing mtime conflict contract.

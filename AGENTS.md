@@ -91,6 +91,33 @@ If the Electron binary is missing after install:
 build and run the app, but the local QA and unit-test harness ships with the
 development checkout only.
 
+## ditto CLI for agents
+
+Use `ditto` (after `npm link`; otherwise `node cli/ditto.mjs`) to inspect and
+edit the currently open Workspace instead of touching its files directly. Ditto
+must be running with the Local Server and its `Ditto CLI` route enabled (both
+are defaults). Verify with `ditto status --json`; run `ditto --help` for the
+complete command and flag reference. Always use `--json` and read the
+`{ ok, data }` / `{ ok, error }` envelope.
+
+- Tasks: discover ids with `project list`, `group list --project <id>` and
+  `version list --project <id>`; read with `group tasks` / `version tasks`.
+  Write with `project create`, `group create`, `version create`, `task create` /
+  `task create-batch`, `task complete`, and the matching `remove` commands.
+- Notes: paths are relative to the Workspace `notes/` folder. Read with
+  `note md read`, `note canvas read` and `note timeline read` (keep the returned
+  `revisionId`); compare with `... diff --revision-id`. Read a Markdown heading
+  with `note md section`; edit Markdown with `note md replace` / `append` /
+  `insert`, Canvas node text with `note canvas add-node` /
+  `replace-node-text` / `append-node-text`, and Timeline records with
+  `note timeline add-*` / `update-*` / `remove-*`.
+- Reads prefer the active editor draft, then an open Notes panel, then disk.
+  Edits use the app's normal save path and wait for it; a concurrent change
+  returns `CONFLICT`. The CLI sees only the open Workspace and never changes the
+  active project, filters, browse mode or selection. Task / Group removal goes
+  to the recycle bin; Version removal deletes the Version while Tasks remain.
+  Files and Scripts are not exposed.
+
 ## UI / theme gate (mandatory)
 
 Ditto has eight active theme experiences: Business, Sci-Fi, Hangar,

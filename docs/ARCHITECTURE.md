@@ -122,7 +122,7 @@ then open **only** the documents the task needs.
 | [undo.md](tools/undo.md) | Shared bounded undo / redo stacks, shortcut rules, per-surface ownership |
 | [python-env.md](tools/python-env.md) | Owned Python base + explicitly initialized venv, pip package management, tool page and IPC; spawn / timeout / kill-tree run contract used by Scripts |
 | [commands.md](tools/commands.md) | Builtin command catalog, binding overrides, global shortcuts, palette feed, dynamic Scripts provider |
-| [panels.md](tools/panels.md) | External frameless panel windows: registry, bounds, always-on-top, actions, theme sync |
+| [panels.md](tools/panels.md) | External frameless panel windows: registry, bounds, locked / optional always-on-top, actions, theme sync |
 
 ## 模块层 — `docs/modules/`
 
@@ -162,6 +162,7 @@ then open **only** the documents the task needs.
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |
+| [panel-window.md](modules/notes/panel-window.md) | Detached Notes browser window: browse-only tree, full document view, store isolation, entry points |
 | [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, draggable dividers, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
 | [view-templates.md](modules/notes/view-templates.md) | Saved Notes views: named panel sets, widths, editor modes, Zen / sidebar, overwrite from the save dialog, atomic restore rules, storage and limits |
 | [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind plus its virtual file-tree references: entry points, tree drop import, pdfjs viewer, CMaps / fonts, read state and limits |

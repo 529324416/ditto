@@ -201,7 +201,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 
 `qa:themes` 会依次跑 Business / Sci-Fi / Hangar / Retro-Futurism / Techwear / Studio / Echo 的 Dashboard、Tasks 七种浏览模式（VERSION / REPORT 尚未接入自动截图）+ Project Repository Modal + FLOW 属性面板 + Task Settings + Global Search + Batch + Project / New Task / Collection / Tag Template / Trash / Dependency Modal、Files 五屏（library / details / media viewer / search / trash）、Settings center 的 Appearance / Commands / Configure / Data & Storage（含下半区）/ System & About（含下半区）页面、NETWORK / PROXY 展开、HTTPS / SSH 认证 Modal 与生成 SSH key 界面，并在渲染层出现 console error 时非 0 退出。每个主题当前 37 个 surface。Notes 不在这个 TODO fixture 中：它由 `npm run qa:notes` 使用只含 `notes/` 与最小 Files 资产的专用 fixture，跑七主题 × 27 surfaces（含 WYSIWYG / 悬停大纲 / 图标池 / 应用后图标 / SOURCE / Settings / Context Menu / 折叠树 / 新建笔记 / 冲突 Modal / FilePicker / 多媒体 / Media Viewer 图片与视频 / 多媒体右键菜单 / 空笔记光标 / 表格编辑 / `/` 插入菜单 / 全局搜索 / Canvas 六态）。Studio 的单独验收用 `npm run qa:studio`，Echo 的单独验收用 `npm run qa:echo`，两者都只跑自己，不触发其他主题。
 
-外部面板窗口不在 `qa:themes` / `qa:notes` 的页面列表里：它是独立的 BrowserWindow。面板专用检查 `npm run qa:panel:themes` 现配置七主题（business / scifi / hangar / retro-futurism / techwear / studio / echo）；既有六主题截图已跑过，Echo 已加入 CASES 但本轮未实跑。`qa:panel` 另外覆盖打开、置顶、自动保存、隐藏/恢复、`OPEN IN NOTES` 与 Notes 设置中的 DRAFT PANEL 段。AI chat 面板由 `npm run qa:ai:themes` 截取 composer 与 Provider 弹层并检查 renderer error（Echo 已加入 CASES，本轮未实跑），`npm run qa:ai` 另外跑完整会话流程；AI Console 的 CONFIGURES 区块与聊天抽屉的 CONFIGURE 行由 `npm run qa:ai:configure:themes` 截图，`npm run qa:ai:configure` 覆盖配置行为。AI chat settings 偏好面板（含 AI tools / WEB SEARCH 分段开关）没有独立截图脚本，按新 surface 人工检查各主题。这些面板检查都不等同于全项目主题门禁。
+外部面板窗口不在 `qa:themes` / `qa:notes` 的页面列表里：它是独立的 BrowserWindow。面板专用检查 `npm run qa:panel:themes` 现配置七主题（business / scifi / hangar / retro-futurism / techwear / studio / echo），只截取草稿面板；既有六主题截图已跑过，Echo 已加入 CASES 但本轮未实跑。`qa:panel` 另外覆盖草稿面板的锁定置顶、自动保存、隐藏/恢复、`OPEN IN NOTES` 与 Notes 设置中的 DRAFT PANEL 段，并打开 Notes 浏览器窗口、切换文档、编辑自动保存及检查其锁定置顶状态。Notes 浏览器窗口复用 Notes 现有材质，尚未加入 `qa:panel:themes`，需按新表面人工检查七主题与 1120×720。AI chat 面板由 `npm run qa:ai:themes` 截取 composer 与 Provider 弹层并检查 renderer error（Echo 已加入 CASES，本轮未实跑），`npm run qa:ai` 另外跑完整会话流程；AI Console 的 CONFIGURES 区块与聊天抽屉的 CONFIGURE 行由 `npm run qa:ai:configure:themes` 截图，`npm run qa:ai:configure` 覆盖配置行为。AI chat settings 偏好面板（含 AI tools / WEB SEARCH 分段开关）没有独立截图脚本，按新 surface 人工检查各主题。这些面板检查都不等同于全项目主题门禁。
 
 ## Notes 模块表面
 
@@ -398,6 +398,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Studio token；`panel/main.ts` 同时加载 `studio.css` / `themes/ui/studio.css` / `studio-ui.css`，Draft / AI chat 面板沿用 12/6/2 圆角与三色语义，Studio palette 通过 localStorage + `storage` 事件同步；舞台保持黑底，UNSAVED 状态在 Studio 下保持中性色而不是 secondary 绿 |
 | AI chat external panel（Header / session drawer / message body / input / approval / float toolbar） | 共享 `styles/panel.css` + `AiChatPanel.vue` scoped token；Markdown 用 marked 且禁用 raw HTML；12px 卡片 / 6px 控件 / 2px 小按钮；Provider / Model / Thinking 弹层复用 `.ai-chat__context` 材质；WEB 为 Footer 两态开关；drawer CONFIGURE 行 6px；composer 无 focus ring；float toolbar 半透明 + blur |
 | AI chat settings external panel（header / numbered sections / font picker / ranges / AI tools segmented switch / footer） | 共享 PanelShell + `UiFontPicker` / `UiRange` / `UiButton` + `AiChatSettingsPanel.vue` token；12px 组 / 6px 控件 / 2px 小按钮；组底走 studio token；不加载 ThemeAtmosphere |
+| Notes browser external panel（PanelShell / browse-only tree / NotesDocumentPane） | 复用 `notes.css`、`NotesDocumentPane` 与 `styles/panel.css` 的 Studio token 和 12 / 6 / 2 圆角；没有新增主题规则；尚未加入 `qa:panel:themes`，待人工检查七主题与 1120×720 |
 
 ### Echo 覆盖（第七主题）
 
@@ -416,6 +417,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 | General Toolbar（划词浮层 / 动作栏 / 钉住结果窗口 / 设置页） | 共享 token + `styles/general-toolbar.css`；默认独立配色，`followTheme` 打开后走 Echo token；方角与洋红信号未接入，**待收敛** |
 | Settings → Appearance → Interface font | 共享行布局 + `UiFontPicker`；`themes/ui/echo.css` 的方角与洋红 focus；Echo swatch 走 `#060607 / #ba466b / #e9e4db / #514c47` |
 | Media Viewer / external panel | 共享 `UiModal` / `styles/panel.css` + Echo token；`panel/main.ts` / `message-box/main.ts` 加载 `echo.css` / `themes/ui/echo.css` / `echo-ui.css`；舞台保持黑底，Draft / AI chat 面板方角化 |
+| Notes browser external panel（PanelShell / browse-only tree / NotesDocumentPane） | 复用 `notes.css`、`NotesDocumentPane` 与 `styles/panel.css` 的 Echo 方角 / hairline；没有新增主题规则；尚未加入 `qa:panel:themes`，待人工检查七主题与 1120×720 |
 | Notes Zen | 共享 token + `echo.css` / `echo-ui.css`；Zen 只保留 token 化拖拽条与阅读栏，不复制页面 |
 
 Echo 是 dark-only 主题，`npm run qa:echo` 覆盖 main 1440×920 全表面、1120×720 Dashboard + Tasks、Notes 1440×920；它不会渲染其他主题。`qa:themes` / `qa:notes` 已把 Echo 加入 allow-list，未来全量门禁可以覆盖，但单主题开发时只跑 `qa:echo`。

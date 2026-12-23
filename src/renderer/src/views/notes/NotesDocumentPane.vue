@@ -77,6 +77,8 @@ const props = defineProps<{
   collapsed?: boolean
   exporting?: boolean
   sidebarOpen?: boolean
+  /** Inside the detached Notes browser window: no main-window-only actions. */
+  external?: boolean
 }>()
 const emit = defineEmits<{
   newNote: []
@@ -531,6 +533,10 @@ function onHeadDragLeave(event: DragEvent): void {
  * "insert right" are explicit instead of appending at the end of the row.
  */
 async function onHeadDrop(event: DragEvent): Promise<void> {
+  if (props.external) {
+    event.preventDefault()
+    return
+  }
   if (!hasPanelDrag(event)) return
   event.preventDefault()
   event.stopPropagation()
@@ -732,6 +738,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           <Maximize2 v-else :size="16" :stroke-width="1.7" />
         </button>
         <button
+          v-if="!external"
           type="button"
           class="notes-icon-button"
           title="New panel"
@@ -742,6 +749,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           <Columns2 :size="16" :stroke-width="1.7" />
         </button>
         <button
+          v-if="!external"
           type="button"
           class="notes-icon-button"
           :class="{ 'is-active': sidebarOpen }"
@@ -828,6 +836,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           </template>
         </NotesMenuButton>
         <button
+          v-if="!external"
           type="button"
           class="notes-icon-button notes-pane__close"
           title="Close panel"
@@ -939,8 +948,14 @@ function onDocumentPaneClick(event: MouseEvent): void {
         <div v-else class="notes-empty">
           <FileText :size="36" :stroke-width="1.1" />
           <h2>No note open</h2>
-          <p>Create a note or select one from the file tree.</p>
-          <NotesButton variant="primary" @click="emit('newNote')">
+          <p>
+            {{
+              external
+                ? 'Select a note from the file tree.'
+                : 'Create a note or select one from the file tree.'
+            }}
+          </p>
+          <NotesButton v-if="!external" variant="primary" @click="emit('newNote')">
             <FilePlus2 :size="15" :stroke-width="1.7" />
             NEW NOTE
           </NotesButton>

@@ -6,6 +6,10 @@ document, has its own title bar and can sit beside up to three other panels.
 The whole arrangement can be saved and restored as a named view — see
 [view-templates.md](view-templates.md).
 
+The detached [Notes browser window](panel-window.md) is an external window, not
+part of this in-page panel layout; it reuses the document view with one
+browse-only file tree and has no create / new-panel / AI-sidebar controls.
+
 ## Opening documents
 
 - A single click on a file-tree row, a search result or a Ditto Link opens the

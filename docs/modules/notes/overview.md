@@ -8,7 +8,8 @@ no JSON module document. This page
 is the module entry point: the file map, the module position and the full-page
 surface. Detail lives in [storage](storage.md), [editor](editor.md),
 [multimedia](multimedia.md), [canvas](canvas.md), [timeline](timeline.md), the
-[sidebar](sidebar.md), the [draft panel](draft-panel.md) and the
+[sidebar](sidebar.md), the [draft panel](draft-panel.md), the
+[Notes browser window](panel-window.md) and the
 [QA gate](qa.md).
 
 ## Module position
@@ -44,6 +45,7 @@ Page and components:
 
 - `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `NotesCollectionRail.vue`, `NotesTagEditorModal.vue`, `NotesTagIndexModal.vue`, `NotesCollectionMoveModal.vue`, `extensions/Comments.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
+- `src/renderer/src/features/notes/panel/` — detached Notes browser window content and its lazy `PanelDefinition`; it reuses the Notes store, tree and document pane
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
 QA:
@@ -99,6 +101,11 @@ column-resize cursor; double-click resets to equal widths) and trailing panels
 collapse to a `…` title strip when the surface is too narrow. Panels are restored per Workspace after a restart. The full
 contract is in [panels](panels.md); the PDF kind and its tree references are in
 [pdf](pdf.md).
+
+The detached [Notes browser window](panel-window.md) is the alternative to a
+third in-page panel: it has its own window, a browse-only Notes tree and one
+full document pane, and is always on top. It is opened from the FILE TREE window
+button, the Notes Menu or the `Notes panel` command.
 
 The editor remembers a per-note scroll ratio, so switching WYSIWYG / SOURCE,
 changing notes or leaving the Notes route does not jump back to the top; pasting

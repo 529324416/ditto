@@ -139,7 +139,8 @@ The floating `ai-chat` panel is one of two hosts; the other is the
 - preferred size 620×820, `PanelShell` Header / Body / Input layout
 - Header: session list trigger on the left; a **new session** button, `OPEN IN
   NOTES SIDEBAR`, the session menu (HISTORY / COMPRESS placeholders and
-  SETTINGS) and the standard pin / close actions on the right. The new-session
+  SETTINGS) and the close action on the right. The window is locked topmost, so
+  the pin action is not rendered. The new-session
   button creates and opens a session without going through the drawer. The
   sidebar action attaches / shows the Notes host without closing this panel.
 - Session drawer: a collapsible folder tree, title search, star-only filter,

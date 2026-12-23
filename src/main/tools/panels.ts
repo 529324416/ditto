@@ -9,6 +9,7 @@ import {
   emptyPanelConfig,
   isPanelAction,
   isPanelId,
+  isPanelTopmostLocked,
   preferredPanelSize,
   sanitizePanelBounds,
   sanitizePanelConfigDocument,
@@ -79,7 +80,7 @@ export class PanelManager {
     return {
       id,
       visible: Boolean(window && !window.isDestroyed() && window.isVisible()),
-      alwaysOnTop: this.config.panels[id]?.alwaysOnTop ?? true,
+      alwaysOnTop: isPanelTopmostLocked(id) || (this.config.panels[id]?.alwaysOnTop ?? true),
       bounds
     }
   }
@@ -92,7 +93,7 @@ export class PanelManager {
     if (window.webContents.isLoadingMainFrame()) {
       this.pendingShow.add(id)
     } else {
-      this.reveal(window)
+      this.reveal(id, window)
     }
     // Re-focus the content editor every time the panel is shown. The pin /
     // history / close buttons must not steal focus permanently.
@@ -126,6 +127,11 @@ export class PanelManager {
 
   setAlwaysOnTop(id: string, value: boolean): PanelState | null {
     if (!isPanelId(id)) return null
+    if (isPanelTopmostLocked(id)) {
+      const window = this.windows.get(id)
+      if (window && !window.isDestroyed()) this.applyAlwaysOnTop(id, window, true)
+      return this.getState(id)
+    }
     const preferences = this.config.panels[id] ?? { alwaysOnTop: true }
     this.config.panels[id] = { ...preferences, alwaysOnTop: value }
     const window = this.windows.get(id)
@@ -225,7 +231,7 @@ export class PanelManager {
       }
     })
     this.windows.set(id, window)
-    window.setAlwaysOnTop(preferences?.alwaysOnTop ?? true, 'floating')
+    this.applyAlwaysOnTop(id, window)
     window.setMenuBarVisibility(false)
     // Persist the initial bounds too: a panel that is only shown (never moved)
     // must still reopen at the same place next time.
@@ -245,8 +251,23 @@ export class PanelManager {
       this.readyPanels.delete(id)
     })
     window.once('ready-to-show', () => {
-      if (this.pendingShow.delete(id)) this.reveal(window)
+      if (this.pendingShow.delete(id)) this.reveal(id, window)
     })
+    if (isPanelTopmostLocked(id)) {
+      window.on('focus', () => this.applyAlwaysOnTop(id, window, true))
+      window.on('blur', () => {
+        // Focus can move to another app's topmost window or to the main Ditto
+        // window. Re-assert the locked panel after the focus change settles,
+        // but leave the order between two locked panels to whoever is focused.
+        setTimeout(() => {
+          if (window.isDestroyed() || !window.isVisible()) return
+          const focused = BrowserWindow.getFocusedWindow()
+          const focusedPanel = focused ? this.panelIdForWindow(focused) : null
+          if (focusedPanel && isPanelTopmostLocked(focusedPanel)) return
+          this.applyAlwaysOnTop(id, window, true)
+        }, 0)
+      })
+    }
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event, url) => {
       const current = window.webContents.getURL()
@@ -261,11 +282,38 @@ export class PanelManager {
     return window
   }
 
-  private reveal(window: BrowserWindow): void {
+  private reveal(id: string, window: BrowserWindow): void {
     if (window.isDestroyed()) return
     if (window.isMinimized()) window.restore()
     window.show()
     window.focus()
+    if (isPanelTopmostLocked(id)) this.applyAlwaysOnTop(id, window, true)
+  }
+
+  /**
+   * Locked panels use the highest always-on-top band so another Ditto window
+   * (Message Box, General Toolbar, a second panel) cannot cover them. Raising
+   * only reorders the z-order; it must never activate the window.
+   */
+  private applyAlwaysOnTop(id: string, window: BrowserWindow, raise = false): void {
+    if (window.isDestroyed()) return
+    const locked = isPanelTopmostLocked(id)
+    const alwaysOnTop = locked || (this.config.panels[id]?.alwaysOnTop ?? true)
+    window.setAlwaysOnTop(alwaysOnTop, locked ? 'screen-saver' : 'floating')
+    if (raise && alwaysOnTop) {
+      try {
+        window.moveTop()
+      } catch {
+        // The window may be closing, or the platform may lack moveTop.
+      }
+    }
+  }
+
+  private panelIdForWindow(window: BrowserWindow): string | null {
+    for (const [id, candidate] of this.windows) {
+      if (candidate === window) return id
+    }
+    return null
   }
 
   private recordBounds(id: string, window: BrowserWindow): void {

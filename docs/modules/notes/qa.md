@@ -59,6 +59,9 @@ Not yet in this gate: the Notes sidebar and its embedded AI chat. The sidebar ha
 ad-hoc six-theme empty-state captures plus 1440×920 / 1120×720 mount and
 same-session mirror smokes; it still needs a committed `qa:notes` surface for
 Zen, Canvas and a running mirror conversation. See [sidebar](sidebar.md).
+The detached [Notes browser window](panel-window.md) is also outside this gate;
+`npm run qa:panel` covers its opening, file browser, document switch, autosave
+and locked topmost state.
 
 ## End-to-end flows
 

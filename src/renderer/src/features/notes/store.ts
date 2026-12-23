@@ -245,6 +245,17 @@ export const NOTES_TAB_LIMIT = 4
 
 const workspace = useWorkspaceStore()
 
+/**
+ * The external Notes browser window shares the Notes module store code but must
+ * not read or overwrite the main window's open panel layout or last-file pointer.
+ * It keeps one panel of its own under a window-only localStorage key.
+ */
+let scopedToPanelWindow = false
+
+export function configureNotesPanelWindowScope(): void {
+  scopedToPanelWindow = true
+}
+
 /** Open documents, keyed by `NotesDocument.id`. */
 const documents = reactive<Record<string, NotesDocument>>({})
 /**
@@ -375,7 +386,8 @@ function dropDocumentIfOrphaned(documentId: string): void {
 }
 
 function workspaceTabsKey(): string {
-  return `${WORKSPACE_TABS_KEY}:${workspace.state.current?.id ?? 'default'}`
+  const key = `${WORKSPACE_TABS_KEY}:${workspace.state.current?.id ?? 'default'}`
+  return scopedToPanelWindow ? `${key}:panel` : key
 }
 
 function readPersistedEntry(value: unknown): PersistedNotesPanel | null {
@@ -758,11 +770,15 @@ function persistExpanded(): void {
 }
 
 function lastFileKey(): string {
-  return `${LAST_FILE_KEY}:${workspace.state.current?.id ?? 'default'}`
+  const key = `${LAST_FILE_KEY}:${workspace.state.current?.id ?? 'default'}`
+  return scopedToPanelWindow ? `${key}:panel` : key
 }
 
 function readLastFile(): string | null {
-  return storage()?.getItem(lastFileKey()) ?? null
+  const scoped = storage()?.getItem(lastFileKey()) ?? null
+  if (scoped || !scopedToPanelWindow) return scoped
+  // First open: start from the note the main Notes view last used.
+  return storage()?.getItem(`${LAST_FILE_KEY}:${workspace.state.current?.id ?? 'default'}`) ?? null
 }
 
 function persistLastFile(path: string | null): void {
@@ -1472,14 +1488,16 @@ export async function restoreNotesPanels(
 }
 
 export function canAddTab(): boolean {
-  return workspaceTabs.tabs.length < NOTES_TAB_LIMIT
+  return workspaceTabs.tabs.length < (scopedToPanelWindow ? 1 : NOTES_TAB_LIMIT)
 }
 
 function notifyTabLimit(): void {
   notify({
     level: 'warning',
     title: 'PANEL LIMIT REACHED',
-    message: `Close a panel before opening more than ${NOTES_TAB_LIMIT} Notes documents.`,
+    message: scopedToPanelWindow
+      ? 'The Notes panel window shows one document at a time.'
+      : `Close a panel before opening more than ${NOTES_TAB_LIMIT} Notes documents.`,
     source: 'NOTES'
   })
 }
@@ -1766,6 +1784,17 @@ async function performSave(documentId: string): Promise<boolean> {
   doc.error = null
   const content = doc.draft
   try {
+    if (scopedToPanelWindow) {
+      // The detached window is hidden, not destroyed, when a workspace switch
+      // happens. Never resolve a stale relative path against the new Workspace.
+      const state = await window.ditto?.workspace?.bootstrap()
+      const currentWorkspaceId = state?.current.id ?? null
+      if (currentWorkspaceId !== loadedWorkspaceId) {
+        doc.saveState = 'error'
+        doc.error = 'WORKSPACE CHANGED'
+        return false
+      }
+    }
     const result = await writeNotes(doc.path, content, doc.file.mtimeMs)
     // The tab may have closed while the write was in flight.
     if (documents[documentId] !== doc) return result.status === 'saved'
@@ -2485,8 +2514,9 @@ async function restoreWorkspaceTabs(): Promise<void> {
   )
   const pdfNames = neededPdfIds.size ? await loadFilesNames() : new Map<string, string>()
 
+  const panelLimit = scopedToPanelWindow ? 1 : NOTES_TAB_LIMIT
   for (const entry of entries) {
-    if (workspaceTabs.tabs.length >= NOTES_TAB_LIMIT) break
+    if (workspaceTabs.tabs.length >= panelLimit) break
     let documentId = ''
     if (entry.fileId) {
       const name = pdfNames.get(entry.fileId)

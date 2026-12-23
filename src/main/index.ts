@@ -2278,6 +2278,9 @@ if (!singleInstance) {
       panelRuntime.show(PANEL_IDS.notesDraft)
       panelRuntime.sendAction(PANEL_IDS.notesDraft, 'new-draft')
     })
+    commandRuntime.registerMainHandler(PANEL_COMMAND_IDS.notesPanelToggle, () => {
+      panelRuntime.toggle(PANEL_IDS.notesPanel)
+    })
     const gitTokenCipher = {
       available: () => {
         try {

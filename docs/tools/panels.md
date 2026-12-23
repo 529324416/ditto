@@ -5,11 +5,12 @@ surface. It is intentionally not a modal of the main window: it can be opened
 while Ditto is hidden in the tray, it keeps its own bounds, and it receives theme
 updates without the full application shell.
 
-The Notes draft window, the AI chat window and the AI chat settings window are the
-current consumers. The generic panel tool knows nothing about Notes or AI. The AI
-chat panel is a single `ai-chat` window; its `OPEN IN NOTES SIDEBAR` action asks
-the main window to open the Notes sidebar, which attaches to the same live
-Session instead of creating another panel window.
+The Notes draft window, the Notes browser window, the AI chat window and the AI
+chat settings window are the current consumers. The generic panel tool knows
+nothing about Notes or AI. The AI chat panel is a single `ai-chat` window; its
+`OPEN IN NOTES SIDEBAR` action asks the main window to open the Notes sidebar,
+which attaches to the same live Session instead of creating another panel
+window.
 
 ## Layers
 
@@ -61,6 +62,13 @@ main adapter     src/main/tools/panels.ts (PanelManager)
 - Bounds and `alwaysOnTop` persist in `<userData>/panels.json` (machine-level,
   never Workspace data). Bounds are clamped to a visible work area on open.
   AI chat background alpha is UI state in `ditto:ai-chat:appearance`, not here.
+- The Notes draft, Notes browser and AI chat windows are **locked topmost**:
+  their pin button is not rendered, persisted `alwaysOnTop: false` is ignored,
+  and `panels.setAlwaysOnTop(id, false)` returns the locked `true` state. They
+  use the `screen-saver` always-on-top band; showing, focusing or losing focus
+  to a non-locked window re-asserts that band and moves the panel to the top of
+  it. Focus moving between two locked panels leaves their relative order to the
+  newly focused panel. The AI chat settings window keeps the normal pin toggle.
 - The renderer can signal `panels.ready(id)` and drain actions queued before it
   subscribed; `notes.draft.new` relies on this.
 
@@ -120,6 +128,7 @@ main adapter     src/main/tools/panels.ts (PanelManager)
 ## Related
 
 - [Notes draft panel](../modules/notes/draft-panel.md)
+- [Notes browser window](../modules/notes/panel-window.md)
 - [Command system](commands.md)
 - [Layer contracts](../desktop/boundaries.md)
 - [QA harness](../desktop/qa-harness.md)

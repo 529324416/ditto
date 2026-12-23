@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  AppWindow,
   FilePlus2,
   FolderPlus,
   Focus,
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   search: []
   tags: []
   refresh: []
+  panel: []
   zen: []
   settings: []
 }>()
@@ -154,6 +156,14 @@ function action(close: () => void, run: () => void): void {
       >
         <RefreshCw :size="14" :stroke-width="1.7" />
         REFRESH FILE TREE
+      </button>
+      <button
+        type="button"
+        class="notes-menu__item"
+        @click="action(close, () => emit('panel'))"
+      >
+        <AppWindow :size="14" :stroke-width="1.7" />
+        NOTES PANEL
       </button>
       <button
         type="button"

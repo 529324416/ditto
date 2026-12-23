@@ -10,6 +10,7 @@ import {
   type CSSProperties
 } from 'vue'
 import {
+  AppWindow,
   Columns2,
   FilePlus2,
   FileText,
@@ -28,6 +29,7 @@ import {
   Tags,
   Trash2
 } from '@lucide/vue'
+import { PANEL_IDS } from '@shared/panels'
 import {
   findNotesEntry,
   normalizeNotesName,
@@ -1335,6 +1337,10 @@ function openSearch(): void {
   searchOpen.value = true
 }
 
+function openNotesPanel(): void {
+  void window.ditto?.panels?.show(PANEL_IDS.notesPanel)
+}
+
 function focusActiveEditor(position: 'end' | 'keep' = 'end'): void {
   focusedPane()?.focusEditor(position)
 }
@@ -2038,6 +2044,7 @@ onBeforeUnmount(() => {
             @tags="tagIndexOpen = true"
             @search="openSearch"
             @refresh="onRefresh"
+            @panel="openNotesPanel"
             @zen="enterZen"
             @settings="openNotesSettings"
           />
@@ -2045,6 +2052,15 @@ onBeforeUnmount(() => {
             <span class="notes-tree-head__title">FILE TREE</span>
             <div class="notes-tree-head__actions">
               <span class="notes-tree-head__count">{{ notesState.totalFiles }} NOTES</span>
+              <button
+                type="button"
+                class="notes-icon-button"
+                title="Open notes panel"
+                aria-label="Open notes panel"
+                @click="openNotesPanel"
+              >
+                <AppWindow :size="14" :stroke-width="1.7" />
+              </button>
               <button
                 type="button"
                 class="notes-icon-button"

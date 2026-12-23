@@ -74,6 +74,7 @@ const ICONS: Record<string, Component> = {
   'notes-pdf': Download,
   'notes-draft': FileText,
   'notes-draft-new': FileText,
+  'notes-panel': FileText,
   'files-new-folder': FolderPlus,
   'files-rename': Pencil,
   'files-delete': Trash2,

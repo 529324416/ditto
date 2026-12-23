@@ -134,7 +134,6 @@ const fontHint = computed(() => {
 /* Draft panel ------------------------------------------------------------ */
 
 const draftFolder = ref('Drafts')
-const draftAlwaysOnTop = ref(true)
 const draftLoading = ref(false)
 const draftSaving = ref(false)
 const draftMessage = ref('')
@@ -176,8 +175,6 @@ async function loadDraftSettings(): Promise<void> {
   try {
     const config = await window.ditto?.notes?.panelConfig()
     draftFolder.value = config?.draftFolder || 'Drafts'
-    const state = await window.ditto?.panels?.getState(PANEL_IDS.notesDraft)
-    draftAlwaysOnTop.value = state?.alwaysOnTop ?? true
   } catch (error) {
     draftError.value = error instanceof Error ? error.message : 'DRAFT SETTINGS UNAVAILABLE'
   } finally {
@@ -210,15 +207,6 @@ async function saveDraftFolder(event: Event): Promise<void> {
     draftError.value = error instanceof Error ? error.message : 'FAILED TO SAVE DRAFT FOLDER'
   } finally {
     draftSaving.value = false
-  }
-}
-
-async function setDraftAlwaysOnTop(value: boolean): Promise<void> {
-  draftAlwaysOnTop.value = value
-  try {
-    await window.ditto?.panels?.setAlwaysOnTop(PANEL_IDS.notesDraft, value)
-  } catch {
-    // The panel bridge is unavailable in a browser preview.
   }
 }
 
@@ -549,35 +537,6 @@ async function openDraftPanel(): Promise<void> {
                   {{ folder.label }}
                 </option>
               </UiSelect>
-            </div>
-
-            <div class="notes-settings__row">
-              <span class="notes-settings__label">
-                <span>ALWAYS ON TOP</span>
-                <small>Pin the draft window above other apps.</small>
-              </span>
-              <UiSegmented
-                variant="separated"
-                role="group"
-                aria-label="Draft panel always on top"
-              >
-                <button
-                  type="button"
-                  :class="{ 'is-active': !draftAlwaysOnTop }"
-                  :aria-pressed="!draftAlwaysOnTop"
-                  @click="setDraftAlwaysOnTop(false)"
-                >
-                  OFF
-                </button>
-                <button
-                  type="button"
-                  :class="{ 'is-active': draftAlwaysOnTop }"
-                  :aria-pressed="draftAlwaysOnTop"
-                  @click="setDraftAlwaysOnTop(true)"
-                >
-                  ON
-                </button>
-              </UiSegmented>
             </div>
 
             <div class="notes-settings__row">

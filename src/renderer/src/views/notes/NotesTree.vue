@@ -26,6 +26,8 @@ import {
 } from '@renderer/features/notes/store'
 import NotesTreeIcon from './NotesTreeIcon.vue'
 
+const props = withDefaults(defineProps<{ browseOnly?: boolean }>(), { browseOnly: false })
+
 const emit = defineEmits<{
   context: [entry: NotesEntry, x: number, y: number]
   move: [path: string, targetFolder: string]
@@ -63,7 +65,7 @@ const rows = computed<Row[]>(() => {
       if (
         entry.kind === 'folder' &&
         entry.children?.length &&
-        !isCollectionFolder(entry.path) &&
+        (props.browseOnly || !isCollectionFolder(entry.path)) &&
         isFolderExpanded(entry.path)
       ) {
         visit(entry.children, depth + 1)
@@ -179,7 +181,7 @@ function selectRange(entry: NotesEntry, additive: boolean): void {
 
 function activateRow(entry: NotesEntry): void {
   if (entry.kind === 'folder') {
-    if (isCollectionFolder(entry.path)) {
+    if (!props.browseOnly && isCollectionFolder(entry.path)) {
       void openCollection({ kind: 'folder', path: entry.path })
       return
     }
@@ -224,6 +226,7 @@ function onRowKeydown(event: KeyboardEvent, entry: NotesEntry): void {
 
 function onContextMenu(event: MouseEvent, entry: NotesEntry): void {
   event.preventDefault()
+  if (props.browseOnly) return
   if (!isSelected(entry)) selectOnly(entry)
   emit('context', entry, event.clientX, event.clientY)
 }
@@ -235,6 +238,10 @@ function onMoreClick(event: MouseEvent, entry: NotesEntry): void {
 }
 
 function startDrag(event: DragEvent, entry: NotesEntry): void {
+  if (props.browseOnly) {
+    event.preventDefault()
+    return
+  }
   if (!isSelected(entry)) selectOnly(entry)
   draggingPath.value = entry.path
   if (!event.dataTransfer) return
@@ -396,6 +403,15 @@ function isCanvasEntry(entry: NotesEntry): boolean {
 function isTimelineEntry(entry: NotesEntry): boolean {
   return entry.kind === 'file' && isNotesTimelinePath(entry.path)
 }
+
+function onChevronClick(entry: NotesEntry): void {
+  if (entry.kind !== 'folder') return
+  if (props.browseOnly || !isCollectionFolder(entry.path)) {
+    toggleFolder(entry.path)
+    return
+  }
+  void openCollection({ kind: 'folder', path: entry.path })
+}
 </script>
 
 <template>
@@ -419,20 +435,20 @@ function isTimelineEntry(entry: NotesEntry): boolean {
           'is-selected': isSelected(row.entry),
           'is-folder': isFolder(row.entry),
           'is-pdf': isPdfRef(row.entry),
-          'is-collection': isCollection(row.entry),
+          'is-collection': isCollection(row.entry) && !browseOnly,
           'is-drop-target': dropTarget === row.entry.path,
           'is-dragging': draggingPath === row.entry.path
         }"
         :style="{ paddingLeft: `${10 + row.depth * 15}px` }"
         role="treeitem"
         :aria-expanded="
-          isFolder(row.entry) && !isCollection(row.entry)
+          isFolder(row.entry) && (browseOnly || !isCollection(row.entry))
             ? isFolderExpanded(row.entry.path)
             : undefined
         "
         :aria-selected="isSelected(row.entry)"
         :tabindex="0"
-        draggable="true"
+        :draggable="!browseOnly"
         @click="onRowClick($event, row.entry)"
         @keydown="onRowKeydown($event, row.entry)"
         @contextmenu="onContextMenu($event, row.entry)"
@@ -445,14 +461,13 @@ function isTimelineEntry(entry: NotesEntry): boolean {
         <span
           class="notes-tree-row__chevron"
           :class="{ 'is-open': isFolder(row.entry) && isFolderExpanded(row.entry.path) }"
-          @click.stop="
-            isFolder(row.entry) &&
-              (isCollection(row.entry)
-                ? openCollection({ kind: 'folder', path: row.entry.path })
-                : toggleFolder(row.entry.path))
-          "
+          @click.stop="onChevronClick(row.entry)"
         >
-          <Layers v-if="isCollection(row.entry)" :size="13" :stroke-width="1.8" />
+          <Layers
+            v-if="isCollection(row.entry) && !browseOnly"
+            :size="13"
+            :stroke-width="1.8"
+          />
           <ChevronRight v-else-if="isFolder(row.entry)" :size="13" :stroke-width="1.8" />
         </span>
         <NotesTreeIcon
@@ -466,8 +481,10 @@ function isTimelineEntry(entry: NotesEntry): boolean {
           notesEntryLabel(row.entry)
         }}</span>
         <span v-if="isPdfRef(row.entry)" class="notes-tree-row__badge">PDF</span>
-        <span v-if="isCollection(row.entry)" class="notes-tree-row__badge">CARDS</span>
-        <span class="notes-tree-row__actions">
+        <span v-if="isCollection(row.entry) && !browseOnly" class="notes-tree-row__badge"
+          >CARDS</span
+        >
+        <span v-if="!browseOnly" class="notes-tree-row__actions">
           <button
             v-if="!isPdfRef(row.entry)"
             type="button"
@@ -490,7 +507,12 @@ function isTimelineEntry(entry: NotesEntry): boolean {
 
       <div v-if="!rows.length && !notesState.loading" class="notes-tree__empty">
         <p>No notes yet.</p>
-        <button type="button" class="notes-tree__empty-action" @click="emit('createNote', '')">
+        <button
+          v-if="!browseOnly"
+          type="button"
+          class="notes-tree__empty-action"
+          @click="emit('createNote', '')"
+        >
           <Plus :size="13" :stroke-width="1.8" />
           NEW NOTE
         </button>
@@ -507,7 +529,7 @@ function isTimelineEntry(entry: NotesEntry): boolean {
       MOVE TO ROOT
     </div>
 
-    <footer class="notes-tree__foot">
+    <footer v-if="!browseOnly" class="notes-tree__foot">
       <button type="button" class="notes-tree__foot-button" @click="emit('createNote', footerParent)">
         <Plus :size="13" :stroke-width="1.8" />
         NOTE

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Pin, PinOff, X } from '@lucide/vue'
+import { isPanelTopmostLocked } from '@shared/panels'
 
 const props = defineProps<{
   panelId: string
@@ -13,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>()
 
 const pinned = ref(true)
+const pinLocked = computed(() => isPanelTopmostLocked(props.panelId))
 
 async function togglePin(): Promise<void> {
   const state = await window.ditto?.panels?.setAlwaysOnTop(props.panelId, !pinned.value)
@@ -41,6 +43,7 @@ onMounted(async () => {
       <div class="panel-shell__actions">
         <slot name="actions" />
         <button
+          v-if="!pinLocked"
           type="button"
           class="panel-icon-button"
           :class="{ 'is-active': pinned }"

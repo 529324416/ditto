@@ -85,6 +85,12 @@ the same app, dressed in eight switchable themes.
   B opens a child folder inside the current rail, while A opens nested folder
   rails to its right (up to six levels). Right-clicking a document card toggles
   its selection checkbox without opening the system context menu.
+- **Floating windows** — the Draft quick-capture window, the AI chat window and
+  the Notes browser are independent always-on-top windows. The Notes browser
+  pairs a browse-only Notes file tree with the full Markdown / Canvas / Timeline
+  / PDF document view, so a third document can live on another display; open it
+  from the FILE TREE window button, the Notes Menu or `Notes panel` in the
+  command palette.
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope

@@ -146,5 +146,22 @@ export const notesCommands: readonly CommandDefinition[] = [
     defaultScope: 'system',
     scopes: ['system'],
     reveal: 'silent'
+  },
+  {
+    id: 'notes.panel.toggle',
+    origin: 'builtin',
+    runtime: 'main',
+    title: 'Notes panel',
+    titleZh: 'Notes 独立面板',
+    description: '显示 / 隐藏 Notes 独立面板，在其中浏览、切换并编辑 Notes 文档；窗口始终置顶。',
+    source: 'notes',
+    group: 'MODULES',
+    meta: 'NOTES / PANEL',
+    icon: 'notes-panel',
+    keywords: ['notes', 'panel', 'window', 'browse', '独立', '面板', '浏览', '文档'],
+    defaultBinding: null,
+    defaultScope: 'system',
+    scopes: ['system'],
+    reveal: 'silent'
   }
 ]
