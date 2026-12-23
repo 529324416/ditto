@@ -72,6 +72,30 @@ export class AiNotesEditBroker {
   }
 
   /**
+   * Replaces the whole Timeline document inside the active Timeline view. The
+   * renderer verifies `oldText` against its current serialized document before
+   * applying; Timeline AI tools only append records.
+   */
+  async applyTimeline(
+    path: string,
+    oldText: string,
+    newText: string
+  ): Promise<AiNotesEditResult> {
+    const requestId = randomUUID()
+    if (!oldText) {
+      return { requestId, ok: false, error: 'The old timeline text is empty.' }
+    }
+    if (!newText) {
+      return { requestId, ok: false, error: 'The new timeline text is empty.' }
+    }
+    const target = this.context.findActive(path)
+    if (!target) {
+      return { requestId, ok: false, error: 'The timeline is not open in an editor.' }
+    }
+    return await this.request(target, requestId, path, oldText, newText, 'timeline')
+  }
+
+  /**
    * Replaces the whole Markdown document inside the active editor. The
    * renderer compares `oldText` with its current markdown before applying, so a
    * concurrent user edit becomes a conflict instead of being overwritten.
@@ -115,7 +139,7 @@ export class AiNotesEditBroker {
     path: string,
     oldText: string,
     newText: string,
-    kind: 'replace' | 'insert' | 'canvas' | 'content'
+    kind: 'replace' | 'insert' | 'canvas' | 'timeline' | 'content'
   ): Promise<AiNotesEditResult> {
     if (!target) {
       return { requestId, ok: false, error: 'The note is not open in an editor.' }

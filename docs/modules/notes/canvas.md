@@ -170,8 +170,12 @@ Markdown-only assumptions that remain are documented under
   one document mutation / undo step and respects the 500-node / 1000-edge caps.
   The node right-click menu has `COPY`, and the canvas menu has `PASTE CARDS`
   once something is copied; a real text selection inside a card preview keeps
-  the native copy behaviour. Card data stays in memory — only the token and the
-  HTML marker touch the OS clipboard.
+  the native copy behaviour. An all-image selection additionally writes its
+  `files/ref` lines on the clipboard (one per line) so Markdown paste can insert
+  image nodes that reference the same Files assets; menu `COPY` writes those
+  refs together with the canvas token marker. Mixed / non-image selections keep
+  the placeholder text. Card data stays in memory — only the token, the HTML
+  marker and, for all-image selections, the Files refs touch the OS clipboard.
 - **Duplicate**: `Ctrl`/`Cmd`+`D` copies the current selection through the same
   snapshot path and pastes it **at the current pointer**. Repeating it while the
   pointer stays in one grid cell steps each copy 24 px further out instead of
@@ -407,7 +411,7 @@ AI tools treat a `.canvas` file as a JSON document rather than as text:
   there is no `#ignore` or non-text visibility filter.
 - Document reference `file` nodes are returned with their `title` and
   notes-relative `file` path; the AI can pass that path to `notes_read`
-  (Timeline targets are not readable by AI yet).
+  (Timeline targets are readable; the separate Timeline add tools can append records).
   Image `file` nodes carry their `files/ref/<fileId>.<ext>` reference, which
   `notes_view_image` accepts, so the image can be read as a tool attachment.
   `notes_canvas_add_node` / `notes_canvas_update_node` accept `title` on `file`

@@ -8,6 +8,7 @@
  */
 
 import type { NotesCanvasDocument } from './notes-canvas'
+import type { NotesTimelineDocument } from './notes-timeline'
 
 export const DITTO_CLI_PATH = '/api/v1/cli'
 
@@ -30,8 +31,19 @@ export const DITTO_CLI_COMMANDS = [
   'version.remove',
   'note.md.read',
   'note.canvas.read',
+  'note.timeline.read',
   'note.md.diff',
   'note.canvas.diff',
+  'note.timeline.diff',
+  'note.timeline.addMilestone',
+  'note.timeline.addRegion',
+  'note.timeline.addTimepin',
+  'note.timeline.updateMilestone',
+  'note.timeline.updateRegion',
+  'note.timeline.updateTimepin',
+  'note.timeline.removeMilestone',
+  'note.timeline.removeRegion',
+  'note.timeline.removeTimepin',
   'note.md.section',
   'note.md.replace',
   'note.md.append',
@@ -399,9 +411,9 @@ export interface DittoCliNotePathParams {
 
 export interface DittoCliNoteReadResult {
   path: string
-  kind: 'markdown' | 'canvas'
-  /** Markdown text or the parsed JSON Canvas document. */
-  content: string | NotesCanvasDocument
+  kind: 'markdown' | 'canvas' | 'timeline'
+  /** Markdown text, parsed JSON Canvas or parsed Timeline document. */
+  content: string | NotesCanvasDocument | NotesTimelineDocument
   revisionId: string
   source: DittoCliNoteSource
 }
@@ -419,6 +431,64 @@ export interface DittoCliNoteDiffResult {
   structural?: unknown[]
   from: string
   to: string
+}
+
+export interface DittoCliNoteTimelineMilestoneParams {
+  path: string
+  date: string
+  title: string
+  description?: string
+  importance?: 'important' | 'secondary'
+}
+
+export interface DittoCliNoteTimelineRegionParams {
+  path: string
+  start: string
+  end: string
+  title: string
+  description?: string
+}
+
+export interface DittoCliNoteTimelineTimepinParams {
+  path: string
+  date: string
+  title: string
+}
+
+export interface DittoCliNoteTimelineAddResult {
+  path: string
+  id: string
+  revisionId: string
+}
+
+export interface DittoCliNoteTimelineMilestoneUpdateParams {
+  path: string
+  id: string
+  date?: string
+  title?: string
+  description?: string
+  importance?: 'important' | 'secondary' | 'none'
+}
+
+export interface DittoCliNoteTimelineRegionUpdateParams {
+  path: string
+  id: string
+  start?: string
+  end?: string
+  title?: string
+  description?: string
+}
+
+export interface DittoCliNoteTimelineTimepinUpdateParams {
+  path: string
+  id: string
+  date?: string
+  title?: string
+}
+
+export interface DittoCliNoteTimelineRemoveParams {
+  path: string
+  id: string
 }
 
 export interface DittoCliNoteSectionParams {

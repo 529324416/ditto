@@ -83,5 +83,7 @@ Zen and Canvas.
   JSON Canvas document, `notes_diff` reports node-grouped and structural changes,
   and the `notes_canvas_*` tools edit nodes / edges. The sidebar does not inject
   the canvas into the system prompt automatically; the model reads it on demand.
+- Timeline files use the same Notes tools for read / diff and the
+  `notes_timeline_add_*` tools for appending milestones, regions and time pins.
 - multiple AI panel windows are not supported; the panel command opens / focuses
   the single `ai-chat` panel and mirrors the sidebar session.

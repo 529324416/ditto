@@ -105,11 +105,11 @@ then open **only** the documents the task needs.
 | [web-search.md](tools/web-search.md) | Tool-layer Web Search object (`#/tools/web-search`): local hidden Chromium + optional DeepSeek Search / Fetch, own config / credentials / proxy, shared by AI sessions, MCP and future Hot news |
 | [translate.md](tools/translate.md) | Tool-layer Translate object (`#/tools/translate`): Baidu standard API with the user's own APPID / key, direction detection, chunking at 1 QPS, cache and the General Toolbar `翻译` action |
 | [local-server.md](tools/local-server.md) | One loopback HTTP listener: bearer token, port, route toggles, MCP and the `/api/v1` surface |
-| [ditto-cli.md](tools/ditto-cli.md) | ditto CLI: local command client, `cli` route, Tasks bridge to the renderer store, output and limits |
+| [ditto-cli.md](tools/ditto-cli.md) | ditto CLI: local command client, `cli` route, Tasks bridge and Notes / Canvas / Timeline commands, output and limits |
 | [mcp-server.md](tools/mcp-server.md) | MCP route on the LocalServer: token, read-only tool surface, workspace scope and client config |
 | [message-box.md](tools/message-box.md) | Multi-window message boxes, appearance profiles, position / behaviour and the `/api/v1/message-box` route |
 | [general-toolbar.md](tools/general-toolbar.md) | Cross-application selection toolbar: native `selection-hook` capture, in-app DOM selections, compact action bar, topmost pinned result / explain / search windows (Explain uses an ephemeral AI session), trigger modes and the action contract |
-| [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, Canvas JSON read/diff/node-level edit, `notes_view_image`, revision cache and editor undo bridge |
+| [ai-notes-tools.md](tools/ai-notes-tools.md) | Notes open/read/diff/replace, Canvas JSON read/diff/node-level edit, Timeline read/diff/add/update/remove, `notes_view_image`, revision cache and editor undo bridge |
 | [ai-pdf-tools.md](tools/ai-pdf-tools.md) | PDF page text and page images for AI sessions: reader pointer + selection context, `pdf_read` / `pdf_view_page`, renderer extraction bridge, text layer |
 | [ai-chat.md](tools/ai-chat.md) | Live wireclaw Session runtime, multi-host mirror / controller, events, thinking stream, approval, persistence, attachments and chat IPC |
 | [ai-chat-settings.md](tools/ai-chat-settings.md) | AI chat preferences panel: message fonts / sizes, frosted-glass switch, acrylic background alpha, web search tool switch, live cross-window updates |
@@ -156,7 +156,7 @@ then open **only** the documents the task needs.
 | [references.md](modules/notes/references.md) | Markdown reference structure: superscript citations, generated `参考` list, first-occurrence numbering, edit / delete dialog |
 | [multimedia.md](modules/notes/multimedia.md) | Image / video / file nodes, media viewer entry, context menu |
 | [canvas.md](modules/notes/canvas.md) | JSON Canvas `.canvas` files: schema, view, document-reference and image nodes, links, collapse, settings and AI read / diff / edit |
-| [timeline.md](modules/notes/timeline.md) | Ditto Timeline `.timeline` files: dated milestone JSON, derived 110% main axis, horizontal / vertical direction and proportional / fixed-interval view modes, stacked card layout, context-menu creation and milestone editor |
+| [timeline.md](modules/notes/timeline.md) | Ditto Timeline `.timeline` files: milestones, regions and TIMEPIN pins, derived 110% main axis, direction / render modes, view layout and editors, vertical A4 PDF export, AI read / diff / add / update / remove |
 | [search.md](modules/notes/search.md) | Global note search: entry points, async progressive scan, matching and result shape |
 | [sidebar.md](modules/notes/sidebar.md) | Right sidebar frame: width persistence, Zen / Canvas, embedded AI chat and dual-host mirror |
 | [draft-panel.md](modules/notes/draft-panel.md) | Quick-capture draft window: commands, storage, autosave, follow-ups |

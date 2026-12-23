@@ -1,12 +1,15 @@
 /**
- * Machine-local Timeline view settings (orientation, render mode, interval),
- * kept per Workspace and per `.timeline` file. They never enter the file.
+ * Machine-local Timeline view settings (orientation, render mode, interval,
+ * divider visibility and divider scale), kept per Workspace and per
+ * `.timeline` file. They never enter the file.
  */
 
 import {
+  TIMELINE_DIVIDER_SCALES,
   TIMELINE_INTERVALS,
   TIMELINE_ORIENTATIONS,
   TIMELINE_RENDER_MODES,
+  type TimelineDividerScale,
   type TimelineInterval,
   type TimelineOrientation,
   type TimelineRenderMode
@@ -18,10 +21,18 @@ export interface TimelineViewSettings {
   orientation: TimelineOrientation
   renderMode: TimelineRenderMode
   interval: TimelineInterval
+  dividers: boolean
+  dividerScale: TimelineDividerScale
 }
 
 export function defaultTimelineViewSettings(): TimelineViewSettings {
-  return { orientation: 'horizontal', renderMode: 'proportional', interval: 'month' }
+  return {
+    orientation: 'horizontal',
+    renderMode: 'proportional',
+    interval: 'month',
+    dividers: false,
+    dividerScale: 'month'
+  }
 }
 
 function storage(): Storage | null {
@@ -58,7 +69,13 @@ export function readTimelineViewSettings(
         : fallback.renderMode,
       interval: (TIMELINE_INTERVALS as readonly string[]).includes(String(parsed.interval))
         ? (parsed.interval as TimelineInterval)
-        : fallback.interval
+        : fallback.interval,
+      dividers: typeof parsed.dividers === 'boolean' ? parsed.dividers : fallback.dividers,
+      dividerScale: (TIMELINE_DIVIDER_SCALES as readonly string[]).includes(
+        String(parsed.dividerScale)
+      )
+        ? (parsed.dividerScale as TimelineDividerScale)
+        : fallback.dividerScale
     }
   } catch {
     return fallback

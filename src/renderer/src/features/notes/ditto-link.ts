@@ -66,12 +66,17 @@ function canvasPreviewText(source: string): string {
     .trim()
 }
 
-/** Summarise a Timeline by its milestone titles and descriptions. */
+/** Summarise a Timeline by its milestone, region and timepin text. */
 function timelinePreviewText(source: string): string {
   const { document } = parseTimelineDocument(source)
-  return document.nodes
-    .map((node) => [node.title, node.description].filter(Boolean).join(' '))
-    .filter(Boolean)
+  const parts: string[] = []
+  for (const entry of [...document.nodes, ...document.regions, ...document.pins]) {
+    if (entry.title) parts.push(entry.title)
+    if ('description' in entry && typeof entry.description === 'string' && entry.description) {
+      parts.push(entry.description)
+    }
+  }
+  return parts
     .join(' ')
     .replace(/\s+/g, ' ')
     .trim()

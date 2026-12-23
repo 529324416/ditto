@@ -1,6 +1,6 @@
 /** Editor context published by the renderer for AI tools. */
 
-export type AiNoteContextMode = 'wysiwyg' | 'source' | 'canvas'
+export type AiNoteContextMode = 'wysiwyg' | 'source' | 'canvas' | 'timeline'
 
 export interface AiOpenNote {
   path: string
@@ -123,7 +123,7 @@ export interface AiNotesEditRequest {
    * `canvas` replaces the whole JSON Canvas document (old/new are JSON text).
    * `content` replaces the whole Markdown document (old is the expected text).
    */
-  kind?: 'replace' | 'insert' | 'canvas' | 'content'
+  kind?: 'replace' | 'insert' | 'canvas' | 'timeline' | 'content'
   old: string
   new: string
 }

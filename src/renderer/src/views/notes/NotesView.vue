@@ -202,6 +202,12 @@ type NotesPanelExpose = {
     expectedOld: string,
     text: string
   ) => { ok: boolean; content?: string; error?: string }
+  applyTimelineDocument: (
+    expectedOld: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
+  preparePdfPrint: () => Promise<{ ok: boolean; error?: string }>
+  finishPdfPrint: () => void
   scrollToLine: (line: number) => void
   openFind: () => void
   closeFind: (focusEditor?: boolean) => boolean
@@ -1369,14 +1375,25 @@ async function exportPdf(panelId?: string): Promise<void> {
     const activated = await activateTab(panelId)
     if (!activated) return
   }
-  if (isStructured.value || !notesState.activeFile) return
+  if ((isStructured.value && !isTimeline.value) || !notesState.activeFile) return
   if (notesState.conflict || notesState.missing) return
   exportingPdf.value = true
   const previousMode = activeMode()
   const tabId = focusedTabId()
+  const canSwitchSource = !isStructured.value && previousMode === 'source' && Boolean(tabId)
+  const timelinePane = isTimeline.value ? focusedPane() : null
+  let timelinePrinting = isTimeline.value
   try {
     // SOURCE has no printable prose; switch temporarily and restore afterwards.
-    if (previousMode === 'source' && tabId) {
+    if (isTimeline.value) {
+      if (!timelinePane?.preparePdfPrint || !timelinePane.finishPdfPrint) {
+        throw new Error('The timeline view is not ready')
+      }
+      const prepared = await timelinePane.preparePdfPrint()
+      if (!prepared.ok) {
+        throw new Error(prepared.error ?? 'Could not prepare the Timeline for export')
+      }
+    } else if (canSwitchSource && tabId) {
       setTabMode(tabId, 'wysiwyg')
       await nextTick()
       await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
@@ -1401,7 +1418,8 @@ async function exportPdf(panelId?: string): Promise<void> {
       source: 'NOTES'
     })
   } finally {
-    if (previousMode === 'source' && tabId) {
+    if (timelinePrinting) timelinePane?.finishPdfPrint()
+    if (canSwitchSource && tabId) {
       setTabMode(tabId, previousMode)
       void nextTick(() => focusActiveEditor('keep'))
     }
@@ -1621,7 +1639,6 @@ function activeAiOpenNotes(): AiOpenNote[] {
   for (const tab of notesPanels.value) {
     const doc = tabDocument(tab)
     if (!doc || doc.kind === 'pdf') continue
-    if (isNotesTimelinePath(tab.documentId)) continue
     if (seen.has(tab.documentId)) continue
     seen.add(tab.documentId)
     result.push({ path: tab.documentId, name: noteName(tab.documentId) })
@@ -1670,11 +1687,15 @@ function publishAiContext(): void {
   const workspaceId = workspaceStore.current.value?.id
   if (!workspaceId || !window.ditto?.ai) return
   const active =
-    notesState.activePath && notesState.activeFile && !isTimeline.value
+    notesState.activePath && notesState.activeFile
       ? {
           path: notesState.activePath,
           name: noteName(notesState.activePath),
-          mode: isCanvas.value ? ('canvas' as const) : activeMode(),
+          mode: isCanvas.value
+            ? ('canvas' as const)
+            : isTimeline.value
+              ? ('timeline' as const)
+              : activeMode(),
           dirty: notesState.draft !== notesState.savedContent,
           draft: notesState.draft
         }
@@ -1732,7 +1753,22 @@ async function handleAiEditRequest(request: AiNotesEditRequest): Promise<void> {
     return
   }
   if (isTimeline.value) {
-    fail('Timeline files do not support AI reads or edits yet.')
+    if (request.kind !== 'timeline') {
+      fail('Timeline files only accept Timeline add-tool edits.')
+      return
+    }
+    const pane = focusedPane()
+    if (!pane?.applyTimelineDocument) {
+      fail('The timeline view is not ready.')
+      return
+    }
+    const result = pane.applyTimelineDocument(request.old, request.new)
+    void bridge.respondNotesEdit({
+      requestId: request.requestId,
+      ok: result.ok,
+      ...(result.error ? { error: result.error } : {}),
+      ...(result.content !== undefined ? { content: result.content } : {})
+    })
     return
   }
   if (isCanvas.value) {
@@ -1842,7 +1878,7 @@ onMounted(() => {
       when: () =>
         !modalOpen() &&
         Boolean(notesState.activeFile) &&
-        !isStructured.value &&
+        (!isStructured.value || isTimeline.value) &&
         !notesState.conflict &&
         !notesState.missing &&
         !exportingPdf.value

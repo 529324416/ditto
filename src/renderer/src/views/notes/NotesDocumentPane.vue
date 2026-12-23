@@ -91,6 +91,15 @@ type NotesCanvasExpose = {
   ) => { ok: boolean; content?: string; error?: string }
 }
 const canvasRef = ref<NotesCanvasExpose | null>(null)
+type NotesTimelineExpose = {
+  applyTimelineDocument: (
+    expectedOld: string,
+    text: string
+  ) => { ok: boolean; content?: string; error?: string }
+  preparePdfPrint: () => Promise<{ ok: boolean; error?: string }>
+  finishPdfPrint: () => void
+}
+const timelineRef = ref<NotesTimelineExpose | null>(null)
 
 const panel = computed<NotesTab | null>(
   () => notesPanels.value.find((item) => item.id === props.panelId) ?? null
@@ -145,11 +154,13 @@ const isCanvas = computed(() => isNotesCanvasPath(activePath.value))
 const isTimeline = computed(() => isNotesTimelinePath(activePath.value))
 const isStructured = computed(() => isCanvas.value || isTimeline.value)
 const isPdf = computed(() => doc.value?.kind === 'pdf')
-const showPanelMenu = computed(() => Boolean(activeFile.value) && !isStructured.value)
+const showPanelMenu = computed(
+  () => Boolean(activeFile.value) && (!isStructured.value || isTimeline.value)
+)
 const canExportPdf = computed(
   () =>
     Boolean(activeFile.value) &&
-    !isStructured.value &&
+    (!isStructured.value || isTimeline.value) &&
     !doc.value?.conflict &&
     !doc.value?.missing
 )
@@ -484,6 +495,33 @@ function applyCanvasDocument(
   return canvasRef.value.applyCanvasDocument(expectedOld, text)
 }
 
+function applyTimelineDocument(
+  expectedOld: string,
+  text: string
+): { ok: boolean; content?: string; error?: string } {
+  if (!isTimeline.value) {
+    return { ok: false, error: 'The active document is not a Timeline file.' }
+  }
+  if (!timelineRef.value) {
+    return { ok: false, error: 'The timeline view is not ready.' }
+  }
+  return timelineRef.value.applyTimelineDocument(expectedOld, text)
+}
+
+async function preparePdfPrint(): Promise<{ ok: boolean; error?: string }> {
+  if (!isTimeline.value) {
+    return { ok: false, error: 'The active document is not a Timeline file.' }
+  }
+  if (!timelineRef.value) {
+    return { ok: false, error: 'The timeline view is not ready.' }
+  }
+  return timelineRef.value.preparePdfPrint()
+}
+
+function finishPdfPrint(): void {
+  timelineRef.value?.finishPdfPrint()
+}
+
 function scrollToLine(line: number): void {
   sourceEditor.value?.scrollToLine(line)
 }
@@ -494,6 +532,9 @@ defineExpose({
   applyMarkdownInsert,
   applyMarkdownContent,
   applyCanvasDocument,
+  applyTimelineDocument,
+  preparePdfPrint,
+  finishPdfPrint,
   scrollToLine,
   openFind,
   closeFind
@@ -631,6 +672,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
               EXPORT AS PDF
             </button>
             <button
+              v-if="!isTimeline"
               type="button"
               class="notes-menu__item"
               @click="togglePanelOutline(close)"
@@ -700,6 +742,7 @@ function onDocumentPaneClick(event: MouseEvent): void {
           />
           <NotesTimelineView
             v-else-if="isTimeline"
+            ref="timelineRef"
             :key="activePath"
             :document-id="activePath"
           />

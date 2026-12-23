@@ -3,9 +3,11 @@ import { nextTick, ref, watch } from 'vue'
 import {
   TIMELINE_NODE_DESCRIPTION_MAX,
   TIMELINE_NODE_TITLE_MAX,
-  isValidTimelineDate
+  isValidTimelineDate,
+  type TimelineImportance
 } from '@renderer/features/notes/timeline'
 import UiInput from '@renderer/ui/UiInput.vue'
+import UiSelect from '@renderer/ui/UiSelect.vue'
 import UiTextarea from '@renderer/ui/UiTextarea.vue'
 import NotesButton from './NotesButton.vue'
 import NotesModal from './NotesModal.vue'
@@ -16,16 +18,25 @@ const props = defineProps<{
   initialDate: string
   initialTitle: string
   initialDescription: string
+  initialImportance: TimelineImportance | null
 }>()
 
 const emit = defineEmits<{
   close: []
-  save: [payload: { date: string; title: string; description: string }]
+  save: [
+    payload: {
+      date: string
+      title: string
+      description: string
+      importance: TimelineImportance | null
+    }
+  ]
 }>()
 
 const date = ref('')
 const title = ref('')
 const description = ref('')
+const importance = ref<TimelineImportance | ''>('')
 const error = ref('')
 const titleInput = ref<InstanceType<typeof UiInput> | null>(null)
 
@@ -36,6 +47,7 @@ watch(
     date.value = props.initialDate
     title.value = props.initialTitle
     description.value = props.initialDescription
+    importance.value = props.initialImportance ?? ''
     error.value = ''
     await nextTick()
     if (!props.open) return
@@ -54,8 +66,15 @@ function submit(): void {
   emit('save', {
     date: nextDate,
     title: title.value.trim().slice(0, TIMELINE_NODE_TITLE_MAX),
-    description: description.value.trim().slice(0, TIMELINE_NODE_DESCRIPTION_MAX)
+    description: description.value.trim().slice(0, TIMELINE_NODE_DESCRIPTION_MAX),
+    importance: importance.value || null
   })
+}
+
+function onImportanceChange(event: Event): void {
+  const value = (event.target as HTMLSelectElement | null)?.value
+  importance.value =
+    value === 'important' || value === 'secondary' ? value : ''
 }
 </script>
 
@@ -64,7 +83,7 @@ function submit(): void {
     :open="open"
     kicker="NOTES / TIMELINE"
     :title="mode === 'create' ? 'NEW MILESTONE' : 'EDIT MILESTONE'"
-    modal-class="notes-timeline-editor-modal"
+    modal-class="notes-timeline-editor-modal notes-timeline-form-modal"
     close-title="Close milestone editor"
     @close="emit('close')"
   >
@@ -88,6 +107,19 @@ function submit(): void {
           placeholder="Milestone title"
           @keydown.enter.prevent="submit"
         />
+      </label>
+      <label class="notes-field">
+        <span class="notes-field__label">IMPORTANCE</span>
+        <UiSelect
+          :value="importance"
+          size="sm"
+          aria-label="Milestone importance"
+          @change="onImportanceChange"
+        >
+          <option value="">NONE</option>
+          <option value="important">IMPORTANT</option>
+          <option value="secondary">SECONDARY</option>
+        </UiSelect>
       </label>
       <label class="notes-field">
         <span class="notes-field__label">DESCRIPTION</span>

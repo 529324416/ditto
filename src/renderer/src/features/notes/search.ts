@@ -223,6 +223,20 @@ function timelineTextLines(content: string): CanvasTextLine[] {
       }
     }
   })
+  document.regions.forEach((region, index) => {
+    const label = `REGION ${index + 1}`
+    for (const value of [region.title, region.description]) {
+      for (const line of value.split(/\r\n|\r|\n/)) {
+        if (line.trim()) lines.push({ label, text: line })
+      }
+    }
+  })
+  document.pins.forEach((pin, index) => {
+    const label = `TIMEPIN ${index + 1}`
+    for (const line of pin.title.split(/\r\n|\r|\n/)) {
+      if (line.trim()) lines.push({ label, text: line })
+    }
+  })
   return lines
 }
 

@@ -140,8 +140,8 @@ that points at a Files blob — without copying it into `notes/`. See
   It only runs when the native outline is sparse; the native tree is always
   kept
 - no rotation, page spread or continuous-horizontal mode
-- the page toolbar is inside the viewer, so PDF export (Markdown-only) is
-  disabled while a PDF is focused
+- the page toolbar is inside the viewer, so PDF export (Markdown / vertical
+  Timeline) is disabled while a PDF is focused
 - the `ditto-pdf` handler only serves `out/renderer/pdfjs`; a dev profile that
   never ran the copy script has no CMaps / standard fonts until `predev` runs
 - tree references have no in-app rename: the display name comes from the Files

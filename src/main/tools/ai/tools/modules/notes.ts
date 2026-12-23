@@ -12,8 +12,26 @@ import {
 import {
   isNotesCanvasPath,
   isNotesFilePath,
+  isNotesTimelinePath,
   normalizeNotesPath
 } from '../../../../../shared/notes'
+import {
+  parseTimelineDocument,
+  serializeTimelineDocument,
+  type NotesTimelineDocument,
+  type TimelineImportance
+} from '../../../../../shared/notes-timeline'
+import {
+  addTimelineMilestone,
+  addTimelineRegion,
+  addTimelineTimepin,
+  updateTimelineMilestone,
+  updateTimelineRegion,
+  updateTimelineTimepin,
+  removeTimelineMilestone,
+  removeTimelineRegion,
+  removeTimelineTimepin
+} from '../../../../../shared/notes-timeline-edit'
 import {
   CANVAS_MAX_EDGES,
   CANVAS_MAX_NODES,
@@ -68,6 +86,8 @@ export interface NotesToolEditHost {
   apply(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
   /** Replaces an entire JSON Canvas document through the active canvas view. */
   applyCanvas(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
+  /** Replaces an entire Timeline document through the active Timeline view. */
+  applyTimeline(path: string, oldText: string, newText: string): Promise<AiNotesEditResult>
   /** Replaces the whole Markdown document through the active editor. */
   applyContent?(
     path: string,
@@ -111,6 +131,10 @@ function isCanvasPath(path: string): boolean {
   return isNotesCanvasPath(path)
 }
 
+function isTimelinePath(path: string): boolean {
+  return isNotesTimelinePath(path)
+}
+
 function requireMarkdownPath(input: unknown): string {
   const normalized = normalizeNotesPath(input)
   if (!normalized || !isNotesFilePath(normalized) || !isMarkdownPath(normalized)) {
@@ -124,9 +148,13 @@ function requireNotePath(input: unknown): string {
   if (
     !normalized ||
     !isNotesFilePath(normalized) ||
-    (!isMarkdownPath(normalized) && !isCanvasPath(normalized))
+    (!isMarkdownPath(normalized) &&
+      !isCanvasPath(normalized) &&
+      !isTimelinePath(normalized))
   ) {
-    throw new Error('Expected a Markdown note or Canvas path relative to the notes folder.')
+    throw new Error(
+      'Expected a Markdown note, Canvas or Timeline path relative to the notes folder.'
+    )
   }
   return normalized
 }
@@ -135,6 +163,14 @@ function requireCanvasPath(input: unknown): string {
   const normalized = normalizeNotesPath(input)
   if (!normalized || !isNotesFilePath(normalized) || !isCanvasPath(normalized)) {
     throw new Error('Expected a Canvas path relative to the notes folder.')
+  }
+  return normalized
+}
+
+function requireTimelinePath(input: unknown): string {
+  const normalized = normalizeNotesPath(input)
+  if (!normalized || !isNotesFilePath(normalized) || !isTimelinePath(normalized)) {
+    throw new Error('Expected a Timeline path relative to the notes folder.')
   }
   return normalized
 }
@@ -624,16 +660,63 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
     }
   }
 
+  const loadTimelineSource = async (path: string): Promise<{
+    content: string
+    document: NotesTimelineDocument
+    mtimeMs: number | null
+  }> => {
+    const active = context.findActive(path)
+    if (active) {
+      const content = active.context.draft
+      const parsed = parseTimelineDocument(content)
+      if (parsed.error) throw new Error(parsed.error)
+      return { content, document: parsed.document, mtimeMs: null }
+    }
+    const file = await notes.read(path)
+    const parsed = parseTimelineDocument(file.content)
+    if (parsed.error) throw new Error(parsed.error)
+    return {
+      content: file.content,
+      document: parsed.document,
+      mtimeMs: file.mtimeMs
+    }
+  }
+
+  const writeTimelineEdit = async (
+    path: string,
+    source: { content: string; mtimeMs: number | null },
+    document: NotesTimelineDocument
+  ): Promise<void> => {
+    const next = serializeTimelineDocument(document)
+    if (next === source.content) return
+    if (source.mtimeMs === null) {
+      const edited = await edit.applyTimeline(path, source.content, next)
+      if (!edited.ok) {
+        throw new Error(edited.error ?? 'The timeline editor rejected the edit.')
+      }
+      return
+    }
+    const written = await notes.write(path, next, source.mtimeMs)
+    if (written.status === 'conflict') {
+      throw new Error('The timeline changed on disk; reload it before editing.')
+    }
+    if (written.status === 'missing') {
+      throw new Error('The timeline no longer exists on disk.')
+    }
+  }
+
   const reader: DiffNoteReader = {
     read: async (path) => {
       const lower = path.toLowerCase()
       return {
         content: await currentContent(path),
-        extension: lower.endsWith('.canvas')
+        extension: isCanvasPath(path)
           ? 'canvas'
-          : lower.endsWith('.markdown')
-            ? 'markdown'
-            : 'md'
+          : isTimelinePath(path)
+            ? 'timeline'
+            : lower.endsWith('.markdown')
+              ? 'markdown'
+              : 'md'
       }
     },
     exists: async (path) => {
@@ -667,13 +750,14 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
 
   return {
     id: 'notes',
-    description: 'Read and edit Markdown notes and JSON Canvas files.',
+    description:
+      'Read Markdown notes, JSON Canvas files and Ditto Timeline files; edit Markdown and JSON Canvas, and add / update / remove Timeline records.',
     tools: [
       {
         definition: {
           name: 'open',
           description:
-            'Get the Markdown notes, Canvas files and PDFs currently open in Ditto. Returns an object with ' +
+            'Get the Markdown notes, Canvas files, Timeline files and PDFs currently open in Ditto. Returns an object with ' +
             "{'result':{'notes':[{'name':string,'path':string}],'pdfs':[{'title':string,'fileId':string,'page':number,'pageCount':number,'selection':boolean}]},'success':boolean,'error_message':string}. " +
             'The current active note and the external draft window (when open) are included. ' +
             'Use `notes_read` with a returned path to read the note, then `notes_diff` to ' +
@@ -685,7 +769,12 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         handle: () => {
           const notesList = context
             .listOpenNotes()
-            .filter((note) => isMarkdownPath(note.path) || isCanvasPath(note.path))
+            .filter(
+              (note) =>
+                isMarkdownPath(note.path) ||
+                isCanvasPath(note.path) ||
+                isTimelinePath(note.path)
+            )
             .map((note) => ({ name: note.name, path: note.path }))
           const pdfs = (context.listOpenPdfs?.() ?? []).map((pdf) => ({
             title: pdf.title,
@@ -701,17 +790,22 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'read',
           description:
-            'Read a Markdown note or .canvas file by its path, relative to the notes folder. ' +
+            'Read a Markdown note, .canvas file or .timeline file by its path, relative to the notes folder. ' +
             'For Markdown, content is the note text. For a Canvas, content is the parsed ' +
             'JSON Canvas document with every node type and edge, including layout fields. ' +
+            'For a Timeline, content is the parsed Timeline document with milestones, regions ' +
+            'and time pins (ids, dates, titles, descriptions and importance). ' +
             'A file node with a notes-relative .md / .canvas `file` is a document reference ' +
             '(its `title` and `file` path are returned); a file node with a `files/ref/...` ' +
             'image is returned by its reference so it can be read with `notes_view_image`. ' +
             'Returns {"content":string|object,"revisionId":string} wrapped in the standard ' +
             "{result,success,error_message} envelope. Keep `revisionId` and pass it to " +
             "`notes_diff` to see what changed since this read. The active unsaved editor " +
-            "draft is used when the note or canvas is open. Use the canvas edit tools " +
-            "(`notes_canvas_*`) to change a Canvas.",
+            "draft is used when the note, canvas or timeline is open. Use the canvas edit tools " +
+            "(`notes_canvas_*`) to change a Canvas. Timeline records can be appended with the " +
+            "`timeline_add_milestone` / `timeline_add_region` / `timeline_add_timepin` tools; " +
+            "the `timeline_update_*` tools overwrite fields of existing records, and the " +
+            "`timeline_remove_*` tools delete them.",
           inputSchema: {
             type: 'object',
             properties: {
@@ -731,6 +825,14 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
               const existing = store.queryLatestRevisionId(path, content)
               const revisionId = existing ?? (await store.checkpoint(path))
               return success({ content: document, revisionId })
+            }
+            if (isTimelinePath(path)) {
+              const parsed = parseTimelineDocument(content)
+              if (parsed.error) throw new Error(parsed.error)
+              const store = await getDiffStore()
+              const existing = store.queryLatestRevisionId(path, content)
+              const revisionId = existing ?? (await store.checkpoint(path))
+              return success({ content: parsed.document, revisionId })
             }
             const store = await getDiffStore()
             const existing = store.queryLatestRevisionId(path, content)
@@ -830,7 +932,7 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
         definition: {
           name: 'diff',
           description:
-            'Get the changes between an old revision and the current note or Canvas. ' +
+            'Get the changes between an old revision and the current note, Canvas or Timeline. ' +
             "Pass the `revisionId` returned by `notes_read` and the same `path`. For Markdown " +
             "returns {'changes':Hunk[],'from':string,'to':string}; for a Canvas changes are " +
             'grouped by node (`nodeId`) and line numbers are relative to that node text, with ' +
@@ -839,7 +941,8 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
             'are diffed as lines of their list node. Use `context` to include the unchanged ' +
             'lines around each change (default off; `contextLength` is the total before + ' +
             'after budget, default 48, clamped to 32–128). A trailing-newline-only difference ' +
-            'is not reported.',
+            'is not reported. For a Timeline, `structural` lists milestone / region / timepin ' +
+            'additions, removals and changed fields; text content is not line-diffed.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -1458,6 +1561,412 @@ export function createNotesToolModule(options: NotesToolModuleOptions): DittoToo
           } catch (error) {
             return failure(
               error instanceof Error ? error.message : 'Could not append to the canvas node text.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_add_milestone',
+          description:
+            'Add a milestone node to a .timeline file. `date` is YYYY-MM-DD; `title` ' +
+            'is required; `description` is optional; `importance` is optional ' +
+            '("important" or "secondary"). The edit goes through the active Timeline ' +
+            'view when open, otherwise the file is written with an mtime guard. ' +
+            'Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              date: { type: 'string', description: 'Milestone date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'Milestone title (required).' },
+              description: { type: 'string', description: 'Optional milestone description.' },
+              importance: {
+                type: 'string',
+                enum: ['important', 'secondary'],
+                description: 'Optional emphasis level.'
+              }
+            },
+            required: ['path', 'date', 'title']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const source = await loadTimelineSource(path)
+            const result = addTimelineMilestone(source.document, {
+              date: params.date as string,
+              title: params.title as string,
+              description: params.description as string | undefined,
+              importance: params.importance as TimelineImportance | null | undefined
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.node.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not add the milestone.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_add_region',
+          description:
+            'Add a date-range region to a .timeline file. `start` and `end` are ' +
+            'YYYY-MM-DD and start must not be after end; `title` is required and ' +
+            '`description` is optional. The edit goes through the active Timeline ' +
+            'view when open, otherwise the file is written with an mtime guard. ' +
+            'Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              start: { type: 'string', description: 'Region start date, YYYY-MM-DD.' },
+              end: { type: 'string', description: 'Region end date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'Region title (required).' },
+              description: { type: 'string', description: 'Optional region description.' }
+            },
+            required: ['path', 'start', 'end', 'title']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const source = await loadTimelineSource(path)
+            const result = addTimelineRegion(source.document, {
+              start: params.start as string,
+              end: params.end as string,
+              title: params.title as string,
+              description: params.description as string | undefined
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.region.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not add the region.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_add_timepin',
+          description:
+            'Add a time pin (a manual time / event marker such as "现在", "过年" ' +
+            'or "元旦节") to a .timeline file. `date` is YYYY-MM-DD and `title` is ' +
+            'required. The edit goes through the active Timeline view when open, ' +
+            'otherwise the file is written with an mtime guard. Returns {"id"} in ' +
+            'the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              date: { type: 'string', description: 'Time pin date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'Time pin title (required).' }
+            },
+            required: ['path', 'date', 'title']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const source = await loadTimelineSource(path)
+            const result = addTimelineTimepin(source.document, {
+              date: params.date as string,
+              title: params.title as string
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.pin.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not add the time pin.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_update_milestone',
+          description:
+            'Update an existing Timeline milestone by id. Pass the fields to overwrite: ' +
+            '`date`, `title`, `description` or `importance` ("important", "secondary", or ' +
+            '"none" to clear). Omitted fields stay unchanged. The edit goes through the ' +
+            'active Timeline view when open, otherwise the file is written with an mtime ' +
+            'guard. Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The milestone id to update.' },
+              date: { type: 'string', description: 'New milestone date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'New non-empty milestone title.' },
+              description: { type: 'string', description: 'New milestone description; empty clears it.' },
+              importance: {
+                type: 'string',
+                enum: ['important', 'secondary', 'none'],
+                description: 'New emphasis level; "none" clears it.'
+              }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = updateTimelineMilestone(source.document, id, {
+              ...(params.date !== undefined
+                ? { date: params.date as string }
+                : {}),
+              ...(params.title !== undefined
+                ? { title: params.title as string }
+                : {}),
+              ...(params.description !== undefined
+                ? { description: params.description as string }
+                : {}),
+              ...(params.importance !== undefined
+                ? {
+                    importance: params.importance as
+                      | TimelineImportance
+                      | 'none'
+                      | null
+                  }
+                : {})
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.node.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not update the milestone.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_update_region',
+          description:
+            'Update an existing Timeline region by id. Pass the fields to overwrite: ' +
+            '`start`, `end`, `title` or `description`. Omitted fields stay unchanged; the ' +
+            'resulting start must not be after end. The edit goes through the active ' +
+            'Timeline view when open, otherwise the file is written with an mtime guard. ' +
+            'Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The region id to update.' },
+              start: { type: 'string', description: 'New region start date, YYYY-MM-DD.' },
+              end: { type: 'string', description: 'New region end date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'New non-empty region title.' },
+              description: { type: 'string', description: 'New region description; empty clears it.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = updateTimelineRegion(source.document, id, {
+              ...(params.start !== undefined
+                ? { start: params.start as string }
+                : {}),
+              ...(params.end !== undefined ? { end: params.end as string } : {}),
+              ...(params.title !== undefined
+                ? { title: params.title as string }
+                : {}),
+              ...(params.description !== undefined
+                ? { description: params.description as string }
+                : {})
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.region.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not update the region.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_update_timepin',
+          description:
+            'Update an existing Timeline time pin by id. Pass the fields to overwrite: ' +
+            '`date` or `title`. Omitted fields stay unchanged. The edit goes through the ' +
+            'active Timeline view when open, otherwise the file is written with an mtime ' +
+            'guard. Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The time pin id to update.' },
+              date: { type: 'string', description: 'New time pin date, YYYY-MM-DD.' },
+              title: { type: 'string', description: 'New non-empty time pin title.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = updateTimelineTimepin(source.document, id, {
+              ...(params.date !== undefined
+                ? { date: params.date as string }
+                : {}),
+              ...(params.title !== undefined
+                ? { title: params.title as string }
+                : {})
+            })
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.pin.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not update the time pin.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_remove_milestone',
+          description:
+            'Remove a milestone from a .timeline file by id. The edit goes through the ' +
+            'active Timeline view when open, otherwise the file is written with an mtime ' +
+            'guard. Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The milestone id to remove.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = removeTimelineMilestone(source.document, id)
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.node.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not remove the milestone.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_remove_region',
+          description:
+            'Remove a region from a .timeline file by id. The edit goes through the ' +
+            'active Timeline view when open, otherwise the file is written with an mtime ' +
+            'guard. Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The region id to remove.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = removeTimelineRegion(source.document, id)
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.region.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not remove the region.'
+            )
+          }
+        }
+      },
+      {
+        definition: {
+          name: 'timeline_remove_timepin',
+          description:
+            'Remove a time pin from a .timeline file by id. The edit goes through the ' +
+            'active Timeline view when open, otherwise the file is written with an mtime ' +
+            'guard. Returns {"id"} in the standard envelope.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              path: { type: 'string', description: 'The Timeline path relative to the notes folder.' },
+              id: { type: 'string', description: 'The time pin id to remove.' }
+            },
+            required: ['path', 'id']
+          },
+          annotations: {
+            destructiveHint: true,
+            requiresApproval: true,
+            idempotentHint: false
+          }
+        },
+        handle: async (params) => {
+          try {
+            const path = requireTimelinePath(params.path)
+            const id = nonEmptyString(params.id, 'id')
+            const source = await loadTimelineSource(path)
+            const result = removeTimelineTimepin(source.document, id)
+            await writeTimelineEdit(path, source, result.document)
+            return success({ id: result.pin.id })
+          } catch (error) {
+            return failure(
+              error instanceof Error ? error.message : 'Could not remove the time pin.'
             )
           }
         }

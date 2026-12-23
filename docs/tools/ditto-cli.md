@@ -225,10 +225,30 @@ Behavior:
 ```bash
 ditto note md read <path> [--json]
 ditto note canvas read <path> [--json]
+ditto note timeline read <path> [--json]
 ditto note md diff <path> --revision-id <id> [--context true|false]
   [--context-length <n>] [--json]
 ditto note canvas diff <path> --revision-id <id> [--context true|false]
   [--context-length <n>] [--json]
+ditto note timeline diff <path> --revision-id <id> [--json]
+ditto note timeline add-milestone <path> --date <YYYY-MM-DD> --title <text>
+  [--description <text> | --description-file <path|->]
+  [--importance important|secondary] [--json]
+ditto note timeline add-region <path> --start <date> --end <date> --title <text>
+  [--description <text> | --description-file <path|->] [--json]
+ditto note timeline add-timepin <path> --date <date> --title <text> [--json]
+ditto note timeline update-milestone <path> --id <id>
+  [--date <date>] [--title <text>]
+  [--description <text> | --description-file <path|->]
+  [--importance important|secondary|none] [--json]
+ditto note timeline update-region <path> --id <id>
+  [--start <date>] [--end <date>] [--title <text>]
+  [--description <text> | --description-file <path|->] [--json]
+ditto note timeline update-timepin <path> --id <id>
+  [--date <date>] [--title <text>] [--json]
+ditto note timeline remove-milestone <path> --id <id> [--json]
+ditto note timeline remove-region <path> --id <id> [--json]
+ditto note timeline remove-timepin <path> --id <id> [--json]
 ditto note md section <path> --heading <text> [--level 1-6] [--json]
 ditto note md replace <path> --old <text> | --old-file <path|->
   --new <text> | --new-file <path|-> [--max-replacements <n>] [--json]
@@ -247,17 +267,20 @@ ditto note canvas append-node-text <path> --node-id <id>
 Behavior:
 
 - Paths are relative to the notes folder. `md` commands accept `.md` /
-  `.markdown`; `canvas` commands accept `.canvas`.
+  `.markdown`; `canvas` commands accept `.canvas`; `timeline` commands accept
+  `.timeline`.
 - Reads prefer, in order: the active editor draft in any Ditto window, the
   current draft of any open Notes panel, then the file on disk. The response
   carries `source: "open" | "disk"` so a caller can tell which path was used.
 - Markdown reads return the text; Canvas reads return the parsed JSON Canvas
-  document (all node types, edges and layout fields). Both return a
+  document (all node types, edges and layout fields); Timeline reads return the
+  parsed Timeline document (`nodes` / `regions` / `pins`). All return a
   `revisionId` from the machine-local CLI revision cache
   (`<userData>/ai/cache/diffs/<workspaceId>/cli.json`). Diff commands take that
   id and return the same Markdown line hunks / Canvas node-grouped hunks and
-  structural changes as the Notes AI tools. `--context true` includes unchanged
-  lines; `--context-length` is clamped to 32–128 with a default of 48.
+  structural changes / Timeline structural record changes as the Notes AI
+  tools. `--context true` includes unchanged lines; `--context-length` is
+  clamped to 32–128 with a default of 48.
 - `note md section` resolves ATX headings (ignoring fenced code and block math),
   optionally disambiguated by `--level`. The returned section starts at the
   heading line and includes every nested sub-heading until the next heading of
@@ -269,6 +292,7 @@ Behavior:
 - `note md replace` replaces literal, non-overlapping occurrences. `--max-replacements`
   defaults to `1` (first match); `0` replaces every occurrence and a positive N
   replaces the first N. Header-only / missing text fails with `NOT_FOUND`.
+  Timeline files support read / diff / add / update / remove commands.
 - `note md append` adds text at EOF (a line break is inserted when the current
   content does not already end with one). `note md insert` inserts at the end of
   the section selected by `--heading`, before the next same-or-higher heading
@@ -283,6 +307,20 @@ Behavior:
   an open Notes panel document with an expected-content check, otherwise an
   mtime-guarded disk write. A concurrent change returns `CONFLICT`; every edit
   returns the new `revisionId`.
+- `note timeline add-milestone` requires `--date` and `--title`;
+  `--description` is optional and `--importance` accepts `important` /
+  `secondary`. `add-region` requires `--start`, `--end` and `--title`;
+  `add-timepin` requires `--date` and `--title`. They return the new record id
+  and revision id; Timeline additions use the active Timeline view when open,
+  otherwise an open panel draft, otherwise a disk write.
+- `note timeline update-*` takes `--id` and any fields to overwrite for that
+  record type; omitted fields stay unchanged. Milestone importance accepts
+  `none` to clear it, and region updates reject a resulting start after end.
+  Updates use the same active view / open panel / disk write path and return
+  the record id and revision id.
+- `note timeline remove-milestone / remove-region / remove-timepin` take the
+  Timeline path and `--id`, remove the matching record and return the removed
+  id and revision id.
 
 All commands support `--json`. With `--json` the CLI prints the server's
 `{ ok, data }` / `{ ok, error }` envelope; without it, the output is a compact
@@ -350,7 +388,8 @@ CLI → cli route → NotesCliService (main)
 ## Not implemented yet
 
 All Tasks tools in the current scope and the Notes read / diff / edit tools are
-implemented. Files and Scripts are not part of the CLI surface.
+implemented; Timeline files support read / diff / add / update / remove
+commands. Files and Scripts are not part of the CLI surface.
 
 ## File map
 
@@ -388,13 +427,18 @@ implemented. Files and Scripts are not part of the CLI surface.
 - Mark an open Task as AI pending in the UI, confirm `group tasks` /
   `version tasks` with `--ai-pending true` includes it and `false` excludes it,
   then complete it and confirm the flag clears.
-- Read an open and a closed Markdown / Canvas, read a section by heading, make an
-  edit, then diff against the returned revision id; verify ambiguous headings
-  require a level.
+- Read an open and a closed Markdown / Canvas / Timeline, read a Markdown section
+  by heading, make an edit (Markdown / Canvas), then diff against the returned
+  revision id; verify ambiguous headings require a level and Timeline diffs
+  return structural record changes without line hunks.
 - Replace with `--max-replacements 0 / 1 / N`, append at EOF, insert at a heading
   section end, and inspect the edited open document plus undo behavior.
 - Add a text and a list Canvas node, replace / append node text on both node
   types, and verify row ids, removed-row edge cleanup and UI synchronization.
+- Add a Timeline milestone, region and time pin from the CLI, verify the new ids
+  and that the open Timeline view updates; invalid dates / reversed regions and
+  empty titles are rejected. Update each record type by id and verify omitted
+  fields stay unchanged, then remove each record type by id.
 - Toggle the `Ditto CLI` route off on the Local Server page: calls return
   `ROUTE_DISABLED`; toggling it back restores access.
 - Call CLI with a non-loopback `Host` / `Origin` or no bearer token: `403` /

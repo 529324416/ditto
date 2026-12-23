@@ -16,6 +16,13 @@ import {
   type DittoCliNotePathParams,
   type DittoCliNoteReplaceParams,
   type DittoCliNoteSectionParams,
+  type DittoCliNoteTimelineMilestoneParams,
+  type DittoCliNoteTimelineMilestoneUpdateParams,
+  type DittoCliNoteTimelineRegionParams,
+  type DittoCliNoteTimelineRegionUpdateParams,
+  type DittoCliNoteTimelineRemoveParams,
+  type DittoCliNoteTimelineTimepinParams,
+  type DittoCliNoteTimelineTimepinUpdateParams,
   type DittoCliPriorityFilter,
   type DittoCliProjectCreateParams,
   type DittoCliProjectListParams,
@@ -520,6 +527,137 @@ function noteDiffParams(
   }
 }
 
+function noteTimelineMilestoneParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineMilestoneParams {
+  assertKnownKeys(
+    raw,
+    ['path', 'date', 'title', 'description', 'importance'],
+    'note.timeline.addMilestone'
+  )
+  const description = optionalString(raw, 'description')
+  const importance = optionalEnum(
+    raw,
+    'importance',
+    ['important', 'secondary'] as const,
+    'importance must be "important" or "secondary".'
+  )
+  return {
+    path: requiredString(raw, 'path'),
+    date: requiredString(raw, 'date'),
+    title: requiredString(raw, 'title'),
+    ...(description !== undefined ? { description } : {}),
+    ...(importance !== undefined ? { importance } : {})
+  }
+}
+
+function noteTimelineRegionParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineRegionParams {
+  assertKnownKeys(
+    raw,
+    ['path', 'start', 'end', 'title', 'description'],
+    'note.timeline.addRegion'
+  )
+  const description = optionalString(raw, 'description')
+  return {
+    path: requiredString(raw, 'path'),
+    start: requiredString(raw, 'start'),
+    end: requiredString(raw, 'end'),
+    title: requiredString(raw, 'title'),
+    ...(description !== undefined ? { description } : {})
+  }
+}
+
+function noteTimelineTimepinParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineTimepinParams {
+  assertKnownKeys(raw, ['path', 'date', 'title'], 'note.timeline.addTimepin')
+  return {
+    path: requiredString(raw, 'path'),
+    date: requiredString(raw, 'date'),
+    title: requiredString(raw, 'title')
+  }
+}
+
+function noteTimelineMilestoneUpdateParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineMilestoneUpdateParams {
+  assertKnownKeys(
+    raw,
+    ['path', 'id', 'date', 'title', 'description', 'importance'],
+    'note.timeline.updateMilestone'
+  )
+  const date = optionalDate(raw, 'date')
+  const title = optionalString(raw, 'title')
+  const description = optionalString(raw, 'description')
+  const importance = optionalEnum(
+    raw,
+    'importance',
+    ['important', 'secondary', 'none'] as const,
+    'importance must be "important", "secondary" or "none".'
+  )
+  return {
+    path: requiredString(raw, 'path'),
+    id: requiredString(raw, 'id'),
+    ...(date !== undefined ? { date } : {}),
+    ...(title !== undefined ? { title } : {}),
+    ...(description !== undefined ? { description } : {}),
+    ...(importance !== undefined ? { importance } : {})
+  }
+}
+
+function noteTimelineRegionUpdateParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineRegionUpdateParams {
+  assertKnownKeys(
+    raw,
+    ['path', 'id', 'start', 'end', 'title', 'description'],
+    'note.timeline.updateRegion'
+  )
+  const start = optionalDate(raw, 'start')
+  const end = optionalDate(raw, 'end')
+  const title = optionalString(raw, 'title')
+  const description = optionalString(raw, 'description')
+  return {
+    path: requiredString(raw, 'path'),
+    id: requiredString(raw, 'id'),
+    ...(start !== undefined ? { start } : {}),
+    ...(end !== undefined ? { end } : {}),
+    ...(title !== undefined ? { title } : {}),
+    ...(description !== undefined ? { description } : {})
+  }
+}
+
+function noteTimelineTimepinUpdateParams(
+  raw: Record<string, unknown>
+): DittoCliNoteTimelineTimepinUpdateParams {
+  assertKnownKeys(
+    raw,
+    ['path', 'id', 'date', 'title'],
+    'note.timeline.updateTimepin'
+  )
+  const date = optionalDate(raw, 'date')
+  const title = optionalString(raw, 'title')
+  return {
+    path: requiredString(raw, 'path'),
+    id: requiredString(raw, 'id'),
+    ...(date !== undefined ? { date } : {}),
+    ...(title !== undefined ? { title } : {})
+  }
+}
+
+function noteTimelineRemoveParams(
+  raw: Record<string, unknown>,
+  command: string
+): DittoCliNoteTimelineRemoveParams {
+  assertKnownKeys(raw, ['path', 'id'], command)
+  return {
+    path: requiredString(raw, 'path'),
+    id: requiredString(raw, 'id')
+  }
+}
+
 function noteSectionParams(raw: Record<string, unknown>): DittoCliNoteSectionParams {
   assertKnownKeys(raw, ['path', 'heading', 'level'], 'note.md.section')
   const level = raw.level
@@ -727,13 +865,45 @@ export class DittoCliService {
         )
       case 'note.md.read':
       case 'note.canvas.read':
+      case 'note.timeline.read':
         return await this.options.notes.execute(command, {
           ...noteReadParams(normalized, command)
         })
       case 'note.md.diff':
       case 'note.canvas.diff':
+      case 'note.timeline.diff':
         return await this.options.notes.execute(command, {
           ...noteDiffParams(normalized, command)
+        })
+      case 'note.timeline.addMilestone':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineMilestoneParams(normalized)
+        })
+      case 'note.timeline.addRegion':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineRegionParams(normalized)
+        })
+      case 'note.timeline.addTimepin':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineTimepinParams(normalized)
+        })
+      case 'note.timeline.updateMilestone':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineMilestoneUpdateParams(normalized)
+        })
+      case 'note.timeline.updateRegion':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineRegionUpdateParams(normalized)
+        })
+      case 'note.timeline.updateTimepin':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineTimepinUpdateParams(normalized)
+        })
+      case 'note.timeline.removeMilestone':
+      case 'note.timeline.removeRegion':
+      case 'note.timeline.removeTimepin':
+        return await this.options.notes.execute(command, {
+          ...noteTimelineRemoveParams(normalized, command)
         })
       case 'note.md.section':
         return await this.options.notes.execute(command, {

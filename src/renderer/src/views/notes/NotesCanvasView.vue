@@ -1289,6 +1289,24 @@ function cloneCanvasRecord<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
+/**
+ * Pure image selections are represented as `files/ref` lines on the OS
+ * clipboard. The canvas token still preserves the card snapshot; Markdown
+ * paste resolves those refs into the image nodes without importing a second
+ * copy of the Files asset.
+ */
+function imageNodeClipboardRefs(nodes: readonly CanvasNode[]): string[] | null {
+  if (nodes.length === 0) return null
+  const refs: string[] = []
+  for (const node of nodes) {
+    if (!isImageCanvasNode(node)) return null
+    const ref = node.file?.trim() ?? ''
+    if (!parseFilesRefPath(ref)) return null
+    refs.push(ref)
+  }
+  return refs
+}
+
 /** Copies the current selection plus the links that stay inside it. */
 function copySelectedNodes(
   source: 'keyboard' | 'menu' | 'duplicate' = 'keyboard'
@@ -1343,11 +1361,18 @@ function onCanvasCopy(event: ClipboardEvent): void {
   event.clipboardData?.setData('application/x-ditto-canvas', token)
   event.clipboardData?.setData('text/html', `<!--ditto-canvas:${token}-->`)
   // Keep a non-empty plain-text entry so the clipboard is a valid write on
-  // every platform; the card payload itself stays in memory.
+  // every platform. Pure image selections expose their Files refs so a
+  // Markdown paste can resolve the images; the card payload itself stays in
+  // memory.
   const count = clipboard?.nodes.length ?? 0
+  const imageRefs = clipboard ? imageNodeClipboardRefs(clipboard.nodes) : null
   event.clipboardData?.setData(
     'text/plain',
-    count > 1 ? `Ditto canvas cards (${count})` : 'Ditto canvas card'
+    imageRefs
+      ? imageRefs.join('\n')
+      : count > 1
+        ? `Ditto canvas cards (${count})`
+        : 'Ditto canvas card'
   )
 }
 
@@ -1357,7 +1382,11 @@ function clipboardCanvasToken(data: DataTransfer | null): string {
   const direct = data.getData('application/x-ditto-canvas')
   if (direct) return direct
   const html = data.getData('text/html')
-  return /ditto-canvas:([0-9a-z]+)/i.exec(html)?.[1] ?? ''
+  const fromHtml = /ditto-canvas:([0-9a-z]+)/i.exec(html)?.[1]
+  if (fromHtml) return fromHtml
+  // Menu copy has no clipboardData event; its plain text carries the marker
+  // alongside the Files refs so Canvas paste can still match the snapshot.
+  return /ditto-canvas:([0-9a-z]+)/i.exec(data.getData('text/plain'))?.[1] ?? ''
 }
 
 /** Menu entry: copy the node / multi-selection without an OS clipboard event. */
@@ -1368,6 +1397,16 @@ function copyFromMenu(): void {
     // in-memory snapshot, while the next native Ctrl+C overwrites it with a
     // token as usual.
     hasNodeClipboard.value = true
+    const clipboard = readCanvasClipboard()
+    const imageRefs = clipboard ? imageNodeClipboardRefs(clipboard.nodes) : null
+    if (clipboard && imageRefs) {
+      // Keep the token marker so Canvas paste still restores the snapshot,
+      // while Markdown paste resolves the refs into image nodes.
+      const pending = window.ditto?.clipboard?.writeText(
+        `<!--ditto-canvas:${clipboard.token}-->\n${imageRefs.join('\n')}`
+      )
+      if (pending) void pending.catch(() => {})
+    }
   }
 }
 

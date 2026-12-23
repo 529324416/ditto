@@ -68,7 +68,11 @@ const VALUE_FLAGS = new Set([
   '--y',
   '--width',
   '--height',
-  '--color'
+  '--color',
+  '--date',
+  '--start',
+  '--end',
+  '--importance'
 ])
 
 const MULTI_VALUE_FLAGS = new Set(['--tag', '--depends-on'])
@@ -106,10 +110,30 @@ Usage:
   ditto version remove <versionId> [--json]
   ditto note md read <path> [--json]
   ditto note canvas read <path> [--json]
+  ditto note timeline read <path> [--json]
   ditto note md diff <path> --revision-id <id> [--context true|false]
                         [--context-length <n>] [--json]
   ditto note canvas diff <path> --revision-id <id> [--context true|false]
                             [--context-length <n>] [--json]
+  ditto note timeline diff <path> --revision-id <id> [--json]
+  ditto note timeline add-milestone <path> --date <YYYY-MM-DD> --title <text>
+                            [--description <text> | --description-file <path|->]
+                            [--importance important|secondary] [--json]
+  ditto note timeline add-region <path> --start <date> --end <date> --title <text>
+                            [--description <text> | --description-file <path|->] [--json]
+  ditto note timeline add-timepin <path> --date <date> --title <text> [--json]
+  ditto note timeline update-milestone <path> --id <id>
+                            [--date <date>] [--title <text>]
+                            [--description <text> | --description-file <path|->]
+                            [--importance important|secondary|none] [--json]
+  ditto note timeline update-region <path> --id <id>
+                            [--start <date>] [--end <date>] [--title <text>]
+                            [--description <text> | --description-file <path|->] [--json]
+  ditto note timeline update-timepin <path> --id <id>
+                            [--date <date>] [--title <text>] [--json]
+  ditto note timeline remove-milestone <path> --id <id> [--json]
+  ditto note timeline remove-region <path> --id <id> [--json]
+  ditto note timeline remove-timepin <path> --id <id> [--json]
   ditto note md section <path> --heading <text> [--level 1-6] [--json]
   ditto note md replace <path> --old <text> | --old-file <path|->
                         --new <text> | --new-file <path|-> [--max-replacements <n>] [--json]
@@ -157,7 +181,7 @@ Content and ids:
   --file <path|->             read a Task create-batch JSON file or stdin
   --version-id <versionId>    Version entity id; --version alone prints CLI version
   --group root                root-level Tasks (or root TaskGroups with --parent root)
-  --revision-id <id>          Notes read revision id used by note md/canvas diff
+  --revision-id <id>          Notes read revision id used by note md/canvas/timeline diff
   --heading <text>            Markdown heading text (note md section)
   --level <1-6>               Optional heading level to disambiguate
   --max-replacements <n>      Markdown replace count: 0 = all, 1 = first (default)
@@ -240,7 +264,11 @@ function parseArgs(argv) {
     y: undefined,
     width: undefined,
     height: undefined,
-    color: undefined
+    color: undefined,
+    date: undefined,
+    start: undefined,
+    end: undefined,
+    importance: undefined
   }
   const positionals = []
   const used = new Set()
@@ -737,7 +765,7 @@ function printCreated(kind, id, title) {
 }
 
 function printNoteContent(data) {
-  if (data.kind === 'canvas') {
+  if (data.kind === 'canvas' || data.kind === 'timeline') {
     console.log(JSON.stringify(data.content, null, 2))
     return
   }
@@ -1011,7 +1039,18 @@ async function main() {
   } else if (
     positionals.length === 4 &&
     group === 'note' &&
-    (action === 'md' || action === 'canvas') &&
+    action === 'timeline' &&
+    positionals[2] === 'read'
+  ) {
+    assertAllowedFlags(used, [], 'note timeline read')
+    const path = positionals[3]
+    if (!path.trim()) throw new UsageError('Usage: ditto note timeline read <path>')
+    command = 'note.timeline.read'
+    params = { path }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    (action === 'md' || action === 'canvas' || action === 'timeline') &&
     positionals[2] === 'diff'
   ) {
     assertAllowedFlags(
@@ -1025,13 +1064,203 @@ async function main() {
     }
     const context = booleanFlag(flags.context, 'context')
     const contextLength = finiteNumberFlag(flags['context-length'], 'context-length')
-    command = action === 'md' ? 'note.md.diff' : 'note.canvas.diff'
+    command =
+      action === 'md'
+        ? 'note.md.diff'
+        : action === 'canvas'
+          ? 'note.canvas.diff'
+          : 'note.timeline.diff'
     params = {
       path,
       revisionId: requiredFlag(flags, 'revision-id'),
       ...(context !== undefined ? { context } : {}),
       ...(contextLength !== undefined ? { contextLength } : {})
     }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'add-milestone'
+  ) {
+    assertAllowedFlags(
+      used,
+      ['date', 'title', 'description', 'description-file', 'importance'],
+      'note timeline add-milestone'
+    )
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline add-milestone <path> --date <date> --title <text>')
+    }
+    const description = await contentFromFlags(flags, 'description', 'description-file')
+    const importance = flags.importance
+    if (importance !== undefined && importance !== 'important' && importance !== 'secondary') {
+      throw new UsageError('--importance must be important or secondary.')
+    }
+    command = 'note.timeline.addMilestone'
+    params = {
+      path,
+      date: dateFlag(requiredFlag(flags, 'date'), 'date'),
+      title: requiredFlag(flags, 'title'),
+      ...(description !== undefined ? { description } : {}),
+      ...(importance !== undefined ? { importance } : {})
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'add-region'
+  ) {
+    assertAllowedFlags(
+      used,
+      ['start', 'end', 'title', 'description', 'description-file'],
+      'note timeline add-region'
+    )
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline add-region <path> --start <date> --end <date> --title <text>')
+    }
+    const description = await contentFromFlags(flags, 'description', 'description-file')
+    command = 'note.timeline.addRegion'
+    params = {
+      path,
+      start: dateFlag(requiredFlag(flags, 'start'), 'start'),
+      end: dateFlag(requiredFlag(flags, 'end'), 'end'),
+      title: requiredFlag(flags, 'title'),
+      ...(description !== undefined ? { description } : {})
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'add-timepin'
+  ) {
+    assertAllowedFlags(used, ['date', 'title'], 'note timeline add-timepin')
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline add-timepin <path> --date <date> --title <text>')
+    }
+    command = 'note.timeline.addTimepin'
+    params = {
+      path,
+      date: dateFlag(requiredFlag(flags, 'date'), 'date'),
+      title: requiredFlag(flags, 'title')
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'update-milestone'
+  ) {
+    assertAllowedFlags(
+      used,
+      ['id', 'date', 'title', 'description', 'description-file', 'importance'],
+      'note timeline update-milestone'
+    )
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline update-milestone <path> --id <id> [fields]')
+    }
+    const description = await contentFromFlags(flags, 'description', 'description-file')
+    const importance = flags.importance
+    if (
+      importance !== undefined &&
+      importance !== 'important' &&
+      importance !== 'secondary' &&
+      importance !== 'none'
+    ) {
+      throw new UsageError('--importance must be important, secondary or none.')
+    }
+    command = 'note.timeline.updateMilestone'
+    params = {
+      path,
+      id: requiredFlag(flags, 'id'),
+      ...(flags.date !== undefined ? { date: dateFlag(flags.date, 'date') } : {}),
+      ...(flags.title !== undefined ? { title: flags.title } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(importance !== undefined ? { importance } : {})
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'update-region'
+  ) {
+    assertAllowedFlags(
+      used,
+      ['id', 'start', 'end', 'title', 'description', 'description-file'],
+      'note timeline update-region'
+    )
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline update-region <path> --id <id> [fields]')
+    }
+    const description = await contentFromFlags(flags, 'description', 'description-file')
+    command = 'note.timeline.updateRegion'
+    params = {
+      path,
+      id: requiredFlag(flags, 'id'),
+      ...(flags.start !== undefined ? { start: dateFlag(flags.start, 'start') } : {}),
+      ...(flags.end !== undefined ? { end: dateFlag(flags.end, 'end') } : {}),
+      ...(flags.title !== undefined ? { title: flags.title } : {}),
+      ...(description !== undefined ? { description } : {})
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'update-timepin'
+  ) {
+    assertAllowedFlags(used, ['id', 'date', 'title'], 'note timeline update-timepin')
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline update-timepin <path> --id <id> [fields]')
+    }
+    command = 'note.timeline.updateTimepin'
+    params = {
+      path,
+      id: requiredFlag(flags, 'id'),
+      ...(flags.date !== undefined ? { date: dateFlag(flags.date, 'date') } : {}),
+      ...(flags.title !== undefined ? { title: flags.title } : {})
+    }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'remove-milestone'
+  ) {
+    assertAllowedFlags(used, ['id'], 'note timeline remove-milestone')
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline remove-milestone <path> --id <id>')
+    }
+    command = 'note.timeline.removeMilestone'
+    params = { path, id: requiredFlag(flags, 'id') }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'remove-region'
+  ) {
+    assertAllowedFlags(used, ['id'], 'note timeline remove-region')
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline remove-region <path> --id <id>')
+    }
+    command = 'note.timeline.removeRegion'
+    params = { path, id: requiredFlag(flags, 'id') }
+  } else if (
+    positionals.length === 4 &&
+    group === 'note' &&
+    action === 'timeline' &&
+    positionals[2] === 'remove-timepin'
+  ) {
+    assertAllowedFlags(used, ['id'], 'note timeline remove-timepin')
+    const path = positionals[3]
+    if (!path.trim()) {
+      throw new UsageError('Usage: ditto note timeline remove-timepin <path> --id <id>')
+    }
+    command = 'note.timeline.removeTimepin'
+    params = { path, id: requiredFlag(flags, 'id') }
   } else if (
     positionals.length === 4 &&
     group === 'note' &&
@@ -1236,9 +1465,17 @@ async function main() {
     )
   } else if (command === 'version.update') {
     console.log(`Updated version ${payload.data.version.id} · ${payload.data.version.title}`)
-  } else if (command === 'note.md.read' || command === 'note.canvas.read') {
+  } else if (
+    command === 'note.md.read' ||
+    command === 'note.canvas.read' ||
+    command === 'note.timeline.read'
+  ) {
     printNoteContent(payload.data)
-  } else if (command === 'note.md.diff' || command === 'note.canvas.diff') {
+  } else if (
+    command === 'note.md.diff' ||
+    command === 'note.canvas.diff' ||
+    command === 'note.timeline.diff'
+  ) {
     console.log(JSON.stringify(payload.data, null, 2))
   } else if (command === 'note.md.section') {
     const content = typeof payload.data?.content === 'string' ? payload.data.content : ''
@@ -1259,6 +1496,24 @@ async function main() {
       `Updated ${payload.data.nodeType} node ${payload.data.nodeId} in ${payload.data.path} ` +
         `(${payload.data.changed ? 'changed' : 'unchanged'})`
     )
+  } else if (
+    command === 'note.timeline.addMilestone' ||
+    command === 'note.timeline.addRegion' ||
+    command === 'note.timeline.addTimepin'
+  ) {
+    console.log(`Added Timeline record ${payload.data.id} to ${payload.data.path}`)
+  } else if (
+    command === 'note.timeline.updateMilestone' ||
+    command === 'note.timeline.updateRegion' ||
+    command === 'note.timeline.updateTimepin'
+  ) {
+    console.log(`Updated Timeline record ${payload.data.id} in ${payload.data.path}`)
+  } else if (
+    command === 'note.timeline.removeMilestone' ||
+    command === 'note.timeline.removeRegion' ||
+    command === 'note.timeline.removeTimepin'
+  ) {
+    console.log(`Removed Timeline record ${payload.data.id} from ${payload.data.path}`)
   }
 }
 

@@ -37,7 +37,7 @@ import {
   type NotesTabSize
 } from './editor-fonts'
 import { emptyCanvasDocument, serializeCanvasDocument } from './canvas'
-import { emptyTimelineDocument, serializeTimelineDocument } from './timeline'
+import { createDefaultTimelineDocument, serializeTimelineDocument } from './timeline'
 import { uniqueNotesName, notesDirectoryPaths, notesPdfRefEntry } from './model'
 import { remapViewTemplatePaths } from './view-templates'
 import {
@@ -1601,8 +1601,9 @@ function ensureTimelineFileName(name: string): string {
 }
 
 /**
- * Creates an empty Timeline document and opens it. Like Canvas, the seed is
- * written immediately so the file is never an empty / unparsable JSON file.
+ * Creates a Timeline document with its default "现在" time pin and opens it.
+ * Like Canvas, the seed is written immediately so the file is never empty /
+ * unparsable.
  */
 export async function createTimeline(parentPath: string, name: string): Promise<NotesEntry | null> {
   if (!(await flushNotesStore())) return null
@@ -1614,7 +1615,7 @@ export async function createTimeline(parentPath: string, name: string): Promise<
     pruneExpanded(state.entries)
     expandFolder(parentPath)
     await openNote(entry.path)
-    updateDraft(serializeTimelineDocument(emptyTimelineDocument()))
+    updateDraft(serializeTimelineDocument(createDefaultTimelineDocument()))
     await saveNow()
     return entry
   } catch (error) {

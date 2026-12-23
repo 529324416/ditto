@@ -30,7 +30,10 @@ import {
 import {
   hasClipboardImage,
   importClipboardImageFiles,
-  mediaMarkdown
+  isMediaRefClipboardText,
+  resolveMediaFiles,
+  mediaMarkdown,
+  type MediaFile
 } from '@renderer/features/notes/media-transfer'
 
 const props = defineProps<{ modelValue: string; scrollKey?: string }>()
@@ -67,10 +70,16 @@ function restoreScrollPosition(): void {
 }
 
 function onPaste(event: ClipboardEvent): void {
-  if (!hasClipboardImage(event.clipboardData)) return
+  if (hasClipboardImage(event.clipboardData)) {
+    event.preventDefault()
+    event.stopPropagation()
+    void insertClipboardImageMarkdown()
+    return
+  }
+  if (!isMediaRefClipboardText(event.clipboardData)) return
   event.preventDefault()
   event.stopPropagation()
-  void insertClipboardImageMarkdown()
+  void insertClipboardMediaMarkdown(event.clipboardData)
 }
 
 /** Wraps the selection with Markdown delimiters and keeps it selected. */
@@ -97,10 +106,14 @@ const notesInlineShortcuts = keymap.of([
 ])
 
 async function insertClipboardImageMarkdown(): Promise<void> {
-  if (!view) return
   const files = await importClipboardImageFiles()
   if (!view || files.length === 0) return
-  const text = mediaMarkdown(files)
+  insertMarkdownText(mediaMarkdown(files))
+}
+
+/** Writes Markdown at the current CodeMirror selection and keeps the caret there. */
+function insertMarkdownText(text: string): void {
+  if (!view) return
   const { from, to } = view.state.selection.main
   view.dispatch({
     changes: { from, to, insert: text },
@@ -108,6 +121,17 @@ async function insertClipboardImageMarkdown(): Promise<void> {
     scrollIntoView: true
   })
   view.focus()
+}
+
+async function insertClipboardMediaMarkdown(data: DataTransfer | null): Promise<void> {
+  let files: MediaFile[] = []
+  try {
+    files = await resolveMediaFiles(data)
+  } catch {
+    return
+  }
+  if (!view || files.length === 0) return
+  insertMarkdownText(mediaMarkdown(files))
 }
 
 /**

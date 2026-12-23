@@ -14,6 +14,14 @@ import type {
   DittoCliNoteSectionParams,
   DittoCliNoteSectionResult,
   DittoCliNoteSource,
+  DittoCliNoteTimelineAddResult,
+  DittoCliNoteTimelineMilestoneParams,
+  DittoCliNoteTimelineMilestoneUpdateParams,
+  DittoCliNoteTimelineRegionParams,
+  DittoCliNoteTimelineRegionUpdateParams,
+  DittoCliNoteTimelineRemoveParams,
+  DittoCliNoteTimelineTimepinParams,
+  DittoCliNoteTimelineTimepinUpdateParams,
   DittoCliNoteTextEditResult
 } from '../../../shared/cli'
 import {
@@ -31,6 +39,21 @@ import {
   serializeCanvasDocument
 } from '../../../shared/notes-canvas'
 import {
+  parseTimelineDocument,
+  serializeTimelineDocument
+} from '../../../shared/notes-timeline'
+import {
+  addTimelineMilestone,
+  addTimelineRegion,
+  addTimelineTimepin,
+  updateTimelineMilestone,
+  updateTimelineRegion,
+  updateTimelineTimepin,
+  removeTimelineMilestone,
+  removeTimelineRegion,
+  removeTimelineTimepin
+} from '../../../shared/notes-timeline-edit'
+import {
   addCanvasTextNode,
   appendCanvasNodeText,
   replaceCanvasNodeText
@@ -46,7 +69,7 @@ import {
 import { DittoCliError } from './errors'
 import type { CliNotesBroker } from './notes-broker'
 
-type NoteKind = 'markdown' | 'canvas'
+type NoteKind = 'markdown' | 'canvas' | 'timeline'
 type NoteOrigin = 'active' | 'panel' | 'disk'
 
 interface ResolvedNoteContent {
@@ -85,6 +108,11 @@ export interface NotesCliServiceOptions {
     oldText: string,
     newText: string
   ) => Promise<NotesCliActiveEditResult>
+  applyActiveTimeline?: (
+    path: string,
+    oldText: string,
+    newText: string
+  ) => Promise<NotesCliActiveEditResult>
 }
 
 function errorMessage(error: unknown): string {
@@ -114,6 +142,10 @@ function requireNotePath(input: unknown, kind: NoteKind): string {
   if (kind === 'canvas') {
     if (!lower.endsWith('.canvas')) {
       throw new DittoCliError('INVALID_PARAMS', 'Expected a .canvas path.')
+    }
+  } else if (kind === 'timeline') {
+    if (!lower.endsWith('.timeline')) {
+      throw new DittoCliError('INVALID_PARAMS', 'Expected a .timeline path.')
     }
   } else if (!lower.endsWith('.md') && !lower.endsWith('.markdown')) {
     throw new DittoCliError('INVALID_PARAMS', 'Expected a Markdown note path.')
@@ -243,6 +275,8 @@ export class NotesCliService {
         return await this.readMarkdown(params as unknown as DittoCliNotePathParams, workspaceId)
       case 'note.canvas.read':
         return await this.readCanvas(params as unknown as DittoCliNotePathParams, workspaceId)
+      case 'note.timeline.read':
+        return await this.readTimeline(params as unknown as DittoCliNotePathParams, workspaceId)
       case 'note.md.diff':
         return await this.diff(
           params as unknown as DittoCliNoteDiffParams,
@@ -253,6 +287,12 @@ export class NotesCliService {
         return await this.diff(
           params as unknown as DittoCliNoteDiffParams,
           'canvas',
+          workspaceId
+        )
+      case 'note.timeline.diff':
+        return await this.diff(
+          params as unknown as DittoCliNoteDiffParams,
+          'timeline',
           workspaceId
         )
       case 'note.md.section':
@@ -290,6 +330,51 @@ export class NotesCliService {
           params as unknown as DittoCliNoteCanvasNodeTextParams,
           workspaceId
         )
+      case 'note.timeline.addMilestone':
+        return await this.addTimelineMilestone(
+          params as unknown as DittoCliNoteTimelineMilestoneParams,
+          workspaceId
+        )
+      case 'note.timeline.addRegion':
+        return await this.addTimelineRegion(
+          params as unknown as DittoCliNoteTimelineRegionParams,
+          workspaceId
+        )
+      case 'note.timeline.addTimepin':
+        return await this.addTimelineTimepin(
+          params as unknown as DittoCliNoteTimelineTimepinParams,
+          workspaceId
+        )
+      case 'note.timeline.updateMilestone':
+        return await this.updateTimelineMilestone(
+          params as unknown as DittoCliNoteTimelineMilestoneUpdateParams,
+          workspaceId
+        )
+      case 'note.timeline.updateRegion':
+        return await this.updateTimelineRegion(
+          params as unknown as DittoCliNoteTimelineRegionUpdateParams,
+          workspaceId
+        )
+      case 'note.timeline.updateTimepin':
+        return await this.updateTimelineTimepin(
+          params as unknown as DittoCliNoteTimelineTimepinUpdateParams,
+          workspaceId
+        )
+      case 'note.timeline.removeMilestone':
+        return await this.removeTimelineMilestone(
+          params as unknown as DittoCliNoteTimelineRemoveParams,
+          workspaceId
+        )
+      case 'note.timeline.removeRegion':
+        return await this.removeTimelineRegion(
+          params as unknown as DittoCliNoteTimelineRemoveParams,
+          workspaceId
+        )
+      case 'note.timeline.removeTimepin':
+        return await this.removeTimelineTimepin(
+          params as unknown as DittoCliNoteTimelineRemoveParams,
+          workspaceId
+        )
       default:
         throw new DittoCliError('UNKNOWN_COMMAND', `Unknown Notes command: ${command}`, 404)
     }
@@ -321,7 +406,9 @@ export class NotesCliService {
     const apply =
       kind === 'canvas'
         ? this.options.applyActiveCanvas
-        : this.options.applyActiveContent
+        : kind === 'timeline'
+          ? this.options.applyActiveTimeline
+          : this.options.applyActiveContent
     if (!apply) {
       throw new DittoCliError(
         'RENDERER_UNAVAILABLE',
@@ -419,9 +506,11 @@ export class NotesCliService {
           content,
           extension: lower.endsWith('.canvas')
             ? 'canvas'
-            : lower.endsWith('.markdown')
-              ? 'markdown'
-              : 'md'
+            : lower.endsWith('.timeline')
+              ? 'timeline'
+              : lower.endsWith('.markdown')
+                ? 'markdown'
+                : 'md'
         }
       },
       exists: async (path) => {
@@ -500,6 +589,27 @@ export class NotesCliService {
     return {
       path,
       kind: 'canvas',
+      content: parsed.document,
+      revisionId,
+      source
+    }
+  }
+
+  private async readTimeline(
+    params: DittoCliNotePathParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteReadResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const { content, source } = await this.currentContent(path)
+    const parsed = parseTimelineDocument(content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    const store = await this.openDiffStore(workspaceId)
+    const revisionId = await this.revisionFor(store, path, content)
+    return {
+      path,
+      kind: 'timeline',
       content: parsed.document,
       revisionId,
       source
@@ -788,5 +898,253 @@ export class NotesCliService {
       ...(result.addedRowIds ? { rowIds: result.addedRowIds } : {}),
       revisionId
     }
+  }
+
+  private async addTimelineMilestone(
+    params: DittoCliNoteTimelineMilestoneParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = addTimelineMilestone(parsed.document, {
+        date: params.date,
+        title: params.title,
+        description: params.description,
+        importance: params.importance
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.node.id, revisionId }
+  }
+
+  private async addTimelineRegion(
+    params: DittoCliNoteTimelineRegionParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = addTimelineRegion(parsed.document, {
+        start: params.start,
+        end: params.end,
+        title: params.title,
+        description: params.description
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.region.id, revisionId }
+  }
+
+  private async addTimelineTimepin(
+    params: DittoCliNoteTimelineTimepinParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = addTimelineTimepin(parsed.document, {
+        date: params.date,
+        title: params.title
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.pin.id, revisionId }
+  }
+
+  private async updateTimelineMilestone(
+    params: DittoCliNoteTimelineMilestoneUpdateParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = updateTimelineMilestone(parsed.document, params.id, {
+        ...(params.date !== undefined ? { date: params.date } : {}),
+        ...(params.title !== undefined ? { title: params.title } : {}),
+        ...(params.description !== undefined
+          ? { description: params.description }
+          : {}),
+        ...(params.importance !== undefined
+          ? { importance: params.importance }
+          : {})
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.node.id, revisionId }
+  }
+
+  private async updateTimelineRegion(
+    params: DittoCliNoteTimelineRegionUpdateParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = updateTimelineRegion(parsed.document, params.id, {
+        ...(params.start !== undefined ? { start: params.start } : {}),
+        ...(params.end !== undefined ? { end: params.end } : {}),
+        ...(params.title !== undefined ? { title: params.title } : {}),
+        ...(params.description !== undefined
+          ? { description: params.description }
+          : {})
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.region.id, revisionId }
+  }
+
+  private async updateTimelineTimepin(
+    params: DittoCliNoteTimelineTimepinUpdateParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = updateTimelineTimepin(parsed.document, params.id, {
+        ...(params.date !== undefined ? { date: params.date } : {}),
+        ...(params.title !== undefined ? { title: params.title } : {})
+      })
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.pin.id, revisionId }
+  }
+
+  private async removeTimelineMilestone(
+    params: DittoCliNoteTimelineRemoveParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = removeTimelineMilestone(parsed.document, params.id)
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.node.id, revisionId }
+  }
+
+  private async removeTimelineRegion(
+    params: DittoCliNoteTimelineRemoveParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = removeTimelineRegion(parsed.document, params.id)
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.region.id, revisionId }
+  }
+
+  private async removeTimelineTimepin(
+    params: DittoCliNoteTimelineRemoveParams,
+    workspaceId: string
+  ): Promise<DittoCliNoteTimelineAddResult> {
+    const path = requireNotePath(params.path, 'timeline')
+    const current = await this.currentContent(path)
+    const parsed = parseTimelineDocument(current.content)
+    if (parsed.error) {
+      throw new DittoCliError('INVALID_PARAMS', parsed.error)
+    }
+    let result
+    try {
+      result = removeTimelineTimepin(parsed.document, params.id)
+    } catch (error) {
+      throw invalidParams(error)
+    }
+    const next = serializeTimelineDocument(result.document)
+    if (next !== current.content) {
+      await this.applyContent(path, current.content, next, current.origin, 'timeline')
+    }
+    const revisionId = await this.revisionAfter(workspaceId, path, next)
+    return { path, id: result.pin.id, revisionId }
   }
 }

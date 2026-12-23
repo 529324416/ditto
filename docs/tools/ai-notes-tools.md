@@ -5,9 +5,9 @@ adds JSON Canvas read / diff / edit support:
 
 | Tool | Purpose |
 | --- | --- |
-| `ditto__notes_open` | active Markdown note / Canvas file, external draft window and open PDF readers |
-| `ditto__notes_read` | read Markdown text or a parsed JSON Canvas document and return a revision id |
-| `ditto__notes_diff` | Markdown line hunks, or Canvas node-grouped hunks + structural changes |
+| `ditto__notes_open` | active Markdown note / Canvas / Timeline file, external draft window and open PDF readers |
+| `ditto__notes_read` | read Markdown text, a parsed JSON Canvas document or a parsed Timeline document and return a revision id |
+| `ditto__notes_diff` | Markdown line hunks, Canvas node-grouped hunks + structural changes, or Timeline structural record changes |
 | `ditto__notes_read_section` | read one Markdown section by heading, including all nested sub-headings |
 | `ditto__notes_replace` | replace literal Markdown text; `maxReplacements` 0 = all, 1 = first (default), N = first N |
 | `ditto__notes_append` | append text to the end of a Markdown note |
@@ -20,6 +20,15 @@ adds JSON Canvas read / diff / edit support:
 | `ditto__notes_canvas_add_edge` | connect two existing nodes, optionally from a list row |
 | `ditto__notes_canvas_update_edge` | update edge endpoints / sides / row anchor / label / color |
 | `ditto__notes_canvas_remove_edge` | remove one edge |
+| `ditto__notes_timeline_add_milestone` | add a milestone (date / title / optional description / importance) to a Timeline |
+| `ditto__notes_timeline_add_region` | add a date-range region (start / end / title / optional description) to a Timeline |
+| `ditto__notes_timeline_add_timepin` | add a time pin (date / title) to a Timeline |
+| `ditto__notes_timeline_update_milestone` | overwrite fields of an existing milestone by id |
+| `ditto__notes_timeline_update_region` | overwrite fields of an existing region by id |
+| `ditto__notes_timeline_update_timepin` | overwrite fields of an existing time pin by id |
+| `ditto__notes_timeline_remove_milestone` | remove a milestone by id |
+| `ditto__notes_timeline_remove_region` | remove a region by id |
+| `ditto__notes_timeline_remove_timepin` | remove a time pin by id |
 | `ditto__notes_view_image` | read a `files/ref/<id>` image as a tool attachment |
 
 `notes_read_section` resolves an ATX heading (optionally by level when the text
@@ -51,14 +60,27 @@ display `title` (the path can be passed to `notes_read`), while image cards stor
 `notes_view_image`). `notes_canvas_add_node` / `notes_canvas_update_node` accept
 `title` for document reference nodes.
 
-Ditto Timeline `.timeline` files are not exposed to AI yet: they are filtered out
-of the renderer AI context, `notes_open` / `notes_read` reject them, and the
-Markdown / Canvas edit tools do not accept them.
+Ditto Timeline `.timeline` files support AI read / diff and appending records.
+Open timeline files and the active timeline draft are included in the renderer
+AI context, `notes_open` lists them, and `notes_read` returns the parsed
+Timeline document (`nodes` / `regions` / `pins`) with a revision id.
+`notes_diff` compares by record id and returns `structural` entries such as
+`milestone_updated` / `region_added` / `timepin_removed` with changed field
+names for updates; there are no line hunks. `timeline_add_milestone`,
+`timeline_add_region` and `timeline_add_timepin` append new records;
+`timeline_update_milestone`, `timeline_update_region` and
+`timeline_update_timepin` overwrite the provided fields by id (omitted fields
+stay unchanged; milestone `importance: "none"` clears it).
+`timeline_remove_milestone`, `timeline_remove_region` and
+`timeline_remove_timepin` remove records by id. Markdown / Canvas edit tools
+reject Timeline paths.
 
 ## Layers
 
 - tools: `src/main/tools/ai/tools/modules/notes.ts`
 - diff core: `src/main/tools/ai/diff/hunk.ts`, `record.ts`, `canvas-diff.ts`
+- Timeline diff: `src/main/tools/ai/diff/timeline-diff.ts`
+- Timeline record additions (shared with the CLI): `src/shared/notes-timeline-edit.ts`
 - Markdown heading helpers (shared with the CLI): `src/shared/notes-markdown.ts`
 - Canvas text helpers (shared with the CLI): `src/shared/notes-canvas-text.ts`
 - Canvas model (shared by main and renderer): `src/shared/notes-canvas.ts`
@@ -72,10 +94,11 @@ Markdown / Canvas edit tools do not accept them.
 ## Revision workflow
 
 1. `notes_read(path)` returns `content` + `revisionId` (`content` is a string for
-   Markdown and the parsed JSON Canvas document for `.canvas`).
+   Markdown, the parsed JSON Canvas document for `.canvas`, and the parsed
+   Timeline document for `.timeline`).
 2. The user edits.
 3. `notes_diff(path, revisionId)` returns hunks (Canvas hunks carry `nodeId` and
-   Canvas also returns `structural`) and a new `to` revision id.
+   Canvas / Timeline also return `structural`) and a new `to` revision id.
 4. Markdown edits use `notes_replace(path, old, new, maxReplacements)`,
    `notes_append(path, text)` or `notes_insert_section_end(...)`; Canvas edits
    use the `notes_canvas_*` tools.
@@ -100,7 +123,7 @@ Ported from Lucy's `hunk.ts` / `diff.ts`:
 - blank lines in `content` are rendered as a bare `-` / `+`
 - optional context is taken from the new version; total budget 32–128 lines,
   default 48; surplus goes before the change
-- Markdown files and JSON Canvas documents are accepted by the Ditto module
+- Markdown files, JSON Canvas and Timeline documents are accepted by the Ditto module
 
 ### Canvas diff
 
@@ -117,6 +140,19 @@ Ported from Lucy's `hunk.ts` / `diff.ts`:
   edit still creates a new revision because the raw document changed.
 - Context is attached per node from the new version and never spans two nodes.
 - A node type change is reported as the old node removed and the new node added.
+
+### Timeline diff
+
+- Milestones, regions and time pins are aligned by their shared id namespace.
+- `structural` reports `milestone_*`, `region_*` and `timepin_*` additions,
+  removals and field updates; updated entries list the changed field names
+  (including date / title / description / importance / start / end and unknown
+  fields that survive sanitization).
+- Timeline diffs have no line hunks (`changes` is empty). The raw JSON is still
+  revisioned, so a formatting-only edit creates a new revision without
+  structural entries.
+- Timeline AI writes are limited to the add, update and remove tools; the
+  `notes_replace` / `notes_append` and Canvas edit tools reject Timeline paths.
 
 ## Editing and undo
 
@@ -145,8 +181,19 @@ Canvas edits produce a complete new JSON Canvas document in main and then:
 - **closed canvas**: `NotesStore.write(path, new, mtime)` writes with an mtime
   guard; a conflict or missing file returns a tool error.
 
-All Canvas edit tools and the Markdown write tools carry `destructiveHint: true`
-and `requiresApproval: true`; they are hidden from the read-only MCP surface.
+Timeline add / update / remove tools produce a complete new Timeline document in main and then:
+
+- **active timeline**: `edit.applyTimeline(path, old, new)` sends the old
+  serialized document and the new one to the renderer. `NotesTimelineView`
+  verifies the current draft still equals `old`, parses / sanitizes the new
+  document, updates the shared Notes draft and returns the new text. A stale
+  `old` returns a conflict error instead of clobbering the user's change.
+- **closed timeline**: `NotesStore.write(path, new, mtime)` writes with an mtime
+  guard; a conflict or missing file returns a tool error.
+
+All Canvas edit tools, the Timeline add / update / remove tools and the Markdown write tools
+carry `destructiveHint: true` and `requiresApproval: true`; they are hidden from
+the read-only MCP surface.
 
 ## Image viewing
 

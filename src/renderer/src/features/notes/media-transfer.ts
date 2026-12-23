@@ -23,6 +23,7 @@ const VIDEO_EXTENSIONS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv'])
 
 const META_TYPE = 'application/x-ditto-files-meta'
 const ID_TYPE = 'application/x-ditto-files'
+const CANVAS_CLIPBOARD_MARKER = /^<!--ditto-canvas:[0-9a-z]+-->$/i
 
 function toMediaFile(file: FilesFile | FilesEntry): MediaFile | null {
   if ('kind' in file && file.kind !== 'file') return null
@@ -102,6 +103,28 @@ function refsInText(value: string): string[] {
     if (id) refs.push(line.trim())
   }
   return refs
+}
+
+/**
+ * True when the clipboard's plain text is only `files/ref` lines, optionally
+ * with the marker written by a Canvas image-card copy. WYSIWYG resolves these
+ * through `hasMediaTransfer`; SOURCE uses this stricter check so it can turn
+ * the refs into Markdown instead of pasting them as raw text.
+ */
+export function isMediaRefClipboardText(data: DataTransfer | null): boolean {
+  if (!data) return false
+  const lines = (data.getData('text/plain') ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  if (lines.length === 0) return false
+  let refs = 0
+  for (const line of lines) {
+    if (CANVAS_CLIPBOARD_MARKER.test(line)) continue
+    if (!parseFilesRefPath(line)) return false
+    refs += 1
+  }
+  return refs > 0
 }
 
 async function resolveTextRefs(value: string): Promise<MediaFile[]> {

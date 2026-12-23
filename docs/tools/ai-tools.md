@@ -103,9 +103,9 @@ and the session envelope stay unchanged.
 
 The runtime registers the `notes` and `web` modules:
 
-- `notes_open` — active Markdown note / Canvas file + external draft window
-- `notes_read` — Markdown text or parsed JSON Canvas document + revision id
-- `notes_diff` — line hunks for Markdown, node-grouped hunks + structural changes for Canvas
+- `notes_open` — active Markdown note / Canvas / Timeline file + external draft window
+- `notes_read` — Markdown text, parsed JSON Canvas or parsed Timeline document + revision id
+- `notes_diff` — line hunks for Markdown, node-grouped hunks + structural changes for Canvas, structural record changes for Timeline
 - `notes_read_section` — read a Markdown section by heading, including nested sub-headings
 - `notes_replace` — literal Markdown replacement with `maxReplacements`
 - `notes_append` — append text to a Markdown note
@@ -113,6 +113,9 @@ The runtime registers the `notes` and `web` modules:
 - `notes_canvas_add_node` / `update_node` / `remove_node` / `add_edge` /
   `update_edge` / `remove_edge` — node-level JSON Canvas editing, approval-gated
 - `notes_canvas_replace_node_text` / `append_node_text` — text / list node text editing, approval-gated
+- `notes_timeline_add_milestone` / `add_region` / `add_timepin` — append Timeline records, approval-gated
+- `notes_timeline_update_milestone` / `update_region` / `update_timepin` — overwrite Timeline record fields by id, approval-gated
+- `notes_timeline_remove_milestone` / `remove_region` / `remove_timepin` — remove Timeline records by id, approval-gated
 - `notes_view_image` — `files/ref` image as a tool attachment for vision models
 - `web_search` — host-side live search through the local browser → DeepSeek chain
 - `web_fetch` — readable page text / Markdown for a public URL

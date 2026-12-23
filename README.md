@@ -39,19 +39,32 @@ the same app, dressed in eight switchable themes.
   source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
   code blocks, image / video / file attachments, an in-note find / replace bar
   (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
-  boards with direct image cards and clickable document-reference cards, plus
-  Markdown references: inline superscript citations numbered by
-  first appearance and a generated reference block at the end. Named saved
+  boards with direct image cards and clickable document-reference cards; an
+  all-image Canvas selection copies its `files/ref` lines so Markdown WYSIWYG /
+  SOURCE pastes the same images without duplicating the Files assets. Markdown
+  references add inline superscript citations numbered by first appearance and
+  a generated reference block at the end. Named saved
   views restore a panel set, its widths, editor modes, Zen and the AI sidebar in
   one click; saving a view can overwrite an existing one from a dropdown. The
   `FILE TREE` header owns a Menu for saved views, new
   notes / folders, search, refresh, Zen, the sidebar and Notes settings;
   collapsing it leaves a narrow rail with just Menu and expand. Each panel
-  title bar has New Panel plus a panel Menu for PDF export and the per-note
-  outline. Ditto `.timeline` files render dated milestone nodes on a derived
-  main axis (first / last node span plus 5% on each side), with horizontal or
-  vertical direction, proportional or fixed-interval scaling, and right-click
-  creation.
+  title bar has New Panel plus a panel Menu for PDF export and, on Markdown
+  notes, the per-note outline. Vertical `.timeline` files can export their
+  paginated A4 timeline to PDF. Timeline files render dated milestone nodes on a
+  derived main axis (first / last milestone, region or time pin span plus 5% on
+  each side), with
+  horizontal or vertical direction, proportional or fixed-interval scaling,
+  date-range regions whose brackets hug the axis while centered titles and
+  descriptions sit outside (conflicting milestones stretch away from the axis
+  with perpendicular connectors), short-dashed time pins that yield to
+  milestones (a new timeline starts with a `现在` pin), important / secondary
+  milestone emphasis, toggleable month / quarter / half-year / year divider
+  lines, and right-click creation. Milestone cards can compress in width and
+  grow in height up to a limit (then the text is clipped with an ellipsis);
+  the surface is drawn at 125% and large timelines scroll in the normal
+  viewport (horizontal mode disables vertical scrolling and maps the wheel to
+  horizontal scroll; fixed mode also offers 2- and 3-week intervals).
 - **Files** — a content-addressed asset library with thumbnails, a shared file
   picker, stable `files/ref` links and a recycle bin. Identical content is stored
   and listed once; media inserted from Notes stays in a hidden attachment scope
@@ -67,7 +80,9 @@ the same app, dressed in eight switchable themes.
   Notes. Canvas files are read as JSON Canvas documents with every node and edge,
   including document references (title + path) and image references that the
   assistant can view, and can be edited node-by-node through the approval-gated
-  tools.
+  tools. Timeline `.timeline` files are read, diffed and edited as structured
+  documents (milestones, regions and time pins); AI can add, update and remove
+  records.
 - **Local Server** — one loopback HTTP endpoint with a bearer token; MCP and
   Message Box and the ditto CLI are the first routes.
 - **Message Box** — configurable, multi-window popups over the Local Server API;
@@ -162,7 +177,8 @@ ditto project list --json
 
 It requires Ditto to be running with the Local Server enabled; the `Ditto CLI`
 route is enabled by default and can be toggled under Settings → Local Server.
-It currently exposes the TODO tools plus Notes read / diff / edit commands.
+It currently exposes the TODO tools plus Notes read / diff / edit commands
+(Timeline files support read / diff / add / update / remove).
 See [docs/tools/ditto-cli.md](docs/tools/ditto-cli.md) for the current commands
 and connection details.
 

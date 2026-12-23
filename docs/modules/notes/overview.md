@@ -36,11 +36,11 @@ IPC / preload:
 
 Renderer model / repository / store:
 
-- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `search.ts`
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `timeline-print.ts`, `search.ts`
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelineEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
 
@@ -56,12 +56,13 @@ side-by-side document panels (one document each, no tab strip), a
 resizable/collapsible file tree whose `FILE TREE` header owns the Notes Menu,
 note count, PDF-reference button and hide control, and a per-panel title bar
 (breadcrumb, save state, Markdown-only Wide mode and WYSIWYG/SOURCE switch,
-New Panel, Markdown-only panel Menu, close button), editor body and
+New Panel, panel Menu, close button), editor body and
 word/character/line footer. The file tree
 Menu holds saved views, new note / folder, search, refresh, Zen, the sidebar
 and Notes settings; when collapsed the tree keeps a 36px rail with the Menu
-and an expand button. The panel Menu holds Export PDF and the per-note outline
-toggle. Functional chrome labels are roughly 9–9.5px and tree row names 13.5px;
+and an expand button. The panel Menu holds Export PDF (Markdown and vertical
+Timeline) and, for Markdown notes, the per-note outline toggle. Functional
+chrome labels are roughly 9–9.5px and tree row names 13.5px;
 the editor body is independently controlled by the user's Markdown font size
 (15px default) so UI readability and document density can be tuned separately.
 The font controls themselves are documented in [editor](editor.md).
@@ -131,8 +132,9 @@ Zen mode:
 PDF export:
 
 - entry points: the panel Menu's `EXPORT AS PDF` item (it targets that panel's
-  Markdown document, activating the panel when needed) and the
-  `notes.export-pdf` command. The `.canvas` view is excluded.
+  Markdown or vertical Timeline document, activating the panel when needed) and
+  the `notes.export-pdf` command. The `.canvas` view is excluded. A horizontal
+  Timeline explains that it must be switched to `VERTICAL` first.
 - the renderer switches SOURCE → WYSIWYG when needed, waits for web fonts and all
   `.notes-prose img` elements to settle (3 s cap), then calls
   `window.ditto.notes.exportPdf(name)`; the previous editor mode is restored
@@ -152,6 +154,12 @@ PDF export:
 - print CSS always wins over the six screen themes, so the output is white A4
   even when the app is in a dark theme. The temporary SOURCE → WYSIWYG switch
   may cause a brief view change; no document data is rewritten.
+- a vertical Timeline builds a separate print-only layout after its card
+  heights are measured: A4 portrait pages with a fixed printable box, the
+  timeline scaled down to fit the page width, date ticks / dividers / regions /
+  TIMEPINs / milestone cards paginated without splitting cards, region labels
+  or tick labels, and a light print token override. The page-number footer and
+  save dialog reuse the Markdown export handler.
 
 File tree:
 

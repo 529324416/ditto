@@ -49,8 +49,9 @@ their text size, which matches the module's current native-file model.
   every occurrence so the file header can show `6 / 42`
 - Canvas: parses the JSON and searches node `text`, `label`, `file`, `url`, list
   row `text` and edge `label`; each hit is labelled `CARD n` / `EDGE`
-- Timeline: parses the JSON and searches milestone `title` / `description`;
-  hits are labelled `MILESTONE n`
+- Timeline: parses the JSON and searches milestone and region `title` /
+  `description` plus time pin `title`; hits are labelled `MILESTONE n` /
+  `REGION n` / `TIMEPIN n`
 - snippet: whitespace is collapsed; lines over 180 characters keep a window
   around the first hit with leading / trailing `…`
 - every occurrence inside a displayed line is highlighted; one line is one row

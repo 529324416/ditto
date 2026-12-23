@@ -23,7 +23,12 @@ import {
   diffCanvas,
   type CanvasStructuralChange
 } from './canvas-diff'
+import {
+  diffTimeline,
+  type TimelineStructuralChange
+} from './timeline-diff'
 import { parseCanvasDocument } from '../../../../shared/notes-canvas'
+import { parseTimelineDocument } from '../../../../shared/notes-timeline'
 
 export const DIFF_CACHE_SCHEMA_VERSION = 1
 
@@ -37,8 +42,8 @@ export type DiffReadOptions = {
 export type DiffResult = {
   path: string
   changes: Hunk[]
-  /** Canvas only: node / edge structural changes. */
-  structural?: CanvasStructuralChange[]
+  /** Canvas node / edge changes, or Timeline milestone / region / timepin changes. */
+  structural?: CanvasStructuralChange[] | TimelineStructuralChange[]
   /** Old revision id. */
   from: string
   /** New revision id (possibly reused when the content was seen before). */
@@ -264,8 +269,16 @@ export class DiffRecord {
     const { content, extension } = await this._readFunc(vaultPath)
 
     const isCanvas = extension === 'canvas'
-    if (!isCanvas && extension !== 'md' && extension !== 'markdown') {
-      throw new Error('Only Markdown notes and Canvas files support diff snapshots.')
+    const isTimeline = extension === 'timeline'
+    if (
+      !isCanvas &&
+      !isTimeline &&
+      extension !== 'md' &&
+      extension !== 'markdown'
+    ) {
+      throw new Error(
+        'Only Markdown notes, Canvas and Timeline files support diff snapshots.'
+      )
     }
     if (content === oldVersion) {
       return { path: vaultPath, changes: [], from: revisionId, to: revisionId }
@@ -282,6 +295,31 @@ export class DiffRecord {
         options.context
           ? (options.contextLength ?? DEFAULT_CONTEXT_LENGTH)
           : undefined
+      )
+      const toRevisionId =
+        this.queryLatestRevisionId(vaultPath, content) ?? randomUUID()
+      this.updateFileRevision(vaultPath, toRevisionId, content)
+      return {
+        path: vaultPath,
+        changes,
+        structural,
+        from: revisionId,
+        to: toRevisionId
+      }
+    }
+
+    if (isTimeline) {
+      const oldTimeline = parseTimelineDocument(oldVersion)
+      if (oldTimeline.error) {
+        throw new Error(`The old timeline snapshot is invalid: ${oldTimeline.error}`)
+      }
+      const newTimeline = parseTimelineDocument(content)
+      if (newTimeline.error) {
+        throw new Error(`The current timeline is invalid: ${newTimeline.error}`)
+      }
+      const { changes, structural } = diffTimeline(
+        oldTimeline.document,
+        newTimeline.document
       )
       const toRevisionId =
         this.queryLatestRevisionId(vaultPath, content) ?? randomUUID()

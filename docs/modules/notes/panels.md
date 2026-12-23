@@ -43,9 +43,9 @@ The whole arrangement can be saved and restored as a named view — see
   dropped when the panel count changes.
 - Each panel's title bar carries the breadcrumb, title, save state, the
   Markdown-only Wide mode and WYSIWYG / SOURCE switch, `New Panel`, a
-  Markdown-only panel Menu and a close button. The panel Menu holds Export PDF
-  and the per-note Show / Hide outline toggle. PDF panels show `READ ONLY` and
-  no mode switch.
+  panel Menu and a close button. Markdown panel menus hold Export PDF and the
+  per-note Show / Hide outline toggle; Timeline panel menus hold Export PDF
+  only. PDF panels show `READ ONLY` and no mode switch.
 - When `panels × 300px + gaps` does not fit the surface, the trailing panel(s)
   collapse to a 48px strip whose title is `…` (the full title is in the
   tooltip). Clicking a collapsed strip swaps it with the last full panel, so the

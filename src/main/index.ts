@@ -2472,7 +2472,9 @@ if (!singleInstance) {
       applyActiveContent: (path, oldText, newText) =>
         aiNotesEdit.applyContent(path, oldText, newText),
       applyActiveCanvas: (path, oldText, newText) =>
-        aiNotesEdit.applyCanvas(path, oldText, newText)
+        aiNotesEdit.applyCanvas(path, oldText, newText),
+      applyActiveTimeline: (path, oldText, newText) =>
+        aiNotesEdit.applyTimeline(path, oldText, newText)
     })
     const cliService = new DittoCliService({
       getAppVersion: () => app.getVersion(),
