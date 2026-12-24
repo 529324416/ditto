@@ -37,6 +37,7 @@ export const CONFIG_MODULE_KEYS: Record<ConfigModuleId, readonly string[]> = {
     'ditto:notes:editor',
     'ditto:notes:canvas-settings',
     'ditto:notes:mode',
+    'ditto:notes:last-code-language',
     'ditto:notes:tree-width',
     'ditto:notes:tree-collapsed',
     'ditto:notes:wide-mode',

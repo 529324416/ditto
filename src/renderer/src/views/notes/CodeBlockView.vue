@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { NodeViewContent, NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { Check, ChevronDown, Code2, Copy } from '@lucide/vue'
+import { rememberCodeBlockLanguage } from '@renderer/features/notes/code-language'
 import { notesLowlight } from '@renderer/features/notes/code-highlight'
 import { copyTextToClipboard } from '@renderer/tools/ditto-links/clipboard'
 import UiButton from '@renderer/ui/UiButton.vue'
@@ -48,6 +49,7 @@ function closeLanguage(focusEditor = false): void {
 }
 
 function selectLanguage(value: string): void {
+  rememberCodeBlockLanguage(value)
   props.updateAttributes({ language: value || null })
   closeLanguage(true)
 }

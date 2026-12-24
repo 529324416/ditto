@@ -37,7 +37,8 @@ the same app, dressed in eight switchable themes.
   title bar to open beside it), PDFs referenced from the file library as tree
   rows, selectable read-only PDF viewing with an outline drawer, WYSIWYG and
   source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
-  code blocks, image / video / file attachments, an in-note find / replace bar
+  code blocks (a new block starts with the language last used), image / video
+  / file attachments, an in-note find / replace bar
   (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
   boards with direct image cards and clickable document-reference cards; an
   all-image Canvas selection copies its `files/ref` lines so Markdown WYSIWYG /

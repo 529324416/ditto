@@ -61,6 +61,7 @@ Notes keeps its own Markdown tree on disk and only a thin sidecar for icon metad
 - `ditto:notes:mode` is the default editor mode for newly opened panels (Settings → Notes → `DEFAULT MODE`). Each panel may hold an in-memory WYSIWYG / SOURCE override that is deliberately not persisted; closing the panel drops it.
 - `ditto:notes:comments-visible` is a per-note Markdown comment-rail visibility map; comments themselves live in the hidden sidecars, not in localStorage.
 - `ditto:notes:editor` holds body / code families, one per-glyph fallback per role, font size, text opacity, text colour brightness, tab size, toolbar and slash-menu switches
+- `ditto:notes:last-code-language` remembers the last language chosen or typed for a code block; newly inserted blocks start with it and `PLAIN` removes the key
 - these keys never enter the Workspace or the Markdown files
 - open documents are renderer state: one `NotesDocument` per path holds the buffer and save state, panels are views onto it, and only the version-4 panel shell is persisted; version 1–3 tab shells migrate to the panel list on read. Restored panels load their documents eagerly so every panel paints.
 - opening a note flushes the previous document; switching files/workspaces and hiding the window flush pending edits
