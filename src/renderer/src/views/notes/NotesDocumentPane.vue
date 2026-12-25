@@ -57,6 +57,7 @@ import {
   type NotesTab
 } from '@renderer/features/notes/store'
 import type { NotesCommentInput, NotesCommentPatch } from '@shared/notes-comments'
+import type { PdfExcerptData } from '@shared/notes-pdf-excerpt'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import NotesEditor from './NotesEditor.vue'
 import NotesSourceEditor from './NotesSourceEditor.vue'
@@ -87,6 +88,7 @@ const emit = defineEmits<{
   newPanel: [panelId: string]
   exportPdf: [panelId: string]
   sidebar: []
+  pdfExcerpt: [data: PdfExcerptData]
 }>()
 
 const workspaceStore = useWorkspaceStore()
@@ -121,6 +123,10 @@ type NotesTimelineExpose = {
   finishPdfPrint: () => void
 }
 const timelineRef = ref<NotesTimelineExpose | null>(null)
+type NotesPdfExpose = {
+  focusExcerpt: (data: PdfExcerptData) => Promise<boolean>
+}
+const pdfRef = ref<NotesPdfExpose | null>(null)
 
 const panel = computed<NotesTab | null>(
   () => notesPanels.value.find((item) => item.id === props.panelId) ?? null
@@ -588,6 +594,18 @@ function applyMarkdownContent(
   return editor.applyMarkdownContent(expected, text)
 }
 
+function onPdfExcerpt(data: PdfExcerptData): void {
+  emit('pdfExcerpt', data)
+}
+
+async function focusPdfExcerpt(data: PdfExcerptData): Promise<boolean> {
+  const current = doc.value
+  if (!current || current.kind !== 'pdf' || current.fileId !== data.fileId) {
+    return false
+  }
+  return (await pdfRef.value?.focusExcerpt(data)) ?? false
+}
+
 /** The WYSIWYG editor edits only the body; expose full Markdown to AI bridges. */
 function annotateMarkdownResult(result: {
   ok: boolean
@@ -649,6 +667,7 @@ defineExpose({
   applyMarkdownReplacement,
   applyMarkdownInsert,
   applyMarkdownContent,
+  focusPdfExcerpt,
   applyCanvasDocument,
   applyTimelineDocument,
   preparePdfPrint,
@@ -899,11 +918,13 @@ function onDocumentPaneClick(event: MouseEvent): void {
         </div>
         <NotesPdfView
           v-else-if="isPdf && doc?.fileId"
+          ref="pdfRef"
           :key="doc.id"
           :file-id="doc.fileId"
           :title="doc.title"
           :panel-id="props.panelId"
           :focused="isFocused"
+          @excerpt="onPdfExcerpt"
         />
         <template v-else-if="activeFile && activePath">
           <NotesCanvasView

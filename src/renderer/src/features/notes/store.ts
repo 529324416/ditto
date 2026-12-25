@@ -27,6 +27,7 @@ import {
 } from '@shared/notes-tags'
 import {
   readNotesFrontmatterTags,
+  splitNotesFrontmatter,
   writeNotesFrontmatterTags
 } from '@shared/notes-frontmatter'
 import {
@@ -1887,6 +1888,37 @@ export function updateDocumentDraft(documentId: string, content: string): void {
   }
   doc.saveState = 'dirty'
   scheduleSave(doc.id)
+}
+
+/**
+ * Appends a Markdown block to an open Markdown document. The leading
+ * frontmatter is preserved and the write goes through the normal draft /
+ * autosave path; cross-document inserts are not an editor undo step.
+ */
+export function appendMarkdownToDocument(
+  documentId: string,
+  markdown: string
+): { ok: boolean; error?: string } {
+  const doc = documents[documentId]
+  if (!doc) return { ok: false, error: 'The note is not open.' }
+  if (doc.kind !== 'markdown') {
+    return { ok: false, error: 'The target is not a Markdown note.' }
+  }
+  if (doc.missing) return { ok: false, error: 'The target note is missing.' }
+  if (doc.conflict) return { ok: false, error: 'The target note has an unresolved conflict.' }
+  if (!markdown.trim()) return { ok: false, error: 'The appended Markdown is empty.' }
+
+  const parts = splitNotesFrontmatter(doc.draft)
+  const body = parts.body
+  const separator = !body.trim()
+    ? ''
+    : body.endsWith('\n\n')
+      ? ''
+      : body.endsWith('\n')
+        ? '\n'
+        : '\n\n'
+  updateDocumentDraft(documentId, `${parts.frontmatter ?? ''}${body}${separator}${markdown}`)
+  return { ok: true }
 }
 
 export function notesDocumentDraft(documentId: string | null): string {

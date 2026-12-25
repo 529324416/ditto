@@ -35,11 +35,13 @@ the same app, dressed in eight switchable themes.
 - **Notes** — a native Markdown file tree with side-by-side document panels (up
   to four, same file in two views, draggable widths, drag a tree row onto a panel
   title bar to open beside it), PDFs referenced from the file library as tree
-  rows, selectable read-only PDF viewing with an outline drawer, WYSIWYG and
-  source modes with inline code / formula shortcuts, KaTeX, syntax-highlighted
-  code blocks (a new block starts with the language last used), image / video
-  / file attachments, an in-note find / replace bar
-  (Enter steps to a match and focuses it) and Obsidian-compatible `.canvas`
+  rows, selectable read-only PDF viewing with an outline drawer, PDF text
+  excerpts that append selected text to the current Markdown and locate the
+  source region again, WYSIWYG and source modes with inline code / formula
+  shortcuts, KaTeX, syntax-highlighted code blocks (a new block starts with the
+  language last used), image / video / file attachments, an in-note find /
+  replace bar (Enter steps to a match and focuses it) and Obsidian-compatible
+  `.canvas`
   boards with direct image cards and clickable document-reference cards; an
   all-image Canvas selection copies its `files/ref` lines so Markdown WYSIWYG /
   SOURCE pastes the same images without duplicating the Files assets. Markdown

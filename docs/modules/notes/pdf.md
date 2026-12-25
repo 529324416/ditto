@@ -6,6 +6,10 @@ A PDF can also appear in the Notes file tree as a **virtual reference** — a ro
 that points at a Files blob — without copying it into `notes/`. See
 [panels](panels.md) for the container.
 
+Text selected in the viewer can also become a [PDF excerpt](pdf-excerpts.md)
+inside a Markdown note; the excerpt embeds the selected text and enough page
+geometry to locate the source region again.
+
 ## Entry points
 
 - Files → details panel → `OPEN IN NOTES` on a PDF entry. `FilesView` calls

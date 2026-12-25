@@ -7,18 +7,43 @@ import {
   reactive,
   ref,
   shallowRef,
-  watch
+  watch,
+  type CSSProperties
 } from 'vue'
-import { ChevronDown, ChevronLeft, ChevronRight, ListTree, Minus, Plus, X } from '@lucide/vue'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ListTree,
+  Minus,
+  Plus,
+  TextQuote,
+  X
+} from '@lucide/vue'
 import * as pdfjs from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { AI_CONTEXT_MAX_PDF_SELECTION_CHARS, type AiPdfSelection } from '@shared/ai-context'
 import { pdfAssetBase } from '@renderer/features/notes/pdf-assets'
 import {
+  normalizePdfExcerptRect,
+  normalizePdfExcerptText,
+  sanitizePdfExcerptData,
+  type PdfExcerptData,
+  type PdfExcerptPage,
+  type PdfExcerptRect
+} from '@shared/notes-pdf-excerpt'
+import {
   removeNotesPdfView,
   updateNotesPdfView
 } from '@renderer/features/notes/pdf-view-state'
+import {
+  collectPdfPageImageRegions,
+  type PdfPageImageRegion
+} from '@renderer/features/notes/pdf-images'
+import { notesPanels, panelDocument } from '@renderer/features/notes/store'
+import { notify } from '@renderer/stores/notices'
 import { openExternalUrl } from '@renderer/tools/external'
+import UiButton from '@renderer/ui/UiButton.vue'
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerSrc, import.meta.url).href
 
@@ -29,6 +54,10 @@ const props = defineProps<{
   panelId?: string
   /** True while this panel is the focused Notes panel. */
   focused?: boolean
+}>()
+
+const emit = defineEmits<{
+  excerpt: [data: PdfExcerptData]
 }>()
 
 type FitMode = 'width' | 'page' | 'custom'
@@ -46,6 +75,7 @@ const MAX_SCALE = 4
 const PAGE_GAP = 18
 
 const scroller = ref<HTMLElement | null>(null)
+const root = ref<HTMLElement | null>(null)
 const pageHosts = ref<Array<HTMLElement | null>>([])
 const canvases = ref<Array<HTMLCanvasElement | null>>([])
 const doc = shallowRef<pdfjs.PDFDocumentProxy | null>(null)
@@ -56,6 +86,17 @@ const scale = ref(1)
 const fit = ref<FitMode>('width')
 const currentPage = ref(1)
 const renderedPages = reactive(new Set<number>())
+const excerptAction = ref<{ left: number; top: number; below: boolean } | null>(null)
+const excerptBusy = ref(false)
+const focusMarks = ref<Record<number, PdfExcerptRect>>({})
+const markdownTargetAvailable = computed(() =>
+  notesPanels.value.some((panel) => panelDocument(panel)?.kind === 'markdown')
+)
+let excerptCandidate: PdfExcerptData | null = null
+let excerptActionTimer: ReturnType<typeof setTimeout> | null = null
+let pendingExcerptFocus: PdfExcerptData | null = null
+let lastExcerptAt = 0
+const imageRegionCache = new Map<number, PdfPageImageRegion[]>()
 
 interface PdfOutlineItem {
   key: string
@@ -441,6 +482,7 @@ function onScroll(): void {
   scrollFrame = requestAnimationFrame(() => {
     scrollFrame = 0
     updateVisible()
+    refreshExcerptAction()
   })
 }
 
@@ -822,6 +864,8 @@ function cleanupDocument(): void {
     layer.el.remove()
   }
   textLayers.clear()
+  imageRegionCache.clear()
+  focusMarks.value = {}
   const previous = doc.value
   doc.value = null
   if (previous) void previous.destroy().catch(() => undefined)
@@ -839,6 +883,8 @@ async function load(): Promise<void> {
   outlineBuilt.value = false
   outlineNote.value = ''
   docPages.value = 0
+  excerptAction.value = null
+  excerptCandidate = null
   cleanupDocument()
   pageHosts.value = []
   canvases.value = []
@@ -875,8 +921,15 @@ async function load(): Promise<void> {
     await nextTick()
     goToPage(Math.min(Math.max(1, restorePage), Math.max(1, pdf.numPages)), false)
     updateVisible()
+    const pendingFocus = pendingExcerptFocus
+    pendingExcerptFocus = null
+    if (pendingFocus && !disposed) {
+      await nextTick()
+      applyExcerptFocus(pendingFocus)
+    }
   } catch (loadError) {
     loading.value = false
+    pendingExcerptFocus = null
     error.value =
       loadError instanceof Error ? loadError.message : 'Could not load this PDF.'
   }
@@ -920,6 +973,224 @@ function currentSelection(): AiPdfSelection | null {
 let publishTimer: ReturnType<typeof setTimeout> | null = null
 let selectionInsideViewer = false
 
+/* PDF excerpt creation ------------------------------------------------------ */
+
+function selectionPageRects(range: Range): PdfExcerptPage[] {
+  const clientRects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0.5 && rect.height > 0.5
+  )
+  if (!clientRects.length) return []
+  const pages: PdfExcerptPage[] = []
+  for (let index = 0; index < canvases.value.length; index += 1) {
+    const sheet = canvases.value[index]?.parentElement
+    if (!sheet) continue
+    const sheetRect = sheet.getBoundingClientRect()
+    if (sheetRect.width <= 0 || sheetRect.height <= 0) continue
+    let minLeft = Number.POSITIVE_INFINITY
+    let minTop = Number.POSITIVE_INFINITY
+    let maxRight = Number.NEGATIVE_INFINITY
+    let maxBottom = Number.NEGATIVE_INFINITY
+    for (const rect of clientRects) {
+      const left = Math.max(rect.left, sheetRect.left)
+      const top = Math.max(rect.top, sheetRect.top)
+      const right = Math.min(rect.right, sheetRect.right)
+      const bottom = Math.min(rect.bottom, sheetRect.bottom)
+      if (right - left < 0.5 || bottom - top < 0.5) continue
+      minLeft = Math.min(minLeft, left)
+      minTop = Math.min(minTop, top)
+      maxRight = Math.max(maxRight, right)
+      maxBottom = Math.max(maxBottom, bottom)
+    }
+    if (!Number.isFinite(minLeft)) continue
+    const normalized = normalizePdfExcerptRect([
+      (minLeft - sheetRect.left) / sheetRect.width,
+      (minTop - sheetRect.top) / sheetRect.height,
+      (maxRight - minLeft) / sheetRect.width,
+      (maxBottom - minTop) / sheetRect.height
+    ])
+    if (normalized) pages.push({ page: index + 1, rect: normalized })
+  }
+  return pages
+}
+
+function captureExcerptSelection(): PdfExcerptData | null {
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
+  const range = selection.getRangeAt(0)
+  const element = scroller.value
+  if (!element) return null
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
+    return null
+  }
+  const text = normalizePdfExcerptText(selection.toString())
+  if (!text) return null
+  const pages = selectionPageRects(range)
+  if (!pages.length) return null
+  return sanitizePdfExcerptData({
+    fileId: props.fileId,
+    title: props.title,
+    pages,
+    text
+  })
+}
+
+/**
+ * The region check samples the image pixels under the selection, so a page
+ * scan or a figure image with a blank paper margin does not reject a text
+ * excerpt. Only overlapping non-background image content counts.
+ */
+async function excerptHasImages(data: PdfExcerptData): Promise<boolean | null> {
+  const pdf = doc.value
+  if (!pdf) return null
+  for (const entry of data.pages) {
+    let regions = imageRegionCache.get(entry.page)
+    if (!regions) {
+      try {
+        const page = await pdf.getPage(entry.page)
+        regions = await collectPdfPageImageRegions(page)
+      } catch (inspectError) {
+        console.warn('[ditto] PDF excerpt image inspection failed', inspectError)
+        return null
+      }
+      imageRegionCache.set(entry.page, regions)
+    }
+    for (const region of regions) {
+      const hasContent = await region.hasContentIn(entry.rect)
+      if (hasContent === null) return null
+      if (hasContent) return true
+    }
+  }
+  return false
+}
+
+function refreshExcerptAction(): void {
+  excerptAction.value = null
+  if (
+    !markdownTargetAvailable.value ||
+    !selectionInsideViewer ||
+    loading.value ||
+    error.value ||
+    outlineOpen.value
+  ) {
+    return
+  }
+  const selection = window.getSelection()
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return
+  const range = selection.getRangeAt(0)
+  const element = scroller.value
+  const rootElement = root.value
+  if (!element || !rootElement) return
+  if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
+    return
+  }
+  if (!selection.toString().trim()) return
+  const rects = Array.from(range.getClientRects()).filter(
+    (rect) => rect.width > 0.5 && rect.height > 0.5
+  )
+  const anchor = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect()
+  if (anchor.width <= 0 || anchor.height <= 0) return
+  const rootRect = rootElement.getBoundingClientRect()
+  const above = anchor.top - 10 - rootRect.top
+  const below = above < 84
+  const left = Math.min(Math.max(anchor.right, rootRect.left + 112), rootRect.right - 8)
+  excerptAction.value = {
+    left: left - rootRect.left,
+    top: (below ? anchor.bottom + 10 : anchor.top - 10) - rootRect.top,
+    below
+  }
+}
+
+function scheduleExcerptAction(delay = 120): void {
+  if (excerptActionTimer) clearTimeout(excerptActionTimer)
+  excerptActionTimer = setTimeout(() => {
+    excerptActionTimer = null
+    refreshExcerptAction()
+  }, delay)
+}
+
+/** Captured on mousedown so the selection survives the action's click. */
+function beginExcerptSelection(): void {
+  excerptCandidate = captureExcerptSelection()
+}
+
+async function createExcerpt(): Promise<void> {
+  if (excerptBusy.value || Date.now() - lastExcerptAt < 350) return
+  const data = excerptCandidate ?? captureExcerptSelection()
+  excerptCandidate = null
+  if (!data) return
+  excerptBusy.value = true
+  try {
+    const hasImages = await excerptHasImages(data)
+    if (hasImages === null) {
+      notify({
+        level: 'warning',
+        title: 'PDF EXCERPT FAILED',
+        message: 'Could not inspect the selected PDF content.',
+        source: 'NOTES'
+      })
+      return
+    }
+    if (hasImages) {
+      notify({
+        level: 'warning',
+        title: 'PDF EXCERPT FAILED',
+        message: 'The selection includes an image. Only text and formulas can be excerpted.',
+        source: 'NOTES'
+      })
+      return
+    }
+    lastExcerptAt = Date.now()
+    emit('excerpt', data)
+  } finally {
+    excerptBusy.value = false
+  }
+}
+
+function focusMarkStyle(rect: PdfExcerptRect): CSSProperties {
+  return {
+    left: `${rect[0] * 100}%`,
+    top: `${rect[1] * 100}%`,
+    width: `${rect[2] * 100}%`,
+    height: `${rect[3] * 100}%`
+  }
+}
+
+function applyExcerptFocus(data: PdfExcerptData): boolean {
+  const pdf = doc.value
+  if (!pdf || !sizes.value.length) return false
+  const pages = data.pages.filter(
+    (entry) => entry.page >= 1 && entry.page <= sizes.value.length
+  )
+  if (!pages.length) return false
+  const marks: Record<number, PdfExcerptRect> = {}
+  for (const entry of pages) marks[entry.page] = entry.rect
+  focusMarks.value = marks
+  outlineOpen.value = false
+  const first = pages[0]
+  const element = scroller.value
+  const host = pageHosts.value[first.page - 1]
+  if (!element || !host) return false
+  const targetTop =
+    host.offsetTop + first.rect[1] * host.offsetHeight - element.clientHeight * 0.25
+  element.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' })
+  currentPage.value = first.page
+  scheduleWriteState()
+  void nextTick(() => updateVisible())
+  return true
+}
+
+async function focusExcerpt(data: PdfExcerptData): Promise<boolean> {
+  const clean = sanitizePdfExcerptData(data)
+  if (!clean) return false
+  if (error.value) return false
+  if (loading.value || !doc.value || !sizes.value.length) {
+    pendingExcerptFocus = clean
+    return true
+  }
+  await nextTick()
+  return applyExcerptFocus(clean)
+}
+
 /** Reports the current page and the highlighted text to the AI context. */
 function publishViewState(): void {
   const panelId = contextPanelId.value
@@ -954,9 +1225,13 @@ function onSelectionChange(): void {
       element.contains(range.endContainer)
   )
   // Ignore typing elsewhere, but publish once when a PDF selection is cleared.
-  if (!inside && !selectionInsideViewer) return
+  if (!inside && !selectionInsideViewer) {
+    if (excerptAction.value) scheduleExcerptAction(0)
+    return
+  }
   selectionInsideViewer = inside
   schedulePublish(180)
+  scheduleExcerptAction(120)
 }
 
 watch(currentPage, () => publishViewState())
@@ -982,6 +1257,8 @@ watch(outlineOpen, (open) => {
   maybeBuildSyntheticOutline()
   scrollActiveOutlineIntoView()
 })
+watch(markdownTargetAvailable, () => scheduleExcerptAction(0))
+watch(outlineOpen, () => scheduleExcerptAction(0))
 
 onMounted(() => {
   void load()
@@ -990,6 +1267,7 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => {
       if (fit.value !== 'custom') applyFit()
       else updateVisible()
+      scheduleExcerptAction(60)
     })
     if (scroller.value) resizeObserver.observe(scroller.value)
   }
@@ -1000,17 +1278,22 @@ onBeforeUnmount(() => {
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   if (saveTimer) clearTimeout(saveTimer)
   if (publishTimer) clearTimeout(publishTimer)
+  if (excerptActionTimer) clearTimeout(excerptActionTimer)
   publishTimer = null
+  excerptActionTimer = null
+  excerptCandidate = null
   document.removeEventListener('selectionchange', onSelectionChange)
   resizeObserver?.disconnect()
   resizeObserver = null
   removeNotesPdfView(contextPanelId.value)
   cleanupDocument()
 })
+
+defineExpose({ focusExcerpt })
 </script>
 
 <template>
-  <div class="notes-pdf">
+  <div ref="root" class="notes-pdf">
     <div class="notes-pdf__bar">
       <button
         type="button"
@@ -1161,9 +1444,36 @@ onBeforeUnmount(() => {
         >
           <div class="notes-pdf__sheet">
             <canvas :ref="(element) => setCanvas(index, element)" />
+            <div
+              v-if="focusMarks[index + 1]"
+              class="notes-pdf__focus-marks"
+              aria-hidden="true"
+            >
+              <div
+                class="notes-pdf__focus-mark"
+                :style="focusMarkStyle(focusMarks[index + 1])"
+              />
+            </div>
           </div>
         </div>
       </div>
     </div>
+
+    <UiButton
+      v-if="excerptAction && !outlineOpen && !loading && !error"
+      class="notes-pdf__excerpt-action"
+      :class="{ 'is-below': excerptAction.below }"
+      :style="{ left: `${excerptAction.left}px`, top: `${excerptAction.top}px` }"
+      size="xs"
+      :disabled="excerptBusy"
+      :aria-busy="excerptBusy"
+      aria-label="Create PDF excerpt in Markdown"
+      title="Create PDF excerpt in Markdown"
+      @mousedown.prevent="beginExcerptSelection"
+      @click.stop="createExcerpt"
+    >
+      <TextQuote :size="13" :stroke-width="1.8" />
+      EXCERPT
+    </UiButton>
   </div>
 </template>

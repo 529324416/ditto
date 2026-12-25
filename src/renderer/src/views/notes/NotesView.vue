@@ -57,6 +57,15 @@ import {
 } from '@renderer/features/notes/pdf-view-state'
 import { useWorkspaceStore } from '@renderer/stores/workspace'
 import { notesEntryLabel } from '@renderer/features/notes/model'
+import {
+  renderPdfExcerptMarkdown,
+  sanitizePdfExcerptData,
+  type PdfExcerptData
+} from '@shared/notes-pdf-excerpt'
+import {
+  onPdfExcerptLocate,
+  type PdfExcerptLocateEvent
+} from '@renderer/features/notes/pdf-excerpt-navigation'
 import { NOTES_COLLECTION_DEFAULT_MODE } from '@renderer/features/notes/collection-model'
 import { notesFontStack } from '@renderer/features/notes/editor-fonts'
 import { textLightnessShift, themeTextLightness } from '@renderer/features/notes/editor-colors'
@@ -68,6 +77,7 @@ import {
   activateTab,
   activeMode,
   addPdfReference,
+  appendMarkdownToDocument,
   closeNotesSettings,
   closeTab,
   createCanvas,
@@ -210,6 +220,7 @@ type NotesPanelExpose = {
     expected: string,
     text: string
   ) => { ok: boolean; content?: string; error?: string }
+  focusPdfExcerpt: (data: PdfExcerptData) => Promise<boolean>
   applyCanvasDocument: (
     expectedOld: string,
     text: string
@@ -755,6 +766,104 @@ const isPdf = computed(() => focusedDocument.value?.kind === 'pdf')
 
 function focusedPane(): NotesPanelExpose | null {
   return panelRefs.get(notesActivePanelId.value ?? '') ?? null
+}
+
+const lastMarkdownPanelId = ref<string | null>(null)
+
+watch(
+  () => {
+    const id = notesActivePanelId.value
+    if (!id) return null
+    const panel = notesPanels.value.find((item) => item.id === id)
+    return panel && panelDocument(panel)?.kind === 'markdown' ? id : null
+  },
+  (id) => {
+    if (id) lastMarkdownPanelId.value = id
+  },
+  { immediate: true }
+)
+
+function resolveExcerptTargetPanel() {
+  const panels = notesPanels.value
+  const preferred = lastMarkdownPanelId.value
+    ? panels.find((panel) => panel.id === lastMarkdownPanelId.value)
+    : null
+  if (preferred && panelDocument(preferred)?.kind === 'markdown') return preferred
+  return panels.find((panel) => panelDocument(panel)?.kind === 'markdown') ?? null
+}
+
+function insertPdfExcerpt(data: PdfExcerptData): void {
+  const target = resolveExcerptTargetPanel()
+  if (!target) {
+    notify({
+      level: 'warning',
+      title: 'NO MARKDOWN NOTE',
+      message: 'Open a Markdown note in this Notes window to create an excerpt.',
+      source: 'NOTES'
+    })
+    return
+  }
+  const markdown = renderPdfExcerptMarkdown(data)
+  if (!markdown) {
+    notify({
+      level: 'warning',
+      title: 'PDF EXCERPT FAILED',
+      message: 'The selected PDF text could not be converted to an excerpt.',
+      source: 'NOTES'
+    })
+    return
+  }
+  const result = appendMarkdownToDocument(target.documentId, markdown)
+  if (!result.ok) {
+    notify({
+      level: 'warning',
+      title: 'PDF EXCERPT FAILED',
+      message: result.error ?? 'The target note could not be updated.',
+      source: 'NOTES'
+    })
+    return
+  }
+  notify({
+    level: 'info',
+    title: 'PDF EXCERPT ADDED',
+    message: panelTitle(target),
+    source: 'NOTES'
+  })
+}
+
+async function focusPdfExcerptPanel(
+  panelId: string,
+  data: PdfExcerptData
+): Promise<boolean> {
+  if (!(await activateTab(panelId))) return false
+  const deadline = Date.now() + 1500
+  while (Date.now() < deadline) {
+    await nextTick()
+    const pane = panelRefs.get(panelId)
+    if (pane?.focusPdfExcerpt && (await pane.focusPdfExcerpt(data))) return true
+    await new Promise((resolve) => setTimeout(resolve, 30))
+  }
+  return false
+}
+
+function onPdfExcerptLocateRequest(event: PdfExcerptLocateEvent): void {
+  const data = sanitizePdfExcerptData(event.detail)
+  if (!data) return
+  const panel = notesPanels.value.find((item) => {
+    const doc = panelDocument(item)
+    return doc?.kind === 'pdf' && doc.fileId === data.fileId
+  })
+  if (!panel) return
+  event.preventDefault()
+  void focusPdfExcerptPanel(panel.id, data).then((located) => {
+    if (located) return
+    notify({
+      level: 'warning',
+      title: 'PDF NOT FOCUSED',
+      message: 'The source PDF could not be focused.',
+      source: 'NOTES'
+    })
+  })
 }
 
 /** Expands a collapsed panel by swapping it with the last full one. */
@@ -1674,6 +1783,7 @@ let aiContextTimer: ReturnType<typeof setTimeout> | null = null
 let stopAiEditRequest: (() => void) | null = null
 let stopAiPdfRequest: (() => void) | null = null
 let stopCommentsChanged: (() => void) | null = null
+let stopPdfExcerptLocate: (() => void) | null = null
 
 function activeAiOpenNotes(): AiOpenNote[] {
   const seen = new Set<string>()
@@ -1893,6 +2003,7 @@ onMounted(() => {
   stopCommentsChanged = onNotesCommentsChanged((path) => {
     void refreshNoteComments(path)
   })
+  stopPdfExcerptLocate = onPdfExcerptLocate(onPdfExcerptLocateRequest)
   publishAiContext()
   refreshThemeBaseLightness()
   stopAppearanceApplied = onAppearanceApplied(refreshThemeBaseLightness)
@@ -1941,6 +2052,8 @@ onBeforeUnmount(() => {
   stopAiPdfRequest = null
   stopCommentsChanged?.()
   stopCommentsChanged = null
+  stopPdfExcerptLocate?.()
+  stopPdfExcerptLocate = null
   stopAppearanceApplied?.()
   stopAppearanceApplied = null
   if (aiContextTimer) clearTimeout(aiContextTimer)
@@ -2141,6 +2254,7 @@ onBeforeUnmount(() => {
             @new-panel="addPanel"
             @sidebar="toggleNotesSidebar"
             @export-pdf="exportPdf"
+            @pdf-excerpt="insertPdfExcerpt"
             @resolve-conflict="conflictOpen = true"
             @reveal="revealPanel(panel.id)"
           />

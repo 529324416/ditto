@@ -206,7 +206,7 @@
 
 .notes-slash__item-copy strong {
   overflow: hidden;
-  font-family: inherit;
+  font-family: var(--font-body);
   font-size: 12px;
   font-weight: 500;
   text-overflow: ellipsis;
@@ -274,7 +274,7 @@
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text-soft);
-  font-family: var(--font-body);
+  font-family: inherit;
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
@@ -3741,6 +3741,108 @@ section.notes-modal--icon {
   display: none;
 }
 
+/* PDF excerpt card: document content, token-only so every theme follows. */
+.notes-pdf-excerpt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 9px 11px 10px;
+  border: 1px solid var(--line);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 75%, var(--line));
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-soft);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.notes-pdf-excerpt:hover {
+  border-color: var(--line-strong);
+}
+
+.notes-pdf-excerpt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.notes-pdf-excerpt.ProseMirror-selectednode {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.notes-pdf-excerpt.is-invalid {
+  border-style: dashed;
+  cursor: default;
+}
+
+.notes-pdf-excerpt__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  align-items: center;
+  min-width: 0;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.notes-pdf-excerpt__icon {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.notes-pdf-excerpt__badge {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 8px;
+  letter-spacing: 0.06em;
+}
+
+.notes-pdf-excerpt__title {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notes-pdf-excerpt__page {
+  flex: 0 0 auto;
+}
+
+.notes-pdf-excerpt__locate {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  align-items: center;
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 8px;
+  letter-spacing: 0.05em;
+}
+
+.notes-pdf-excerpt__text {
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
 /* Ditto Link card: one block per target, token-only so every theme follows. */
 .notes-ditto-card {
   display: flex;
@@ -4229,6 +4331,34 @@ body.notes-ditto-card-dragging {
   position: relative;
   display: block;
   line-height: 0;
+}
+
+.notes-pdf__focus-marks {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+.notes-pdf__focus-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.notes-pdf__excerpt-action {
+  position: absolute;
+  z-index: 7;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-popover);
+  transform: translate(-100%, -100%);
+}
+
+.notes-pdf__excerpt-action.is-below {
+  transform: translate(-100%, 0);
 }
 
 .notes-pdf__page canvas {

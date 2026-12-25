@@ -239,6 +239,12 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 - 状态检查：卡片默认 / hover / active（当前文档）/ 多选选中 / 右键选中 / 长标题 / 长摘录 / 多标签换行 / 空集合 / 仅非 Markdown 或仅子文件夹 / 面包屑导航 / 标签编辑 / 标签索引 / 批量条 / 1120×720 窄 Panel。
 - 第一版不做卡片动画；卡片列表按每页 80 条渲染，标签扫描按文档内容缓存，避免一次性挂载全部卡片。
 
+### Notes PDF 摘录
+
+- 选区浮动 `EXCERPT` 按钮、Markdown 摘录卡片（`notes-pdf-excerpt*`）与 PDF 定位高亮（`notes-pdf__focus-*`）都走 `surface` / `line` / `text-*` / `accent` / `radius-card` 语义 token；按钮复用 `UiButton`，不新增主题材质。
+- Techwear 仅在 `techwear-ui.css` 覆盖 `.notes-pdf-excerpt:focus-visible`，避免把正文摘录卡片画成 neon 主操作；Hangar / Retro-Futurism / Studio / Echo / Paper 为 token-only。
+- 尚未加入 `qa:notes`；人工检查 Business / Sci-Fi 明暗 / Hangar / Retro-Futurism / Techwear / Studio / Echo / Paper 以及 1440×920 / 1120×720 下的选区按钮、卡片长文本、焦点态与定位高亮。
+
 ## 字体选择器表面（Notes / Appearance 共用）
 
 - 共享组件 `src/renderer/src/ui/UiFontPicker.vue`，类名 `ui-font-picker*`；Notes 排版设置与 Settings → Appearance → Interface font 使用同一份实现。结构：按钮触发器（显示当前家族，空值为 `Theme default` / `None`）打开一个传送到 `body` 的浮层；浮层内是独立搜索框 + 过滤后的家族列表 + 自定义 `USE "<typed>"` 行。搜索框与取值分离，输入不会与选择互相抢焦点；↑ / ↓ / Enter / Esc 与点击外部关闭都在这一个组件里。
@@ -320,6 +326,7 @@ Studio 以 `studio.css` 定义 token，以 `themes/ui/studio.css` 承担原语�
 
 | Surface | Business | Sci-Fi | Hangar | Retro-Futurism | Techwear |
 | --- | --- | --- | --- | --- | --- |
+| Notes PDF 摘录（PDF 选区浮动 `EXCERPT` 按钮 / Markdown 摘录卡片 / 定位高亮与滚动） | 共享 token + `views/notes/notes.css`（`notes-pdf-excerpt*` / `notes-pdf__focus-*` / `notes-pdf__excerpt-action`）；卡片用 `surface` / `line` / `accent`；**token-only** | 共享 token（方角 / 红信号 / Light 反色；**token-only，无专属覆盖**） | 共享 token（白纸 / 6px / 软阴影由 token 成立；**token-only，无专属覆盖**） | 共享 token（纸面 / 方角 / 墨线由 token 成立；**token-only，无专属覆盖**） | 共享 token；`techwear-ui.css` 仅把 `.notes-pdf-excerpt:focus-visible` 从 neon 改回中性 accent，其余 token-only |
 | Notes 集合与标签（集合 rail / 卡片 / 标签 chip / 标签编辑与索引） | 共享 token + `notes.css` | 共享 token（方角 / 红信号 / Light 反色） | `hangar-ui.css`（白纸 / 6px / 软阴影 / 黑标题条 / 蓝色选中） | `retro-futurism-ui.css`（纸面 / 1px 墨线 / 方角 / 红左线） | `techwear-ui.css`（玻璃 / hairline / 2px / 中性选中，无 neon） |
 | Dashboard | 共享 | 专属 | 专属 | 专属 | 专属：`TechwearPanel` SVG 轮廓 + 可替换背景 + Operator Log |
 | Header / Status / Command Palette | 共享 | 共享 | 专属 chrome + `hangar-ui.css`（黑头条 / 软阴影） | `retro-futurism.css` + `-ui.css`（黑结构条 / 方角 / 红信号） | `techwear.css`（中性玻璃 chrome / 无绿色信号） |
@@ -379,6 +386,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 
 | Surface | Studio |
 | --- | --- |
+| Notes PDF 摘录（选区 `EXCERPT` / Markdown 摘录卡片 / 定位高亮） | 共享 `notes.css` + `themes/ui/studio.css`；token-only，12 / 6 / 2 圆角与 primary 选中 |
 | Notes 集合与标签 | 共享 `notes.css` + `themes/ui/studio.css` + `studio-ui.css`；12 / 6 / 2 圆角与 primary 选中，本轮 token-only |
 | Dashboard | 专属 `StudioDashboard.vue`：紧凑 Tasks tile / Notes 左入口 + 右最近文档 / 6 模块 Matrix / Settings / Files / AI / Workers 说明卡 / Library 条 |
 | Header / Status / Command Palette / Theme popover | `studio.css` + token；近黑 / 纯白 chrome，扁平、无背景网格 |
@@ -404,6 +412,7 @@ Task AI PENDING controls in Studio / Echo / Paper follow the same semantic token
 
 | Surface | Echo |
 | --- | --- |
+| Notes PDF 摘录（选区 `EXCERPT` / Markdown 摘录卡片 / 定位高亮） | 共享 `notes.css` + `themes/ui/echo.css`；方角、hairline 与洋红信号 token-only |
 | Notes 集合与标签 | 共享 `notes.css` + `themes/ui/echo.css` + `echo-ui.css`；方角、hairline 与洋红选中左线，本轮 token-only |
 | Dashboard | 专属 `EchoDashboard.vue`：`BEYOND / HUMAN` Anton hero、coordinate / signal / orbit 遥测卡、真实 OPEN / OVERDUE / DONE / COMPLETE、TASK FOCUS / SYSTEM MODULES / ARCHIVE 三面板、hazard + barcode footer；1120 收掉 orbit / ARCHIVE / footer |
 | Header / Status / Command Palette / Theme popover | `echo.css`：黑场 chrome + 方角 + hairline；信号点 / 选中左线 / focus 走 `#ba466b`，小号文字提亮到 `#cf6083` |

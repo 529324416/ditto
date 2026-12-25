@@ -1477,6 +1477,13 @@
   outline: none;
 }
 
+/* PDF excerpt cards are document content, not a neon primary action. */
+:root[data-theme='techwear'] .notes-pdf-excerpt:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 :root[data-theme='techwear'] .notes-prose code,
 :root[data-theme='techwear'] .notes-prose pre {
   border-color: var(--tw-hair);

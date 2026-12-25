@@ -10,7 +10,8 @@ surface. Detail lives in [storage](storage.md), [editor](editor.md),
 [multimedia](multimedia.md), [canvas](canvas.md), [timeline](timeline.md), the
 [sidebar](sidebar.md), the [draft panel](draft-panel.md), the
 [Notes browser window](panel-window.md) and the
-[QA gate](qa.md).
+[QA gate](qa.md). Text excerpts selected from the PDF viewer are
+documented in [pdf-excerpts](pdf-excerpts.md).
 
 ## Module position
 
@@ -25,7 +26,7 @@ surface. Detail lives in [storage](storage.md), [editor](editor.md),
 
 Contract / path rules:
 
-- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers; `src/shared/notes-comments.ts` — comment sidecar types, limits and sanitizers; `src/shared/notes-tags.ts` — tag grammar / system tags; `src/shared/notes-frontmatter.ts` — Markdown frontmatter tag split / read / write
+- `src/shared/notes.ts` — path and name validation, tree and file shapes, `NotesArchive`, canvas extension helpers; `src/shared/notes-comments.ts` — comment sidecar types, limits and sanitizers; `src/shared/notes-tags.ts` — tag grammar / system tags; `src/shared/notes-frontmatter.ts` — Markdown frontmatter tag split / read / write; `src/shared/notes-pdf-excerpt.ts` — PDF excerpt fence validation / parsing / rendering
 
 Main store:
 
@@ -39,11 +40,11 @@ IPC / preload:
 
 Renderer model / repository / store:
 
-- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `timeline-print.ts`, `search.ts`, `collection-model.ts`, `collection-data.ts`, `collection-cache.ts`
+- `src/renderer/src/features/notes/` — `model.ts`, `store.ts`, `repository.ts`, `editor-fonts.ts`, `canvas.ts`, `canvas-storage.ts`, `canvas-clipboard.ts`, `timeline.ts`, `timeline-storage.ts`, `timeline-print.ts`, `search.ts`, `collection-model.ts`, `collection-data.ts`, `collection-cache.ts`, `pdf-images.ts`, `pdf-excerpt-navigation.ts`
 
 Page and components:
 
-- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `NotesCollectionRail.vue`, `NotesTagEditorModal.vue`, `NotesTagIndexModal.vue`, `NotesCollectionMoveModal.vue`, `extensions/Comments.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
+- `src/renderer/src/views/notes/` — `NotesView.vue`, `NotesDocumentPane.vue`, `NotesTree.vue`, `NotesTreeIcon.vue`, `NotesEditor.vue`, `NotesSourceEditor.vue`, `NotesPdfView.vue`, `NotesPdfExcerpt.vue`, `NotesCanvasView.vue`, `CanvasDocumentCard.vue`, `CanvasDocumentPicker.vue`, `NotesCanvasSettingsModal.vue`, `NotesTimelineView.vue`, `NotesTimelinePrintView.vue`, `NotesTimelineEditorModal.vue`, `NotesTimelineRegionEditorModal.vue`, `NotesTimelinePinEditorModal.vue`, `NotesOutlinePanel.vue`, `NotesCommentsRail.vue`, `NotesCollectionRail.vue`, `NotesTagEditorModal.vue`, `NotesTagIndexModal.vue`, `NotesCollectionMoveModal.vue`, `extensions/Comments.ts`, `extensions/PdfExcerpt.ts`, `NotesIconModal.vue`, `NotesModal.vue`, `NotesSearchModal.vue`, prompt / confirm / conflict / settings modals, `notes.css`, `notes-code.css`, `notes-canvas.css`, `notes-timeline.css`
 - `src/renderer/src/features/notes/draft-panel/` — external draft window content, autosave store and `PanelDefinition`; the generic window lives in `tools/panels`
 - `src/renderer/src/features/notes/panel/` — detached Notes browser window content and its lazy `PanelDefinition`; it reuses the Notes store, tree and document pane
 - `src/renderer/src/features/notes/sidebar/` — Notes sidebar frame, AI view and layout persistence
@@ -100,7 +101,9 @@ each pair of expanded panels has an invisible draggable 6px divider (only the
 column-resize cursor; double-click resets to equal widths) and trailing panels
 collapse to a `…` title strip when the surface is too narrow. Panels are restored per Workspace after a restart. The full
 contract is in [panels](panels.md); the PDF kind and its tree references are in
-[pdf](pdf.md).
+[pdf](pdf.md). Text excerpts selected in the PDF viewer are appended to the most
+recently focused Markdown panel in the same window and can locate their source
+region again; see [pdf-excerpts](pdf-excerpts.md).
 
 The detached [Notes browser window](panel-window.md) is the alternative to a
 third in-page panel: it has its own window, a browse-only Notes tree and one

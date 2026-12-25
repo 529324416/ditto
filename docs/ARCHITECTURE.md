@@ -166,6 +166,7 @@ then open **only** the documents the task needs.
 | [panels.md](modules/notes/panels.md) | Notes side-by-side panels (implemented: one document per panel, draggable dividers, right-click `OPEN IN NEW PANEL`, 4-panel limit, collapsed trailing strips, per-panel close / editor mode, v4 persistence) |
 | [view-templates.md](modules/notes/view-templates.md) | Saved Notes views: named panel sets, widths, editor modes, Zen / sidebar, overwrite from the save dialog, atomic restore rules, storage and limits |
 | [pdf.md](modules/notes/pdf.md) | Read-only PDF document kind plus its virtual file-tree references: entry points, tree drop import, pdfjs viewer, CMaps / fonts, read state and limits |
+| [pdf-excerpts.md](modules/notes/pdf-excerpts.md) | PDF text excerpts: selection action, image rejection, fenced Markdown node, target Markdown append and locate highlight |
 | [qa.md](modules/notes/qa.md) | Notes-only fixture and theme gate |
 
 ### Files — `docs/modules/files/`

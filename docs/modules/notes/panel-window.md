@@ -69,6 +69,9 @@ buffers with the main page.
   its active note to the AI context.
 - The main window's live document buffers are not shared; simultaneous edits
   rely on the existing mtime conflict state.
+- PDF excerpts are scoped to one Notes window: with a single panel there is no
+  Markdown target beside the PDF, and an excerpt card here cannot focus a PDF in
+  another window.
 - `npm run qa:panel` covers the locked pin state, opening the window, switching
   documents and autosave; it is a smoke check, not a full theme-matrix surface.
 

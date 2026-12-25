@@ -60,6 +60,7 @@ import { FileImage } from './extensions/FileImage'
 import { FileVideo } from './extensions/FileVideo'
 import { FilesLink } from './extensions/FilesLink'
 import { DittoCard } from './extensions/DittoCard'
+import { PdfExcerpt } from './extensions/PdfExcerpt'
 import {
   addNoteReference,
   getReferenceEntry,
@@ -447,6 +448,7 @@ const editor = useEditor({
     FileImage,
     FileVideo,
     DittoCard,
+    PdfExcerpt,
     NotesReference,
     NotesReferenceList,
     FilesLink,
